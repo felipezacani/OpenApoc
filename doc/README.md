@@ -12,7 +12,7 @@ workspace.
 
 | File | Covers |
 |---|---|
-| [first-infestation-spec.md](first-infestation-spec.md) | How the first aliens reach the city, UFO stock and incursion choice, infiltration deposits, hourly alien growth and movement, battle spawn limits |
+| [first-infestation-spec.md](first-infestation-spec.md) | How the first aliens reach the city, UFO stock and incursion choice, infiltration targets and deposits, hourly alien growth and movement, battle spawn limits, organisation takeover |
 | [combat-experience-spec.md](combat-experience-spec.md) | How agents gain stats from combat |
 
 ## Known differences in OpenApoc
@@ -25,10 +25,17 @@ Found while writing the specs; not fixed yet unless noted.
   (`GameState::startGame`, counts from `tools/extractors/extract_agent_types.cpp`). The original
   seeds nothing: the first aliens arrive with the first incursion, 3 infiltrating Scouts on the
   evening of day 1.
+- Infiltration target: the original picks, at spawn, a random building near the UFO's gate within
+  an octagon (30 tiles along an axis, 20 diagonally) that is at least 10% intact, whoever owns it.
+  OpenApoc picks within a diamond (|dx| + |dy| <= 30) around the UFO's current position and accepts
+  any building with an intact tile.
 - Hourly movement: the original needs at least 3 aliens moving, uses one shared bonus roll for all
   species, picks targets in a square of +/-14 tiles, and runs the movement check after each species
   of an infiltration deposit. OpenApoc moves groups of 1-2, rolls per species, uses a diamond-shaped
   area and runs the check once per deposit.
+- Movement bonus (+20): the original gives it when the owner of the building the aliens leave is
+  taken over or Allied (relation >= 75) with the aliens. OpenApoc checks the owner of the building
+  they move to, and also gives it at Friendly.
 - Micronoids: the original turns them into brainsuckers at 20% per hour and spawns them as
   brainsuckers in battle. OpenApoc never changes them.
 - Queenspawn: in the original each lays one egg per hour. OpenApoc does not model it.

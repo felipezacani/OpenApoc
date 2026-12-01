@@ -78,7 +78,26 @@ only.
   - Scout: 3 eggs, 2 brainsuckers, 2 multiworms, 1 anthropod, 5 spitters (13 aliens).
 - So the first incursion of a game puts up to three Scout loads (39 aliens, before any spreading)
   into the city on the evening of day 1. The probes escort and do not deposit in this wave.
-- Not analysed: how the infiltration target building is chosen.
+- Mission codes reach the UFO through a per-code profile: 7 -> infiltrate (deposit), 5 -> a building
+  precomputed per gate, 8 and 10 -> their own target rules (not analysed), 11 -> no mission of its own
+  (escort). For UFO type 10, code 9 becomes 10 on a `random(100)` roll above 50.
+
+### Infiltration target (0x70140)
+
+- Chosen once, when the UFO spawns at its dimension gate, from the UFO's spawn position.
+- Candidates: every city building whose centre is at distance < 61 by the metric
+  `2 x max(|dx|, |dy|) + min(|dx|, |dy|)` (tiles). That reaches 30 tiles along an axis and 20 tiles
+  diagonally (an octagon). The owner is not checked: any organisation, including X-COM, the
+  government and alien-friendly owners.
+- A candidate must be at least 10% intact: the sum of its current scenery structure over the
+  building's footprint, x10, must not be below the building's original structure value.
+- Each candidate gets a `random(100)` score in building order; the first candidate is taken, then
+  replaced by any later one with a strictly higher score. In effect a near-uniform random pick
+  (ties favour earlier buildings).
+- The UFO flies to a point above the building's centre. If no candidate exists the UFO is left
+  with no mission and falls back to its default flight routine (random waypoints; not analysed).
+- On arrival, if the building holds an active X-COM base the UFO does not deposit: a base defence
+  battle starts instead. Otherwise the deposit in this section happens.
 
 ## 5. Hourly growth (0x6F3A8)
 
@@ -115,9 +134,10 @@ deposit:
 - If fewer than 3 aliens in total would move, nothing happens.
 - Target: up to 15 other intact buildings whose centres are within 14 tiles of this building's
   centre on both x and y (a square, not a diamond), one picked at random. No candidate -> no move.
-- Chance to move: `random(100) < 15 + 3 x total`, or `35 + 3 x total` when a relation check passes
-  (the source building's owner flag, or an organisation relation at or above the game's friendly
-  threshold; which two organisations are compared was not resolved).
+- Chance to move: `random(100) < 15 + 3 x total`, or `35 + 3 x total` when the owner of the
+  building the aliens are leaving has been taken over by the aliens (see 8), or its relation towards
+  the Aliens organisation is at least 75 (OpenApoc's "Allied"). Only the source building's owner
+  matters; the target building's owner is not checked.
 - On a move, every species' moving amount goes from this building to the target together.
 
 ## 7. Battle spawn from a building (0xAE218)
@@ -125,3 +145,16 @@ deposit:
 - Micronoids in the building are converted into brainsuckers before spawning.
 - Aliens are spawned species by species, one at a time, while the battle has fewer than 60 units
   and fewer than 36 aliens; each spawned alien is removed from the building count.
+
+## 8. Organisation takeover (0x6FD9C)
+
+- Every 5 game minutes one organisation is checked, cycling an index from 2 to 61 and back to 2;
+  only indices 2..26 are real organisations, so each is checked once every 5 game hours. X-COM (0)
+  and the Aliens (1) are never checked.
+- A not-yet-taken-over organisation is taken over if `random(100) < infiltration - 100`, where
+  infiltration is the value brainsuckers raise in 5 (capped at 200). Below 101 it cannot happen; at
+  200 the chance is 100/101.
+- On takeover: infiltration is set to 200, the organisation is marked as taken over, its relations
+  with the Aliens become +100 both ways and with X-COM -100 both ways, relations between it and every
+  other taken-over organisation become +90 both ways, and the takeover screen is shown.
+- New game clears every organisation's taken-over mark.
