@@ -28,7 +28,9 @@ Found while writing the specs; not fixed yet unless noted.
 - Infiltration target: the original picks, at spawn, a random building near the UFO's gate within
   an octagon (30 tiles along an axis, 20 diagonally) that is at least 10% intact, whoever owns it.
   OpenApoc picks within a diamond (|dx| + |dy| <= 30) around the UFO's current position and accepts
-  any building with an intact tile.
+  any building with an intact tile. In the original, a Scout that picks the player's base building
+  starts a base defence instead of depositing, so the first mission can be a base defence; OpenApoc's
+  handling of that case was not checked.
 - Hourly movement: the original needs at least 3 aliens moving, uses one shared bonus roll for all
   species, picks targets in a square of +/-14 tiles, and runs the movement check after each species
   of an infiltration deposit. OpenApoc moves groups of 1-2, rolls per species, uses a diamond-shaped
@@ -41,6 +43,10 @@ Found while writing the specs; not fixed yet unless noted.
 - Queenspawn: in the original each lays one egg per hour. OpenApoc does not model it.
 - `GameState::startGame` building pick: the retry loop's give-up condition is inverted, so it never
   ends if it keeps hitting hostile owners.
+- Organisation takeover: OpenApoc has its own implementation (`Organisation::updateTakeOver`), not
+  yet compared with the original's rule in the spec.
+
+Open questions that still need reverse engineering are listed at the end of each spec.
 
 ### Combat experience (see combat-experience-spec.md)
 

@@ -98,6 +98,9 @@ only.
   with no mission and falls back to its default flight routine (random waypoints; not analysed).
 - On arrival, if the building holds an active X-COM base the UFO does not deposit: a base defence
   battle starts instead. Otherwise the deposit in this section happens.
+- Consequence for the first mission: as the target can be any building near a gate, a Scout can
+  pick the building holding the player's base, in which case the first mission is a base defence
+  rather than a raid on an infested building.
 
 ## 5. Hourly growth (0x6F3A8)
 
@@ -158,3 +161,13 @@ deposit:
   with the Aliens become +100 both ways and with X-COM -100 both ways, relations between it and every
   other taken-over organisation become +90 both ways, and the takeover screen is shown.
 - New game clears every organisation's taken-over mark.
+
+## Open questions
+
+- How mission codes 8 and 10 pick their targets (they come from categories 2 and 5, which first
+  appear in weeks 5 and 7, so they do not affect the first mission).
+- What a UFO does when it has no valid target: it falls back to a random-waypoint flight routine
+  (0x3B724) that was not analysed.
+- How code 5's per-gate building is precomputed when a wave is chosen (0x6CFB4): it involves the
+  building owner not being taken over and a relation check, but the exact rule was not worked out.
+- OpenApoc's own organisation takeover code was not compared with 8.
