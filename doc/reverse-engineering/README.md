@@ -1,0 +1,202 @@
+# Reverse engineering the original game
+
+How this project studies the original X-COM: Apocalypse executables to write behaviour specs, written
+so a person or an agent can pick the work up cold. The specs themselves are in [`../`](../README.md).
+
+## Clean-room rules (read first)
+
+- The reverse engineering happens in a **private workspace outside this repository**
+  (`/Volumes/DATA/Projects/OpenApoc-re` on the original machine). Game executables, ELF conversions,
+  the Ghidra project, decompiler output and disassembly dumps live there and **must never be committed
+  here**, not even as snippets in an issue, commit message or comment.
+- What crosses into this repository: behaviour descriptions in our own words, constants, tables of
+  numbers, timings, formulas, field offsets and function/data addresses used as references (the
+  `*-spec.md` files and the maps in this directory), and our own tools (`tools/`).
+- OpenApoc code is changed only from the specs, never by looking at decompiled code.
+- Upstream OpenApoc's maintainers ask for this (`DEVELOPMENT.md`, "Clean room and copyright rules").
+  ReverseApoc (`github.com/ayrtondenner/ReverseApoc`, a byte-matching decompilation of the patched
+  build) follows the same split: only its `specs/` folder may reach OpenApoc, and whoever implements
+  must not read its `src/`. Do not read ReverseApoc's `src/` while working on OpenApoc code.
+
+## What is being analysed
+
+| Program | File on the CD | What it is |
+|---|---|---|
+| City / strategy game | `XCOM3/UFOEXE/UFO2P.EXE` | Cityscape, bases, organisations, UFOs, aliens in buildings |
+| Battle | `XCOM3/TACEXE/TACP.EXE` | Tactical combat |
+
+- Build analysed so far: the CD "XCOM APOC V1.00 25 June 1997".
+  - `UFO2P.EXE` SHA-1 `6be861d611548f5a00b0b3bc49a82ed29d25fd4a`
+  - `TACP.EXE` SHA-1 `af32ccc371c153c514fb8e3cc80e765de380aef9`
+- The Steam/GOG release is a later patched build (different SHA-1s). Its data addresses are the same
+  as v1.0 but its code is shifted (about 0xCD0 in UFO2P). Every address in these docs is for v1.0.
+  Always say which build a finding comes from.
+- Both are Watcom C programs bound to the DOS/4GW extender: a DOS MZ stub followed by an LE
+  ("linear executable") image with a code object and a data object.
+- OpenApoc's data extractor (`tools/extractors/`) already reads many tables straight out of these
+  files, by **file offset**. Those offsets are the best starting points (see "Recipes").
+
+## Setting up the workspace from scratch
+
+Needs: macOS or Linux, Python 3, Java 21 (Temurin 21 was used), `bsdtar`, the user's CD image at
+`OpenApoc/data/cd.iso`, and about 1.5 GB of disk.
+
+```sh
+RE=/Volumes/DATA/Projects/OpenApoc-re          # any directory outside the OpenApoc repo
+mkdir -p $RE/{downloads,tools,bin,elf,notes/decomp,ghidra-projects,gamedata}
+cp -R doc/reverse-engineering/tools/* $RE/tools/   # run from the OpenApoc repo root
+chmod +x $RE/tools/*.sh $RE/tools/*.py
+cd $RE
+
+# Ghidra 12.0.4 (official release, check the SHA-256 from its release notes)
+curl -sSL -o downloads/ghidra_12.0.4.zip \
+  https://github.com/NationalSecurityAgency/ghidra/releases/download/Ghidra_12.0.4_build/ghidra_12.0.4_PUBLIC_20260303.zip
+echo "c3b458661d69e26e203d739c0c82d143cc8a4a29d9e571f099c2cf4bda62a120  downloads/ghidra_12.0.4.zip" | shasum -a 256 -c -
+unzip -q downloads/ghidra_12.0.4.zip -d tools
+
+# The two executables from the CD image, then check their SHA-1s against the table above
+bsdtar -xf /path/to/OpenApoc/data/cd.iso -C bin --strip-components 2 \
+  XCOM3/TACEXE/TACP.EXE XCOM3/UFOEXE/UFO2P.EXE
+chmod u+r bin/*.EXE && shasum bin/*.EXE
+
+# Convert LE -> flat ELF (prints the objects and "unhandled: 0" when all relocations applied)
+python3 -I tools/le2elf.py bin/TACP.EXE elf/TACP.elf
+python3 -I tools/le2elf.py bin/UFO2P.EXE elf/UFO2P.elf
+
+# Import and auto-analyse both into one Ghidra project (about 20 s each)
+tools/ghidra_12.0.4_PUBLIC/support/analyzeHeadless ghidra-projects apoc \
+  -import elf/TACP.elf elf/UFO2P.elf -overwrite > notes/headless-import-elf.log 2>&1
+grep -E "Import succeeded|Analysis succeeded" notes/headless-import-elf.log
+```
+
+Notes on the setup:
+
+- Why the ELF conversion: Ghidra has no built-in LE loader. The community LX/LE loader extension
+  (oshogbo/ghidra-lx-loader) would not register in headless mode, so `tools/le2elf.py` converts the
+  LE image into a flat 32-bit ELF instead: each LE object at its preferred base, all internal
+  relocations applied, 16:32 selectors written as 0 (flat model). Ghidra loads that as plain x86.
+- Resulting layout: code at 0x10000 in both programs; data at 0xD0000 (UFO2P) and 0xE0000 (TACP).
+- Bound executables carry the DOS/4GW stub before the LE image, so LE page offsets are relative to
+  the inner MZ header whose `e_lfanew` points at the LE header, not to the start of the file.
+  `le2elf.py` handles this; getting it wrong gives garbage code at the entry point.
+- Game data files used for checks (e.g. `UFODATA/CITYMAP1.BLD`) can be pulled from the ISO the same
+  way into `gamedata/`. They are original game data: keep them in the workspace.
+- Workspace README: write one in `$RE/README.md` saying which directories hold game-derived material.
+
+## Tools (`tools/`)
+
+All are ours and contain nothing from the game. Run them from the workspace root.
+
+| Tool | Use |
+|---|---|
+| `le2elf.py IN.EXE OUT.elf` | LE executable -> flat ELF (see above). |
+| `fileoff2va.py bin/UFO2P.EXE OFFSET...` | Map extractor file offsets to ELF addresses. `--va VA...` maps back. |
+| `readva.py elf/UFO2P.elf VA COUNT FORMAT [STRIDE]` | Print data at an address as Python `struct` entries, e.g. `readva.py elf/UFO2P.elf 0xDEEFE 14 B` or `... 0xDC758 45 21h 42`. Reads past a segment's file data (BSS) come back as zero. |
+| `decomp.sh UFO2P OUT ADDR...` | Decompile the functions containing each address into `OUT` (creates a function if none exists). |
+| `ghidra.sh UFO2P SCRIPT.java OUT ARGS...` | Run one of the scripts below on the project, read-only. |
+
+Ghidra scripts (`tools/ghidra_scripts/`), each writes its result to the OUT file:
+
+| Script | Arguments | Output |
+|---|---|---|
+| `RangeXrefs.java` | `START LENGTH` | Every function referencing any byte in the range, with which offsets. Best for "who uses this table". |
+| `InsnRefs.java` | `ADDR...` | Every instruction referencing each address (READ / WRITE / CALL / DATA), with its function. Best for "who calls this" and "who writes this global". |
+| `FindInsn.java` | `REGEX` | Every instruction whose text matches a Java regex. Best for "who writes field +0xD5 of any record". |
+| `Disasm.java` | `START END [START END...]` | The instructions in each range. Needed to read call arguments (see pitfalls). |
+| `Decompile.java` | `ADDR...` | Used by `decomp.sh`. |
+
+Each headless run takes 5-10 s of start-up, so batch several addresses per call. Decompiler output
+goes to `notes/decomp/`, other dumps to `notes/*.txt`; both stay in the workspace.
+
+## Recipes
+
+These are the moves that found everything in the specs so far.
+
+1. **Start from a known table.** Take a file offset from OpenApoc's extractor (`grep -rn
+   OFFSET_START tools/extractors/`), convert it with `fileoff2va.py`, run `RangeXrefs` on the
+   table's address and size. The few functions that touch it are the ones that implement the rule.
+   Example: the UFO deposit crew table led to the deposit routine, which showed where buildings keep
+   their aliens.
+2. **Learn a record layout from one user, then find every writer.** Once you know a field (e.g. a
+   building's alien counts at +0xD4..+0xE1), search for writes with `FindInsn`. Run all the
+   addressing forms, because each misses the others:
+   - `^(MOV|ADD|SUB|INC|DEC) byte ptr \[E[A-Z]{2} \+ 0x(d[4-9a-f]|e1)\],` (base + offset)
+   - `... \[E[A-Z]{2} \+ E[A-Z]{2}\*0x1 \+ 0xd4\],` (indexed)
+   - `(d)?word ptr` versions (wider writes covering several fields)
+   - `^LEA E[A-Z]{2},\[E[A-Z]{2} \+ 0xd5\]` (pointer formed first, written later)
+   - for globals: `\[0x000d4d6[0-9a-f]\]` (absolute, 8 hex digits)
+   Then decompile each writer and discard the ones that use another record with the same offset.
+3. **Read call arguments from the disassembly.** Watcom passes arguments in EAX, EDX, EBX, ECX, so the
+   decompiler often shows `FUN_0005d1d8()` with no arguments. Find the call sites with `FindInsn
+   '^CALL 0x0005d1d8'` and disassemble 0x10-0x20 bytes before each: `MOV EAX,0x64` before the RNG
+   call means `random(100)`.
+4. **Name a global through the save format.** OpenApoc's `tools/extractors/docs/hexa.txt` documents
+   some save-file offsets. The save loader (`0xA4054`, opens with mode `"rb"`) reads the file as a
+   sequence of `fread(address, 1, size, file)` calls, so walking its disassembly and adding up the
+   sizes tells which global sits at each file offset. That is how "time before next UFO incursion"
+   (save offset 176) became the global 0xD5068.
+5. **Find the start of something by its initial value.** The new game sets known values (date
+   2084-03-07 12:00 = year 0x824, month index 2, day 7, hour 12). Search for stores of those
+   constants into the date globals, or read the globals' built-in values with `readva.py`. Only the
+   `.data` part has built-in values; BSS is zero until code fills it.
+6. **Check a hypothesis against the data before believing it.** Dump the table (`readva.py`) and
+   work an example by hand. This caught that the first incursion is always the same wave, and that
+   none of the city map files contain starting aliens.
+7. **Compare with OpenApoc last**, after the behaviour is written down, and record each difference in
+   `../README.md`.
+8. **Write it down as you go.** Put every finding, conclusion and open question into the spec and
+   `../README.md` before reporting it, including what was not analysed.
+
+## Pitfalls
+
+- **Decompiler output.** `extraout_EAX`/`extraout_ECX` are values left in registers by a call;
+  `CONCAT22`/`CONCAT44` are register-pair noise. A dword read at A shifted right by 16 (`x >> 0x10`)
+  usually means "the 16-bit field at A+2". Loop counters and argument lists are often wrong; trust
+  the disassembly over the decompiled C when they disagree.
+- **RNG.** The city RNG (`0x5D1D8`) returns `0..n` inclusive. `random(100) < 20` is a 20/101 chance.
+- **Records found through a table's address vs a pointer.** Some code reaches records through a
+  pointer register (`[ESI + 0x15c]`), other code through absolute addresses (`[EDX + 0x161134]`, which
+  is the vehicle table base 0x160FD8 + 0x15C). Search both forms.
+- **Same offset, different record.** Offsets such as +0xD5 or +0x11 exist in many structures. Confirm
+  the base (building table, vehicle table, organisation table) before trusting a hit.
+- **File offsets vs addresses.** Extractor offsets are into the `.EXE` file; Ghidra addresses are ELF
+  virtual addresses. Use `fileoff2va.py`.
+- **macOS shell.** zsh does not split `$VAR` into words: use arrays or `${=VAR}`. Quote `--include`
+  globs. `/usr/bin/c++` from the Command Line Tools fails to link on this machine (tapi "unknown
+  architecture"); compile scratch C++ with the Xcode compiler and `-isysroot` from OpenApoc's
+  `build/CMakeCache.txt` (`CMAKE_CXX_COMPILER`, `CMAKE_OSX_SYSROOT`).
+- **Ghidra exit codes.** The wrapper scripts end with `grep`, so "exit 1" can just mean nothing
+  matched. Read the OUT file and `notes/ghidra-last.log`.
+
+## Verifying an OpenApoc rewrite against the original logic
+
+When replacing code (e.g. Boost's calendar), keep a copy of the old implementation, build a small
+harness that prints every output for a large sample of inputs, run it with old and new code, and
+`cmp` the outputs. The same works for behaviour rules: write the rule from the spec, then compare
+against hand-worked examples from the tables.
+
+## Backup and recovery
+
+The workspace has no backup on the original machine (no Time Machine, and the data volume is not
+APFS so there are no snapshots). It was deleted once and rebuilt:
+
+- Our tools are copied in this directory, so they survive. The game-derived parts (executables, ELF,
+  Ghidra project, dumps) are rebuilt by the setup steps above in a few minutes.
+- Claude Code session logs (`~/.claude/projects/<project>/*.jsonl`) contain the full text of every
+  file written and every edit, and can rebuild a lost file by replaying them in order. Resumed
+  sessions repeat entries; deduplicate by `tool_use` id first.
+- Specs live in `../`. Keep the workspace copy and this repository's copy in sync.
+
+## Status
+
+| Area | Spec | State |
+|---|---|---|
+| Combat experience (TACP + UFO2P) | `../combat-experience-spec.md` | Done, compared with OpenApoc |
+| First infestation, UFO incursions, alien growth/movement, takeover (UFO2P) | `../first-infestation-spec.md` | Done for the first mission; open questions at its end |
+
+Address maps: [`ufo2p-map.md`](ufo2p-map.md), [`tacp-map.md`](tacp-map.md).
+
+Suggested next targets: target rules for incursion mission codes 8 and 10; the default UFO flight
+routine; how the per-gate building for code 5 is chosen; OpenApoc's takeover code vs the original;
+the city map choice per difficulty (OpenApoc ties map N to difficulty N, a walkthrough says the
+original picks one at random).

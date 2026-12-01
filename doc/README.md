@@ -15,6 +15,12 @@ workspace.
 | [first-infestation-spec.md](first-infestation-spec.md) | How the first aliens reach the city, UFO stock and incursion choice, infiltration targets and deposits, hourly alien growth and movement, battle spawn limits, organisation takeover |
 | [combat-experience-spec.md](combat-experience-spec.md) | How agents gain stats from combat |
 
+## Reverse engineering
+
+[reverse-engineering/](reverse-engineering/README.md) explains how these specs are produced: workspace
+setup from scratch, our tools, recipes that worked, pitfalls, and address maps of the city and battle
+programs. Start there to continue the work.
+
 ## Known differences in OpenApoc
 
 Found while writing the specs; not fixed yet unless noted.

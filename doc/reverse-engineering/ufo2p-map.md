@@ -1,0 +1,166 @@
+# UFO2P.EXE (city program) map, CD v1.0
+
+Addresses are virtual addresses in the ELF made by `tools/le2elf.py` (code 0x10000-0xCF000, data
+0xD0000-0x251E20; data past 0x13E27F is BSS, zero until code fills it). For the patched Steam/GOG
+build data addresses are the same, code addresses are shifted.
+
+Confidence: **sure** = read from code and checked against data; **likely** = consistent with every
+use seen; **guess** = one use seen. Anything not marked is sure.
+
+## Conventions
+
+- Clock: 36 ticks per game second.
+- RNG `0x5D1D8`: `random(n)` returns `0..n` inclusive, `n` passed in EAX.
+- Species index order (alien counts, growth, movement, crew tables): 0 egg, 1 brainsucker,
+  2 multiworm, 3 hyperworm, 4 chrysalis, 5 anthropod, 6 skeletoid, 7 spitter, 8 popper, 9 megaspawn,
+  10 psimorph, 11 queenspawn, 12 overspawn, 13 micronoid.
+- UFO type index: 0 Probe, 1 Scout, then upward to 9 (same order as OpenApoc's UFO crew tables).
+- Organisation index: 0 X-COM, 1 Alien, 2 Government, 3 Megapol, 4 Cult of Sirius, 5 Marsec, ...
+  (the order of the extractor's organisation name table).
+
+## Records
+
+### Building, 0xE2 bytes
+
+Table pointer at `0x18276C`, count (uint16) at `0x183A68`. The same layout as `UFODATA/CITYMAPn.BLD`
+and `ALBUILD.BLD` records (OpenApoc's `BldFileEntry`), loaded as-is.
+
+| Offset | Size | Field |
+|---|---|---|
+| +0x00 | u16 | name index |
+| +0x02 / +0x04 | u16 | x0 / x1 (tiles) |
+| +0x06 / +0x08 | u16 | y0 / y1 (tiles) |
+| +0x0C | u16 | original structure total, used by the "10% intact" check (likely; at run time, inside the area the .BLD calls `unknown1`) |
+| +0xAA | u16 | building function index |
+| +0xC8 | u8 | owner organisation index |
+| +0xD4..+0xE1 | u8[14] | alien counts by species |
+
+### Vehicle, 0x276 bytes
+
+Table at `0x160FD8`, 80 slots. Code addresses fields both as `[reg + offset]` and as
+`[reg + 0x160FD8 + offset]` (e.g. +0x15C appears as `0x161134`).
+
+| Offset | Size | Field |
+|---|---|---|
+| +0x02 | u16 | -1 when the slot is free |
+| +0x04 | u16 | vehicle type index (UFO type index for UFOs) |
+| +0x30 / +0x32 / +0x34 | u16 | position x / y / z (tiles) |
+| +0xD4 | u8 | "reached target, hovering" flag during a deposit (likely) |
+| +0x15A | u16 | target building index |
+| +0x15C | u16 | mission type: 0 none/escort, 1 per-gate building, 2, 3 infiltrate (deposit), 4, 5 |
+| +0x166 | u8 | mission profile code (from the wave table) |
+| +0x16A | u8 | mission finished flag (likely) |
+
+### Organisation
+
+- Run-time records: pointer at `0x17FB4C`, stride 0x1B6. +0x11 (u8) = taken over by the aliens.
+- Infiltration value: int32 at `0x13F4C8 + org x 0xE0`; the rest of each 0xE0 block is the
+  infiltration history shifted once a day by `0x6FD6C` (likely).
+- Relations: signed bytes at `0x16EC28 + a x 28 + b` = relation of a towards b (28 x 28).
+- Relation thresholds: `0x1277E4` = -50, `0x1277E5` = 75 (`0x91DE4` tests "relation >= 75").
+
+### Other tables of records
+
+| Address | Stride x count | What |
+|---|---|---|
+| `0xD942C` | 0x2BE x 16 | X-COM bases: +0x02 building index (u16), +0x17 slot in use (u8) |
+| `0x144918` | 0xCE x 180 | Agents / personnel (hire pool and staff) |
+
+## Globals
+
+| Address | Size | Meaning |
+|---|---|---|
+| `0xD4D58` | i32 | ticks advanced per update (game speed); built-in 1 |
+| `0xD4D60` | u16 | year (built-in 0x824 = 2084) |
+| `0xD4D62` | u16 | month index (2 = March) |
+| `0xD4D64` | u16 | weekday (1 = Tuesday; 0 starts a new week) |
+| `0xD4D66` | u16 | day of month |
+| `0xD4D68` / `0xD4D6A` / `0xD4D6C` / `0xD4D6E` | u16 | hour / minute / second / tick |
+| `0xE0E7C` | u16 | week number (1 at new game) |
+| `0xD5060` | u8 | current city map: 0 human city, 1 alien dimension (likely). Growth, incursions and the clock's daily work only run when 0 |
+| `0xD5068` | u32 | ticks until the next incursion attempt |
+| `0xD505C` | u8 | an incursion wave is launching |
+| `0x183A76` / `0x183A74` | u16 | wave index being launched / slot within it |
+| `0xD5072` | u16[10] | per-gate target building for mission code 5 |
+| `0x143D40` | i16[10] | alien UFO stock per UFO type |
+| `0xF3C78` | u32 | late-game alien assault mode (set by `0xB32AC`; not analysed) |
+| `0xE0CC0` | u32 | set when a UFO reaches an X-COM base; can force the next incursion's category to 2 (condition not worked out) |
+| `0xF3DB4` | i32 | organisation index the takeover check looks at next (2..61) |
+
+## Data tables
+
+| Address | Layout | Contents |
+|---|---|---|
+| `0xDEEFE` | u8[14] | growth chance per species (out of 101) |
+| `0xE0D0C` | i32[14] | movement percent per species |
+| `0xF3D78` | i32[14] | infiltration speed per species |
+| `0xE0D48` | i32[49] | infiltration speed per building function |
+| `0xE0E0C` | i32[28] | infiltration speed per organisation |
+| `0xDCEBC` | i32[10][14] | crew of a downed UFO, per UFO type |
+| `0xDD0EC` | i32[10][14] | crew a UFO deposits when infiltrating, per UFO type |
+| `0x130500` | 612 bytes | crew of alien-dimension buildings (the extractor's `crew_alien_building`; its row layout was not checked here) |
+| `0xF396C` | i16[10] | UFO stock cap per type |
+| `0xF3980` | i16[16][10] | UFO production per week (week index clamped to 0..15) |
+| `0xF3AC0` | u16[20][10] | incursion category per week and column |
+| `0xDC758` | 45 x 42 bytes | incursion waves: i16 types[3] (-1 = unused), counts[3], mission codes[3], escort-of slot[3] (-1 = none), then per-slot parameters not decoded |
+| `0x12D94E` | stride 0x94 | mission profile by code; +0 i16 = vehicle mission type |
+| `0xD0BC8`, `0xD0BD4` | strings | `UFODATA\%s`, `UFODATA\%s.BLD` (city map file names) |
+| `0xD3180`.. | strings | `savegame/savegame.00`, `"rb"` (0xD3198), `savegame/tactgame.00`, `scenario/savegame.dat`, `"wb"` |
+
+## Functions
+
+| Address | What it does |
+|---|---|
+| `0xB94C0` | New game: city setup, date 2084-03-07 12:00, week 1, starting funds by difficulty, base stats recount, one weekly UFO production step |
+| `0x14854` | City setup: load the city map and its `.BLD`, reset many tables, then alien-side setup |
+| `0x6CDD0` | Alien-side setup: clear UFO stock and wave state, first incursion timer (10 h + random(7200) s), place dimension gates |
+| `0x6EAB0` | Place one dimension gate (per city) |
+| `0x4AC40` | Clock tick: seconds, minutes, hours, days, weeks; calls the hourly, daily and weekly work |
+| `0x4AA7C` | Every game minute; calls `0x4AB04` on minutes divisible by 5 and recounts base statistics every 30 minutes |
+| `0x4AB04` | Every 5 game minutes: incursion timer, organisation takeover check, other periodic work |
+| `0x4ABD4` / `0x4AC24` | The hourly / weekly bundles on their own |
+| `0x6D384` | Per-update incursion timer and launching of the chosen wave's UFOs one at a time |
+| `0x6CFB4` | Choose an incursion wave (category roll, first wave the stock can pay for) |
+| `0x6EDAC` | Weekly UFO production into the stock |
+| `0x6DA88` | Spawn one UFO for the current wave slot, set its mission and target |
+| `0x5DF1C` | Apply a mission profile to a vehicle (mission type, a speed-like value) |
+| `0x70140` | Infiltration target choice |
+| `0x70A2C` / `0x702E4` / `0x70E6C` | Target rules for mission types 4 / 2 / 5 (not analysed) |
+| `0x3B724` | Default UFO flight with random waypoints (not analysed) |
+| `0x3A910` | Vehicle arrival / mission step; UFO deposit into a building |
+| `0x5FDDC` | Add n aliens of one species to a building (capped at 100) |
+| `0x705F8` | Find the X-COM base in a building (-1 if none) |
+| `0xAC08C` | Start a base defence (likely) |
+| `0x6F3A8` | Hourly alien growth in every building |
+| `0x6F7D4` -> `0x6F7F8` | Hourly alien movement, per building |
+| `0x6F5E4` | Movement target choice (buildings within +/-14 tiles) |
+| `0x70ACC` | Returns 1 when a building is less than 10% intact |
+| `0x5D288` | Distance `2 x max(|dx|,|dy|) + min(|dx|,|dy|)` |
+| `0x5D1D8` | RNG, `random(n)` = 0..n |
+| `0x6FC34` | Sum over an organisation's buildings of aliens x species speed x function speed x organisation speed (used by infiltration display or update; not analysed) |
+| `0x6FD6C` | Daily shift of the infiltration history |
+| `0x6FD9C` | Organisation takeover check |
+| `0x91DE4` | Relation(a, b) >= 75 |
+| `0xAE218` | Spawn battle aliens from a building / UFO crew |
+| `0xA4054` | Load a city save game (re-runs city setup, then reads the globals in a fixed order) |
+| `0xA3234` | Writes `scenario/savegame.dat` with `"wb"` (likely the save) |
+| `0xB1DC0` | Read `scenario/unitr.dat` after a battle |
+| `0xB21A8` | Copy finished battle stats into agent records |
+| `0x10380` | Hourly organisation vehicle purchases |
+| `0x7A474` | Daily agent pool changes |
+| `0x6BDAC` | Recount base statistics |
+
+## Save file (city), first fields
+
+From the loader's read order (recipe 4 in `README.md`):
+
+| File offset | Size | Global |
+|---|---|---|
+| 0 | 81 | save name / header (address computed from the slot) |
+| 81..95 | 8 x 2 | `0xD4D60`..`0xD4D6E` date and time |
+| 115 | 4 | `0xD4D58` ticks per update |
+| 157..161 | 3 x 2 | `0xD4E28`, `0xD4E2A`, `0xD4E2C` |
+| 173 | 1 | `0xD5060` current city map |
+| 174 | 2 | `0xD5064` |
+| 176 | 4 | `0xD5068` incursion timer (OpenApoc's `hexa.txt`: "time before next UFO incursion") |
+| 180 | 4 | `0xD506C` |
