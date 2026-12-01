@@ -41,9 +41,6 @@
 // Use physfs to get prefs dir
 #include <physfs.h>
 
-// Boost locale for setting the system locale
-#include <boost/locale.hpp>
-
 using namespace OpenApoc;
 
 namespace OpenApoc
@@ -185,53 +182,9 @@ Framework::Framework(const UString programName, bool createWindow)
 
 	Options::dumpOptionsToLog();
 
-	// This is always set, the default being an empty string (which correctly chooses 'system
-	// language')
-	UString desiredLanguageName;
-	if (!Options::languageOption.get().empty())
-	{
-		desiredLanguageName = Options::languageOption.get();
-	}
-
-	LogInfo("Setting up locale \"{0}\"", desiredLanguageName);
-
-	boost::locale::generator gen;
-
 	std::vector<UString> resourcePaths;
 	resourcePaths.push_back(Options::cdPathOption.get());
 	resourcePaths.push_back(Options::dataPathOption.get());
-
-	for (auto &path : resourcePaths)
-	{
-		auto langPath = path + "/languages";
-		LogInfo("Adding \"{0}\" to language path", langPath);
-		gen.add_messages_path(langPath);
-	}
-
-	std::vector<UString> translationDomains = {"openapoc"};
-	for (auto &domain : translationDomains)
-	{
-		LogInfo("Adding \"{0}\" to translation domains", domain);
-		gen.add_messages_domain(domain);
-	}
-
-	std::locale loc = gen(desiredLanguageName);
-	std::locale::global(loc);
-
-	auto localeName = std::use_facet<boost::locale::info>(loc).name();
-	auto localeLang = std::use_facet<boost::locale::info>(loc).language();
-	auto localeCountry = std::use_facet<boost::locale::info>(loc).country();
-	auto localeVariant = std::use_facet<boost::locale::info>(loc).variant();
-	auto localeEncoding = std::use_facet<boost::locale::info>(loc).encoding();
-	auto isUTF8 = std::use_facet<boost::locale::info>(loc).utf8();
-
-	LogInfo("Locale info: Name \"{0}\" language \"{1}\" country \"{2}\" variant \"{3}\" encoding "
-	        "\"{4}\" utf8:{5}",
-	        localeName.c_str(), localeLang.c_str(), localeCountry.c_str(), localeVariant.c_str(),
-	        localeEncoding.c_str(), isUTF8 ? "true" : "false");
-
-	this->language = localeLang;
-	this->languageCountry = localeCountry;
 
 	this->data.reset(Data::createData(resourcePaths));
 
@@ -1204,21 +1157,6 @@ void Framework::setupModDataPaths()
 			LogInfo("Appending data path \"{0}\"", modDataPath);
 			this->data->fs.addPath(modDataPath);
 		}
-		LogInfo("Loading FW mod language");
-		auto _language = getModLanguageInfo(modInfo);
-		if (_language)
-		{
-			const auto language = *_language;
-			LogInfo("Loading mod language ID {0}", language.ID);
-			if (!language.data.empty())
-			{
-				const auto dataPath = modPath + "/" + language.data;
-				LogInfo("Appending mod language data path \"{0}\" from \"{1}\"", dataPath,
-				        language.data);
-				this->data->fs.addPath(dataPath);
-			}
-		}
-		LogInfo("Loading FW mod language");
 	}
 }
 

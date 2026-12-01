@@ -5,24 +5,21 @@
 #include "framework/configfile.h"
 #include "framework/filesystem.h"
 #include "framework/logger.h"
+#include <algorithm>
+#include <cerrno>
+#include <climits>
+#include <cstdlib>
 #include <fstream>
 #include <iostream>
 #include <list>
+#include <optional>
 #include <physfs.h>
+#include <set>
 #include <string>
 #include <variant>
 
-#include <boost/program_options.hpp>
-
-namespace po = boost::program_options;
-
 namespace OpenApoc
 {
-
-// validate overload required by boost::program_options for UString
-// boost should find this through ADL.
-// this is required for string values with spaces
-void validate(boost::any &v, const std::vector<std::string> &values, UString *, int);
 
 static ConfigFile *configInstance = nullptr;
 
@@ -36,36 +33,43 @@ ConfigFile &ConfigFile::getInstance()
 namespace
 {
 
-template <typename Variant, size_t I = std::variant_size<Variant>::value - 1> struct any_to_variant
+UString trim(const UString &str)
 {
-	static Variant convert(const boost::any &opt)
-	{
-		if (opt.type() == typeid(typename std::variant_alternative<I, Variant>::type))
-			return boost::any_cast<typename std::variant_alternative<I, Variant>::type>(opt);
-		else
-			return any_to_variant<Variant, I - 1>::convert(opt);
-	}
-};
-template <typename Variant> struct any_to_variant<Variant, 0>
-{
-	static Variant convert(const boost::any &opt)
-	{
-		return boost::any_cast<typename std::variant_alternative<0, Variant>::type>(opt);
-	}
-};
+	const auto first = str.find_first_not_of(" \t\r\n");
+	if (first == UString::npos)
+		return "";
+	const auto last = str.find_last_not_of(" \t\r\n");
+	return str.substr(first, last - first + 1);
+}
+
 } // namespace
 
 class ConfigFileImpl
 {
   private:
-	std::map<UString, po::options_description> optionSections;
-	po::variables_map vm;
-	po::positional_options_description posDesc;
+	using OptionValue = std::variant<int, float, bool, UString>;
+
+	struct OptionDefinition
+	{
+		// "Section.Name", or just "Name" for options in the unnamed section
+		UString key;
+		UString shortName;
+		UString description;
+		// Options without a default value are flags, which don't take a value
+		std::optional<OptionValue> defaultValue;
+	};
+
+	// Sections are sorted by name, options are kept in the order they were added
+	std::map<UString, std::vector<OptionDefinition>> optionSections;
+	// Values from the command line, or the config file if not on the command line
+	std::map<UString, OptionValue> parsedValues;
+	// Flags given on the command line
+	std::set<UString> setFlags;
 	bool parsed;
 	std::vector<UString> positionalArgNames;
 	UString programName;
 
-	using ModifiedOptionT = std::variant<int, float, bool, UString>;
+	using ModifiedOptionT = OptionValue;
 	std::map<UString, ModifiedOptionT> modifiedOptions;
 
 	struct ToStringVisitor
@@ -77,16 +81,214 @@ class ConfigFileImpl
 		UString operator()(const UString &str) const { return str; }
 	};
 
+	const OptionDefinition *findOption(const UString &key) const
+	{
+		for (const auto &section : optionSections)
+		{
+			for (const auto &option : section.second)
+			{
+				if (option.key == key)
+					return &option;
+			}
+		}
+		return nullptr;
+	}
+
+	const OptionDefinition *findShortOption(const UString &shortName) const
+	{
+		for (const auto &section : optionSections)
+		{
+			for (const auto &option : section.second)
+			{
+				if (!option.shortName.empty() && option.shortName == shortName)
+					return &option;
+			}
+		}
+		return nullptr;
+	}
+
+	// Parses 'text' as the type of the option's default value
+	static bool parseValue(const OptionDefinition &option, const UString &text, OptionValue &value)
+	{
+		switch (option.defaultValue->index())
+		{
+			case 0: // int
+			{
+				errno = 0;
+				char *end = nullptr;
+				const long parsedInt = std::strtol(text.c_str(), &end, 10);
+				if (text.empty() || *end != '\0' || errno == ERANGE || parsedInt < INT_MIN ||
+				    parsedInt > INT_MAX)
+					return false;
+				value = static_cast<int>(parsedInt);
+				return true;
+			}
+			case 1: // float
+			{
+				errno = 0;
+				char *end = nullptr;
+				const float parsedFloat = std::strtof(text.c_str(), &end);
+				if (text.empty() || *end != '\0' || errno == ERANGE)
+					return false;
+				value = parsedFloat;
+				return true;
+			}
+			case 2: // bool
+			{
+				const auto lower = to_lower(text);
+				if (lower.empty() || lower == "on" || lower == "yes" || lower == "1" ||
+				    lower == "true")
+					value = true;
+				else if (lower == "off" || lower == "no" || lower == "0" || lower == "false")
+					value = false;
+				else
+					return false;
+				return true;
+			}
+			default: // string
+				value = text;
+				return true;
+		}
+	}
+
+	// Accepts "--key=value", "--key value", "-k", "-k value", "-kvalue", "--" and positional
+	// arguments. Unknown options are ignored. Returns false and sets 'error' on failure.
+	bool parseCommandLine(int argc, const char *const argv[], UString &error)
+	{
+		size_t nextPositional = 0;
+		bool onlyPositional = false;
+		for (int i = 1; i < argc; i++)
+		{
+			const UString arg = argv[i];
+			if (!onlyPositional && arg == "--")
+			{
+				onlyPositional = true;
+				continue;
+			}
+
+			const OptionDefinition *option = nullptr;
+			UString value;
+			bool hasValue = false;
+			if (!onlyPositional && arg.size() > 2 && arg.compare(0, 2, "--") == 0)
+			{
+				auto name = arg.substr(2);
+				const auto equals = name.find('=');
+				if (equals != UString::npos)
+				{
+					value = name.substr(equals + 1);
+					name = name.substr(0, equals);
+					hasValue = true;
+				}
+				option = findOption(name);
+			}
+			else if (!onlyPositional && arg.size() > 1 && arg[0] == '-')
+			{
+				option = findShortOption(arg.substr(1, 1));
+				if (arg.size() > 2)
+				{
+					value = arg.substr(2);
+					hasValue = true;
+				}
+			}
+			else
+			{
+				if (nextPositional >= positionalArgNames.size())
+				{
+					error = "too many positional options have been specified on the command line";
+					return false;
+				}
+				parsedValues[positionalArgNames[nextPositional++]] = arg;
+				continue;
+			}
+
+			if (!option)
+			{
+				LogWarning("Ignoring option \"{0}\"", arg);
+				continue;
+			}
+			if (!option->defaultValue)
+			{
+				if (hasValue)
+				{
+					error = format("option '{0}' does not take any arguments", option->key);
+					return false;
+				}
+				setFlags.insert(option->key);
+				continue;
+			}
+			if (!hasValue)
+			{
+				if (i + 1 >= argc)
+				{
+					error =
+					    format("the required argument for option '--{0}' is missing", option->key);
+					return false;
+				}
+				value = argv[++i];
+			}
+			OptionValue parsedValue;
+			if (!parseValue(*option, value, parsedValue))
+			{
+				error = format("the argument ('{0}') for option '--{1}' is invalid", value,
+				               option->key);
+				return false;
+			}
+			parsedValues[option->key] = parsedValue;
+		}
+		return true;
+	}
+
+	// Reads "[Section]" headers and "Name=value" lines, '#' starts a comment. Unknown options are
+	// ignored. Values already given on the command line take priority. Returns false and sets
+	// 'error' on failure.
+	bool parseConfigFile(std::istream &in, UString &error)
+	{
+		UString section;
+		UString line;
+		while (std::getline(in, line))
+		{
+			const auto comment = line.find('#');
+			if (comment != UString::npos)
+				line.erase(comment);
+			line = trim(line);
+			if (line.empty())
+				continue;
+			if (line.front() == '[' && line.back() == ']')
+			{
+				section = trim(line.substr(1, line.size() - 2));
+				continue;
+			}
+			const auto equals = line.find('=');
+			if (equals == UString::npos)
+			{
+				error = format("invalid line \"{0}\"", line);
+				return false;
+			}
+			const auto name = trim(line.substr(0, equals));
+			const auto value = trim(line.substr(equals + 1));
+			const auto key = section.empty() ? name : section + "." + name;
+			const auto *option = findOption(key);
+			if (!option || !option->defaultValue)
+			{
+				LogWarning("Ignoring unknown option \"{0}\" in config file", key);
+				continue;
+			}
+			OptionValue parsedValue;
+			if (!parseValue(*option, value, parsedValue))
+			{
+				error = format("the argument ('{0}') for option '{1}' is invalid", value, key);
+				return false;
+			}
+			const auto it = parsedValues.emplace(key, parsedValue).first;
+			// Keep the settings stored in the config file so we can write them back to the
+			// config again at save()
+			this->modifiedOptions[key] = it->second;
+		}
+		return true;
+	}
+
   public:
 	ConfigFileImpl() : parsed(false), programName("program") {}
-
-	void createSection(const UString sectionName)
-	{
-		if (optionSections.find(sectionName) != optionSections.end())
-			return;
-		UString sectionDescription = sectionName + " options";
-		optionSections.emplace(sectionName, sectionDescription);
-	}
 
 	template <typename T> void set(const UString &key, const T value)
 	{
@@ -133,59 +335,24 @@ class ConfigFileImpl
 		this->addOptionTyped<bool>("Config", "Read", "", "Read the config file at startup", true);
 		this->addOptionTyped<bool>("Config", "Save", "", "Save the config file at exit", true);
 
-		po::options_description allOptions;
-		for (auto &optPair : this->optionSections)
-			allOptions.add(optPair.second);
-
-		try
+		UString error;
+		if (!this->parseCommandLine(argc, argv, error))
 		{
-			auto parsed = po::command_line_parser(argc, argv)
-			                  .positional(posDesc)
-			                  .options(allOptions)
-			                  .allow_unregistered()
-			                  .run();
-			po::store(parsed, vm);
-			auto unknown_options = po::collect_unrecognized(parsed.options, po::include_positional);
-			for (const auto &unknown : unknown_options)
-			{
-				LogWarning("Ignoring option \"{0}\"", unknown);
-			}
-		}
-		catch (po::error &err)
-		{
-			std::cerr << "Failed to parse options: \"" << err.what() << "\"\n";
+			std::cerr << "Failed to parse options: \"" << error << "\"\n";
 			this->showHelp();
 			return true;
 		}
-		po::notify(vm);
 		this->parsed = true;
 
 		if (this->getTyped<bool>("Config.Read"))
 		{
-			// Keep a variable map of 'only' those settings stored in the config file so we can
-			// write them back to the config again at save()
-			po::variables_map configFileVM;
 			auto configPath = this->getTyped<UString>("Config.File");
 			std::ifstream inConfig(configPath);
-			if (inConfig)
+			if (inConfig && !this->parseConfigFile(inConfig, error))
 			{
-				try
-				{
-					auto parsedConfig = parse_config_file(inConfig, allOptions);
-					po::store(parsedConfig, vm);
-					for (auto &option : parsedConfig.options)
-					{
-						// FIXME: Options with multiple values would break this
-						this->modifiedOptions[option.string_key] =
-						    any_to_variant<ModifiedOptionT>::convert(vm[option.string_key].value());
-					}
-				}
-				catch (po::error &err)
-				{
-					std::cerr << "Failed to parse config options: \"" << err.what() << "\"\n";
-					this->showHelp();
-					return true;
-				}
+				std::cerr << "Failed to parse config options: \"" << error << "\"\n";
+				this->showHelp();
+				return true;
 			}
 		}
 
@@ -276,12 +443,14 @@ class ConfigFileImpl
 			LogError("Not yet parsed options");
 			return false;
 		}
-		auto it = this->modifiedOptions.find(name);
-		if (it != this->modifiedOptions.end())
+		if (this->modifiedOptions.find(name) != this->modifiedOptions.end() ||
+		    this->parsedValues.find(name) != this->parsedValues.end() ||
+		    this->setFlags.find(name) != this->setFlags.end())
 		{
 			return true;
 		}
-		return vm.count(name);
+		const auto *option = findOption(name);
+		return option && option->defaultValue;
 	}
 	template <typename T> const T &getTyped(const UString &key)
 	{
@@ -300,7 +469,12 @@ class ConfigFileImpl
 		{
 			return std::get<T>(it->second);
 		}
-		return vm[key].as<T>();
+		auto parsedIt = this->parsedValues.find(key);
+		if (parsedIt != this->parsedValues.end())
+		{
+			return std::get<T>(parsedIt->second);
+		}
+		return std::get<T>(*findOption(key)->defaultValue);
 	}
 
 	UString describe(const UString section, const UString name)
@@ -315,45 +489,47 @@ class ConfigFileImpl
 			combinedOption = name;
 		else
 			combinedOption = section + "." + name;
-		return optionSections[section].find(combinedOption, true).description();
+		const auto *option = findOption(combinedOption);
+		if (!option)
+		{
+			LogError("No option \"{0}\" to describe", combinedOption);
+			return "";
+		}
+		return option->description;
 	}
 
 	void addOption(const UString section, const UString longName, const UString shortName,
 	               const UString description)
 	{
-		if (this->parsed)
-		{
-			LogError("Adding option when already parsed");
-		}
-		this->createSection(section);
-		UString combinedOption;
-		if (section.empty())
-			combinedOption = longName;
-		else
-			combinedOption = section + "." + longName;
-		if (!shortName.empty())
-			combinedOption += "," + shortName;
-		this->optionSections[section].add_options()(combinedOption.c_str(), description.c_str());
+		this->addOptionDefinition(section, longName, shortName, description, std::nullopt);
 	}
 	template <typename T>
 	void addOptionTyped(const UString section, const UString longName, const UString shortName,
 	                    const UString description, const T defaultValue)
 	{
+		this->addOptionDefinition(section, longName, shortName, description,
+		                          OptionValue(defaultValue));
+	}
+	void addOptionDefinition(const UString &section, const UString &longName,
+	                         const UString &shortName, const UString &description,
+	                         std::optional<OptionValue> defaultValue)
+	{
 		if (this->parsed)
 		{
 			LogError("Adding option when already parsed");
 		}
-		this->createSection(section);
 		UString combinedOption;
 		if (section.empty())
 			combinedOption = longName;
 		else
 			combinedOption = section + "." + longName;
-		if (!shortName.empty())
-			combinedOption += "," + shortName;
-		this->optionSections[section].add_options()(combinedOption.c_str(),
-		                                            po::value<T>()->default_value(defaultValue),
-		                                            description.c_str());
+		if (findOption(combinedOption))
+		{
+			LogError("Option \"{0}\" already added", combinedOption);
+			return;
+		}
+		this->optionSections[section].push_back(
+		    {combinedOption, shortName, description, std::move(defaultValue)});
 	}
 	void addPositionalArgument(const UString name, const UString description)
 	{
@@ -362,7 +538,6 @@ class ConfigFileImpl
 			LogError("Adding option when already parsed");
 		}
 		this->positionalArgNames.push_back(name);
-		this->posDesc.add(name.c_str(), 1);
 		this->addOptionTyped<UString>("", name, "", description, "");
 	}
 
@@ -373,7 +548,37 @@ class ConfigFileImpl
 			std::cout << " " << arg;
 		std::cout << "\n";
 		for (auto &optPair : this->optionSections)
-			std::cout << optPair.second << "\n";
+		{
+			std::cout << optPair.first << " options:\n";
+			std::vector<std::pair<UString, UString>> lines;
+			size_t width = 0;
+			for (auto &option : optPair.second)
+			{
+				UString usage = option.shortName.empty()
+				                    ? format("  --{0}", option.key)
+				                    : format("  -{0} [ --{1} ]", option.shortName, option.key);
+				if (option.defaultValue)
+				{
+					const auto defaultText = std::visit(ToStringVisitor(), *option.defaultValue);
+					usage += defaultText.empty() ? " arg" : format(" arg (={0})", defaultText);
+				}
+				width = std::max(width, usage.size());
+				lines.emplace_back(usage, option.description);
+			}
+			// Long entries put their description on the next line
+			constexpr size_t maxWidth = 40;
+			width = std::min(width, maxWidth);
+			for (auto &line : lines)
+			{
+				std::cout << line.first;
+				if (line.first.size() > width)
+					std::cout << "\n" << UString(width, ' ');
+				else
+					std::cout << UString(width - line.first.size(), ' ');
+				std::cout << "  " << line.second << "\n";
+			}
+			std::cout << "\n";
+		}
 	}
 
 	std::map<UString, std::vector<ConfigOption>> getOptions()
@@ -382,15 +587,15 @@ class ConfigFileImpl
 		for (auto &optPair : this->optionSections)
 		{
 			std::vector<ConfigOption> vec;
-			for (auto &opt : optPair.second.options())
+			for (auto &opt : optPair.second)
 			{
-				std::string short_name = opt->long_name();
+				std::string short_name = opt.key;
 				size_t dot = short_name.find_last_of('.');
 				if (dot != std::string::npos)
 				{
 					short_name = short_name.substr(dot + 1);
 				}
-				vec.emplace_back(ConfigOption(optPair.first, short_name, opt->description()));
+				vec.emplace_back(ConfigOption(optPair.first, short_name, opt.description));
 			}
 			options[optPair.first] = vec;
 		}
@@ -521,13 +726,5 @@ ConfigOptionFloat::ConfigOptionFloat(const UString section, const UString name,
 }
 
 float ConfigOptionFloat::get() const { return config().getFloat(getKey()); }
-
-void validate(boost::any &v, const std::vector<std::string> &values, UString *, int)
-{
-	if (values.size() == 1)
-		v = boost::any(UString(values[0]));
-	else
-		throw po::validation_error(po::validation_error::invalid_option_value);
-}
 
 }; // namespace OpenApoc

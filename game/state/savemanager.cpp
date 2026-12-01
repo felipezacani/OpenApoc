@@ -7,16 +7,19 @@
 #include "game/state/gamestate.h"
 #include "version.h"
 #include <algorithm>
+#include <random>
 #include <sstream>
-
-// boost uuid for generating temporary identifier for new save
-#include <boost/uuid/uuid_generators.hpp> // generators
-#include <boost/uuid/uuid_io.hpp>         // conversion to string
-
-namespace uuids = boost::uuids;
 
 namespace OpenApoc
 {
+
+// Random 128-bit hex name for a temporary save file
+static UString randomSaveName()
+{
+	std::random_device rd;
+	return format("{0:08x}{1:08x}{2:08x}{3:08x}", rd(), rd(), rd(), rd());
+}
+
 const UString saveManifestName = "save_manifest";
 const UString saveFileExtension = ".save";
 
@@ -108,8 +111,7 @@ bool writeArchiveWithBackup(SerializationArchive *archive, const UString &path, 
 		for (int retries = 5; retries > 0; retries--)
 		{
 			{
-				tempPath = saveDirectory /
-				           (boost::uuids::to_string(uuids::random_generator()()) + ".save");
+				tempPath = saveDirectory / (randomSaveName() + ".save");
 				if (!fs::exists(tempPath))
 				{
 					haveNewName = true;

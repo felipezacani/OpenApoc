@@ -11,6 +11,7 @@ template <typename... Args> static UString format(fmt::format_string<Args...> fm
 	return fmt::format(fmt, std::forward<Args>(args)...);
 }
 
-UString tr(const UString &str, const UString domain = "openapoc");
+// Kept so UI strings stay marked, but the game is English-only so this returns 'str' unchanged
+UString tr(const UString &str);
 
 } // namespace OpenApoc

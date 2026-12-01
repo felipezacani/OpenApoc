@@ -31,7 +31,7 @@
 #include "game/ui/general/aequipmentsheet.h"
 #include "game/ui/general/agentsheet.h"
 #include "game/ui/general/messagebox.h"
-#include <boost/algorithm/string/join.hpp>
+#include <fmt/ranges.h>
 
 namespace OpenApoc
 {
@@ -629,10 +629,12 @@ void AEquipScreen::handleItemPickup(Vec2<int> mousePos)
 				}
 				else if (ammoTypeNameList.size() > 1)
 				{
+					const UString ammoTypeNames =
+					    fmt::format("{}", fmt::join(ammoTypeNameList, ", "));
 					message = format("{0}: {1}.",
 					                 tr("You must research this weapon and all its ammo types "
 					                    "before you can use it"),
-					                 boost::algorithm::join(ammoTypeNameList, ", "));
+					                 ammoTypeNames);
 				}
 			}
 

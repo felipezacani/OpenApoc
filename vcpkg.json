@@ -10,10 +10,6 @@
         { "name": "wayland", "platform": "linux" }
       ]
     },
-    "boost-locale",
-    "boost-program-options",
-    "boost-uuid",
-    "boost-crc",
     "libvorbis"
   ],
   "features": {

@@ -4,7 +4,6 @@
 
 [![Windows Build Status](https://img.shields.io/appveyor/build/OpenApoc/openapoc?branch=master&label=AppVeyor%20Windows&logo=appveyor&logoColor=ffffff&labelColor=282828)](https://ci.appveyor.com/project/openapoc/openapoc/branch/master)
 [![Openapoc issues](https://img.shields.io/github/issues-raw/OpenApoc/OpenApoc?color=1182c3&logo=GitHub&labelColor=282828)](https://github.com/openapoc/openapoc/issues)
-[![Translate OpenApoc](https://img.shields.io/badge/Translate-Openapoc-blue.svg)](https://www.transifex.com/x-com-apocalypse/apocalypse/)
 [![OpenApoc GPL3 license](https://img.shields.io/badge/License-GPLv3-blue.svg)](https://github.com/OpenApoc/OpenApoc/blob/master/LICENSE)
 [![Openapoc Discord](https://img.shields.io/discord/142798944970211328?label=Discord&logo=discord&logoColor=ffffff&labelColor=7289DA&color=2c2f33)](https://discord.gg/f8Rayre)
 
@@ -61,7 +60,7 @@ Pirated disc images and archives are not supported and will cause issues such as
 ## Contribute and FAQ
 
 Please use [Discord](https://discord.gg/f8Rayre) for contributing and FAQ.
-> You can support the project by testing, translating, modding, drawing, modeling, concepting etc.
+> You can support the project by testing, modding, drawing, modeling, concepting etc.
 
 
 ## Building
@@ -70,7 +69,6 @@ OpenApocalypse is built leveraging a number of libraries - to provide needed fun
 Note: The following libraries will be fetched and built with vcpkg in a later step, ensuring you get the correct version.
 
 * [SDL3](https://www.libsdl.org) - version 3.2.12 or newer
-* [Boost](https://boost.org) - We specifially use the 'locale' library, used for localisation, 'algorithm' for some small stuff in string handling, 'program-options' for settings management, 'date-time' for some formatting, and parts of 'UUID' and 'CRC' for their hash functions and some temporary filename stuff.
 * [Qt](https://www.qt.io/) - needed for the launcher, can be disabled with 'BUILD_LAUNCHER'.
 * [Libunwind](https://nongnu.org/libunwind/download.html) - debug backtracing on linux - not needed on windows.
 * [LibVorbis](https://xiph.org/vorbis/) - Ogg vorbis music decoder library.
@@ -98,18 +96,18 @@ The following libraries are also used, but are shipped as submodules in the repo
 git submodule update --init --recursive
 ```
 
-* All the other dependencies (Boost, SDL3, Qt) need to be supplied separately. Install [Vcpkg](https://github.com/Microsoft/vcpkg) and integrate with Visual Studio. If you'd rather install them manually, run the following command:
+* All the other dependencies (SDL3, Qt) need to be supplied separately. Install [Vcpkg](https://github.com/Microsoft/vcpkg) and integrate with Visual Studio. If you'd rather install them manually, run the following command:
 
   * For x64 builds:
 
 ```cmd
-vcpkg --triplet x64-windows install sdl3 boost-locale boost-program-options boost-uuid boost-crc qt-base6-dev libvorbis
+vcpkg --triplet x64-windows install sdl3 qt-base6-dev libvorbis
 ```
 
   * For x86 builds:
 
 ```cmd
-vcpkg --triplet x86-windows install sdl3 boost-locale boost-program-options boost-uuid boost-crc qt-base6-dev libvorbis
+vcpkg --triplet x86-windows install sdl3 qt-base6-dev libvorbis
 ```
 
   * For list of all supported by Vcpkg architectures: `vcpkg help triplet`
@@ -144,13 +142,13 @@ depending on your Linux-distro:
 * On Ubuntu (25.04 or newer, older releases do not package SDL3 and need it built from source), install the following packages:
 
 ```sh
-sudo apt-get install libsdl3-dev cmake build-essential git libunwind8-dev libboost-locale-dev libboost-program-options-dev qt6-base-dev libvorbis-dev
+sudo apt-get install libsdl3-dev cmake build-essential git libunwind8-dev qt6-base-dev libvorbis-dev
 ```
 
 * On Mageia, install the following packages as root:
 
 ```sh
-urpmi "cmake(sdl3)" libstdc++-static-devel boost-devel boost unwind-devel task-c++-devel cmake git qt6-devel libvorbis-devel
+urpmi "cmake(sdl3)" libstdc++-static-devel unwind-devel task-c++-devel cmake git qt6-devel libvorbis-devel
 ```
 
 * On Fedora or other RedHat distro, install the folowing packages as root:
@@ -228,7 +226,7 @@ git submodule update --init --recursive
 * Use the homebrew install the following dependencies:
 
 ```sh
-brew install cmake boost pkg-config sdl3 qt@6 libvorbis
+brew install cmake pkg-config sdl3 qt@6 libvorbis
 ```
 
 * Add the Qt install to path.

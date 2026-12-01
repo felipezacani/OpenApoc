@@ -45,7 +45,6 @@ void dumpOptionsToLog()
 	dumpOption(screenScaleXOption);
 	dumpOption(screenScaleYOption);
 	dumpOption(screenAutoScale);
-	dumpOption(languageOption);
 	dumpOption(mouseCaptureOption);
 
 	dumpOption(targetFPS);
@@ -233,9 +232,6 @@ ConfigOptionBool screenAutoScale(
     "Framework.Screen", "AutoScale",
     tr("Automatically scale up game viewport for modern screens (overrides ScaleX and ScaleY)"),
     false);
-ConfigOptionString languageOption("Framework", "Language",
-                                  tr("The language used ingame (empty for system default)"), "");
-
 ConfigOptionBool mouseCaptureOption("Framework", "MouseCapture",
                                     tr("Enable mouse capture for the window"), false);
 

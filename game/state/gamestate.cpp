@@ -1881,24 +1881,6 @@ void GameState::loadMods()
 			}
 		}
 
-		auto _language = getModLanguageInfo(modInfo);
-		LogInfo("Loading mod language");
-		if (_language)
-		{
-			const auto language = *_language;
-			LogWarning("Loading mod language {0}", language.ID);
-			if (!language.patch.empty())
-			{
-				const auto patchPath = modPath + "/" + language.patch;
-				LogInfo("Loading mod language patch \"{0}\"", patchPath);
-				if (!this->loadGame(patchPath))
-				{
-					LogError("Failed to load mod language patch \"{0}\"", patchPath);
-				}
-			}
-		}
-		LogInfo("Loading mod language complete");
-
 		const auto &difficultySubmods = modInfo.getDifficultySubmods();
 		const auto difficultySubmodIt = difficultySubmods.find(this->difficulty);
 		if (difficultySubmodIt != difficultySubmods.end())

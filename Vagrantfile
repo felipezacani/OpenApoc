@@ -86,7 +86,7 @@ Vagrant.configure(2) do |config|
 
 	sudo apt-get install ccache g++-5 -y
 	export CXX="g++-5" CC="gcc-5"
-	sudo apt-get install libunwind8-dev libsdl2-dev libboost-locale-dev libboost-filesystem-dev libboost-program-options-dev -y
+	sudo apt-get install libunwind8-dev libsdl2-dev -y
 	mkdir ~/dependency-prefix
 	export PKG_CONFIG_PATH=~/dependency-prefix/lib/pkgconfig
 	# setup some default settings
@@ -99,8 +99,8 @@ Vagrant.configure(2) do |config|
     sudo apt-get install -y mesa-utils xinit i3 x11-xserver-utils
 
     # Install dev env for OpenApoc
-    sudo apt-get install -y libsdl2-dev cmake build-essential git libunwind8-dev libboost-locale-dev libboost-filesystem-dev libboost-system-dev
-    sudo apt-get install -y gettext libboost-program-options-dev libxml2-utils
+    sudo apt-get install -y libsdl2-dev cmake build-essential git libunwind8-dev
+    sudo apt-get install -y libxml2-utils
 
 	# Install perf tools
 	sudo apt-get install -y perf pstack

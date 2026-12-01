@@ -25,17 +25,6 @@ class ModInfo
 	std::map<int, UString> difficultySubmods;
 
   public:
-	struct ModLanguage
-	{
-		UString ID;
-		UString data;
-		UString patch;
-	};
-
-  private:
-	std::list<ModLanguage> supported_languages;
-
-  public:
 	// The user-visible name of the mod
 	const UString &getName() const { return name; }
 	void setName(const UString &newName) { name = newName; }
@@ -85,21 +74,12 @@ class ModInfo
 
 	// A map of difficulty level -> gamestate-patch path (physfs-relative, looked up via
 	// fw().data->fs.resolvePath and loaded via GameState::appendGameState). The entry
-	// matching the chosen difficulty (if any) is applied after the mod's base gamestate
-	// and language patch.
+	// matching the chosen difficulty (if any) is applied after the mod's base gamestate.
 	const std::map<int, UString> &getDifficultySubmods() const { return difficultySubmods; }
 	void setDifficultySubmods(std::map<int, UString> newMap)
 	{
 		difficultySubmods = std::move(newMap);
 	}
-
-	const std::list<ModLanguage> getSupportedLanguages() const { return supported_languages; }
-	void setSupportedLanguages(const std::list<ModLanguage> &newLanguages)
-	{
-		supported_languages = newLanguages;
-	}
 };
 
-// Returns a ModLanguage most applicable to the current locale
-std::optional<ModInfo::ModLanguage> getModLanguageInfo(const ModInfo &modInfo);
 } // namespace OpenApoc

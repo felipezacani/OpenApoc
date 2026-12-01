@@ -200,18 +200,7 @@ else()
 	target_compile_definitions(OpenApoc_Framework PRIVATE "-DGLESWRAP_PLATFORM_GLX")
 endif()
 
-# We use boost::locale for utf conversions and boost::filesystem for
-# serialization
-
-set(BOOST_PACKAGES locale program_options)
-# Arbitrary version that I remember testing previously
-set(BOOST_VERSION 1.50)
-
 target_compile_definitions(OpenApoc_Framework PUBLIC "-DUSE_STD_FILESYSTEM")
-
-find_package(Boost ${BOOST_VERSION} REQUIRED COMPONENTS ${BOOST_PACKAGES})
-target_link_libraries(OpenApoc_Framework PUBLIC ${Boost_LIBRARIES})
-target_include_directories(OpenApoc_Framework PUBLIC ${Boost_INCLUDE_DIRS})
 
 find_package(Threads)
 target_link_libraries(OpenApoc_Framework PUBLIC ${CMAKE_THREAD_LIBS_INIT})

@@ -1,8 +1,6 @@
 # project name, and type
 PROJECT(OpenApoc_GamestateSerializeGen CXX C)
 
-find_package(Boost REQUIRED COMPONENTS program_options)
-
 set (GAMESTATESERIALIZEGEN_SOURCE_FILES
 	main.cpp ../serialization_xml.cpp)
 
@@ -21,9 +19,7 @@ add_executable(OpenApoc_GamestateSerializeGen ${GAMESTATESERIALIZEGEN_SOURCE_FIL
 
 set( EXECUTABLE_OUTPUT_PATH ${CMAKE_BINARY_DIR}/bin )
 
-target_link_libraries(OpenApoc_GamestateSerializeGen OpenApoc_LibPugixml
-		${Boost_LIBRARIES})
+target_link_libraries(OpenApoc_GamestateSerializeGen OpenApoc_LibPugixml)
 
-target_include_directories(OpenApoc_GamestateSerializeGen PUBLIC ${Boost_INCLUDE_DIRS})
 target_include_directories(OpenApoc_GamestateSerializeGen PUBLIC ${CMAKE_SOURCE_DIR})
 target_include_directories(OpenApoc_GamestateSerializeGen PUBLIC ..)

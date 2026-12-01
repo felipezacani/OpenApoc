@@ -4,12 +4,6 @@ PROJECT(OpenApoc_GameState CXX C)
 set(THREADS_PREFER_PTHREAD_FLAG ON)
 find_package(Threads REQUIRED)
 
-if (WIN32)
-	find_package(Boost REQUIRED COMPONENTS date_time)
-else()
-	find_package(Boost REQUIRED)
-endif()
-
 set (GAMESTATE_SOURCE_FILES
 	battle/ai/aidecision.cpp
 	battle/ai/tacticalai.cpp
@@ -175,7 +169,6 @@ set (GAMESTATE_HEADER_FILES
 	gamestate_serialize.h
 	gamestate_serialize_generated.h
 	gametime.h
-	gametime_facet.h
 	message.h
 	savemanager.h
 	stateobject.h
@@ -208,11 +201,7 @@ add_library(OpenApoc_GameState STATIC ${GAMESTATE_SOURCE_FILES}
 target_link_libraries(OpenApoc_GameState PUBLIC OpenApoc_Library)
 target_link_libraries(OpenApoc_GameState PUBLIC OpenApoc_Framework)
 
-target_link_libraries(OpenApoc_GameState PUBLIC ${Boost_LIBRARIES}
-		Threads::Threads)
-if (WIN32)
-	target_link_libraries(OpenApoc_GameState PUBLIC bcrypt)
-endif()
+target_link_libraries(OpenApoc_GameState PUBLIC Threads::Threads)
 
 # This needs to be public as gamestate_serialize_generated.h needs to be in
 # the path

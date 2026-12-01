@@ -2,7 +2,7 @@
 #include "framework/data.h"
 #include "framework/framework.h"
 
-#include <boost/crc.hpp>
+#include "dependencies/miniz/miniz.h"
 #include <iomanip>
 #include <iterator>
 
@@ -27,15 +27,13 @@ TACP::TACP(std::string file_name)
 	}
 
 	auto data = file.readAll();
-	boost::crc_32_type crc;
-	crc.process_bytes(data.get(), file.size());
+	auto checksum = static_cast<uint32_t>(
+	    mz_crc32(MZ_CRC32_INIT, reinterpret_cast<const unsigned char *>(data.get()), file.size()));
 
-	auto crc32 = crc.checksum();
-
-	if (crc32 != expected_tacp_crc32)
+	if (checksum != expected_tacp_crc32)
 	{
 		LogError("File \"{0}\"\" has an unknown crc32 value of {1:08x} - expected {2:08x}",
-		         file_name.c_str(), crc32, expected_tacp_crc32);
+		         file_name.c_str(), checksum, expected_tacp_crc32);
 	}
 
 	file.seekg(0, std::ios::beg);

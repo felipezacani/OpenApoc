@@ -1,191 +1,167 @@
 #include "game/state/gametime.h"
-#include "game/state/gametime_facet.h"
 #include "library/strings_format.h"
-#include <locale>
-#include <sstream>
-
-#include <boost/date_time.hpp>
-
-// for my sake
-using namespace boost::gregorian;
-using namespace boost::posix_time;
 
 namespace OpenApoc
 {
 
-static const ptime GAME_START = ptime(date(2084, Mar, 7), time_duration(0, 0, 0));
-static std::locale *TIME_LONG_FORMAT = nullptr;
-static std::locale *TIME_SHORT_FORMAT = nullptr;
-static std::locale *DATE_LONG_FORMAT = nullptr;
-static std::locale *DATE_SHORT_FORMAT = nullptr;
-
-// FIXME: Refactor to always use ptime instead of ticks?
-static time_duration ticksToPosix(int64_t ticks)
+namespace
 {
-	int64_t tickTotal = std::round(static_cast<double>(ticks * time_duration::ticks_per_second()) /
-	                               TICKS_PER_SECOND);
-	return time_duration(0, 0, 0, tickTotal);
+
+struct CalendarDate
+{
+	int64_t year;
+	unsigned int month; // 1-12
+	unsigned int day;   // 1-31
+};
+
+// Days since 1970-01-01 of a (proleptic Gregorian) date, see
+// https://howardhinnant.github.io/date_algorithms.html#days_from_civil
+constexpr int64_t daysFromCivil(int64_t year, unsigned int month, unsigned int day)
+{
+	year -= month <= 2;
+	const int64_t era = (year >= 0 ? year : year - 399) / 400;
+	const auto yearOfEra = static_cast<unsigned int>(year - era * 400);
+	const unsigned int dayOfYear = (153 * (month > 2 ? month - 3 : month + 9) + 2) / 5 + day - 1;
+	const unsigned int dayOfEra = yearOfEra * 365 + yearOfEra / 4 - yearOfEra / 100 + dayOfYear;
+	return era * 146097 + static_cast<int64_t>(dayOfEra) - 719468;
 }
+
+// Inverse of daysFromCivil(), see
+// https://howardhinnant.github.io/date_algorithms.html#civil_from_days
+constexpr CalendarDate civilFromDays(int64_t days)
+{
+	days += 719468;
+	const int64_t era = (days >= 0 ? days : days - 146096) / 146097;
+	const auto dayOfEra = static_cast<unsigned int>(days - era * 146097);
+	const unsigned int yearOfEra =
+	    (dayOfEra - dayOfEra / 1460 + dayOfEra / 36524 - dayOfEra / 146096) / 365;
+	const unsigned int dayOfYear = dayOfEra - (365 * yearOfEra + yearOfEra / 4 - yearOfEra / 100);
+	const unsigned int monthIndex = (5 * dayOfYear + 2) / 153; // 0 = March
+	const unsigned int day = dayOfYear - (153 * monthIndex + 2) / 5 + 1;
+	const unsigned int month = monthIndex < 10 ? monthIndex + 3 : monthIndex - 9;
+	return {static_cast<int64_t>(yearOfEra) + era * 400 + (month <= 2), month, day};
+}
+
+// 0 = Sunday, 1 = Monday ... 6 = Saturday
+constexpr unsigned int weekdayFromDays(int64_t days)
+{
+	return static_cast<unsigned int>(days >= -4 ? (days + 4) % 7 : (days + 5) % 7 + 6);
+}
+
+// The game starts at midnight on Tuesday the 7th of March 2084
+constexpr CalendarDate GAME_START = {2084, 3, 7};
+constexpr int64_t GAME_START_DAYS =
+    daysFromCivil(GAME_START.year, GAME_START.month, GAME_START.day);
+
+// Days since 1970-01-01 of the given game time
+int64_t ticksToDays(uint64_t ticks) { return GAME_START_DAYS + ticks / TICKS_PER_DAY; }
+
+// The game considers Monday to be the first day of the week
+int64_t mondayOnOrBefore(int64_t days) { return days - (weekdayFromDays(days) + 6) % 7; }
+
+unsigned int secondOfDay(uint64_t ticks) { return (ticks % TICKS_PER_DAY) / TICKS_PER_SECOND; }
+
+const UString &monthName(unsigned int month)
+{
+	static const UString months[] = {tr("January"), tr("February"), tr("March"),
+	                                 tr("April"),   tr("May"),      tr("June"),
+	                                 tr("July"),    tr("August"),   tr("September"),
+	                                 tr("October"), tr("November"), tr("December")};
+	return months[month - 1];
+}
+
+const UString &weekdayName(unsigned int weekday)
+{
+	static const UString weekdays[] = {tr("Sunday"),   tr("Monday"), tr("Tuesday"), tr("Wednesday"),
+	                                   tr("Thursday"), tr("Friday"), tr("Saturday")};
+	return weekdays[weekday];
+}
+
+const UString &dayName(unsigned int day)
+{
+	static const UString days[] = {
+	    tr("1st"),  tr("2nd"),  tr("3rd"),  tr("4th"),  tr("5th"),  tr("6th"),  tr("7th"),
+	    tr("8th"),  tr("9th"),  tr("10th"), tr("11th"), tr("12th"), tr("13th"), tr("14th"),
+	    tr("15th"), tr("16th"), tr("17th"), tr("18th"), tr("19th"), tr("20th"), tr("21st"),
+	    tr("22nd"), tr("23rd"), tr("24th"), tr("25th"), tr("26th"), tr("27th"), tr("28th"),
+	    tr("29th"), tr("30th"), tr("31st")};
+	return days[day - 1];
+}
+
+} // namespace
 
 GameTime::GameTime(uint64_t ticks) : ticks(ticks){};
 
-static boost::posix_time::ptime getPtime(uint64_t ticks)
-{
-	return GAME_START + ticksToPosix(ticks);
-}
-
 UString GameTime::getLongTimeString() const
 {
-	std::stringstream ss;
-	if (TIME_LONG_FORMAT == nullptr)
-	{
-		// locale controls the facet
-		time_facet *timeFacet = new time_facet("%H:%M:%S");
-		TIME_LONG_FORMAT = new std::locale(std::locale::classic(), timeFacet);
-	}
-	ss.imbue(*TIME_LONG_FORMAT);
-	ss << getPtime(this->ticks);
-	return ss.str();
+	return format("{0:02}:{1:02}:{2:02}", getHours(), getMinutes(), getSeconds());
 }
 
 UString GameTime::getShortTimeString() const
 {
-	std::stringstream ss;
-	if (TIME_SHORT_FORMAT == nullptr)
-	{
-		// locale controls the facet
-		time_facet *timeFacet = new time_facet("%H:%M");
-		TIME_SHORT_FORMAT = new std::locale(std::locale::classic(), timeFacet);
-	}
-	ss.imbue(*TIME_SHORT_FORMAT);
-	ss << getPtime(this->ticks);
-	return ss.str();
+	return format("{0:02}:{1:02}", getHours(), getMinutes());
 }
 
 UString GameTime::getLongDateString() const
 {
-	std::stringstream ss;
-	if (DATE_LONG_FORMAT == nullptr)
-	{
-		apoc_date_facet *dateFacet = new apoc_date_facet("%A, %E %B, %Y");
-		DATE_LONG_FORMAT = new std::locale(std::locale::classic(), dateFacet);
-
-		std::vector<std::string> months = {tr("January"), tr("February"), tr("March"),
-		                                   tr("April"),   tr("May"),      tr("June"),
-		                                   tr("July"),    tr("August"),   tr("September"),
-		                                   tr("October"), tr("November"), tr("December")};
-		dateFacet->long_month_names(months);
-
-		std::vector<std::string> weekdays = {tr("Sunday"),    tr("Monday"),   tr("Tuesday"),
-		                                     tr("Wednesday"), tr("Thursday"), tr("Friday"),
-		                                     tr("Saturday")};
-		dateFacet->long_weekday_names(weekdays);
-
-		std::vector<std::string> days = {
-		    tr("1st"),  tr("2nd"),  tr("3rd"),  tr("4th"),  tr("5th"),  tr("6th"),  tr("7th"),
-		    tr("8th"),  tr("9th"),  tr("10th"), tr("11th"), tr("12th"), tr("13th"), tr("14th"),
-		    tr("15th"), tr("16th"), tr("17th"), tr("18th"), tr("19th"), tr("20th"), tr("21st"),
-		    tr("22nd"), tr("23rd"), tr("24th"), tr("25th"), tr("26th"), tr("27th"), tr("28th"),
-		    tr("29th"), tr("30th"), tr("31st")};
-		dateFacet->longDayNames(days);
-	}
-	ss.imbue(*DATE_LONG_FORMAT);
-	ss << getPtime(this->ticks).date();
-	return ss.str();
+	const auto days = ticksToDays(this->ticks);
+	const auto date = civilFromDays(days);
+	return format("{0}, {1} {2}, {3}", weekdayName(weekdayFromDays(days)), dayName(date.day),
+	              monthName(date.month), date.year);
 }
 
 UString GameTime::getShortDateString() const
 {
-	std::stringstream ss;
-	if (DATE_SHORT_FORMAT == nullptr)
-	{
-		apoc_date_facet *dateFacet = new apoc_date_facet("%E %B, %Y");
-		DATE_SHORT_FORMAT = new std::locale(std::locale::classic(), dateFacet);
-
-		std::vector<std::string> months = {tr("January"), tr("February"), tr("March"),
-		                                   tr("April"),   tr("May"),      tr("June"),
-		                                   tr("July"),    tr("August"),   tr("September"),
-		                                   tr("October"), tr("November"), tr("December")};
-		dateFacet->long_month_names(months);
-
-		std::vector<std::string> days = {
-		    tr("1st"),  tr("2nd"),  tr("3rd"),  tr("4th"),  tr("5th"),  tr("6th"),  tr("7th"),
-		    tr("8th"),  tr("9th"),  tr("10th"), tr("11th"), tr("12th"), tr("13th"), tr("14th"),
-		    tr("15th"), tr("16th"), tr("17th"), tr("18th"), tr("19th"), tr("20th"), tr("21st"),
-		    tr("22nd"), tr("23rd"), tr("24th"), tr("25th"), tr("26th"), tr("27th"), tr("28th"),
-		    tr("29th"), tr("30th"), tr("31st")};
-		dateFacet->longDayNames(days);
-	}
-	ss.imbue(*DATE_SHORT_FORMAT);
-	ss << getPtime(this->ticks).date();
-	return ss.str();
+	const auto date = civilFromDays(ticksToDays(this->ticks));
+	return format("{0} {1}, {2}", dayName(date.day), monthName(date.month), date.year);
 }
 
 UString GameTime::getWeekString() const { return format(tr("Week {0}"), getWeek()); }
 
 unsigned int GameTime::getMonth() const
 {
-	const date currentDate = getPtime(this->ticks).date();
-
-	const int months = (currentDate.year() - GAME_START.date().year()) * 12 + currentDate.month() -
-	                   GAME_START.date().month();
-	return months;
+	const auto date = civilFromDays(ticksToDays(this->ticks));
+	return static_cast<unsigned int>((date.year - GAME_START.year) * 12 + date.month -
+	                                 GAME_START.month);
 }
 
 unsigned int GameTime::getWeek() const
 {
-	const date firstMonday = previous_weekday(GAME_START.date(), greg_weekday(Monday));
-	const date lastMonday = previous_weekday(getPtime(this->ticks).date(), greg_weekday(Monday));
-	const date_duration duration = lastMonday - firstMonday;
-	return duration.days() / 7 + 1;
+	const auto firstMonday = mondayOnOrBefore(GAME_START_DAYS);
+	const auto lastMonday = mondayOnOrBefore(ticksToDays(this->ticks));
+	return static_cast<unsigned int>((lastMonday - firstMonday) / 7 + 1);
 }
 
 unsigned int GameTime::getFirstDayOfCurrentWeek() const
 {
-	const date today = getPtime(this->ticks).date();
-
-	// The boost library calculates the first day of the week as Sunday (day_of_week = 0)
-	// The game instead consider it as Monday (day_of_week = 1)
-	if (today.day_of_week() == 1) // Monday
-		return today.year_month_day().day;
-	else
-	{
-		unsigned short days_to_monday = today.day_of_week() - 1;
-		if (today.day_of_week() == 0) // Sunday
-			days_to_monday = 6;
-
-		const date first_day_of_week = today - days(days_to_monday);
-		return first_day_of_week.year_month_day().day;
-	}
+	return civilFromDays(mondayOnOrBefore(ticksToDays(this->ticks))).day;
 }
 
 unsigned int GameTime::getLastDayOfCurrentWeek() const
 {
-	const unsigned short dayOfWeek = getPtime(this->ticks).date().day_of_week();
-	unsigned int daysBeforeWeekEnd = 7 - dayOfWeek;
-	if (dayOfWeek == 0) // Already sunday
-		daysBeforeWeekEnd = 0;
-
-	return getPtime(this->ticks + (daysBeforeWeekEnd * TICKS_PER_DAY)).date().year_month_day().day;
+	const auto days = ticksToDays(this->ticks);
+	const unsigned int dayOfWeek = weekdayFromDays(days);
+	const unsigned int daysBeforeWeekEnd = dayOfWeek == 0 ? 0 : 7 - dayOfWeek; // 0 = Sunday
+	return civilFromDays(days + daysBeforeWeekEnd).day;
 }
 
 unsigned int GameTime::getLastDayOfCurrentMonth() const
 {
-	return getPtime(this->ticks).date().end_of_month().year_month_day().day;
+	const auto date = civilFromDays(ticksToDays(this->ticks));
+	const auto nextMonthYear = date.month == 12 ? date.year + 1 : date.year;
+	const auto nextMonth = date.month == 12 ? 1 : date.month + 1;
+	return civilFromDays(daysFromCivil(nextMonthYear, nextMonth, 1) - 1).day;
 }
 
 unsigned int GameTime::getDay() const { return (this->ticks + TICKS_PER_DAY) / TICKS_PER_DAY; }
 
-unsigned int GameTime::getMonthDay() const
-{
-	return getPtime(this->ticks).date().year_month_day().day;
-}
+unsigned int GameTime::getMonthDay() const { return civilFromDays(ticksToDays(this->ticks)).day; }
 
-unsigned int GameTime::getHours() const { return getPtime(this->ticks).time_of_day().hours(); }
+unsigned int GameTime::getHours() const { return secondOfDay(this->ticks) / 3600; }
 
-unsigned int GameTime::getMinutes() const { return getPtime(this->ticks).time_of_day().minutes(); }
+unsigned int GameTime::getMinutes() const { return secondOfDay(this->ticks) / 60 % 60; }
 
-unsigned int GameTime::getSeconds() const { return getPtime(this->ticks).time_of_day().seconds(); }
+unsigned int GameTime::getSeconds() const { return secondOfDay(this->ticks) % 60; }
 
 unsigned int GameTime::getTicksBetween(unsigned int fromDays, unsigned int fromHours,
                                        unsigned int fromMinutes, unsigned int fromSeconds,

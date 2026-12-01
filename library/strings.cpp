@@ -1,29 +1,120 @@
 #include "library/strings.h"
 #include "library/strings_format.h"
-#include <boost/algorithm/string/predicate.hpp>
-#include <boost/locale/encoding_utf.hpp>
-#include <boost/locale/message.hpp>
 #include <cctype>
 
 namespace OpenApoc
 {
 
-UString tr(const UString &str, const UString domain)
+// The game is English-only, strings are not translated
+UString tr(const UString &str) { return str; }
+
+static bool isValidCodepoint(const char32_t codepoint)
 {
-	return UString(boost::locale::translate(str).str(domain));
+	// Surrogates are only valid in UTF-16
+	return codepoint <= 0x10FFFF && (codepoint < 0xD800 || codepoint > 0xDFFF);
 }
 
+// Invalid UTF-8 sequences are skipped
 U32String to_u32string(const UStringView str)
 {
-	// FIXME: Boost api doesn't work with string views yet?
-	auto string_copy = UString(str);
-	return boost::locale::conv::utf_to_utf<char32_t>(string_copy);
+	U32String result;
+	result.reserve(str.size());
+	size_t i = 0;
+	while (i < str.size())
+	{
+		const auto lead = static_cast<unsigned char>(str[i]);
+		char32_t codepoint;
+		size_t length;
+		char32_t minCodepoint;
+		if (lead < 0x80)
+		{
+			result.push_back(lead);
+			i++;
+			continue;
+		}
+		else if ((lead & 0xE0) == 0xC0)
+		{
+			codepoint = lead & 0x1F;
+			length = 2;
+			minCodepoint = 0x80;
+		}
+		else if ((lead & 0xF0) == 0xE0)
+		{
+			codepoint = lead & 0x0F;
+			length = 3;
+			minCodepoint = 0x800;
+		}
+		else if ((lead & 0xF8) == 0xF0)
+		{
+			codepoint = lead & 0x07;
+			length = 4;
+			minCodepoint = 0x10000;
+		}
+		else
+		{
+			// Stray continuation byte or invalid lead byte
+			i++;
+			continue;
+		}
+
+		bool valid = i + length <= str.size();
+		for (size_t j = 1; valid && j < length; j++)
+		{
+			const auto byte = static_cast<unsigned char>(str[i + j]);
+			if ((byte & 0xC0) != 0x80)
+			{
+				valid = false;
+				break;
+			}
+			codepoint = (codepoint << 6) | (byte & 0x3F);
+		}
+		// Reject overlong encodings as well as out of range codepoints
+		if (!valid || codepoint < minCodepoint || !isValidCodepoint(codepoint))
+		{
+			i++;
+			continue;
+		}
+		result.push_back(codepoint);
+		i += length;
+	}
+	return result;
 }
 
+// Invalid codepoints are skipped
 UString to_ustring(const std::u32string_view str)
 {
-	auto string_copy = U32String(str);
-	return boost::locale::conv::utf_to_utf<char>(string_copy);
+	UString result;
+	result.reserve(str.size());
+	for (const char32_t codepoint : str)
+	{
+		if (!isValidCodepoint(codepoint))
+		{
+			continue;
+		}
+		if (codepoint < 0x80)
+		{
+			result.push_back(static_cast<char>(codepoint));
+		}
+		else if (codepoint < 0x800)
+		{
+			result.push_back(static_cast<char>(0xC0 | (codepoint >> 6)));
+			result.push_back(static_cast<char>(0x80 | (codepoint & 0x3F)));
+		}
+		else if (codepoint < 0x10000)
+		{
+			result.push_back(static_cast<char>(0xE0 | (codepoint >> 12)));
+			result.push_back(static_cast<char>(0x80 | ((codepoint >> 6) & 0x3F)));
+			result.push_back(static_cast<char>(0x80 | (codepoint & 0x3F)));
+		}
+		else
+		{
+			result.push_back(static_cast<char>(0xF0 | (codepoint >> 18)));
+			result.push_back(static_cast<char>(0x80 | ((codepoint >> 12) & 0x3F)));
+			result.push_back(static_cast<char>(0x80 | ((codepoint >> 6) & 0x3F)));
+			result.push_back(static_cast<char>(0x80 | (codepoint & 0x3F)));
+		}
+	}
+	return result;
 }
 
 char32_t to_char32(const char c)
@@ -62,7 +153,8 @@ UString to_lower(const UStringView str)
 
 bool ends_with(const UStringView str, const UStringView ending)
 {
-	return boost::ends_with(str, ending);
+	return str.size() >= ending.size() &&
+	       str.compare(str.size() - ending.size(), ending.size(), ending) == 0;
 }
 
 UString remove(const UStringView str, size_t offset, size_t count)
