@@ -48,7 +48,7 @@ Table at `0x160FD8`, 80 slots. Code addresses fields both as `[reg + offset]` an
 | +0x30 / +0x32 / +0x34 | u16 | position x / y / z (tiles) |
 | +0xD4 | u8 | "reached target, hovering" flag during a deposit (likely) |
 | +0x15A | u16 | target building index |
-| +0x15C | u16 | mission type: 0 none/escort, 1 per-gate building, 2, 3 infiltrate (deposit), 4, 5 |
+| +0x15C | u16 | mission type: 0 none/escort, 1 per-gate building (code 5), 2 attack a known X-COM base (code 8), 3 infiltrate (code 7), 4 (`0x70A2C`), 5 (code 10, `0x70E6C`) |
 | +0x166 | u8 | mission profile code (from the wave table) |
 | +0x16A | u8 | mission finished flag (likely) |
 
@@ -135,7 +135,7 @@ Table at `0x160FD8`, 80 slots. Code addresses fields both as `[reg + offset]` an
 | `0x6D384` | Per-update incursion timer and launching of the chosen wave's UFOs one at a time |
 | `0x6CFB4` | Choose an incursion wave (category roll, first wave the stock can pay for) |
 | `0x6EDAC` | Weekly UFO production into the stock |
-| `0x6DA88` | Spawn one UFO for the current wave slot, set its mission and target |
+| `0x6DA88` | Spawn one UFO for the current wave slot, set its mission and target (target rule chosen by mission type at `0x6DCF0`..`0x6DD7B`) |
 | `0x5DF1C` | Apply a mission profile to a vehicle (mission type, a speed-like value) |
 | `0x70140` | Infiltration target choice |
 | `0x70A2C` / `0x702E4` / `0x70E6C` | Target rules for mission types 4 / 2 / 5 (not analysed) |

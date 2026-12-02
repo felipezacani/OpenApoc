@@ -85,13 +85,22 @@ only.
   - Scout: 3 eggs, 2 brainsuckers, 2 multiworms, 1 anthropod, 5 spitters (13 aliens).
 - So the first incursion of a game puts up to three Scout loads (39 aliens, before any spreading)
   into the city on the evening of day 1. The probes escort and do not deposit in this wave.
-- Mission codes reach the UFO through a per-code profile: 7 -> infiltrate (deposit), 5 -> a building
-  precomputed per gate, 8 and 10 -> their own target rules (not analysed), 11 -> no mission of its own
-  (escort). For UFO type 10, code 9 becomes 10 on a `random(100)` roll above 50.
+- Mission codes reach the UFO through a per-code profile (table 0x12D94E, stride 0x94, +0 = vehicle
+  mission type): code 5 -> type 1, 7 -> type 3, 8 -> type 2, 10 -> type 5, 11 -> type 0. For UFO
+  type 10, code 9 becomes 10 on a `random(100)` roll above 50.
+- When a UFO spawns (0x6DA88), its target is set by mission type: 1 -> the building precomputed for
+  its gate (0xD5072), 2 -> 0x702E4 (an X-COM base known to the aliens, 10), 3 -> 0x70140 (the
+  infiltration target below; none found -> type 0), 4 -> 0x70A2C, 5 -> 0x70E6C, anything else ->
+  the default flight 0x3B724 (escorts).
+- So in OpenApoc's terms: Attack waves (code 5) go for a per-gate building, the waves OpenApoc calls
+  Subversion (code 8) attack an X-COM base the aliens know about, and Overspawn waves (code 10) use
+  0x70E6C. What a code-8 UFO does when no base is known was not analysed.
 
 ### Infiltration target (0x70140)
 
-- Chosen once, when the UFO spawns at its dimension gate, from the UFO's spawn position.
+- Chosen once, when the UFO spawns at its dimension gate, from the UFO's spawn position. Neither
+  this choice nor gate placement looks at X-COM bases (the gate routines do not read the base
+  table).
 - Candidates: every city building whose centre is at distance < 61 by the metric
   `2 x max(|dx|, |dy|) + min(|dx|, |dy|)` (tiles). That reaches 30 tiles along an axis and 20 tiles
   diagonally (an octagon). The owner is not checked: any organisation, including X-COM, the
@@ -268,8 +277,9 @@ becomes available.
   active base whose flag is set, or for any active base while the global 0xE0CC0 is non-zero.
   No instruction sets 0xE0CC0 to a non-zero value (its built-in value is 0); a UFO reaching a
   known base resets it to 0. The incursion choice forces category 2 while it is non-zero (3).
-- Vehicle mission type 2 (target rule 0x702E4, not analysed in full) looks for known bases. On
-  arrival at a known base the UFO starts a base defence (4, "Base defence started by a UFO").
+- Vehicle mission type 2 (mission code 8; target rule 0x702E4, not analysed in full) looks for
+  known bases. On arrival at a known base the UFO starts a base defence (4, "Base defence started
+  by a UFO").
 - So aliens spreading into the player's base building do not attack it directly. They can make
   the base known, which lets a later mission type 2 UFO attack it.
 
@@ -314,10 +324,10 @@ becomes available.
   first appear in weeks 4, 5 and 7, so they do not affect the first mission).
 - What a UFO does when it has no valid target: it falls back to a random-waypoint flight routine
   (0x3B724) that was not analysed.
-- Which vehicle mission types codes 5, 8 and 10 turn into (the attack-a-known-base type 2 is
-  probably one of them), and how code 5's per-gate building is precomputed when a wave is chosen
-  (0x6CFB4): it involves the building owner not being taken over and a relation check, but the
-  exact rule was not worked out.
+- How code 5's per-gate building is precomputed when a wave is chosen (0x6CFB4): it involves the
+  building owner not being taken over and a relation check, but the exact rule was not worked out.
+- What a code-8 (attack a known base) UFO does when no base is known, and what 0x70E6C (code 10)
+  and 0x70A2C (type 4, no known code) pick.
 - Whether a UFO that returns to the alien dimension goes back into the stock (2); OpenApoc counts
   the UFOs physically present in the alien city, so for it a returning UFO is available again.
 - Building records: whether x1 / y1 are inclusive. OpenApoc computes centres from its own bounds,
@@ -327,8 +337,7 @@ becomes available.
   a building (e.g. agents or vehicles visiting, the alien detector).
 - What happens to a UFO after it starts a base defence (0x59148), and what the original does when
   the base has no agents to defend it.
-- Which incursion mission code gives vehicle mission type 2 (attack a known base), and the rest of
-  its target rule (0x702E4).
+- The rest of the attack-a-known-base target rule (0x702E4, mission code 8).
 - The base table layout: the "known" flag at base x 0x2BE + 0xD96EA falls at +0x2BE from the
   0xD942C record start, i.e. on the next record's first field. The record start may be off by a
   few bytes; recheck.
