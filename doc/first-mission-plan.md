@@ -239,11 +239,16 @@ The first three weeks only use infiltration. From week 4 on, other missions appe
   - a Scout attacking a base brings 10 aliens.
 - **Playtest checklist** for a new game, with a log line on each incursion, deposit, growth,
   movement and detection:
-  1. no infested building at 12:00 day 1;
-  2. 3 Scouts and 2 Probes come out between 22:00 and 00:00;
-  3. each Scout goes to a building within 30 tiles of its gate;
-  4. buildings fill with eggs, worms and spitters, then spread to neighbours over the next hours;
-  5. the first alert comes hours later, not at once (typically day 2);
-  6. the first raid has well over two aliens of several species; afterwards the building is empty
-     or its leftovers have moved next door;
+  1. at 12:00 day 1 exactly one building is infested, with 1..difficulty/2+2 brainsuckers and
+     1..difficulty/2+3 anthropods and nothing else;
+  2. that building is detected within about an hour; the first mission fights only brainsuckers
+     and anthropods;
+  3. 3 Scouts and 2 Probes come out between 22:00 and 00:00, each Scout going to a building within
+     30 tiles of its gate;
+  4. those buildings fill with eggs, worms and spitters, then spread to neighbours over the next
+     hours, and are detected later;
+  5. a raid on a Scout building has well over two aliens of several species; afterwards the
+     building is empty or its leftovers have moved next door;
+  6. battles: the map size follows the unit count, X-COM enters from one edge and the aliens start
+     far from it, and anything that does not fit is left out;
   7. the next incursion comes 24-72 h later.
