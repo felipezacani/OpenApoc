@@ -3,6 +3,7 @@
 #include "framework/framework.h"
 #include "framework/sound.h"
 #include "game/state/battle/ai/aitype.h"
+#include "game/state/battle/ai/battleaioriginal.h"
 #include "game/state/battle/battledoor.h"
 #include "game/state/battle/battleexplosion.h"
 #include "game/state/battle/battlehazard.h"
@@ -2104,6 +2105,11 @@ void Battle::update(GameState &state, unsigned int ticks)
 		{
 			BattleUnit::executeGroupAIDecision(state, entry.second, entry.first);
 		}
+		if (!originalAI)
+		{
+			originalAI = mksp<BattleAIOriginal>();
+		}
+		originalAI->update(state, ticks);
 	}
 
 	// Now after we called update() for everything, we update what needs to be updated last
@@ -2763,6 +2769,10 @@ void Battle::beginTurn(GameState &state)
 	}
 
 	aiBlock.beginTurnRoutine(state, currentActiveOrganisation);
+	if (originalAI)
+	{
+		originalAI->beginTurn(state, currentActiveOrganisation);
+	}
 
 	for (auto &p : participants)
 	{
@@ -2960,6 +2970,10 @@ void Battle::finishBattle(GameState &state)
 	{
 		LogError("Battle::FinishBattle called with no battle!");
 		return;
+	}
+	if (state.current_battle->originalAI)
+	{
+		state.current_battle->originalAI->battleEnded(state);
 	}
 
 	auto player = state.getPlayer();
