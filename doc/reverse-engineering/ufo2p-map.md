@@ -85,7 +85,12 @@ Table at `0x160FD8`, 80 slots. Code addresses fields both as `[reg + offset]` an
 | `0x183A76` / `0x183A74` | u16 | wave index being launched / slot within it |
 | `0xD5072` | u16[10] | per-gate target building for mission code 5 |
 | `0x143D40` | i16[10] | alien UFO stock per UFO type |
-| `0xF3C78` | u32 | late-game alien assault mode (set by `0xB32AC`; not analysed) |
+| `0xF3C78` | u32 | set to 1 by `0xB32AC` after winning an alien-dimension building mission whose building function is 7 (meaning not analysed) |
+| `0x244024` | i32 | scenario type for the current battle: 1 building, 2 base defence, 3 UFO, 4 building (from kind 3) |
+| `0x244044` / `0x244048` / `0x24404C` | i32 | battle building index / its function / its owner (-1 when none) |
+| `0x244084` | i32 | battle result read back: 1 = player won (likely) |
+| `0x24408C` | i32 | mission score read back, added to score category 0 |
+| `0x244090` | i32 | value D read back; owner pays 50 x D and loses relation (likely damage or casualties) |
 | `0xE0CC0` | u32 | non-zero: every active X-COM base counts as known to the aliens, and the incursion choice forces category 2. Built-in 0; reset to 0 when a UFO reaches a known base; no instruction sets it non-zero |
 | `0xF3DB4` | i32 | organisation index the takeover check looks at next (2..61) |
 | `0xE0C9C` | u16 | difficulty 0..4 (set by five small routines at `0x62704`..`0x62734`; picks the city map, enters detection) |
@@ -153,7 +158,10 @@ Table at `0x160FD8`, 80 slots. Code addresses fields both as `[reg + offset]` an
 | `0xAE218` | Spawn battle aliens: kinds 0/2/3/4 from the building's counts, kind 5 from the UFO type's deposit crew without eggs, chrysalises and queenspawn, kind 1 from the UFO type's downed crew |
 | `0x705A8` | Building holds an active base known to the aliens (flag or `0xE0CC0`) |
 | `0x5F15C` | Base index in a building, or -1 (used by the "known" flag writers) |
-| `0x6F738` | Move all aliens of a building to a movement target (called from the late-game routine `0xB32AC`) |
+| `0x6F738` | Move all aliens of a building to a movement target (after a building battle, from `0xB32AC`) |
+| `0xB32AC` | After-battle handling in the city: score, owner penalties, move leftover aliens, clear detection state |
+| `0xAFF9C` | Fill the scenario globals before a battle (maps battle kind to scenario type) |
+| `0x5FAF0` | Change relation of a towards b by EBX, with knock-on changes for other organisations |
 | `0x92470` | Every 5 minutes; among other things queues an organisation raid on an X-COM base (`0x127798`/`0x12779C`/`0x1277A0`: pending flag, building, organisation) |
 | `0x99E04` | Every game minute: starts a queued organisation raid as a base defence |
 | `0x49B4C` | Count down every building's detection cooldown (called each game minute from `0x4AA7C`) |
@@ -163,7 +171,7 @@ Table at `0x160FD8`, 80 slots. Code addresses fields both as `[reg + offset]` an
 | `0x91DE4` | Relation(a, b) >= 75 |
 | `0xA4054` | Load a city save game (re-runs city setup, then reads the globals in a fixed order) |
 | `0xA3234` | Writes `scenario/savegame.dat` with `"wb"` (likely the save) |
-| `0xB1DC0` | Read `scenario/unitr.dat` after a battle |
+| `0xB1DC0` | After a battle: reload the city save, read `objectr.dat`, `unitr.dat`, `diplor.dat`, then `0xB21A8`, `0xB27B4`, `0xB32AC` |
 | `0xB21A8` | Copy finished battle stats into agent records |
 | `0x10380` | Hourly organisation vehicle purchases |
 | `0x7A474` | Daily agent pool changes |

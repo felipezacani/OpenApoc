@@ -66,7 +66,8 @@ found with what was tried.
   without eggs, chrysalises and queenspawn; the building's aliens are not used (spec 4, "Base
   defence started by a UFO"). Was: which aliens attack: the deposit crew, the
   downed-UFO crew, or something else. Start at `0xAC08C` and its caller in `0x3A910`.
-- **C. Battle outcome back to the city.** What the original does with surviving or retreated
+- **C. Battle outcome back to the city.** Done 2026-12-02: survivors vanish, leftovers move next
+  door, the owner pays for D (spec 11). Was: what the original does with surviving or retreated
   aliens, with the building's remaining counts after a win or a loss, and with score. Start at
   the city's after-battle readers (`0xB1DC0`, `scenario/unitr.dat`) and look for a similar file
   carrying alien results.
@@ -177,8 +178,12 @@ Rewrite `Building::alienMovement`:
 - new: convert micronoids to brainsuckers, spawn species by species in species order while the
   battle has fewer than 60 units and fewer than 36 aliens, and take only what was spawned out of
   the building. The rest stay.
-- The end-of-battle code (`battle.cpp`, "If non-alien building - aliens get back in") puts
-  survivors back. Change it to what Phase 1, item C found.
+- End of battle (`battle.cpp`, "If non-alien building - aliens get back in", and the retreat
+  code that puts aliens in the closest building): drop both; surviving aliens vanish. Then move
+  every alien left in the building to one movement target, all at once, with the known-base
+  chance (spec 11, 10). Clear the building's detection state.
+- Funds and relation change for the battle value D: compare with what OpenApoc's battle end
+  already does before changing anything, once D is identified.
 
 ### 2.7 Organisation takeover (spec 8)
 
@@ -234,7 +239,7 @@ The first weeks only use infiltration (category 3). From week 5 on, other missio
 - Mission type 2 (attack a known X-COM base, target rule `0x702E4`): which incursion code gives it,
   and the rest of its target rule. `0xE0CC0` (all bases known, forces category 2) is never set by
   code in v1.0, so it can be ignored unless the save format restores it.
-- `0xF3C78`: late-game alien assault mode.
+- `0xF3C78`: set after winning an alien-dimension building mission of building function 7; find what reads it.
 - Raids on alien-dimension buildings: `crew_alien_building` (`0x130500`) row layout.
 - Combat experience: implement the differences in combat-experience-spec.md once its open
   questions 1 and 3 are answered (accuracy XP per event; the speed bug in v1.0 vs the patched build).

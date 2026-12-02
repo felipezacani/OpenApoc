@@ -74,6 +74,12 @@ Found while writing the specs; not fixed yet unless noted.
   original also lets counts wrap past 255 here; OpenApoc's counts are ints.
 - Chrysalis growth roll: `random(100)` is 0..100 in the original, 0..99 in OpenApoc (popper odds 21/101
   vs 20/100).
+- After a battle at a building: the original never puts surviving aliens back, and moves every
+  alien left in the building (those the spawn limits left out) to one neighbouring building,
+  whatever the result. OpenApoc puts survivors back into the building (or the closest building if
+  they retreated) and moves nothing. The original also charges the owner 50 x D funds and a
+  relation drop for a battle value D (not identified); OpenApoc's post-battle relation handling
+  was not compared.
 - Battle spawn: the original converts micronoids, spawns in species order while there are fewer than
   60 units and 36 aliens, and leaves the rest in the building. OpenApoc empties the building and
   spawns up to 36, so aliens beyond 36 are lost; spawn order follows agent type ids.

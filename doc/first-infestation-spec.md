@@ -182,7 +182,8 @@ deposit:
 
 - Micronoids in the building are converted into brainsuckers before spawning.
 - Aliens are spawned species by species, one at a time, while the battle has fewer than 60 units
-  and fewer than 36 aliens; each spawned alien is removed from the building count.
+  and fewer than 36 aliens; each spawned alien is removed from the building count. They are not
+  put back after the battle (11).
 
 ## 8. Organisation takeover (0x6FD9C)
 
@@ -249,7 +250,7 @@ becomes available.
   0 and is only ever set to 1:
   - when aliens move into the base's building (6): `random(100) < 5 x total moved`;
   - when aliens are added to the base's building by a deposit (4): `random(100) < 5`;
-  - when the late-game routine 0xB32AC moves all aliens out of a building (0x6F738) into the
+  - when the after-battle routine 0xB32AC moves all aliens out of a building (0x6F738, 11) into the
     base's building: per species, `random(100) < 5 x count`.
 - 0x705A8 answers "does this building hold a base the aliens know about?" It is true for an
   active base whose flag is set, or for any active base while the global 0xE0CC0 is non-zero.
@@ -259,6 +260,41 @@ becomes available.
   arrival at a known base the UFO starts a base defence (4, "Base defence started by a UFO").
 - So aliens spreading into the player's base building do not attack it directly. They can make
   the base known, which lets a later mission type 2 UFO attack it.
+
+## 11. After a battle at a building (0xB32AC)
+
+- After a battle the city program reloads its own saved state, reads the battle's result files
+  (`scenario/objectr.dat`, `unitr.dat`, `diplor.dat`; 0xB1DC0), applies agent results
+  (0xB21A8, 0xB27B4) and then runs 0xB32AC.
+- Scenario type (global 0x244024, set before the battle by 0xAFF9C from the battle kind passed to
+  0xAC08C): kinds 0, 2 and 4 -> 1 (building mission), kind 3 -> 4 (another building mission),
+  kind 5 -> 2 (base defence), kind 1 -> 3 (UFO). Which player actions give kinds 0, 2, 3 and 4 was
+  not worked out.
+- First, always: the battle's mission score (returned by the battle) is added to score category 0
+  (tactical missions).
+- Building mission in the human city (type 1 or 4), whether the player won or not:
+  - if the building's owner is not X-COM: the owner loses 50 x D funds, where D is a value the
+    battle returns (not identified; likely damage to the building or civilian casualties), and
+    its relation towards X-COM changes by 0 for D <= 50, -(D - 50) / 20 for D <= 250, and
+    -10 - (D - 250) / 50 above that (at least -50), with the usual knock-on effect on other
+    organisations (0x5FAF0);
+  - **every alien still counted in the building moves, all together, to one neighbouring
+    building** chosen by the movement target rule (6: up to 15 intact buildings within +/-14
+    tiles, one at random). There is no chance roll and no minimum. If there is no candidate they
+    stay. Moving into a base building can make the base known (10);
+  - type 1 only: if the building's entry in the per-building status table (9) is set, it is
+    cleared and the building's detection cooldown is set to 0.
+- Aliens that took part in the battle are never put back. Spawning removed them from the
+  building (7) and no code after the battle adds aliens to any building, so survivors of a lost
+  or abandoned battle simply vanish. Only the aliens the spawn limits left behind remain, and
+  those relocate as above.
+- Consequence for the first mission: one raid clears the building whatever the result, unless
+  it held more aliens than the spawn limits allow, and then the leftovers turn up next door.
+- Base defence (type 2): if the player won, X-COM loses 50 x D funds; otherwise the base is lost
+  (0x705F8, 0xB3114; not analysed).
+- Alien-dimension building won (type 1 or 4 there): score category 7 gets an amount per building
+  function (table 0x1304D8); function 2 changes relations involving organisation 24; function 7
+  sets the global 0xF3C78. Not analysed further.
 
 ## Open questions
 
@@ -280,5 +316,7 @@ becomes available.
   few bytes; recheck.
 - Whether anything happens to aliens sitting in the player's base building other than detection
   (9) and the known flag (10).
+- After a battle (11): what the battle's value D is, which player actions give battle kinds 0, 2,
+  3 and 4, and what the base-defence loss path (0xB3114) does.
 - What happens after a battle in a building: surviving or retreated aliens, the building's remaining
   counts, score.

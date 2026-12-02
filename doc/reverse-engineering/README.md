@@ -198,11 +198,11 @@ APFS so there are no snapshots). It was deleted once and rebuilt:
 | Area | Spec | State |
 |---|---|---|
 | Combat experience (TACP + UFO2P) | `../combat-experience-spec.md` | Done, compared with OpenApoc |
-| First infestation, UFO incursions, alien growth/movement, takeover, detection, city map choice (UFO2P) | `../first-infestation-spec.md` | Phase 1 items A, B, D, E and F of the plan done; C and G open |
+| First infestation, UFO incursions, alien growth/movement, takeover, detection, city map choice (UFO2P) | `../first-infestation-spec.md` | Phase 1 items A-F of the plan done; G open |
 
 Address maps: [`ufo2p-map.md`](ufo2p-map.md), [`tacp-map.md`](tacp-map.md).
 
 Next targets, in priority order: Phase 1 (items A-G) of [`../first-mission-plan.md`](../first-mission-plan.md),
-items C and G remain (A, B, D, E and F done 2026-12-02). Its Phase 2 (code changes) waits for those
+item G remains (A-F done 2026-12-02). Its Phase 2 (code changes) waits for those
 answers. Then its Phase 3 (target rules for incursion mission codes 5, 8 and 10, the default UFO
 flight routine, UFOs returning to the stock).
