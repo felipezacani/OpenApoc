@@ -50,9 +50,8 @@ Found while writing the specs; not fixed yet unless marked **Fixed** (with the p
   (relation >= 75) with the aliens. OpenApoc moved groups of 1-2, rolled per species, used a
   diamond-shaped area without the intact check, and checked the target's owner (also at Friendly).
   `Building::alienMovement` and `Building::pickAlienMovementTarget` now follow the original.
-- Micronoids: the original turns them into brainsuckers at 20% per hour and spawns them as
-  brainsuckers in battle. **Hourly part fixed (plan step 2.5**, extractor: re-extract the data);
-  the battle part is still open.
+- **Fixed (plan steps 2.5, 2.7).** Micronoids: the original turns them into brainsuckers at 20%
+  per hour and spawns them as brainsuckers in battle. OpenApoc never changed them.
 - **Fixed (plan step 2.5).** Queenspawn: in the original each lays one egg per hour. OpenApoc did
   not model it.
 - **Fixed (plan step 2.1, code removed).** `GameState::startGame` building pick: the retry loop's
@@ -81,15 +80,18 @@ Found while writing the specs; not fixed yet unless marked **Fixed** (with the p
   lets counts wrap past 255 here; OpenApoc's counts are ints.
 - **Fixed (plan step 2.5).** Chrysalis growth roll: `random(100)` is 0..100 in the original; OpenApoc
   rolled 0..99 (popper odds 21/101 vs 20/100).
-- After a battle at a building: the original never puts surviving aliens back, and moves every
-  alien left in the building (those the spawn limits left out) to one neighbouring building,
-  whatever the result. OpenApoc puts survivors back into the building (or the closest building if
-  they retreated) and moves nothing. The original also charges the owner 50 x D funds and a
-  relation drop for a battle value D (not identified); OpenApoc's post-battle relation handling
-  was not compared.
-- Battle spawn: the original converts micronoids, spawns in species order while there are fewer than
-  60 units and 36 aliens, and leaves the rest in the building. OpenApoc empties the building and
-  spawns up to 36, so aliens beyond 36 are lost; spawn order follows agent type ids.
+- **Fixed (plan step 2.7).** After a battle: the original never puts surviving or retreated aliens
+  back anywhere, after any battle, and after a battle at a human-city building it moves every
+  alien left there to one neighbouring building, whatever the result, and clears the building's
+  detection state (`Building::moveAllAliensAway`). OpenApoc put survivors back into the building
+  and retreated aliens into the closest building. Still open: the original also charges the
+  owner 50 x D funds and a relation drop for a battle value D that is not identified yet;
+  OpenApoc's post-battle relation handling was not changed.
+- **Fixed (plan step 2.7).** Battle spawn from a building: the original converts micronoids,
+  spawns species by species in its order while there are fewer than 60 units and 36 aliens, and
+  leaves the rest in the building. OpenApoc emptied the building and spawned up to 36 in agent-type
+  id order, losing the rest (`BattleMap::pickBattleAliens`). UFO crash battles still spawn their
+  crew the old way.
 - Incursion timer after each attempt: original 24 h + `random(2820)` min + `random(3600)` s (24 to
   about 72 h); OpenApoc 24 h + 0..72 h (24-96 h). The first timer matches.
 - UFO data (checked with `reverse-engineering/tools/ufo_tables.py`). Production and caps match.
