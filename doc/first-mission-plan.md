@@ -70,7 +70,8 @@ found with what was tried.
   aliens, with the building's remaining counts after a win or a loss, and with score. Start at
   the city's after-battle readers (`0xB1DC0`, `scenario/unitr.dat`) and look for a similar file
   carrying alien results.
-- **D. Growth within one pass.** Does an alien produced earlier in the hourly pass (e.g. a
+- **D. Growth within one pass.** Done 2026-12-02: yes, counts change in place in species order
+  (spec 5). Was: does an alien produced earlier in the hourly pass (e.g. a
   multiworm from an egg) roll again in the same hour? Read the order of reads and writes in
   `0x6F3A8`.
 - **E. Movement into the player's base building.** Done 2026-12-02: no base defence; the base may
@@ -81,9 +82,10 @@ found with what was tried.
   original picks at random. Look at `0xB94C0` / `0x14854` where `UFODATA\%s.BLD` is formatted.
 - **G. Data checks.** Dump the original tables with `readva.py` and compare them with OpenApoc's
   data, writing any difference into the README:
-  - brainsucker infiltration: `0xF3D78` (species), `0xE0D48` (building function), `0xE0E0C`
-    (organisation) against the extractor's `growthInfiltration`,
-    `BuildingFunction::infiltrationSpeed` and `Organisation::infiltrationSpeed`;
+  - brainsucker infiltration: `0xE0D48` (building function) and `0xE0E0C` (organisation) against
+    the extractor's `BuildingFunction::infiltrationSpeed` and `Organisation::infiltrationSpeed`
+    (growth does not use the species table `0xF3D78`; check what does, and that OpenApoc's
+    `growthInfiltration` is 1 for brainsuckers and 0 for the rest);
   - incursions: `0xF396C` caps, `0xF3980` production, `0xF3AC0` categories, `0xDC758` waves against
     `ufo_growth_lists.xml`, `ufo_mission_preference.xml` and `ufo_incursions.xml` in
     `data/common_patch/gamestate/`. Week 1 (9 Probes, 9 Scouts, caps 15/15) and the
@@ -145,9 +147,11 @@ decides the step. In order of impact on the first mission:
 - Queenspawn: after the species pass, add one egg per queenspawn.
 - Chrysalis roll: `random(100)` is 0..100 in the original; OpenApoc uses `randBoundsExclusive(0,
   100)`, i.e. 0..99. Popper odds change from 20/100 to 21/101.
-- Brainsucker infiltration: fix the extractor if Phase 1, item G found differences.
-- Whether aliens created earlier in the same hour's pass grow again in that pass comes from
-  Phase 1, item D. OpenApoc applies all changes at the end, so they don't.
+- Brainsucker infiltration: fix the extractor if Phase 1, item G found differences. The original
+  uses only the organisation and building-function speeds (no per-species factor).
+- Apply each species' change to `current_crew` immediately, iterating in species order, so new
+  aliens roll again later in the same pass (spec 5). Don't copy the byte wrap-around: cap at 255
+  or leave ints uncapped, and note it in the README.
 
 ### 2.5 Hourly movement (spec 6)
 

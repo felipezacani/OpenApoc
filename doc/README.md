@@ -68,6 +68,10 @@ Found while writing the specs; not fixed yet unless noted.
   every such move. OpenApoc has no "known base" flag.
 - Hourly order: the original grows aliens in every building, then moves them. OpenApoc moves first,
   then grows, building by building.
+- Growth within one hour: the original updates counts species by species as it goes, so a
+  multiworm hatched from an egg can grow again in the same hour (down to chrysalis and its
+  products). OpenApoc applies all changes at the end, so nothing grows twice in one hour. The
+  original also lets counts wrap past 255 here; OpenApoc's counts are ints.
 - Chrysalis growth roll: `random(100)` is 0..100 in the original, 0..99 in OpenApoc (popper odds 21/101
   vs 20/100).
 - Battle spawn: the original converts micronoids, spawns in species order while there are fewer than

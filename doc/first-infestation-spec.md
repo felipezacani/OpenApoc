@@ -142,6 +142,17 @@ Runs once per game hour, for every building, species by species:
   - micronoid -> n brainsuckers.
   - every other species -> removed (they leave or die).
 - After the species pass, each queenspawn in the building adds one egg.
+- The pass changes the building's counts in place, one species at a time, in species order (the
+  count is read when that species' turn comes). So aliens created earlier in the pass roll again
+  later in the same hour: multiworms hatched from eggs, hyperworms from multiworms, chrysalises
+  from hyperworms, and anthropods, spitters and poppers from chrysalises (which then face their
+  removal chance). Brainsuckers come before all of their sources (chrysalis, micronoid) and wait
+  until the next hour. Eggs laid by queenspawn are added after the pass, so they wait too.
+  Example: in one hour an egg can become a multiworm, then 4 hyperworms, then chrysalises.
+- Counts are single bytes and this pass does not cap them, so a large result (e.g. 64 or more
+  multiworms growing into 4 hyperworms each) wraps around past 255.
+- The brainsucker rise uses only the organisation and building-function tables; the per-species
+  infiltration table (0xF3D78) is not used here.
 - Brainsucker lifetime consequence: with a 20/101 chance per hour, a lone brainsucker survives
   h hours with probability (81/101)^h (about 41% at 4 h, 17% at 8 h).
 
@@ -271,5 +282,3 @@ becomes available.
   (9) and the known flag (10).
 - What happens after a battle in a building: surviving or retreated aliens, the building's remaining
   counts, score.
-- Whether aliens produced earlier in the hourly growth pass (e.g. a multiworm from an egg) roll again
-  in the same pass (order of reads and writes in `0x6F3A8`).

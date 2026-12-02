@@ -101,7 +101,7 @@ Table at `0x160FD8`, 80 slots. Code addresses fields both as `[reg + offset]` an
 | `0xE0CD0` | i32[14] | detection weight per species |
 | `0xF3CB0` | i32[49] | detection weight per building function (same values as OpenApoc's `buildingFunctionDetectionWeights`) |
 | `0xE0D0C` | i32[14] | movement percent per species |
-| `0xF3D78` | i32[14] | infiltration speed per species |
+| `0xF3D78` | i32[14] | infiltration speed per species (not used by hourly growth; user not yet found) |
 | `0xE0D48` | i32[49] | infiltration speed per building function |
 | `0xE0E0C` | i32[28] | infiltration speed per organisation |
 | `0xDCEBC` | i32[10][14] | crew of a downed UFO, per UFO type |
@@ -138,7 +138,7 @@ Table at `0x160FD8`, 80 slots. Code addresses fields both as `[reg + offset]` an
 | `0x3A910` | Vehicle arrival / mission step; UFO deposit into a building |
 | `0x5FDDC` | Add n aliens of one species to a building (capped at 100) |
 | `0x705F8` | Find the X-COM base in a building (-1 if none) |
-| `0x6F3A8` | Hourly alien growth in every building |
+| `0x6F3A8` | Hourly alien growth in every building (in place, species order; jump table at `0x6F370`) |
 | `0x6F7D4` -> `0x6F7F8` | Hourly alien movement, per building |
 | `0x6F5E4` | Movement target choice (buildings within +/-14 tiles) |
 | `0x70ACC` | Returns 1 when a building is less than 10% intact |
