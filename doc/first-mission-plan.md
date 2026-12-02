@@ -65,19 +65,25 @@ first detection; brainsuckers dying 20% per hour usually left the lone anthropod
 | F. City map choice | Map = difficulty + 1, as OpenApoc does | 1 |
 | G. Data checks | Infiltration speeds match; UFO XML has a few errors (README) | 2, 3 |
 
-## Phase 2: city changes
+## Phase 2: city changes (done 2026-12-02)
+
+Implemented on branch `feat/og-alien-lifecycle`, one commit per step (2.1 39f4373e ... 2.9
+a5916e5e), each with its tests in `tests/test_alien_lifecycle.cpp` and its entry marked **Fixed** in
+[README.md](README.md). Data changes: the extractor (micronoid growth and detection weight) needs a
+re-extraction, which the normal build does; `data/common_patch/gamestate/ufo_*.xml` changed in 2.9.
 
 In order of impact on the first mission, respecting dependencies (7 reuses 6's target rule).
 
-### 2.1 No aliens at game start (spec 1)
+### 2.1 First infested building (spec 1)
 
-- `GameState::startGame`: delete the "Add aliens into random building" block. That also removes the
-  retry loop that can run forever.
-- `GameState::fillPlayerStartingProperty` skips `initialInfiltration` buildings. Nothing sets the flag
-  any more; leave the field (it is serialised).
-- `initial_aliens` (from `tools/extractors/extract_agent_types.cpp`) becomes unused. Leave it; a later
-  cleanup can drop it.
-- Check: a new game has `current_crew` empty in every building.
+- First done as "no aliens at game start", which was wrong. Corrected 2026-12-02:
+  `GameState::seedFirstAliens`, called at the end of `fillPlayerStartingProperty` (after the base,
+  as in the original), seeds one building with the original's counts. The forced first detection
+  stays removed; the day-one boost does the job.
+- `initial_aliens` (from `tools/extractors/extract_agent_types.cpp`) and `initialInfiltration` are
+  unused.
+- Check: a new game has exactly one infested building, holding only brainsuckers and anthropods
+  in range (`test_first_aliens_seed`), detected on day 1 before 16:00 (`test_first_days`).
 
 ### 2.2 Infiltration target choice (spec 4, "Infiltration target")
 
@@ -199,27 +205,32 @@ Rewrite `Building::alienMovement`:
 
 The first three weeks only use infiltration. From week 4 on, other missions appear.
 
-- Target rules for codes 5 (Attack), 8 (Subversion) and 10 (Overspawn): `0x70E6C`, `0x702E4`,
-  `0x70A2C`, the per-gate building for code 5 (`0x6CFB4`), and which vehicle mission type each
-  becomes. Then wire them in `GameState::invasion`.
-- Attack on a known X-COM base (vehicle mission type 2): which code gives it, the rest of its target
-  rule, and the "known to the aliens" flag on `Base` with all its setters (spec 10).
+Left over from Phase 2 (also in the README's "Not fixed yet" list):
+
+- Playtest the branch in the real game with the checklist below; only the automated tests and the
+  headless run have checked it so far.
+- The alert screen does not show the reported species (it has no field for it).
+- An X-COM base attacked while nobody is in it is still destroyed; the original's rule is unknown.
+- OpenApoc has no overspawn alien type; add one if a later rule needs it.
+
+- Target rules (spec 3 has the code -> mission type -> rule mapping): code 5 (OpenApoc's Attack)
+  uses the per-gate building precomputed by `0x6CFB4`; code 10 (Overspawn) uses `0x70E6C`. Work them
+  out, then wire them in `GameState::invasion`.
+- Code 8, which OpenApoc calls Subversion, is the original's attack on a known X-COM base (vehicle
+  mission type 2, `0x702E4`). Work out the rest of that rule and what happens when no base is known,
+  then implement it with the "known to the aliens" flag on `Base` and all its setters (spec 10).
+  This probably replaces OpenApoc's subversion for these waves.
 - What a UFO with no target does (`0x3B724`); whether a UFO returning to the alien dimension goes
   back into the stock (OpenApoc counts UFOs physically present in `CITYMAP_ALIEN`, the original
-  keeps a counter); what happens to a UFO after it starts a base defence (`0x59148`), and to a base
+  keeps a counter; spec open question); what happens to a UFO after it starts a base defence (`0x59148`), and to a base
   with nobody in it.
 - Battle aftermath details: what value D is, and the base-defence loss path (`0xB3114`).
 - `0xF3C78`: set after winning an alien-dimension building mission of building function 7; find what
   reads it. Raids on alien-dimension buildings: `crew_alien_building` (`0x130500`) row layout.
-- Battle set-up (spec 7, "Battle set-up"): extract the original's per-map size table and choose
-  the size by headcount in `BattleMap::generateMap`; use the original's civilian count and guard
-  condition; decide whether to copy the original's spawn-block rules and the removal of units that
-  do not fit (removal makes the game harder, but it is what the original does).
-- Difficulty (spec 12): scale battle unit stats as the original does (`Agent::createAgent` for
-  battle units, and units spawned during a battle); change `Organisation::updateInfiltration` to
-  S / (42 - difficulty) with no subtraction of difficulty; add the -(5 + difficulty) relation
-  penalty (already in OpenApoc's Exterminate button). The equipment unlock flags need no change
-  (spec 12).
+- Done 2026-12-02: battle set-up (spec 7, "Battle set-up") and difficulty (spec 12), the original's
+  structure total and building centres (spec 4). What is still approximate is listed in the
+  README's "Not fixed yet": deployment details, civilian agent types, alien-dimension battles,
+  the map generator's sector placement (GOG 0xB1820, 0xB1AE0; not analysed).
 - Combat experience: implement the differences in combat-experience-spec.md once its open
   questions 1 and 3 are answered.
 - Battle AI lives in TACP and has not been studied. With Phase 2 the first battle has a dozen or more
@@ -237,6 +248,12 @@ The first three weeks only use infiltration. From week 4 on, other missions appe
   - a fresh Scout load in a function-weight-100 building at difficulty 2 has V = 27, a 17/101 chance
     per examination;
   - a Scout attacking a base brings 10 aliens.
+- **Headless run**: `test_alien_lifecycle`'s "first days" test starts a new game and runs the city
+  for two days without the UI (5-minute turbo steps when allowed, 1-second steps while UFOs fly),
+  checking the seeded building, that it is the first detection (day 1 before 16:00), and the first
+  wave's time and make-up. To
+  measure something over many games, seed `state->rng` with different values in that test (that is
+  how the detection timing in spec 9 was measured: 12 seeds).
 - **Playtest checklist** for a new game, with a log line on each incursion, deposit, growth,
   movement and detection:
   1. at 12:00 day 1 exactly one building is infested, with 1..difficulty/2+2 brainsuckers and
