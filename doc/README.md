@@ -44,13 +44,12 @@ Found while writing the specs; not fixed yet unless marked **Fixed** (with the p
   chosen right after the UFO leaves the gate). Remaining approximation: "10% intact" counts building
   tiles (`Building::isAtLeastTenPercentIntact`), where the original sums structure points. Attack
   and subversion targets still use OpenApoc's old rule (plan Phase 3).
-- Hourly movement: the original needs at least 3 aliens moving, uses one shared bonus roll for all
-  species, picks targets in a square of +/-14 tiles, and runs the movement check after each species
-  of an infiltration deposit. OpenApoc moves groups of 1-2, rolls per species, uses a diamond-shaped
-  area and runs the check once per deposit.
-- Movement bonus (+20): the original gives it when the owner of the building the aliens leave is
-  taken over or Allied (relation >= 75) with the aliens. OpenApoc checks the owner of the building
-  they move to, and also gives it at Friendly.
+- **Fixed (plan step 2.6).** Hourly movement: the original needs at least 3 aliens moving, uses one
+  shared bonus roll for all species, picks among the first 15 intact buildings within +/-14 tiles,
+  and gives the +20 bonus when the owner of the building the aliens leave is taken over or Allied
+  (relation >= 75) with the aliens. OpenApoc moved groups of 1-2, rolled per species, used a
+  diamond-shaped area without the intact check, and checked the target's owner (also at Friendly).
+  `Building::alienMovement` and `Building::pickAlienMovementTarget` now follow the original.
 - Micronoids: the original turns them into brainsuckers at 20% per hour and spawns them as
   brainsuckers in battle. **Hourly part fixed (plan step 2.5**, extractor: re-extract the data);
   the battle part is still open.
@@ -70,8 +69,9 @@ Found while writing the specs; not fixed yet unless marked **Fixed** (with the p
   the UFO's crew to the battle (`VehicleMission::getBaseAttackers`, `GameDefenseEvent::attackers`).
 - Aliens moving into the player's base building: the original adds them and may mark the base as
   known to the aliens (`random(100) < 5 x moved`), which makes it a target for later attack UFOs.
-  It never starts a base defence. OpenApoc starts a base defence (or destroys an empty base) on
-  every such move. OpenApoc has no "known base" flag.
+  It never starts a base defence. **Base defence part fixed (plan step 2.6):** OpenApoc no longer
+  starts a base defence (or destroys an empty base) on such a move. The "known base" flag comes
+  with the attack-base mission (plan Phase 3).
 - **Fixed (plan step 2.5).** Hourly order: the original grows aliens in every building, then moves
   them, and only while the human city is the one being played. OpenApoc moved first, then grew,
   building by building, in every city.

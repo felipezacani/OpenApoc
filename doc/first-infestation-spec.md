@@ -172,8 +172,10 @@ deposit:
   skeletoid 33, spitter 33, popper 33, megaspawn 0, psimorph 0, queenspawn 0, overspawn 30,
   micronoid 30.
 - If fewer than 3 aliens in total would move, nothing happens.
-- Target: up to 15 other intact buildings whose centres are within 14 tiles of this building's
-  centre on both x and y (a square, not a diamond), one picked at random. No candidate -> no move.
+- Target (0x6F5E4): up to 15 other intact buildings whose centres are within 14 tiles of this
+  building's centre on both x and y (|dx| <= 14 and |dy| <= 14; a square, not a diamond), one
+  picked at random. The 15 are the first matches in building order; the pick is `random(n - 1)`,
+  uniform. A centre is x0 + (x1 - x0) / 2, likewise for y. No candidate -> no move.
 - Chance to move: `random(100) < 15 + 3 x total`, or `35 + 3 x total` when the owner of the
   building the aliens are leaving has been taken over by the aliens (see 8), or its relation towards
   the Aliens organisation is at least 75 (OpenApoc's "Allied"). Only the source building's owner
