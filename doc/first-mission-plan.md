@@ -207,10 +207,6 @@ Left over from Phase 2 (also in the README's "Not fixed yet" list):
 - Playtest the branch in the real game with the checklist below; only the automated tests and the
   headless run have checked it so far.
 - The alert screen does not show the reported species (it has no field for it).
-- "10% intact" counts building tiles; the original sums structure points. Building centres may be
-  half a tile off (spec open question on x1 / y1).
-- UFO crash battles still spawn their crew without the species order and the 60-unit cap; use
-  `BattleMap::pickBattleAliens` for them too (the original uses the same rule, spec 7).
 - An X-COM base attacked while nobody is in it is still destroyed; the original's rule is unknown.
 - OpenApoc has no overspawn alien type; add one if a later rule needs it.
 
@@ -228,15 +224,10 @@ Left over from Phase 2 (also in the README's "Not fixed yet" list):
 - Battle aftermath details: what value D is, and the base-defence loss path (`0xB3114`).
 - `0xF3C78`: set after winning an alien-dimension building mission of building function 7; find what
   reads it. Raids on alien-dimension buildings: `crew_alien_building` (`0x130500`) row layout.
-- Battle set-up (spec 7, "Battle set-up"): extract the original's per-map size table and choose
-  the size by headcount in `BattleMap::generateMap`; use the original's civilian count and guard
-  condition; decide whether to copy the original's spawn-block rules and the removal of units that
-  do not fit (removal makes the game harder, but it is what the original does).
-- Difficulty (spec 12): scale battle unit stats as the original does (`Agent::createAgent` for
-  battle units, and units spawned during a battle); change `Organisation::updateInfiltration` to
-  S / (42 - difficulty) with no subtraction of difficulty; add the -(5 + difficulty) relation
-  penalty (already in OpenApoc's Exterminate button). The equipment unlock flags need no change
-  (spec 12).
+- Done 2026-12-02: battle set-up (spec 7, "Battle set-up") and difficulty (spec 12), the original's
+  structure total and building centres (spec 4). What is still approximate is listed in the
+  README's "Not fixed yet": deployment details, civilian agent types, alien-dimension battles,
+  the map generator's sector placement (GOG 0xB1820, 0xB1AE0; not analysed).
 - Combat experience: implement the differences in combat-experience-spec.md once its open
   questions 1 and 3 are answered.
 - Battle AI lives in TACP and has not been studied. With Phase 2 the first battle has a dozen or more

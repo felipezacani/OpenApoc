@@ -119,60 +119,59 @@ Found while writing the specs; not fixed yet unless marked **Fixed** (with the p
   building's `detected` flag now stays set until a battle there or until its aliens are gone,
   like the original's per-building state, instead of clearing when the 6-hour cooldown ends.
 
+- **Fixed (2026-12-02, spec 7 "Battle set-up").** Building battles: the map size comes from the
+  original's per-map table by unit count (non-civilians + civilians / 2: below 15, below 30,
+  otherwise) instead of growing until there is room; guards come when either side's relation is
+  <= -50 (OpenApoc: only the owner's, < -50); civilians follow the original's hour / size /
+  function / unit-count rule instead of a random share of an average, whoever owns the building;
+  raids set the owner's relation to -60 and bring no aliens and no civilians; units are deployed
+  by the original's rules (placement groups, spawn types, entrance edges, the margin that keeps
+  defenders away from the attacker's edge, occupied blocks) and units that find no spot are left
+  out (lost, apart from X-COM agents, who stay where they were). Exterminating in an empty
+  building still fights the guards when the owner is hostile. UFO crash crews now use the
+  building rule (species order, 36 aliens, 60 units).
+- **Fixed (2026-12-02, spec 4).** "10% intact" uses the original's structure total (the value of
+  the general scenery over the footprint, levels 0..9, computed at new game) instead of counting
+  building tiles. The original's footprint includes x1 and y1, which OpenApoc's bounds already do;
+  building centres now use the original's x0 + (x1 - x0) / 2 (OpenApoc's was one tile off for
+  odd widths).
+- **Fixed (2026-12-02, spec 12).** Difficulty: battle units the original creates (aliens, guards,
+  civilians, map turrets, units spawned during a battle; not the Corporate Boss) get its stat and
+  natural-armour scaling; infiltration rises by S / (42 - difficulty) without OpenApoc's extra
+  subtraction of difficulty. Already matching: the empty-building penalty, the UFO equipment
+  score gates.
+
 Not fixed yet (also listed in the plan's Phase 3):
 
 - OpenApoc has no overspawn alien type, so the original's species 12 is skipped wherever species are
   iterated (`AgentType::getAlienSpeciesOrder`). No first-mission rule involves overspawns.
 - The alert screen does not show the species the detection reported.
-- "10% intact" counts building tiles, where the original sums structure points; building centres
-  come from OpenApoc's bounds and may differ from the original's by half a tile (spec open
-  question).
 - Attack, subversion and overspawn UFOs still choose targets by OpenApoc's own rules, and there is
   no "known to the aliens" flag on bases (spec 10). In the original the waves OpenApoc calls
   Subversion (code 8) are attacks on an X-COM base the aliens know about, not subversion; Attack
   waves (code 5) go for a building chosen per gate (spec 3).
-- UFO crash battles still spawn their crew without the species order and the 60-unit cap (the
-  original uses the same rule as for buildings, spec 7), and an X-COM base attacked while empty is
-  still destroyed (the original's rule is unknown).
+- An X-COM base attacked while empty is still destroyed (the original's rule is unknown).
 - The battle value D (owner's funds and relation after a battle, spec 11) is not applied.
 - Alien UFO stock: OpenApoc uses the UFOs physically present in the alien city, the original a
   counter; whether a returning UFO counts again in the original is not known.
-- Battle set-up in a building (spec 7, "Battle set-up"), compared 2026-12-02:
-  - Map size: the original picks one of three sizes from a per-map table by headcount
-    (non-civilians + civilians / 2: below 15, below 30, otherwise). OpenApoc ignores headcount.
-    It starts from `max_battle_size` minus one chunk on the longer side and grows the map
-    (+1, then +2 chunks on a random side) only until there are 4 enemy spawn tiles per enemy.
-    The comment in `BattleMap::generateMap` already notes that the original's rule was not known.
-  - Units that do not fit: the original removes them after four placement passes (an alien
-    removed this way is lost). OpenApoc never removes a unit; it falls back to any free tile.
-  - Spawn blocks: both use the same block data, weighted by priority. The original keeps enemies
-    at least 6 tiles from the player's entrance edges and away from blocks another side already
-    holds. OpenApoc instead makes enemy blocks visible from player blocks low priority.
-  - Civilians: the original derives the count from the hour, the building's population and
-    function, and the number of other units (at most 20). OpenApoc uses 75-125% of the civilian
-    organisation's average guards (at most 20).
-  - Raids: the original sets the owner's relation to -60 (if higher) and brings no aliens and no
-    civilians; OpenApoc adds the building's aliens and changes relations only with the
-    `RaidHostileAction` option.
-  - Guards: same count formula (75-125% of the owner's average, at most 20). The original adds them
-    when either side's relation is <= -50; OpenApoc only checks the owner's relation to X-COM, and
-    with < -50.
-- Difficulty (spec 12), found 2026-12-02:
-  - The original scales the stats of every battle unit it creates except the Corporate Boss
-    (aliens, guards, civilians) by difficulty: up to +16% health, speed, stamina and reactions,
-    16% better aim and +64% natural armour at the hardest level. OpenApoc does not scale stats
-    by difficulty at all.
-  - Infiltration rises each hour by S / (42 - difficulty) in the original, so harder levels mean
-    faster takeovers. `Organisation::updateInfiltration` divides by 41 and then subtracts
-    difficulty every hour, which is the other way round.
-  - Exterminating in a building with no aliens costs -(5 + difficulty) relation with the owner
-    in the original (battle kind 0). OpenApoc already does this in the building screen's
-    Exterminate button (an earlier version of this list wrongly said it did not). Difference: the
-    original still fights if the owner is hostile, because guards are present.
-  - Score-gated equipment: the original's soldier-item flags never change what aliens carry.
-    Its UFO-equipment flags match OpenApoc's per-difficulty `scoreRequirement` on the UFO shields,
-    cloaking field and teleporter, which use `craftShotDownUFO`. The fifth item, the Dimension
-    Shifter, has no requirement in OpenApoc, but no UFO carries one. No difference in play.
+- Battle deployment (`Battle::initialUnitSpawnOriginal`) follows the original, with these
+  approximations:
+  - the original's per-block neighbour lists are not extracted; blocks that touch are used;
+  - the original's clearing of the walker flag on blocks without a walkable neighbour (TACP
+    0xA4310) and its retry with another entrance edge for the player (0xA40B0) are not copied;
+  - with more than four attacking sides the original also uses map corners; OpenApoc never has
+    more than one;
+  - if no X-COM unit fits, the original calls the battle off; OpenApoc falls back to its own
+    placement;
+  - base defence still uses OpenApoc's own placement.
+- Civilians in a building battle are counted as the original does, but their agent types are
+  OpenApoc's random picks (the original's rule, GOG 0xAF130, picks types by a class index; not
+  analysed).
+- Alien-dimension building battles still use OpenApoc's own rules for who takes part
+  (the original's are in GOG 0xAEAB0, not analysed).
+- The map generator fills the original's size with OpenApoc's own sector placement; if that fails
+  it falls back to OpenApoc's old size steps. The original's sector placement (GOG 0xB1820,
+  0xB1AE0) was not analysed.
 
 Open questions that still need reverse engineering are listed at the end of each spec.
 
