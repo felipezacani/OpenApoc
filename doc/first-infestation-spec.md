@@ -170,4 +170,12 @@ deposit:
   (0x3B724) that was not analysed.
 - How code 5's per-gate building is precomputed when a wave is chosen (0x6CFB4): it involves the
   building owner not being taken over and a relation check, but the exact rule was not worked out.
-- OpenApoc's own organisation takeover code was not compared with 8.
+- How the original detects an infested building and tells the player (when the first mission
+  becomes available). OpenApoc's `Building::detect` has no known source.
+- Which aliens fight the base defence that starts when an infiltrating UFO reaches the player's base
+  building (start at `0xAC08C` and its caller in `0x3A910`).
+- What happens after a battle in a building: surviving or retreated aliens, the building's remaining
+  counts, score.
+- Whether aliens produced earlier in the hourly growth pass (e.g. a multiworm from an egg) roll again
+  in the same pass (order of reads and writes in `0x6F3A8`).
+- Whether hourly movement into a building holding the player's base starts a base defence.

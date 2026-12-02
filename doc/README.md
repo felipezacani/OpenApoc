@@ -15,6 +15,12 @@ workspace.
 | [first-infestation-spec.md](first-infestation-spec.md) | How the first aliens reach the city, UFO stock and incursion choice, infiltration targets and deposits, hourly alien growth and movement, battle spawn limits, organisation takeover |
 | [combat-experience-spec.md](combat-experience-spec.md) | How agents gain stats from combat |
 
+## Plans
+
+| File | Covers |
+|---|---|
+| [first-mission-plan.md](first-mission-plan.md) | Steps to make the first and later missions match the original: missing reverse engineering first, then city changes, then checks |
+
 ## Reverse engineering
 
 [reverse-engineering/](reverse-engineering/README.md) explains how these specs are produced: workspace
@@ -49,8 +55,25 @@ Found while writing the specs; not fixed yet unless noted.
 - Queenspawn: in the original each lays one egg per hour. OpenApoc does not model it.
 - `GameState::startGame` building pick: the retry loop's give-up condition is inverted, so it never
   ends if it keeps hitting hostile owners.
-- Organisation takeover: OpenApoc has its own implementation (`Organisation::updateTakeOver`), not
-  yet compared with the original's rule in the spec.
+- Infiltration deposit: the original adds the crew species by species, caps each count at 100 and
+  runs movement after each species. OpenApoc adds everything at once, uncapped, and runs movement
+  once. On the player's base building the original starts a base defence without depositing;
+  OpenApoc deposits, then starts the defence (or destroys an empty base).
+- Hourly order: the original grows aliens in every building, then moves them. OpenApoc moves first,
+  then grows, building by building.
+- Chrysalis growth roll: `random(100)` is 0..100 in the original, 0..99 in OpenApoc (popper odds 21/101
+  vs 20/100).
+- Battle spawn: the original converts micronoids, spawns in species order while there are fewer than
+  60 units and 36 aliens, and leaves the rest in the building. OpenApoc empties the building and
+  spawns up to 36, so aliens beyond 36 are lost; spawn order follows agent type ids.
+- Incursion timer after each attempt: original 24 h + `random(2820)` min + `random(3600)` s (24 to
+  about 72 h); OpenApoc 24 h + 0..72 h (24-96 h). The first timer matches.
+- Organisation takeover: the original checks one organisation every 5 minutes (each one every 5 hours)
+  with `random(100) < infiltration - 100`, so nothing below 101 is taken over. OpenApoc checks every
+  organisation every 125 minutes with `random(0..199) < infiltration`, so it can take over well below
+  100. The effects of a takeover match (OpenApoc also sets `militarized`).
+- Detection of infested buildings (`Building::detect`): OpenApoc's formula has no known source; the
+  original's rule has not been reverse engineered yet.
 
 Open questions that still need reverse engineering are listed at the end of each spec.
 

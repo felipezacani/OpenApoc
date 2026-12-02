@@ -196,7 +196,7 @@ APFS so there are no snapshots). It was deleted once and rebuilt:
 
 Address maps: [`ufo2p-map.md`](ufo2p-map.md), [`tacp-map.md`](tacp-map.md).
 
-Suggested next targets: target rules for incursion mission codes 8 and 10; the default UFO flight
-routine; how the per-gate building for code 5 is chosen; OpenApoc's takeover code vs the original;
-the city map choice per difficulty (OpenApoc ties map N to difficulty N, a walkthrough says the
-original picks one at random).
+Next targets, in priority order: Phase 1 (items A-G) of [`../first-mission-plan.md`](../first-mission-plan.md),
+starting with how infested buildings are detected. Its Phase 2 (code changes) waits for those
+answers. Then its Phase 3 (target rules for incursion mission codes 5, 8 and 10, the default UFO
+flight routine, UFOs returning to the stock).
