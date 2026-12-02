@@ -116,6 +116,8 @@ All are ours and contain nothing from the game. Run them from the workspace root
 | `ghidra.sh UFO2P SCRIPT.java OUT ARGS...` | Run one of the scripts below on the project, read-only. Use `UFO2P_GOG` / `TACP_GOG` for the patched build. |
 | `compare_semantics.py notes/printsfull_A.txt notes/printsfull_B.txt ADDR...` | For each function of build A, find the matching function of build B and list the data addresses and constants that differ (recipe 10). |
 | `callgraph.py notes/calls.txt up\|down ADDR [DEPTH]` | Callers or callees of a function as a tree, from a `FindInsn.java` dump of `'^CALL 0x'` (make the dump once per build). |
+| `brain_rebuild.py EXPER.DAT [BRAIN.DAT] [-o OUT]` | Rebuild a `BRAIN.DAT` model from an experience file as the original does (battle-ai-spec 3), and compare with a reference model net by net. |
+| `brain_ranges.py EXPER.DAT` | Per-net input minimum and maximum in an experience file. |
 | `ufo_tables.py elf/UFO2P.elf OPENAPOC/data/common_patch/gamestate` | Compare the UFO caps, weekly production, weekly categories and incursion waves with OpenApoc's XML; prints which XML incursion each wave matches. |
 
 Ghidra scripts (`tools/ghidra_scripts/`), each writes its result to the OUT file:

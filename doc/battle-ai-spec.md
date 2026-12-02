@@ -4,10 +4,10 @@ Clean-room behaviour notes, written from analysis of the original executables. T
 original code, decompiler output or disassembly; the raw analysis artifacts stay in the private
 reverse-engineering workspace and must not be copied into OpenApoc.
 
-Status: first pass, 2026-12-02. The architecture, the data files, the decision cycle, the model
-maths and the outcome grading are established. The meaning of most model inputs, the exact
-commands behind several actions, and the attack and psionic layers still need work; see "Open
-questions" and [battle-ai-plan.md](battle-ai-plan.md).
+Status: second pass, 2026-12-02. The architecture, the data files, the decision cycle, the model
+maths (down to the numerics), every model input, all 23 actions, the settings, the enemy memory,
+the danger map and the outcome grading are established. The attack and psionic layers, morale and
+a few details remain; see "Open questions" and [battle-ai-plan.md](battle-ai-plan.md).
 
 ## Source
 
@@ -146,24 +146,28 @@ Classes: class = 3 x row + outcome. The outcome is 0 bad, 1 even, 2 good (sectio
 (unit byte +0x41F for squad orders, +0x41E for individual orders, set when the order is given) is
 0 or 1:
 
-- squad layer: 1 when the squad has a live, conscious member of unit kind 2 (unit +0x0), else 0;
-- unit layer: 1 when every unit the decision looks at (the units holding the same squad order) is
-  of kind 2, else 0.
+- squad layer: 1 when the squad has an active member of unit kind 2, a **brainsucker** (section
+  12), else 0. In `EXPER0.DAT` the squad nets have no row-1 data at all.
+- unit layer: 0 when the unit holds a squad order that targets its nearest enemy group (its squad's
+  experience slot is in the target list of a unit of that group that its organisation currently
+  sees) and the unit is not a brainsucker; otherwise 1. So row 0 is "acting within the squad's
+  engagement" and row 1 "acting on its own".
 
-So kind-2 units (not identified, open question 3) learn and are scored separately from everyone
-else. Six classes per net is exactly 2 rows x 3 outcomes.
+Six classes per net is exactly 2 rows x 3 outcomes.
 
 ### Scoring a situation (TACP `0x9F330`)
 
 For each class block of the net:
 
-1. For each input i, find its bin: `round((x_i - min_i) / range_i x 10)` (roughly; the exact
-   rounding is open question 5). A bin from 0 to 9 gives that bin's stored value; below 0 gives
-   minus the block's penalty value, above 9 gives plus the penalty value.
+1. For each input i, find its bin: `(x_i - min_i) / range_i x 10`, truncated toward zero (the
+   rounding helper `0xC32F6` sets the FPU to chop). A bin from 0 to 9 gives that bin's stored value;
+   below 0 gives minus the block's penalty value, 10 or more gives plus the penalty value.
 2. Combine the n values v with the block's matrix M: `q = sum over i, j of v_i x M_ij x v_j`.
 3. The class weight is `exp(-0.5 x q)`.
 
-The weights are divided by their sum, giving a probability per class. An action's **value** is
+The stored bin values are normal scores and the matrix is an inverted correlation matrix, so this
+is a Gaussian copula classifier without the marginal densities. The weights are divided by their
+sum, giving a probability per class. An action's **value** is
 the expected outcome within the row of the order kind the action creates:
 `value = (0 x P0 + 1 x P1 + 2 x P2) / (P0 + P1 + P2)`, between 0 and 2.
 
@@ -171,21 +175,35 @@ the expected outcome within the row of the order kind the action creates:
 
 From all records in `EXPERIEN.DAT`, for each net and class:
 
-1. Ranges: for classes with fewer than 100 records every record is used; with 100 or more, a
-   regular sample of them. Each input's minimum is (smallest value - 0.5), its range spans up to
-   (largest value + 0.5).
-2. Histograms: each record adds its weight to the bin of each of its inputs. The weight of a
-   record is `exp(-0.0004 x age)`, where age is the number of records written after it, so recent
-   experiences count most (half weight after about 1700 newer records).
-3. Each bin becomes a smoothed log value (helper `0xA06D0`, open question 5); empty bins at
-   either end take the value of the nearest non-empty bin. The penalty value comes from the
-   class's record count, capped at 100.
-4. The matrix starts as the identity; each record adds `w x v_i x v_j` for i != j (v = the
-   record's bin values, w a second decay weight); off-diagonal entries are divided by the class's
-   total weight, and the result goes through `0xA0850` (probably an inversion; open question 5).
+0. Nets are created in order of first appearance in the file. A net's class count is the highest
+   class seen + 1. Minimums start at 1e10 and ranges at -2e10. All arithmetic is in 32-bit floats.
+1. Ranges: for classes with fewer than 100 records every record is used; with 100 or more,
+   k = count / 100 and the i-th record of the class is used when i < 100 x k and i % k == 0. The
+   minimum becomes min(x - 0.5) and the maximum max(x + 0.5) over the used records; range = max -
+   min.
+2. Histograms: each record adds its weight to the bin of each of its inputs (bin as in scoring,
+   clamped to 0..9). The weight of a record is `exp(-0.0004 x age)`, where age = N - 1 - index (the
+   number of records after it), so recent experiences count most (half weight after about 1700
+   newer records). The class's total weight is kept.
+3. Each input's bins become normal scores: walking the bins with a running sum `cum` of the
+   weights before bin j, bin j becomes `probit((w_j / 2 + cum) / total)`. Bins below the first
+   non-empty bin take its value, bins above the last non-empty bin take its value. The class
+   penalty is `-probit(1 / (2 x min(count, 100)))`.
+   `probit` (`0xA06D0`) is Newton's method on the Numerical Recipes `erfcc` Chebyshev fit, starting
+   at 0 and stopping when a step is at most 0.01; arguments outside 1e-6..0.999999 are returned
+   unchanged (those bins are always overwritten by the end-bin rule).
+4. The matrix starts as the identity; each record adds `exp(-0.0008 x age) x v_i x v_j` for
+   i != j (v = the record's bin values as in scoring, penalties included); off-diagonal entries
+   are then divided by the class's total weight (from step 2) and the matrix is inverted in place
+   (`0xA0850`, Gauss-Jordan on the 25 x 25 matrix).
 
-`EXPER0.DAT` and `BRAIN0.DAT` come as a matching pair, so an implementation of this rebuild can be
-checked by rebuilding `BRAIN0.DAT` from `EXPER0.DAT`.
+`BRAIN0.DAT` is **not** the rebuild of `EXPER0.DAT`: it has squad classes 3..5 that `EXPER0.DAT`
+has no records for, and its per-class counts (visible through the penalties) differ. The structure
+matches the algorithm exactly (all 2648 histograms are monotone, empty end bins form flat runs,
+matrix diagonals are about 1), so `BRAIN0.DAT` was built by the same code from a different
+experience file. In practice the factory model is used until the first rebuild, after which only
+the experience file matters. The rebuild is reproduced by
+[`brain_rebuild.py`](reverse-engineering/tools/brain_rebuild.py).
 
 ### Nets in `BRAIN0.DAT`
 
@@ -199,8 +217,8 @@ checked by rebuilding `BRAIN0.DAT` from `EXPER0.DAT`.
 | 101..112 | 25 each | 6 | Unit actions 101..112 |
 
 Input ranges in `BRAIN0.DAT` go from 1 (an input that never varied for that class) to about
-1.8 x 10^9 in nets 3, 5, 6, 7, 101, 102, 105, 107 and 110: some input can take very large values
-(an absolute time or an unset marker, probably). Which input it is belongs to open question 2.
+1.8 x 10^9 in nets 3, 5, 6, 7, 101, 102, 105, 107 and 110: the enemy-group spread inputs (section
+13) square an uncertainty radius that grows without bound for long-unseen enemies, and overflow.
 
 ## 4. Squad layer (TACP `0x93C70`)
 
@@ -226,10 +244,14 @@ For each candidate the stage computes its value V (section 3), then:
 
 ### The final stage
 
-1. **Give-up check** (`0x9A4D0`, skipped in the battles of the short stage list): from the squad's
-   averages (unit +0x62, and a byte at +0x72), the best value found and the game speed, a chance
-   that the squad drops what it is doing (its running orders are cancelled and it is queued for a
-   fresh decision). Exact formula: open question 5.
+1. **Give-up check** (`0x9A4D0`, skipped in the battles of the short stage list, and when any
+   member's squad order is 99): with V the best value found,
+   `e = (2 - V) / 150 x speed x 0.5` (speed = the game-speed setting `0xE6C24`) and
+   `base = (conscious units of the organisation / its units) x (mean health / mean max health) x
+   mean morale / 100` over the squad's active members, the chance is `p = 1 - base^e` (0 when
+   e <= 0). When `round(1000 p)` beats a random draw the squad's running orders are ended (and
+   graded) and nothing new is chosen this cycle. So healthy, confident squads with good options
+   rarely give up; battered ones with only poor options often do.
 2. Otherwise `random(999) < 800` (an 80% chance) takes the best candidate; else the weighted draw.
 3. **Keep or replace** (`0x953B0`): a squad with no running order always takes the new one. One with
    a running order changes only if that order's value was 0 and the new one is positive, or if
@@ -238,18 +260,18 @@ For each candidate the stage computes its value V (section 3), then:
 
 ### Actions
 
-| Action | Net | Target | What it does (as far as established) |
+| Action | Net | Target | What it does |
 |---|---|---|---|
-| 1 | 1 | An area | **Explore.** Among the line-of-sight blocks within 50 tiles horizontally and 2 levels vertically of the squad's centre, picks those its side has visited least (a per-side visit counter per block, raised by one per unit per decision cycle), tries up to 20 of them at random until one has a route, and moves the squad there |
-| 2..7 | 2..7 | An enemy group | **Move on an enemy group**, six variants = 3 movement kinds (group-move commands 0x18, 0x19, 0x1A) x 2 settings (both behaviour values 1 or both 2). Each squad member also registers as a "target" of the experience for the enemies in that group |
-| 8 | 8 | An area | **Withdraw to safety.** Picks at random among the reachable blocks with the lowest danger for its side and moves there with fixed settings (1, 2) |
-| 9, 10 | 9, 10 | An enemy group | Two variants (0, 1) of a second kind of action on an enemy group, using its own route and move commands. Not identified yet (open question 1) |
-| 11 | 11 | The squad's area | Squad-wide action with fixed settings (1, 1) and no movement command; inputs include how many members are of unit type 2. Not identified yet |
+| 1 | 1 | An area | **Explore.** Among the line-of-sight blocks within 50 tiles horizontally and 2 levels vertically of the squad's centre, picks those its side has visited least (a per-side visit counter per block, raised by one per unit per decision cycle), tries up to 20 of them at random until one has a route, and moves the squad there (cautious, walk, spread move) |
+| 2..7 | 2..7 | An enemy group | **Move on an enemy group.** Two settings x three movement kinds: actions 2, 4, 6 are cautious (behaviour cautious, walk, snap shots) and judge the route with the danger-weighted search; 3, 5, 7 are aggressive (aggressive, run, auto shots) with the plain shortest route. Actions 2 and 3 use the formation move (command 0x18), 4 and 5 the routed move (0x19, the squad follows the line-of-sight route), 6 and 7 the spread move (0x1A, members fan out on rings around the target). The squad's experience slot is added to the target list of every enemy in the group |
+| 8 | 8 | An area | **Withdraw to safety.** Picks at random among the blocks with the lowest danger for its side (up to 21 tries until one is reachable) and moves there (cautious, run, formation move) |
+| 9, 10 | 9, 10 | An enemy group | **Intercept.** Simulates the enemies' possible movement from where they were last seen and the squad's own movement over the block graph, and sends each member to the block where it gets ahead of the most enemy paths. Action 9 is the cautious variant, 10 the aggressive one |
+| 11 | 11 | The squad's area | **Regroup and hold.** Routes the squad to its centre block if its slowest member is not there, then waits: the deadline is the travel time + 250 ticks + an exponential wait with mean 250 ticks |
 
-Movement goes over line-of-sight blocks (TACP `0x9D250`): a shortest-route search from the
-squad's block to the target block, where the cost of a link grows with the danger of the block it
-enters, `cost = (link cost + slope term) x (danger / K + 1)`. So squads avoid areas their side
-considers dangerous, and give up targets they cannot reach.
+The settings are given by one helper (`0x9C600`): behaviour b, movement b and fire mode 3 - b (so
+cautious goes with walk and snap shots, aggressive with run and auto shots), sent only to members
+not under individual control (section 5); then the group move. A group move also takes every
+member out of individual control.
 
 When an action is carried out, every squad member gets:
 
@@ -271,17 +293,21 @@ When an action is carried out, every squad member gets:
 ## 5. Unit layer (TACP `0x8E770`)
 
 Runs for units with the "individual control" byte (unit +0x46C) set and not already in a later
-order state (unit +0x475 <= 2). One unit per tick.
+order state (unit +0x475 <= 2). One unit per tick. A unit is put under individual control when it
+is hit (damage routine `0x5F240`) or when it sees an enemy (sighting routine `0x727A0`), through
+`0x91380`; a squad group move takes it out again (command 0x1B). So squads move together until
+contact, and from then on each unit in contact manages its own stance, settings and short moves.
 
 1. Outcomes of finished individual orders are graded first (`0x90C50`, section 6).
 2. The unit's nearest enemy group is found. If no enemy group is known to its organisation, the
    unit only gets a "stand by" (`0x91410`).
-3. Units of type 2, 4 or 9 (unit +0x0) do not use the model: when idle they run a fixed routine
-   (`0x8F3F0`).
-4. Otherwise the 25 inputs are computed (`0x91470`: the unit's stance, behaviour settings, health,
-   speed, the squad's state, its position relative to the enemy group, the danger around it, the
-   weapon-effectiveness sums of its own and the enemy's weapons, the range of its weapons, ...;
-   the full list is open question 2), and each of the 12 actions is scored with its net.
+3. Brainsuckers, hyperworms and poppers (unit kinds 2, 4, 9) do not use the model: when idle
+   they run a fixed routine (`0x8F3F0`): pick the nearest unit of the nearest enemy group (by its
+   true position if currently seen, else where it was last seen; a brainsucker only picks units
+   without a brainsucker on them, a hyperworm skips units with byte +0x2BD set), set aggressive and
+   run, and move onto it. The deadline is the travel time.
+4. Otherwise the 25 inputs are computed (`0x91470`, section 13), and each of the 12 actions is
+   scored with its net.
 5. Selection as for squads: 80% best, 20% weighted draw. For civilians (organisation 27), or when
    all values are 0, the default is action 112.
 6. A running individual order is replaced only if new value / running value > 1.25 (or the running
@@ -289,25 +315,31 @@ order state (unit +0x475 <= 2). One unit per tick.
 
 | Action | Command | Effect |
 |---|---|---|
-| 101 | 3 (0) | Body state 0 (standing, probably) |
-| 102 | 3 (1) | Body state 1 (kneeling) |
-| 103 | 3 (2) | Body state 2 (prone) |
-| 104 | 4 | Movement setting (unit +0x222) up by one, capped |
-| 105 | 4 | Movement setting down by one |
-| 106 | 13 | Toggle a setting (unit +0x22A) when it is off |
-| 107 | 13 | Toggle the same setting when it is on |
-| 108 | 22 | Cycle the behaviour setting (unit +0x226, values 0..3) one way |
-| 109 | 22 | Cycle it the other way |
-| 110 | 1 | Move to a position found by `0x8FB80` (probably the nearest cover from the enemy group) |
-| 111 | 1, then 3 (2) | Move to a position found by `0x8F7F0` (probably away from the enemy), then go prone |
+| 101 | 3 (0) | Movement: crawl |
+| 102 | 3 (1) | Movement: walk |
+| 103 | 3 (2) | Movement: run |
+| 104 | 4 | Behaviour one step more aggressive (safe, cautious, aggressive), capped |
+| 105 | 4 | Behaviour one step safer |
+| 106 | 13 | Kneel (when standing) |
+| 107 | 13 | Stand up (when kneeling) |
+| 108 | 22 | Fire mode cycled one way (no shot, auto, snap, aimed) |
+| 109 | 22 | Fire mode cycled the other way |
+| 110 | 1 | **Move into range**: to a free tile with line of sight to the nearest visible enemy of the group, at a distance its weapons can use (500 / aiming error, or the throwing range, at most 15 rings) (`0x8FB80`) |
+| 111 | 1, then 3 (2) | **Step out of sight**: into a neighbouring block on the far side from the enemy group, at a random free tile the group cannot see (`0x8F7F0`), running |
 | 112 | 1 | Move back to the unit's start position (unit +0xD8..+0xDC) |
 
 The deadline of an individual order is now + travel time (from `0x90990`); a squad order the unit
 also holds has its deadline pushed back by the same amount.
 
-The meaning of the settings at +0x222, +0x224, +0x226 and +0x22A (set by commands 4, 13, 22 and by
-the squad command 0x1D) is open question 4. The player's agent panel in the original has movement
-speed, stance, firing mode and an aggression setting, which these very likely are.
+The settings are the agent panel's buttons, identified from the tooltips the panel routine
+(`0xA7490`) draws for each value:
+
+| Field | Values | Default |
+|---|---|---|
+| +0x222 behaviour | 0 safe, 1 cautious, 2 aggressive | 1 |
+| +0x224 movement | 0 crawl, 1 walk, 2 run | 1 |
+| +0x226 fire mode | 0 no shot, 1 auto, 2 snap, 3 aimed (auto doubles the aiming error, aimed halves it) | 2 |
+| +0x22A kneel | 0 standing, 1 kneeling | 0 |
 
 ## 6. Grading outcomes
 
@@ -325,8 +357,8 @@ When an order's deadline passes (squads `0x95080`, units `0x90C50`), its outcome
 - if nothing was taken: 1 (even) when nothing was dealt either, 2 (good) when something was;
 - otherwise r = dealt / taken: r <= 0.58 is 0 (bad), r <= 1.71 is 1 (even), above is 2 (good).
 
-(For individual orders in row 1, the kind-2 row, the measure is a time difference compared with
--20 and +20 instead; open question 6.) Unit orders are graded only 1 time in about 10 (`random(999) < 100`)
+(For individual orders in row 1 the measure is a travel-time difference (`0x90FA0`) compared with
+-20 and +20 instead.) Unit orders are graded only 1 time in about 10 (`random(999) < 100`)
 when nothing was dealt or taken; otherwise the experience is dropped, which keeps "nothing
 happened" from flooding the data. Units of type 2, 4 and 9 are never graded.
 
@@ -341,7 +373,19 @@ it takes.
 Per unit, for each organisation (all at fixed offsets per organisation inside the unit record):
 the time the organisation last saw the unit (+0x2C2, -1 never), the block where it was seen
 (+0x332), a movement-rate figure used for uncertainty (+0x386, at least 3), and the weapon or ammo
-it was seen holding in each hand (+0x3BE, +0x3DA). Who writes these, and when, is open question 3.
+it was seen holding in each hand (+0x3BE, +0x3DA), and the damage it had when seen (+0x3F6: max
+health - health). A unit counts as "known alive" to an organisation while max health > that
+remembered damage.
+
+- **Sighting** (`0x727A0`): every unit an organisation sees gets time, block, movement figure (its
+  current movement value), weapons and damage written, and a "currently seen" countdown of 36
+  ticks.
+- **Dead bodies** (`0x72AE0`) seen within 1200 units with line of sight set the remembered damage
+  to max health: known dead.
+- **Noise**: a shot (`0x9E960`), movement (`0x9EC00`) and a projectile's origin (`0x9EE90`) are
+  heard by units of other organisations within 10 tiles that do not currently see the unit and are
+  in the same or a neighbouring block. Their organisation records time and block, assumes full
+  health and records the weapon where it is known; idle listeners turn towards the noise.
 
 ### Enemy groups (TACP `0x9CAC0`)
 
@@ -351,7 +395,15 @@ was last seen, with an uncertainty that grows with the time since: radius ~ (mov
 elapsed time / 10) / 8. Close entries are merged pairwise (closest first, same level or
 connected), averaging positions, until the closest pair is farther apart than their combined
 uncertainty. Each remaining cluster is one **enemy group**; every enemy unit records which group
-it belongs to for each organisation.
+it belongs to.
+
+Details: entries are the known-alive hostile units with a last-seen time; r = ((movement x
+(now - last seen)) / 10 / 4) / 2. The closest pair (by d = distance^2 + (r_i^2 + r_j^2) / 2) is
+merged while d <= 100, if both are on the same level or connected; the merged entry is at the
+average position with r^2 = d. Afterwards every enemy is assigned to the nearest cluster by its
+**true** position, and clusters are numbered by first appearance. There are four independent
+cluster sets (unit byte +0x414 + set): 0 for the unit layer, 1 for the squad actions 2..7 and
+9..10 (recomputed at the first candidate of each pass), 2 for `0x96940`, 3 for the attack layer.
 
 ### Danger map (TACP `0x9B140`)
 
@@ -361,6 +413,15 @@ block the enemy could have reached since it was last seen (a flood over the bloc
 growing with elapsed time; the memory is dropped after 250 cost units) an amount proportional to
 how effective that enemy's remembered weapons have been against this side's units (from the
 weapon tables; 50 when nothing is known) divided by the number of blocks covered.
+
+Details: one unit per tick for the current organisation; after 60 units the accumulator is copied
+to the live map. For a remembered enemy R = max(3, movement) x (now - last seen) / 10; at R >= 250
+the memory is forgotten (last seen = -1). The flood starts from the enemy's **true** current block
+over link costs up to R; the value is 16 x the mean first-table entry of its remembered weapons
+against the armour of the organisation's living units. Own units count with R = 0 and a negative
+value (minus the mean second-table entry of their two weapons), so areas the side holds are
+safer. Each flooded block, and the blocks within 16 tiles of it that pass a visibility check
+(`0x9B9E0`), get value / blocks.
 
 ### Weapon effectiveness (`WEAPEXP.DAT`)
 
@@ -463,21 +524,24 @@ where the use is unambiguous, otherwise marked.
 
 | Offset | Meaning |
 |---|---|
-| +0x00 | Unit kind; -1 empty. Kinds 2, 4, 9 skip the model in the unit layer and are never graded (meaning not identified) |
+| +0x00 | Unit kind: the agent type's battle id (UFO2P agent type +0x68): 1 egg, 2 brainsucker, 3 multiworm, 4 hyperworm, 5 chrysalis, 6 anthropod, 7 skeletoid, 8 spitter, 9 popper, 10 megaspawn, 11 psimorph, 12 queenspawn, 13 micronoid, then humans and androids (21 corporate boss); -1 empty |
 | +0x20 | Organisation (0..27; 27 civilians) |
 | +0x22 | Target class for the weapon tables (probably the damage modifier type) |
 | +0x24 | Controlling side (must be the side whose turn it is, or real time) |
 | +0x26 | Squad |
 | +0x32, +0x34 | Items in the two hands (index into the item table at `0xEA2BE`, 0x30 bytes each) |
 | +0x45 | Body kind for armour classes (0 humanoid with armour items, 1, 2 other) |
-| +0x62 | A stat averaged in squad inputs (36..70 in the factory data) and compared with a per-organisation byte at +0x3F6 when deciding which units an organisation counts (unknown) |
+| +0x62 | Max health (compared with the remembered damage +0x3F6 for "known alive") |
 | +0x64 | Health |
 | +0x7C | Excluded from the AI when set (unknown which units) |
 | +0x80 | Stun damage (conscious while below health) |
-| +0x100 | Speed-like stat (0: cannot act; travel time uses a third and half of it) |
+| +0x100 | Speed (4..9 in the factory data; 0: cannot move; travel time `0x90990`) |
+| +0xF8 | Current movement value (copied into the enemy memory as the movement figure) |
+| +0x21C | Body stance (0 standing, 1 kneeling, 2 prone; aiming error x0.8 / x0.6) |
+| +0x286, +0x287 | Counters averaged in the squad inputs (hits made and hits taken, very likely) |
 | +0xAA, +0xAC, +0xAE | Position x, y, z |
 | +0xD8..+0xDC | Start position (unit action 112) |
-| +0x222, +0x224, +0x226, +0x22A | Behaviour settings (section 5) |
+| +0x222, +0x224, +0x226, +0x22A | Behaviour, movement, fire mode, kneel (section 5) |
 | +0x2B8 | Takes part in the attack layer |
 | +0x2C0 | Current line-of-sight block |
 | +0x2C2 + 4 x org | Time last seen by that organisation (-1 never) |
@@ -485,7 +549,8 @@ where the use is unambiguous, otherwise marked.
 | +0x386 + 2 x org | Movement figure for the uncertainty radius |
 | +0x3BE + org, +0x3DA + org | Weapons seen in its hands |
 | +0x412 | Second squad number (section 4) |
-| +0x414 + org | Enemy group this unit belongs to, for each organisation |
+| +0x414 + set | Enemy group this unit belongs to, for each of the four cluster sets |
+| +0x3F6 + org | Damage when last seen by that organisation |
 | +0x41A, +0x41C | Individual and squad order: target block, -1 none |
 | +0x41E, +0x41F | Row of each order (section 3) |
 | +0x420, +0x424 | Value of each order |
@@ -494,8 +559,49 @@ where the use is unambiguous, otherwise marked.
 | +0x432, +0x434 | Experience slots |
 | +0x436 | Up to 20 experience slots of enemy orders that target this unit |
 | +0x45E..+0x46A | Squad data copied when joining a squad |
-| +0x46C | Individual control (unit layer) |
+| +0x46C | Individual control (unit layer): set when hit or on seeing an enemy, cleared by squad moves |
 | +0x475 | Order state |
+
+## 13. Model inputs
+
+All inputs are integers. "Active members" are the squad's units that exist, are alive and
+conscious, belong to the side whose turn it is (or real time), and have +0x7C clear. Means are
+integer means (truncated). Positions are in tiles.
+
+Common terms:
+
+- **Squad block** (inputs 0..6, the same in every squad net): 0 active members; 1 members that
+  are brainsuckers; 2 mean max health; 3 mean health; 4 mean speed (+0x100); 5 mean of counter
+  +0x286 x 10; 6 mean of counter +0x287 x 10.
+- **Spread** of a set of points: mean(x^2 + y^2 + z^2) - cx^2 - cy^2 - cz^2 with c the mean point
+  (integer arithmetic, every mean truncated).
+- **Group** (enemy group of the target): its known-alive members; its centre is the mean of their
+  remembered block centres. Group spread uses each member's remembered block centre plus the
+  square of its uncertainty radius u = ((movement x (now - last seen)) / 10) / 4.
+- **Our weapons vs them**: the sum over our units, their two hand weapons (the loaded ammo, or the
+  weapon's default) and over the enemies' armour parts, of the second weapon table at (weapon,
+  armour class of the part, enemy target class), divided by (our units x enemies).
+- **Their weapons vs us**: the same with the enemies' remembered weapons against our armour, first
+  table.
+- **Danger** of a block: the danger map value for the organisation's side.
+
+| Net | Inputs |
+|---|---|
+| 1 (explore), 9 | squad block; 7 spread; 8 mean danger x 10 over the blocks within 50 tiles (x, y) and 2 levels of the squad centre |
+| 2..7 (move on group), 17 | squad block; 7 spread; 8 our weapons vs them; 9 enemies in the group; 10 their mean remembered damage; 11 their mean movement figure; 12 group spread; 13 their weapons vs us; 14 the lowest round(100 x order value) among the organisation's other squads already targeting the group (100 if none); 15 route length (sum of link costs; 0 if already there); 16 route danger (sum of link cost x (danger of both blocks)) for actions 2..5, the map's mean danger for 6 and 7 |
+| 8 (withdraw), 12 | squad block; 7 spread; 8 danger at the squad's block; 9 danger at the target block; 10 route length; 11 route danger |
+| 9, 10 (intercept), 16 | inputs 0..14 as nets 2..7; 15 round(100 x coverage) from the intercept simulation |
+| 11 (regroup), 9 | 0 members; 1 brainsuckers; 2 mean max health; 3 mean health; 4 mean +0x286 x 10; 5 mean +0x287 x 10; 6 mean danger at the members' blocks; 7 spread; 8 danger at the squad's block |
+| 101..112 (unit), 25 | 0..2 one-hot movement setting (crawl, walk, run); 3 behaviour; 4 kneel; 5 fire mode as 4 - mode (aimed 1, snap 2, auto 3; no shot 0); 6 max health; 7 health; 8 speed; 9 counter +0x286; 10 its weapons vs the group / enemies; 11 its best aiming error over loaded hands (1000 if none); 12..16 squad members, mean max health, mean health, mean speed, mean +0x286 x 10; 17 squad spread; 18 squad weapons vs the group; 19 enemies in the group; 20 their mean remembered damage; 21 their mean movement figure; 22 group spread; 23 their weapons vs the squad; 24 distance squad centre to group centre as 2 x max + mid + min of the absolute differences |
+
+Routes (`0x9D250` danger-weighted, `0x4A1E0` plain): a bucket Dijkstra over line-of-sight blocks
+with a cost cap of 250. Entering block n from block c costs `(w_n + 1) x (4 x (h_n - h_c) / K1 +
+link) / 4` (w a per-block weight, h the block's distance figure, K1 a scenario constant); the
+danger-weighted search multiplies it by `max(0, danger_c) / K2 + 1`. A route that does not reach
+the target makes the candidate invalid; route outputs are at most 25 blocks.
+
+Inputs that cannot be computed (no members, no group, no route) make the candidate invalid: it is
+not scored and cannot be chosen.
 
 ## Addresses
 
@@ -533,6 +639,17 @@ TACP, GOG build, with the v1.0 twin found by `compare_semantics.py`.
 | `0x98C00`, `0x98D70`, `0x995F0` | `0x9A60C`, `0x9A77C`, `0x9B058` | Actions 9, 10 |
 | `0x99D40`, `0x99DE0`, `0x9A0B0` | `0x9B7E0`, `0x9B880`, `0x9BB5C` | Action 11 |
 | `0x91470` | `0x92BAC` | Unit layer inputs |
+| `0x9CAC0` | | Enemy clusters (four sets) |
+| `0x727A0`, `0x72AE0` | | Sighting and dead-body memory |
+| `0x9E960`, `0x9EC00`, `0x9EE90` | | Noise memory: shot, movement, projectile origin |
+| `0x91380` | | Put a unit under individual control |
+| `0x8F3F0` | | Fixed routine for brainsuckers, hyperworms and poppers |
+| `0x8FB80`, `0x8F7F0` | | Unit move targets: into range, out of sight |
+| `0x9D760` | | Intercept simulation (actions 9, 10) |
+| `0x4A1E0` | | Route over line-of-sight blocks, plain |
+| `0xA06D0`, `0xA0850` | | Probit, matrix inversion |
+| `0xA2500`, `0xA1AE0`, `0xA1F60` | | Formation, routed and spread group moves (commands 0x18, 0x19, 0x1A) |
+| `0xA7490` | | Agent panel buttons (settings tooltips) |
 | `0x9C600` | | Give a squad its behaviour settings (command 0x1D) and a group move (0x18 / 0x19 / 0x1A via `0xA1610` / `0xA1760` / `0xA18B0`) |
 
 UFO2P, GOG build: `0xA61E0` new game copies, `0xA5F40` save, `0xA6040` load. Strings: TACP
@@ -545,28 +662,24 @@ grade thresholds 0.58 and 1.71 (`0x93C04`, `0x891D4`); deadline +250 ticks; expe
 
 ## Open questions
 
-1. What squad actions 9, 10 and 11 do (executors `0x995F0`, `0x9A0B0`), and what the three
-   group-move commands 0x18, 0x19, 0x1A mean.
-2. The meaning of every model input (extractors `0x96C50`, `0x974D0`, `0x983B0`, `0x98D70`,
-   `0x99DE0`, `0x91470`). Without these the shipped model cannot be used.
-3. Who sets unit +0x7C, +0x46C (individual control), +0x2B8 (attack layer) and the kinds at +0x0;
-   where +0x62 comes from; who writes the enemy memory fields and when (sighting code).
-4. The behaviour settings +0x222, +0x224, +0x226, +0x22A and commands 3, 4, 13, 22, 0x1D, 0x22,
-   0x23: map them to the original's agent panel (movement, stance, fire mode, aggression) and to
-   OpenApoc's `MovementMode`, `KneelingMode`, fire and behaviour settings.
-5. Numerics: bin rounding, the bin smoothing (`0xA06D0`), the matrix step (`0xA0850`), the second
-   decay weight, the penalty value, and the give-up formula (`0x9A4D0`, uses `pow`). Check by
-   rebuilding `BRAIN0.DAT` from `EXPER0.DAT`.
-6. The unit layer's outcome measure for row 1 (kind-2 units; time-based, thresholds -20 and +20).
-7. Why the user's `BRAIN.DAT` was unchanged after a battle that added 5 experiences: identify the
+Resolved in the second pass: the inputs of every net, actions 9, 10 and 11, the group-move
+commands, the settings, the unit kinds, individual control, the enemy memory writers, the
+numerics, the row-1 measure and the give-up formula.
+
+1. Who sets unit +0x7C (excluded from the AI) and +0x2B8 (attack layer).
+2. Why the user's `BRAIN.DAT` was unchanged after a battle that added 5 experiences: identify the
    two flags tested at battle end (`0x27A805`, `0x1B7BAC` is multiplayer).
-8. Which battles use the short stage list (`scenario.dat` +0x38 and +0x60 both 1).
-9. How the second squad number (+0x412) is chosen (`0x9C350`, `0x9A890`), and whether v1.0's extra
+3. Which battles use the short stage list (`scenario.dat` +0x38 and +0x60 both 1).
+4. How the second squad number (+0x412) is chosen (`0x9C350`, `0x9A890`), and whether v1.0's extra
    squad-swap calls change behaviour.
-10. The attack layer (`0x89230`, `0x8AE20`, `0x8D130`): target choice, weapon choice, firing mode,
-    throwing, picking up items; and whether it also runs X-COM agents' own fire.
-11. The psionic layer (`0x91C90`, `0x91ED0`).
-12. Panic and berserk: not found in these routines; OpenApoc's `UnitAILowMorale` has no known
-    source. Find the original's morale behaviour.
-13. Real-time pacing: how the game-speed factor (`0xE6C24`) scales the per-tick work, so OpenApoc
-    can match the decision rate.
+5. The attack layer (`0x89230`, `0x8AE20`, `0x8D130`): target choice, weapon choice, firing mode,
+   throwing, picking up items; and whether it also runs X-COM agents' own fire.
+6. The psionic layer (`0x91C90`, `0x91ED0`).
+7. Panic and berserk: not found in these routines; OpenApoc's `UnitAILowMorale` has no known
+   source. Find the original's morale behaviour.
+8. Real-time pacing: how the game-speed factor (`0xE6C24`) scales the per-tick work and the
+   give-up chance.
+9. The fire-mode order of +0x226 rests on the order in which the panel routine tests the values
+   (0, 3, 2, 1) and on the aiming-error factors; confirm with the button sprites.
+10. The exact visibility test behind the danger spread (`0x9B9E0`) and the intercept simulation's
+    stopping rule (`0x9D760`, constants `0xE3290` = 1.5 and `0xE3298` = -1).

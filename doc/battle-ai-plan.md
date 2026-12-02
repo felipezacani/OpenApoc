@@ -33,6 +33,10 @@ battle, then delete it.
 
 ## Phase 1: reverse engineering still needed
 
+Status after the second pass (2026-12-02): A, B, C, D, E, H done (spec 3..7, 13). G partly (lone
+units join squads; the second squad number is still open). F, I, J and K remain; the
+implementation keeps OpenApoc's attack, psionic and morale code for them in the meantime.
+
 In order of what blocks the most:
 
 | # | Item | Why it matters | Where (GOG TACP) |
