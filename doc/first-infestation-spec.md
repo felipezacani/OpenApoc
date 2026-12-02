@@ -247,22 +247,46 @@ Checked on 2026-12-02 in the patched GOG build; GOG addresses.
     map, indexed like the map name list at 0x1303E0); size 3 is not used by this rule.
   - Examples for sizes 0 / 1 / 2: 06OFFICE 3x2x1 / 3x2x1 / 3x3x1, 14ACNORM 2x2x1 / 3x2x1 / 3x3x1,
     28SLUMS 1x1x1 / 1x1x1 / 1x2x1.
+- **Units per battle kind** (0xACDC0):
+  - kinds 0 and 2 (alien mission): agents, the building's aliens, guards if hostile, civilians
+    (and, for a kind-2 battle at a building of status 4, one extra routine, 0xAF450, not analysed);
+  - kind 3 (raid): first the owner's relation towards X-COM is set to -60 if it is higher, then
+    agents and guards only. **No aliens and no civilians**, even if the building holds aliens;
+  - kind 4: like kind 3, plus the guards of a second organisation;
+  - kind 1: agents and the UFO's crew; kind 5: the base's agents and the attackers;
+  - alien-dimension buildings: agents and the aliens from the building-function table
+    (0x130500, GOG 0xAEAB0).
+  - The battle only starts if there is at least one unit besides the player's agents (an alien or
+    a guard). Otherwise nothing happens, apart from the relation penalty of section 12 for
+    kind 0.
 - **Placement** (TACP 0xA43B0). Spawn blocks are the map's line-of-sight blocks with the spawn
   fields OpenApoc already extracts: spawn type, priority, large units, walkers.
+  - **Placement groups** (unit record +0x6E, set by the city program): 0 = attackers entering
+    from the map edges (X-COM agents on a mission, a UFO crew attacking a base), 1 = aliens in a
+    building or a downed UFO, 2 = guards, civilians, and X-COM agents defending a base. Each pass
+    places group 0, then 1, then 2.
   - **Picking a block:** for each unplaced unit, a block of the unit's spawn type is picked at
-    random, weighted by spawn priority. Only blocks that allow the unit's size and movement, and
-    where a trial placement succeeds, take part. If no block of its own type qualifies, the other
-    spawn types are tried in turn.
-  - **Edge rules:** player-side blocks must be within 6 tiles of an entrance edge assigned to that
-    side, and inside the entry level range. Enemy blocks must keep at least 6 tiles (more on some
-    maps, at random) from the edges the player enters by. A block, and the blocks in its neighbour
-    list, must not already hold another side's units.
+    random, weighted by spawn priority. Only blocks with a priority above 0 take part, and only if
+    they allow the unit's size and movement and a trial placement succeeds. If no block of its own
+    type qualifies, the other spawn types are tried in turn.
+  - **Entrance edges:** each attacking side gets one map edge: a random start in the order north,
+    south, east, west, taking the first edge the map allows (building.dat entrance flags). With
+    more than four attacking sides, corners are used too.
+  - **Edge rules:** an attacker's block must lie within 6 tiles of its edge and inside the map's
+    entrance level range. With more than one attacking side it must also keep 6 tiles from the
+    corners. A defender's block (groups 1 and 2) must start more than M tiles from every edge in
+    use, inside the entrance level range. M = max(6, half the smaller map side) + 6 with one
+    attacking side, and 12 otherwise. Later passes drop the edge rule.
+  - **Occupation:** a block, and the blocks in its neighbour list, must not already hold another
+    side's units.
   - **Spot inside a block:** up to 25 tries, each scanning from a random tile towards the block's
     far corner; the last try scans the whole block. A spot must be inside the map, standable, free,
     and not overlap another unit.
   - **Squads:** squadmates (same side and squad) then go into the same block or its neighbours.
-  - **Passes and dropping:** the whole procedure runs up to four passes, relaxing the size and edge
-    rules in later passes. Units still unplaced after the fourth pass are removed (see above).
+  - **Passes and dropping:** up to four passes. Units still unplaced after the fourth pass are
+    removed. A removed X-COM agent simply stays where it was: the city program skips empty result
+    records, so the agent is unaffected. If no X-COM agent could be placed, the battle is called
+    off with a message. Removed aliens, guards and civilians are lost.
 
 ## 8. Organisation takeover (0x6FD9C)
 
@@ -353,8 +377,16 @@ becomes available.
   (0xB21A8, 0xB27B4) and then runs 0xB32AC.
 - Scenario type (global 0x244024, set before the battle by 0xAFF9C from the battle kind passed to
   0xAC08C): kinds 0, 2 and 4 -> 1 (building mission), kind 3 -> 4 (another building mission),
-  kind 5 -> 2 (base defence), kind 1 -> 3 (UFO). Which player actions give kinds 0, 2, 3 and 4 was
-  not worked out.
+  kind 5 -> 2 (base defence), kind 1 -> 3 (UFO). Where the kinds come from (GOG callers of
+  0xACB00, checked 2026-12-02):
+  - kind 0: the building screen's mission button, at a building at least 10% intact (in the alien
+    dimension also the other button). OpenApoc's Exterminate button.
+  - kind 2: agents that have all arrived at a building whose detection cooldown is running, i.e.
+    after an alert, once the player confirms the "commence mission" prompt.
+  - kind 3: the building screen's raid button in the human city, at a building not owned by X-COM.
+    OpenApoc's Raid button.
+  - kind 4: a kind-2 battle at a building whose status (9) is 3; not analysed further.
+  - kind 1: a downed UFO. kind 5: base defence.
 - First, always: the battle's mission score (returned by the battle) is added to score category 0
   (tactical missions).
 - Building mission in the human city (type 1 or 4), whether the player won or not:
@@ -426,16 +458,17 @@ either (7). Where difficulty is used:
     set 4, otherwise set 5). For every alien the five sets are the same, except anthropods and
     skeletoids, which have inventories and so probably take the score path.
 - **Equipment unlocks**: GOG 0x98180 runs with the score update. It sets nine flags, each once a
-  score passes its threshold. The thresholds are in table 0xE0AD0 and drop with difficulty:
-  - flags 0..3 use the tactical score (category 0), with first thresholds of 2000, 4000, 8000 and
-    16000 at difficulty 0 and 1000, 2000, 4000 and 8000 at difficulty 4;
-  - flags 4..8 use score category 3, with thresholds of 2000 to 32000 at difficulty 0 and 1000 to
-    16000 at difficulty 4.
-  Flags 0..3 gate equipment items 42, 50, 52 and 51 while units are equipped (GOG 0xB4B20). In
-  OpenApoc's equipment name order those are the Devastator Cannon, Personal Disruptor Shield,
-  Personal Cloaking Field and Personal Teleporter. Flags 4..8 gate items 44..48 (Power Sword,
-  Brainsucker Launcher, Entropy Launcher, Dimension Missile Launcher, Dimension Missile). They are
-  checked after a battle (GOG 0xB3FA0) and by GOG 0x5D210; neither use was analysed.
+  score passes its threshold. The thresholds are in table 0xE0AD0 and drop with difficulty
+  (first threshold 2000 at difficulty 0, 1000 at difficulty 4, doubling for each further flag):
+  - Flags 0..3 use the tactical score (category 0). They gate soldier items 42, 50, 52 and 51
+    (Devastator Cannon, Personal Disruptor Shield, Personal Cloaking Field, Personal Teleporter)
+    in the built-in equipment sets (GOG 0xADBF0 -> 0xB4B20). Only sets 8..12 contain them, and
+    only anthropods and skeletoids use those sets. Both species have inventories and are equipped
+    from the score-based sets instead (0xADE30), so in practice these flags never change what
+    aliens carry.
+  - Flags 4..8 use score category 3 (UFOs shot down). They gate UFO equipment 44..48 (Small and
+    Large Disruption Shield, Cloaking Field, Teleporter, Dimension Shifter): when a UFO is created
+    (GOG 0x5D210) and in the loot of a won UFO battle (GOG 0xB3FA0).
 - **Raiding a building with no aliens**: at battle start (GOG 0xACB00 -> 0xB4FA0), for battle
   kind 0, if the global flag 0xD5060 is clear (most likely "not in the alien dimension") and all
   13 species counts of the building are 0, the owner's relation towards X-COM changes by
@@ -481,5 +514,5 @@ either (7). Where difficulty is used:
   few bytes; recheck.
 - Whether anything happens to aliens sitting in the player's base building other than detection
   (9) and the known flag (10).
-- After a battle (11): what the battle's value D is, which player actions give battle kinds 0, 2,
-  3 and 4, and what the base-defence loss path (0xB3114) does.
+- After a battle (11): what the battle's value D is, and what the base-defence loss path (0xB3114)
+  does.
