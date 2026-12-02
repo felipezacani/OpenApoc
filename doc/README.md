@@ -123,6 +123,9 @@ Found while writing the specs; not fixed yet unless noted.
   - Civilians: the original derives the count from the hour, the building's population and
     function, and the number of other units (at most 20). OpenApoc uses 75-125% of the civilian
     organisation's average guards (at most 20).
+  - Raids: the original sets the owner's relation to -60 (if higher) and brings no aliens and no
+    civilians; OpenApoc adds the building's aliens and changes relations only with the
+    `RaidHostileAction` option.
   - Guards: same count formula (75-125% of the owner's average, at most 20). The original adds them
     when either side's relation is <= -50; OpenApoc only checks the owner's relation to X-COM, and
     with < -50.
@@ -134,11 +137,14 @@ Found while writing the specs; not fixed yet unless noted.
   - Infiltration rises each hour by S / (42 - difficulty) in the original, so harder levels mean
     faster takeovers. `Organisation::updateInfiltration` divides by 41 and then subtracts
     difficulty every hour, which is the other way round.
-  - Raiding a building with no aliens costs -(5 + difficulty) relation with the owner in the
-    original; OpenApoc has no such penalty.
-  - The original lets aliens use the Devastator Cannon, Personal Disruptor Shield, Cloaking Field
-    and Teleporter only after score thresholds that drop with difficulty, and gates five more
-    items by another score category. Not yet checked against OpenApoc.
+  - Exterminating in a building with no aliens costs -(5 + difficulty) relation with the owner
+    in the original (battle kind 0). OpenApoc already does this in the building screen's
+    Exterminate button (an earlier version of this list wrongly said it did not). Difference: the
+    original still fights if the owner is hostile, because guards are present.
+  - Score-gated equipment: the original's soldier-item flags never change what aliens carry.
+    Its UFO-equipment flags match OpenApoc's per-difficulty `scoreRequirement` on the UFO shields,
+    cloaking field and teleporter, which use `craftShotDownUFO`. The fifth item, the Dimension
+    Shifter, has no requirement in OpenApoc, but no UFO carries one. No difference in play.
 
 Open questions that still need reverse engineering are listed at the end of each spec.
 

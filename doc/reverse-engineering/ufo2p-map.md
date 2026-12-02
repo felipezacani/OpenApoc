@@ -260,7 +260,7 @@ builds.
 | `0xAEAB0` / `0xAECF0` | Add the aliens of an alien-dimension building (table `0x130500`) / of any other building (v1.0 `0xAE218`) to the battle unit list |
 | `0xADE30` / `0xADBF0` | Equip a battle unit with / without an inventory |
 | `0x98180` | Set the equipment unlock flags from the score thresholds |
-| `0xB4B20` / `0xB4B80` | Is equipment item EAX unlocked (flags 0..3 / 4..8) |
+| `0xB4B20` / `0xB4B80` | Is soldier item / UFO equipment item EAX unlocked (flags 0..3 / 4..8) |
 | `0xB4FA0` | At battle start: relation penalty for a building with no aliens |
 | `0x92550` | Organisations' raids on each other |
 | `0x97170` / `0x977F0` | Bribe request / bribe cost |

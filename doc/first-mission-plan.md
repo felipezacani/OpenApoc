@@ -206,8 +206,7 @@ The first three weeks only use infiltration. From week 4 on, other missions appe
   back into the stock (OpenApoc counts UFOs physically present in `CITYMAP_ALIEN`, the original
   keeps a counter); what happens to a UFO after it starts a base defence (`0x59148`), and to a base
   with nobody in it.
-- Battle aftermath details: what value D is, which player actions give battle kinds 0, 2, 3 and 4,
-  and the base-defence loss path (`0xB3114`).
+- Battle aftermath details: what value D is, and the base-defence loss path (`0xB3114`).
 - `0xF3C78`: set after winning an alien-dimension building mission of building function 7; find what
   reads it. Raids on alien-dimension buildings: `crew_alien_building` (`0x130500`) row layout.
 - Battle set-up (spec 7, "Battle set-up"): extract the original's per-map size table and choose
@@ -217,9 +216,8 @@ The first three weeks only use infiltration. From week 4 on, other missions appe
 - Difficulty (spec 12): scale battle unit stats as the original does (`Agent::createAgent` for
   battle units, and units spawned during a battle); change `Organisation::updateInfiltration` to
   S / (42 - difficulty) with no subtraction of difficulty; add the -(5 + difficulty) relation
-  penalty for raiding a building with no aliens; compare the equipment unlock flags with
-  OpenApoc's equipment sets. The flags' category-3 score and their after-battle use are not
-  analysed yet.
+  penalty (already in OpenApoc's Exterminate button). The equipment unlock flags need no change
+  (spec 12).
 - Combat experience: implement the differences in combat-experience-spec.md once its open
   questions 1 and 3 are answered.
 - Battle AI lives in TACP and has not been studied. With Phase 2 the first battle has a dozen or more
