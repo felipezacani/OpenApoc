@@ -37,12 +37,13 @@ Found while writing the specs; not fixed yet unless marked **Fixed** (with the p
 - **Fixed (plan step 2.1).** OpenApoc seeded one random building with a brainsucker and an
   anthropod at new game. Like the original, it now seeds nothing: the first aliens arrive with the
   first incursion, 3 infiltrating Scouts on the evening of day 1.
-- Infiltration target: the original picks, at spawn, a random building near the UFO's gate within
-  an octagon (30 tiles along an axis, 20 diagonally) that is at least 10% intact, whoever owns it.
-  OpenApoc picks within a diamond (|dx| + |dy| <= 30) around the UFO's current position and accepts
-  any building with an intact tile. In the original, a Scout that picks the player's base building
-  starts a base defence instead of depositing, so the first mission can be a base defence; OpenApoc's
-  handling of that case was not checked.
+- **Fixed (plan step 2.2).** Infiltration target: the original picks, at spawn, a random building
+  near the UFO's gate within an octagon (30 tiles along an axis, 20 diagonally) that is at least 10%
+  intact, whoever owns it. OpenApoc picked within a diamond (|dx| + |dy| <= 30) and accepted any
+  building with an intact tile; it now follows the original (`VehicleMission::pickInfiltrationTarget`,
+  chosen right after the UFO leaves the gate). Remaining approximation: "10% intact" counts building
+  tiles (`Building::isAtLeastTenPercentIntact`), where the original sums structure points. Attack
+  and subversion targets still use OpenApoc's old rule (plan Phase 3).
 - Hourly movement: the original needs at least 3 aliens moving, uses one shared bonus roll for all
   species, picks targets in a square of +/-14 tiles, and runs the movement check after each species
   of an infiltration deposit. OpenApoc moves groups of 1-2, rolls per species, uses a diamond-shaped
