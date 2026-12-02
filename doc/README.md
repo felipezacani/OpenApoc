@@ -109,6 +109,23 @@ Found while writing the specs; not fixed yet unless noted.
     from the original's building counts). The original walks the buildings 5 at a time every 5
     minutes and stops after a detection. Its day-one boost (x100 before 16:00 on day 1) is missing
     but never matters.
+- Battle set-up in a building (spec 7, "Battle set-up"), compared 2026-12-02:
+  - Map size: the original picks one of three sizes from a per-map table by headcount
+    (non-civilians + civilians / 2: below 15, below 30, otherwise). OpenApoc ignores headcount.
+    It starts from `max_battle_size` minus one chunk on the longer side and grows the map
+    (+1, then +2 chunks on a random side) only until there are 4 enemy spawn tiles per enemy.
+    The comment in `BattleMap::generateMap` already notes that the original's rule was not known.
+  - Units that do not fit: the original removes them after four placement passes (an alien
+    removed this way is lost). OpenApoc never removes a unit; it falls back to any free tile.
+  - Spawn blocks: both use the same block data, weighted by priority. The original keeps enemies
+    at least 6 tiles from the player's entrance edges and away from blocks another side already
+    holds. OpenApoc instead makes enemy blocks visible from player blocks low priority.
+  - Civilians: the original derives the count from the hour, the building's population and
+    function, and the number of other units (at most 20). OpenApoc uses 75-125% of the civilian
+    organisation's average guards (at most 20).
+  - Guards: same count formula (75-125% of the owner's average, at most 20). The original adds them
+    when either side's relation is <= -50; OpenApoc only checks the owner's relation to X-COM, and
+    with < -50.
 - Difficulty (spec 12), found 2026-12-02:
   - The original scales the stats of every battle unit it creates except the Corporate Boss
     (aliens, guards, civilians) by difficulty: up to +16% health, speed, stamina and reactions,

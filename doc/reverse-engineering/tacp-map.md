@@ -51,4 +51,7 @@ GOG addresses found on 2026-12-02 (first-infestation-spec.md section 12):
 | `0x24390` | Create units marked in the map itself (map codes 0xE6..0xED) |
 | `0x24640` | Reinforcements on a timer (scenario block +0xB0), placed by `0x24B30` |
 | `0x156A0` | Write `scenario/unitr.dat` (GOG address of v1.0 `0x15494`) |
-| `0x136148` | Map section records, 0x88 bytes each (spawn flags, not decoded) |
+| `0xA4BA0` / `0xA4CD0` | Total spawn weight of the blocks a unit can use / pick one weighted by priority |
+| `0xA3B60` | Find a free spot for a unit in a block (25 tries) |
+| `0xA51D0` | Block edge rule: player near its entrance edges, enemies away from them |
+| `0x136148` | Line-of-sight blocks, 0x88 bytes each, same layout as OpenApoc's `LineOfSightData` (+0x84 spawn type, +0x85 priority, +0x86 large, +0x87 walkers; +0x5C neighbour count, list at +0x14) |
