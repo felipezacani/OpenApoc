@@ -30,7 +30,7 @@ and `ALBUILD.BLD` records (OpenApoc's `BldFileEntry`), loaded as-is.
 | +0x00 | u16 | name index |
 | +0x02 / +0x04 | u16 | x0 / x1 (tiles) |
 | +0x06 / +0x08 | u16 | y0 / y1 (tiles) |
-| +0x0C | u16 | original structure total, used by the "10% intact" check (likely; at run time, inside the area the .BLD calls `unknown1`) |
+| +0x0C | u16 | original structure total: recomputed at new game from the map (GOG `0x14FC0`: sum of tile `value` for tile type 0 over the footprint, levels 0..9); used by the "10% intact" check (GOG `0x70B70`) and the civilian count. The .BLD value is overwritten |
 | +0xAA | u16 | building function index |
 | +0xBC | u16 | detection cooldown in game minutes (set to 360 on detection, counted down by `0x49B4C`) |
 | +0xC8 | u8 | owner organisation index |
