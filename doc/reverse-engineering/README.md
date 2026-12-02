@@ -199,12 +199,12 @@ APFS so there are no snapshots). It was deleted once and rebuilt:
 | Area | Spec | State |
 |---|---|---|
 | Combat experience (TACP + UFO2P) | `../combat-experience-spec.md` | Done, compared with OpenApoc |
-| First infestation, UFO incursions, alien growth/movement, takeover, detection, city map choice (UFO2P) | `../first-infestation-spec.md` | Phase 1 of the plan done (A-G) |
+| First infestation, UFO incursions, alien growth/movement, takeover, detection, city map choice (UFO2P) | `../first-infestation-spec.md` | Phase 1 of the plan done (A-G); Phase 2 implemented |
 
 Address maps: [`ufo2p-map.md`](ufo2p-map.md), [`tacp-map.md`](tacp-map.md).
 
-Next targets: Phase 1 of [`../first-mission-plan.md`](../first-mission-plan.md) is done (2026-12-02),
-so the first mission is fully specified and Phase 2 (code changes) can start. Reverse engineering
-continues with its Phase 3: target rules for incursion codes 5, 8 and 10 and the vehicle mission
-types they become, the default UFO flight routine, UFOs returning to the stock, and the open
-questions at the end of each spec.
+Next targets: Phases 1 and 2 of [`../first-mission-plan.md`](../first-mission-plan.md) are done
+(2026-12-02; Phase 2 on branch `feat/og-alien-lifecycle`), so the first mission follows the original.
+Reverse engineering continues with its Phase 3: target rules for incursion codes 5, 8 and 10 and
+the vehicle mission types they become, the default UFO flight routine, UFOs returning to the stock,
+and the open questions at the end of each spec.

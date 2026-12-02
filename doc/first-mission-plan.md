@@ -202,12 +202,17 @@ Rewrite `Building::alienMovement`:
 
 The first three weeks only use infiltration. From week 4 on, other missions appear.
 
-Left over from Phase 2:
+Left over from Phase 2 (also in the README's "Not fixed yet" list):
 
+- Playtest the branch in the real game with the checklist below; only the automated tests and the
+  headless run have checked it so far.
 - The alert screen does not show the reported species (it has no field for it).
-- "10% intact" counts building tiles; the original sums structure points.
-- UFO crash battles still spawn their crew without the species order and the 60-unit cap.
+- "10% intact" counts building tiles; the original sums structure points. Building centres may be
+  half a tile off (spec open question on x1 / y1).
+- UFO crash battles still spawn their crew without the species order and the 60-unit cap; use
+  `BattleMap::pickBattleAliens` for them too (the original uses the same rule, spec 7).
 - An X-COM base attacked while nobody is in it is still destroyed; the original's rule is unknown.
+- OpenApoc has no overspawn alien type; add one if a later rule needs it.
 
 - Target rules for codes 5 (Attack), 8 (Subversion) and 10 (Overspawn): `0x70E6C`, `0x702E4`,
   `0x70A2C`, the per-gate building for code 5 (`0x6CFB4`), and which vehicle mission type each
@@ -216,7 +221,7 @@ Left over from Phase 2:
   rule, and the "known to the aliens" flag on `Base` with all its setters (spec 10).
 - What a UFO with no target does (`0x3B724`); whether a UFO returning to the alien dimension goes
   back into the stock (OpenApoc counts UFOs physically present in `CITYMAP_ALIEN`, the original
-  keeps a counter); what happens to a UFO after it starts a base defence (`0x59148`), and to a base
+  keeps a counter; spec open question); what happens to a UFO after it starts a base defence (`0x59148`), and to a base
   with nobody in it.
 - Battle aftermath details: what value D is, which player actions give battle kinds 0, 2, 3 and 4,
   and the base-defence loss path (`0xB3114`).

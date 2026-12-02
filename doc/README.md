@@ -119,6 +119,23 @@ Found while writing the specs; not fixed yet unless marked **Fixed** (with the p
   building's `detected` flag now stays set until a battle there or until its aliens are gone,
   like the original's per-building state, instead of clearing when the 6-hour cooldown ends.
 
+Not fixed yet (also listed in the plan's Phase 3):
+
+- OpenApoc has no overspawn alien type, so the original's species 12 is skipped wherever species are
+  iterated (`AgentType::getAlienSpeciesOrder`). No first-mission rule involves overspawns.
+- The alert screen does not show the species the detection reported.
+- "10% intact" counts building tiles, where the original sums structure points; building centres
+  come from OpenApoc's bounds and may differ from the original's by half a tile (spec open
+  question).
+- Attack, subversion and overspawn UFOs still choose targets by OpenApoc's own rules, and there is
+  no "known to the aliens" flag on bases (spec 10).
+- UFO crash battles still spawn their crew without the species order and the 60-unit cap (the
+  original uses the same rule as for buildings, spec 7), and an X-COM base attacked while empty is
+  still destroyed (the original's rule is unknown).
+- The battle value D (owner's funds and relation after a battle, spec 11) is not applied.
+- Alien UFO stock: OpenApoc uses the UFOs physically present in the alien city, the original a
+  counter; whether a returning UFO counts again in the original is not known.
+
 Open questions that still need reverse engineering are listed at the end of each spec.
 
 ### Combat experience (see combat-experience-spec.md)

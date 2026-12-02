@@ -310,15 +310,20 @@ becomes available.
 
 ## Open questions
 
-- How mission codes 8 and 10 pick their targets (they come from categories 2 and 5, which first
-  appear in weeks 5 and 7, so they do not affect the first mission).
+- How mission codes 5, 8 and 10 pick their targets (they come from categories 1, 2 and 5, which
+  first appear in weeks 4, 5 and 7, so they do not affect the first mission).
 - What a UFO does when it has no valid target: it falls back to a random-waypoint flight routine
   (0x3B724) that was not analysed.
 - Which vehicle mission types codes 5, 8 and 10 turn into (the attack-a-known-base type 2 is
-  probably one of them), and how code 5's per-gate building is precomputed when a wave is chosen (0x6CFB4): it involves the
-  building owner not being taken over and a relation check, but the exact rule was not worked out.
+  probably one of them), and how code 5's per-gate building is precomputed when a wave is chosen
+  (0x6CFB4): it involves the building owner not being taken over and a relation check, but the
+  exact rule was not worked out.
+- Whether a UFO that returns to the alien dimension goes back into the stock (2); OpenApoc counts
+  the UFOs physically present in the alien city, so for it a returning UFO is available again.
+- Building records: whether x1 / y1 are inclusive. OpenApoc computes centres from its own bounds,
+  which may put them half a tile away from the original's x0 + (x1 - x0) / 2.
 - Detection (9): what the per-building table at 0x170EBC means beyond "state 2 = detected", what
-  the alert screen's choices do, what 0xD5064 is, and whether anything other than 0x6F964 detects
+  the alert screen shows (the reported species?) and what its choices do, what 0xD5064 is, and whether anything other than 0x6F964 detects
   a building (e.g. agents or vehicles visiting, the alien detector).
 - What happens to a UFO after it starts a base defence (0x59148), and what the original does when
   the base has no agents to defend it.
@@ -331,5 +336,3 @@ becomes available.
   (9) and the known flag (10).
 - After a battle (11): what the battle's value D is, which player actions give battle kinds 0, 2,
   3 and 4, and what the base-defence loss path (0xB3114) does.
-- What happens after a battle in a building: surviving or retreated aliens, the building's remaining
-  counts, score.
