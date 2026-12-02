@@ -128,7 +128,9 @@ Not fixed yet (also listed in the plan's Phase 3):
   come from OpenApoc's bounds and may differ from the original's by half a tile (spec open
   question).
 - Attack, subversion and overspawn UFOs still choose targets by OpenApoc's own rules, and there is
-  no "known to the aliens" flag on bases (spec 10).
+  no "known to the aliens" flag on bases (spec 10). In the original the waves OpenApoc calls
+  Subversion (code 8) are attacks on an X-COM base the aliens know about, not subversion; Attack
+  waves (code 5) go for a building chosen per gate (spec 3).
 - UFO crash battles still spawn their crew without the species order and the 60-unit cap (the
   original uses the same rule as for buildings, spec 7), and an X-COM base attacked while empty is
   still destroyed (the original's rule is unknown).

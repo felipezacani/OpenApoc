@@ -214,11 +214,13 @@ Left over from Phase 2 (also in the README's "Not fixed yet" list):
 - An X-COM base attacked while nobody is in it is still destroyed; the original's rule is unknown.
 - OpenApoc has no overspawn alien type; add one if a later rule needs it.
 
-- Target rules for codes 5 (Attack), 8 (Subversion) and 10 (Overspawn): `0x70E6C`, `0x702E4`,
-  `0x70A2C`, the per-gate building for code 5 (`0x6CFB4`), and which vehicle mission type each
-  becomes. Then wire them in `GameState::invasion`.
-- Attack on a known X-COM base (vehicle mission type 2): which code gives it, the rest of its target
-  rule, and the "known to the aliens" flag on `Base` with all its setters (spec 10).
+- Target rules (spec 3 has the code -> mission type -> rule mapping): code 5 (OpenApoc's Attack)
+  uses the per-gate building precomputed by `0x6CFB4`; code 10 (Overspawn) uses `0x70E6C`. Work them
+  out, then wire them in `GameState::invasion`.
+- Code 8, which OpenApoc calls Subversion, is the original's attack on a known X-COM base (vehicle
+  mission type 2, `0x702E4`). Work out the rest of that rule and what happens when no base is known,
+  then implement it with the "known to the aliens" flag on `Base` and all its setters (spec 10).
+  This probably replaces OpenApoc's subversion for these waves.
 - What a UFO with no target does (`0x3B724`); whether a UFO returning to the alien dimension goes
   back into the stock (OpenApoc counts UFOs physically present in `CITYMAP_ALIEN`, the original
   keeps a counter; spec open question); what happens to a UFO after it starts a base defence (`0x59148`), and to a base
