@@ -191,3 +191,58 @@ From the loader's read order (recipe 5 in `README.md`):
 | 174 | 2 | `0xD5064` |
 | 176 | 4 | `0xD5068` incursion timer (OpenApoc's `hexa.txt`: "time before next UFO incursion") |
 | 180 | 4 | `0xD506C` |
+
+## Patched (GOG) build
+
+`UFO2P.EXE` SHA-1 `e7488bf3de2efeaa3c1c72d3763eeeb35f727c56` (the program the GOG install runs).
+Same object layout as v1.0; the data object is identical apart from pointers into the code, so
+every data address above is valid for it. The code was recompiled and moved, so function addresses
+differ. Matched with `tools/compare_semantics.py` (README, recipe 10):
+
+| v1.0 | GOG |
+|---|---|
+| `0xB94C0` | `0xBA360` |
+| `0x14854` | `0x14A30` |
+| `0x6CDD0` | `0x6CDD0` |
+| `0x6EAB0` | `0x6EB10` |
+| `0x4AC40` | `0x4AB30` |
+| `0x4AA7C` | `0x4A940` |
+| `0x4AB04` | `0x4A9D0` |
+| `0x6D384` | `0x6D3F0` |
+| `0x6CFB4` | `0x6D000` |
+| `0x6EDAC` | `0x6EDD0` |
+| `0x6DA88` | `0x6DAA0` |
+| `0x5DF1C` | `0x5DAA0` |
+| `0x70140` | `0x701C0` |
+| `0x3A910` | `0x3AC90` |
+| `0x5FDDC` | `0x5FB50` |
+| `0x705F8` | `0x70650` |
+| `0xAC08C` | `0xACB00` |
+| `0xAC348` | `0xACDC0` |
+| `0xAE218` | `0xAECF0` |
+| `0x6F3A8` | `0x6F3C0` |
+| `0x6F7D4` | `0x6F800` |
+| `0x6F7F8` | `0x6F830` |
+| `0x6F5E4` | `0x6F600` |
+| `0x6F738` | `0x6F750` |
+| `0x70ACC` | `0x70B70` |
+| `0x5D1D8` | `0x5CD00` |
+| `0x6FD6C` | `0x6FDD0` |
+| `0x6FD9C` | `0x6FE10` |
+| `0x91DE4` | `0x922B0` |
+| `0x91DB0` | `0x92270` |
+| `0x6F964` | `0x6F9B0` |
+| `0x49B4C` | `0x49A10` |
+| `0x983DC` | `0x989C0` |
+| `0xB32AC` | `0xB3FA0` |
+| `0xAFF9C` | `0xB0B90` |
+| `0xB1DC0` | `0xB2A90` |
+| `0x705A8` | `0x70600` |
+| `0x5F15C` | `0x5EDB0` |
+| `0x92470` | `0x92970` |
+| `0x99E04` | `0x9A420` |
+| `0x5FAF0` | `0x5F830` |
+| `0xA4054` | `0xA49D0` |
+| `0xB71B4` | `0xB8000` |
+| `0xB21A8` | `0xB2E80` |
+| `0x5D288` | `0x5CDC0` |

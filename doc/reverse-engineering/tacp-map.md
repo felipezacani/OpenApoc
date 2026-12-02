@@ -27,3 +27,9 @@ writers in `0xB3F74`.
 The battle program writes `scenario/unitr.dat`; the city program reads it (UFO2P `0xB1DC0`) and
 copies the finished stat values into its agent records (UFO2P `0xB21A8`). The string at TACP
 `0xE0CFC` and UFO2P `0xD4170` is that file name.
+
+## Patched (GOG) build
+
+`TACP.EXE` SHA-1 `48ef00969d8880a0a152de1b652853fa7ac27393`. Data object at the same address
+(0xE0000); code recompiled and moved. `0xB3F74` is at `0xB2510`, `0x15494` at `0x156A0`; both have
+the same logic as in v1.0.

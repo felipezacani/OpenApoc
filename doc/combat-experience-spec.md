@@ -9,8 +9,11 @@ reverse-engineering workspace and must not be copied into OpenApoc.
 - Build: X-COM: Apocalypse CD "XCOM APOC V1.00 25 June 1997".
   - `TACP.EXE` SHA-1 `af32ccc371c153c514fb8e3cc80e765de380aef9`
   - `UFO2P.EXE` SHA-1 `6be861d611548f5a00b0b3bc49a82ed29d25fd4a`
-- This is **not** the patched build shipped by Steam/GOG (ReverseApoc's primary target, different
-  SHA-1). Data layout is identical; code is shifted. Behaviour may differ between builds.
+- Also checked against the patched GOG build (`TACP.EXE` SHA-1
+  `48ef00969d8880a0a152de1b652853fa7ac27393`, from the GOG install, 2026-12-02): the experience
+  routine (GOG `0xB2510`) and the result writer (GOG `0x156A0`) use the same data, record offsets
+  and constants; the builds differ only in how the compiler encoded them. Everything below holds
+  for the patched build too, including the speed bug.
 - Method: static analysis in Ghidra 12.0.4 of an ELF made by `tools/le2elf.py`. Function names
   below are this project's Ghidra addresses (CD build), for re-finding the code, not for copying.
 
@@ -106,7 +109,7 @@ unless marked "original units".
 1. What is projectile field `0x156` (distance?), which projectile class gets the extra /4, and is
    the accrual on hit only?
 2. Reaction counter: shot or hit, and turn-based only?
-3. Does the patched Steam/GOG build fix the speed field? (Use ReverseApoc's installed-build
-   addresses: their experience function should be near TACP `0xB3F74` plus the build offset.)
+3. Answered 2026-12-02: the patched GOG build does not fix the speed field; its experience
+   routine has the same logic. Whether "vanilla" should copy the bug is a design decision.
 4. Stamina drain conditions (fields `0x104`, `0x21C`, `0x100`/`0xF8`, `0x2BD`): map to OpenApoc
    movement states.

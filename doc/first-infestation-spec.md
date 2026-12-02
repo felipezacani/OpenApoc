@@ -11,7 +11,12 @@ only.
 - Build: X-COM: Apocalypse CD "XCOM APOC V1.00 25 June 1997".
   - `UFO2P.EXE` SHA-1 `6be861d611548f5a00b0b3bc49a82ed29d25fd4a`
 - Analysed 2026-12-01 with Ghidra 12.0.4 headless on the `le2elf.py` conversion.
-- Not checked against the patched Steam/GOG build.
+- Checked against the patched GOG build on 2026-12-02 (`UFO2P.EXE` SHA-1
+  `e7488bf3de2efeaa3c1c72d3763eeeb35f727c56`, the program the GOG install runs): its data object is
+  byte-identical to v1.0 apart from pointers into the moved code, so every table here is the same,
+  and every routine this spec relies on has the same logic (the GOG build was recompiled, so the
+  instructions differ but not what they do). Everything in this spec holds for both builds. GOG
+  addresses of these routines are in reverse-engineering/ufo2p-map.md.
 
 ## Terms
 
@@ -324,9 +329,9 @@ becomes available.
   has four or more alien species. In CD v1.0 a Scout's deposit is 3 eggs, 2 brainsuckers, 2
   multiworms, 1 anthropod and 5 spitters (re-read from 0xDD0EC row 1 on 2026-12-02; the vehicle
   type of a Scout is 1, the first stock is 9 Probes and 9 Scouts because production reads row
-  week - 1, and the wave scan takes the lowest affordable wave, 18). Check the patched Steam/GOG
-  build's tables at the same addresses, and whether the battle program spawns every species it is
-  given (TACP, not analysed).
+  week - 1, and the wave scan takes the lowest affordable wave, 18). The patched GOG build was
+  checked the same day and behaves identically, so the version does not explain it. Still open:
+  whether the battle program spawns every species it is given (TACP, not analysed).
 - How mission codes 5, 8 and 10 pick their targets (they come from categories 1, 2 and 5, which
   first appear in weeks 4, 5 and 7, so they do not affect the first mission).
 - What a UFO does when it has no valid target: it falls back to a random-waypoint flight routine
