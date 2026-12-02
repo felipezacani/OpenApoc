@@ -25,12 +25,24 @@ so a person or an agent can pick the work up cold. The specs themselves are in [
 | City / strategy game | `XCOM3/UFOEXE/UFO2P.EXE` | Cityscape, bases, organisations, UFOs, aliens in buildings |
 | Battle | `XCOM3/TACEXE/TACP.EXE` | Tactical combat |
 
-- Build analysed so far: the CD "XCOM APOC V1.00 25 June 1997".
-  - `UFO2P.EXE` SHA-1 `6be861d611548f5a00b0b3bc49a82ed29d25fd4a`
-  - `TACP.EXE` SHA-1 `af32ccc371c153c514fb8e3cc80e765de380aef9`
-- The Steam/GOG release is a later patched build (different SHA-1s). Its data addresses are the same
-  as v1.0 but its code is shifted (about 0xCD0 in UFO2P). Every address in these docs is for v1.0.
-  Always say which build a finding comes from.
+- Two builds:
+  - **CD v1.0**, "XCOM APOC V1.00 25 June 1997": `UFO2P.EXE` SHA-1
+    `6be861d611548f5a00b0b3bc49a82ed29d25fd4a`, `TACP.EXE` SHA-1
+    `af32ccc371c153c514fb8e3cc80e765de380aef9`. Every address in these docs is for this build
+    unless marked GOG.
+  - **Patched GOG build**, the programs the GOG release actually runs: `UFO2P.EXE` SHA-1
+    `e7488bf3de2efeaa3c1c72d3763eeeb35f727c56`, `TACP.EXE` SHA-1
+    `48ef00969d8880a0a152de1b652853fa7ac27393`. They are installed in the game folder
+    (`UFOEXE/`, `TACEXE/`; on the original machine `~/Games/X-COM Apocalypse`, from the GOG installer
+    `setup_x-com_apocalypse_1.00_(28046).exe`). The GOG CD image (`CD/XCOM.BIN`, raw 2352-byte
+    sectors) still contains the v1.0 programs, but newer art such as `UFODATA/TITLES.PCX`; the CD
+    image OpenApoc uses on the original machine (`data/cd.iso`) has the old art, which is why
+    OpenApoc's `test_images` fails there.
+- The GOG build is a recompile of the same game: same object layout, data object identical apart
+  from pointers into the code, code moved and encoded differently. Every routine the specs rely on
+  was compared on 2026-12-02 and has the same logic (recipe 10); GOG addresses are listed at the
+  end of `ufo2p-map.md` and `tacp-map.md`. Always say which build a finding comes from, and check
+  new findings against the GOG build, which is what players run.
 - Both are Watcom C programs bound to the DOS/4GW extender: a DOS MZ stub followed by an LE
   ("linear executable") image with a code object and a data object.
 - OpenApoc's data extractor (`tools/extractors/`) already reads many tables straight out of these
@@ -59,13 +71,21 @@ bsdtar -xf /path/to/OpenApoc/data/cd.iso -C bin --strip-components 2 \
   XCOM3/TACEXE/TACP.EXE XCOM3/UFOEXE/UFO2P.EXE
 chmod u+r bin/*.EXE && shasum bin/*.EXE
 
+# The patched GOG programs, from the GOG install (the program DOSBox runs), as *_GOG.EXE
+cp "/path/to/X-COM Apocalypse/UFOEXE/UFO2P.EXE" bin/UFO2P_GOG.EXE
+cp "/path/to/X-COM Apocalypse/TACEXE/TACP.EXE" bin/TACP_GOG.EXE
+chmod u+rw bin/*_GOG.EXE && shasum bin/*_GOG.EXE
+
 # Convert LE -> flat ELF (prints the objects and "unhandled: 0" when all relocations applied)
 python3 -I tools/le2elf.py bin/TACP.EXE elf/TACP.elf
 python3 -I tools/le2elf.py bin/UFO2P.EXE elf/UFO2P.elf
+python3 -I tools/le2elf.py bin/TACP_GOG.EXE elf/TACP_GOG.elf
+python3 -I tools/le2elf.py bin/UFO2P_GOG.EXE elf/UFO2P_GOG.elf
 
 # Import and auto-analyse both into one Ghidra project (about 20 s each)
 tools/ghidra_12.0.4_PUBLIC/support/analyzeHeadless ghidra-projects apoc \
-  -import elf/TACP.elf elf/UFO2P.elf -overwrite > notes/headless-import-elf.log 2>&1
+  -import elf/TACP.elf elf/UFO2P.elf elf/TACP_GOG.elf elf/UFO2P_GOG.elf -overwrite \
+  > notes/headless-import-elf.log 2>&1
 grep -E "Import succeeded|Analysis succeeded" notes/headless-import-elf.log
 ```
 
@@ -93,7 +113,8 @@ All are ours and contain nothing from the game. Run them from the workspace root
 | `fileoff2va.py bin/UFO2P.EXE OFFSET...` | Map extractor file offsets to ELF addresses. `--va VA...` maps back. |
 | `readva.py elf/UFO2P.elf VA COUNT FORMAT [STRIDE]` | Print data at an address as Python `struct` entries, e.g. `readva.py elf/UFO2P.elf 0xDEEFE 14 B` or `... 0xDC758 45 21h 42`. Reads past a segment's file data (BSS) come back as zero. |
 | `decomp.sh UFO2P OUT ADDR...` | Decompile the functions containing each address into `OUT` (creates a function if none exists). |
-| `ghidra.sh UFO2P SCRIPT.java OUT ARGS...` | Run one of the scripts below on the project, read-only. |
+| `ghidra.sh UFO2P SCRIPT.java OUT ARGS...` | Run one of the scripts below on the project, read-only. Use `UFO2P_GOG` / `TACP_GOG` for the patched build. |
+| `compare_semantics.py notes/printsfull_A.txt notes/printsfull_B.txt ADDR...` | For each function of build A, find the matching function of build B and list the data addresses and constants that differ (recipe 10). |
 | `ufo_tables.py elf/UFO2P.elf OPENAPOC/data/common_patch/gamestate` | Compare the UFO caps, weekly production, weekly categories and incursion waves with OpenApoc's XML; prints which XML incursion each wave matches. |
 
 Ghidra scripts (`tools/ghidra_scripts/`), each writes its result to the OUT file:
@@ -105,6 +126,7 @@ Ghidra scripts (`tools/ghidra_scripts/`), each writes its result to the OUT file
 | `FindInsn.java` | `REGEX` | Every instruction whose text matches a Java regex. Best for "who writes field +0xD5 of any record". |
 | `Disasm.java` | `START END [START END...]` | The instructions in each range. Needed to read call arguments (see pitfalls). |
 | `Decompile.java` | `ADDR...` | Used by `decomp.sh`. |
+| `FunctionPrints.java` | `[full]` | Every function's entry and instruction count, with code addresses masked; with `full`, the instructions too (input to `compare_semantics.py`). |
 
 Each headless run takes 5-10 s of start-up, so batch several addresses per call. Decompiler output
 goes to `notes/decomp/`, other dumps to `notes/*.txt`; both stay in the workspace.
@@ -153,6 +175,13 @@ These are the moves that found everything in the specs so far.
    `../README.md`.
 9. **Write it down as you go.** Put every finding, conclusion and open question into the spec and
    `../README.md` before reporting it, including what was not analysed.
+10. **Check a finding against the GOG build.** Fingerprint both builds
+    (`ghidra.sh UFO2P FunctionPrints.java notes/printsfull_UFO2P.txt full`, same for `UFO2P_GOG`),
+    then `compare_semantics.py notes/printsfull_UFO2P.txt notes/printsfull_UFO2P_GOG.txt ADDR...`.
+    It pairs functions by the data they reference (identical addresses in both builds) and lists
+    what differs. Ignore the encoding noise described under "Pitfalls"; anything else, diff the two
+    functions' instructions by hand. Data tables can be compared directly: the data objects are
+    byte-identical apart from code pointers.
 
 ## Pitfalls
 
@@ -172,6 +201,14 @@ These are the moves that found everything in the specs so far.
   globs. `/usr/bin/c++` from the Command Line Tools fails to link on this machine (tapi "unknown
   architecture"); compile scratch C++ with the Xcode compiler and `-isysroot` from OpenApoc's
   `build/CMakeCache.txt` (`CMAKE_CXX_COMPILER`, `CMAKE_OSX_SYSROOT`).
+- **Comparing builds.** The GOG build was recompiled, so the same logic is encoded differently:
+  v1.0 often reads a 16-bit field at X as `MOV r,dword ptr [.. + X-2]` then `SAR r,0x10` where GOG
+  uses `MOVSX r,word ptr [.. + X]` (a byte at X as dword at X-3 shifted by 0x18 likewise);
+  multiplications become shift-and-add sequences (`IMUL r,r,0x2710` vs five shifts and adds); GOG
+  pads with `NOP` and `LEA r,[r]`. `compare_semantics.py` rewrites the 16-bit idiom; the rest shows
+  up as small count differences in constants such as 0x2, 0x3, 0x8, 0x18. Two functions with
+  identical bodies (e.g. `0x705F8` and `0x5F15C`) both match the same GOG function; place them by
+  their neighbours.
 - **Ghidra exit codes.** The wrapper scripts end with `grep`, so "exit 1" can just mean nothing
   matched. Read the OUT file and `notes/ghidra-last.log`.
 
@@ -198,8 +235,8 @@ APFS so there are no snapshots). It was deleted once and rebuilt:
 
 | Area | Spec | State |
 |---|---|---|
-| Combat experience (TACP + UFO2P) | `../combat-experience-spec.md` | Done, compared with OpenApoc |
-| First infestation, UFO incursions, alien growth/movement, takeover, detection, city map choice (UFO2P) | `../first-infestation-spec.md` | Phase 1 of the plan done (A-G); Phase 2 implemented |
+| Combat experience (TACP + UFO2P) | `../combat-experience-spec.md` | Done, compared with OpenApoc; checked against the GOG build |
+| First infestation, UFO incursions, alien growth/movement, takeover, detection, city map choice (UFO2P) | `../first-infestation-spec.md` | Phase 1 of the plan done (A-G); Phase 2 implemented; checked against the GOG build |
 
 Address maps: [`ufo2p-map.md`](ufo2p-map.md), [`tacp-map.md`](tacp-map.md).
 
