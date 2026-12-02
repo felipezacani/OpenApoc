@@ -193,6 +193,13 @@ These are the moves that found everything in the specs so far.
 - **Records found through a table's address vs a pointer.** Some code reaches records through a
   pointer register (`[ESI + 0x15c]`), other code through absolute addresses (`[EDX + 0x161134]`, which
   is the vehicle table base 0x160FD8 + 0x15C). Search both forms.
+- **"Nothing writes X" needs every addressing form.** The claim that a new game seeds no aliens
+  came from a search for writes like `[reg + 0xd5]`. The seeding routine (v1.0 `0x15400`) writes
+  `[EDX + EAX*0x2 + 0xd5]`, which that search did not match, and the routine was later filed as
+  "initial relations" without being read to the end. Search with a pattern that allows any base
+  and index (`FindInsn.java` with `\[[^\]]*\+ 0xd5\]`), read every function a finding rests on to
+  its last instruction, and treat a conflict with what players see in the game as a sign that the
+  analysis is incomplete, not that the players are wrong.
 - **Same offset, different record.** Offsets such as +0xD5 or +0x11 exist in many structures. Confirm
   the base (building table, vehicle table, organisation table) before trusting a hit.
 - **File offsets vs addresses.** Extractor offsets are into the `.EXE` file; Ghidra addresses are ELF

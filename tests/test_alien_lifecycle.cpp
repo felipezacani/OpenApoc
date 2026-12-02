@@ -22,23 +22,76 @@
 
 using namespace OpenApoc;
 
-// Spec section 1: a new game starts with no aliens in any city building.
-static bool test_no_aliens_at_game_start(sp<GameState> state)
+static int crewOf(sp<GameState> state, StateRef<Building> b, const char *id);
+
+// Spec section 1: a new game seeds one building whose owner is not hostile to X-COM with
+// 1..d/2+2 brainsuckers and 1..d/2+3 anthropods, and nothing else.
+static bool test_first_aliens_seed(sp<GameState> state)
 {
 	StateRef<City> city{state.get(), UString("CITYMAP_HUMAN")};
-	for (auto &b : city->buildings)
+	auto clearAll = [&]()
 	{
-		if (b->hasAliens())
+		for (auto &b : city->buildings)
 		{
-			LogError("Building {0} has aliens at game start", b.id);
-			return false;
+			b->current_crew.clear();
+		}
+	};
+	const int oldDifficulty = state->difficulty;
+	bool ok = true;
+	for (int d = 0; d <= 4 && ok; d++)
+	{
+		state->difficulty = d;
+		int maxSuckers = 0, maxAnthropods = 0;
+		for (int run = 0; run < 200 && ok; run++)
+		{
+			clearAll();
+			state->seedFirstAliens();
+			int infested = 0;
+			for (auto &b : city->buildings)
+			{
+				if (!b->hasAliens())
+				{
+					continue;
+				}
+				infested++;
+				const int suckers = crewOf(state, b, "AGENTTYPE_BRAINSUCKER");
+				const int anthropods = crewOf(state, b, "AGENTTYPE_ANTHROPOD");
+				int others = 0;
+				for (auto &c : b->current_crew)
+				{
+					others += c.second;
+				}
+				others -= suckers + anthropods;
+				maxSuckers = std::max(maxSuckers, suckers);
+				maxAnthropods = std::max(maxAnthropods, anthropods);
+				if (suckers < 1 || suckers > d / 2 + 2 || anthropods < 1 ||
+				    anthropods > d / 2 + 3 || others != 0 ||
+				    b->owner->getRelationTo(state->getPlayer()) < 0.0f)
+				{
+					LogError("Difficulty {0}: {1} has {2} brainsuckers, {3} anthropods, {4} "
+					         "others",
+					         d, b.id, suckers, anthropods, others);
+					ok = false;
+				}
+			}
+			if (infested != 1)
+			{
+				LogError("Difficulty {0}: {1} buildings seeded", d, infested);
+				ok = false;
+			}
+		}
+		if (ok && (maxSuckers != d / 2 + 2 || maxAnthropods != d / 2 + 3))
+		{
+			LogError("Difficulty {0}: at most {1} brainsuckers and {2} anthropods in 200 runs", d,
+			         maxSuckers, maxAnthropods);
+			ok = false;
 		}
 	}
-	return true;
+	state->difficulty = oldDifficulty;
+	clearAll();
+	return ok;
 }
 
-// Before any damage every building is fully intact: the structure counted on the map is the
-// original structure total (spec section 4).
 static bool test_initial_structure(sp<GameState> state)
 {
 	StateRef<City> city{state.get(), UString("CITYMAP_HUMAN")};
@@ -609,8 +662,8 @@ static UString timeString(const GameTime &t)
 }
 
 // A new game run without the UI until midday on day 3 (doc/first-mission-plan.md, playtest
-// checklist): no aliens at first, 3 Scouts and 2 Probes between 22:00 and 00:00, their aliens in
-// the city afterwards, and no detection before any aliens are there.
+// checklist): one building seeded with brainsuckers and anthropods and detected on day 1 before
+// 16:00 (the day-one boost), then 3 Scouts and 2 Probes between 22:00 and 00:00.
 static bool test_first_days(sp<GameState>)
 {
 	auto state = mksp<GameState>();
@@ -625,6 +678,24 @@ static bool test_first_days(sp<GameState>)
 	StateRef<City> city{state.get(), UString("CITYMAP_HUMAN")};
 	const uint64_t end = state->gameTime.getTicks() + 2 * TICKS_PER_DAY;
 	bool ok = true;
+	StateRef<Building> seeded;
+	for (auto &b : city->buildings)
+	{
+		if (b->hasAliens())
+		{
+			if (seeded)
+			{
+				LogError("More than one building infested at the start");
+				ok = false;
+			}
+			seeded = b;
+		}
+	}
+	if (!seeded)
+	{
+		LogError("No building infested at the start");
+		return false;
+	}
 	bool sawUfos = false, sawAliens = false, sawDetection = false;
 	std::map<UString, int> firstWave;
 	while (state->gameTime.getTicks() < end)
@@ -676,9 +747,10 @@ static bool test_first_days(sp<GameState>)
 		{
 			sawDetection = true;
 			LogInfo("First detection at {0}", timeString(now));
-			if (!sawAliens)
+			if (seeded->ticksDetectionTimeOut == 0 || now.getDay() != 1 || now.getHours() >= 16)
 			{
-				LogError("Detection before any aliens were in the city");
+				LogError("First detection at {0} is not the seeded building on day 1 before 16:00",
+				         timeString(now));
 				ok = false;
 			}
 		}
@@ -1040,7 +1112,7 @@ int main(int argc, char **argv)
 		bool (*fn)(sp<GameState>);
 	};
 	const NamedTest tests[] = {
-	    {"no aliens at game start", test_no_aliens_at_game_start},
+	    {"first aliens seed", test_first_aliens_seed},
 	    {"first days", test_first_days},
 	    {"initial structure", test_initial_structure},
 	    {"infiltration target", test_infiltration_target},

@@ -630,9 +630,6 @@ void GameState::startGame()
 		}
 	}
 
-	// No building starts infested: the first aliens arrive with the first UFO incursion
-	// (doc/first-infestation-spec.md section 1).
-
 	gameTime = GameTime::midday();
 
 	updateEndOfWeek(true);
@@ -653,7 +650,7 @@ void GameState::fillPlayerStartingProperty()
 	std::vector<sp<Building>> buildingsWithBases;
 	for (auto &b : humanCity->buildings)
 	{
-		if (b->base_layout && !b->initialInfiltration)
+		if (b->base_layout)
 			buildingsWithBases.push_back(b.getSp());
 	}
 
@@ -778,6 +775,46 @@ void GameState::fillPlayerStartingProperty()
 
 	Vec2<int> buildingCenter = (bldBounds.p0 + bldBounds.p1) / 2;
 	bld->city->cityViewScreenCenter = {buildingCenter.x, buildingCenter.y, 1.0f};
+
+	// The original seeds the first infested building right after placing the first base
+	seedFirstAliens();
+}
+
+// The original's new game seeds one building with brainsuckers and anthropods: a random
+// building whose owner's relation to X-COM is not negative gets 1..difficulty/2+2
+// brainsuckers and 1..difficulty/2+3 anthropods (doc/first-infestation-spec.md section 1).
+// This building is the first mission.
+void GameState::seedFirstAliens()
+{
+	auto city = cities["CITYMAP_HUMAN"];
+	std::vector<sp<Building>> buildings;
+	for (auto &b : city->buildings)
+	{
+		buildings.push_back(b.getSp());
+	}
+	if (buildings.empty())
+	{
+		return;
+	}
+	sp<Building> target;
+	for (int attempt = 0; attempt < 1000 && !target; attempt++)
+	{
+		auto b = buildings[randBoundsExclusive(rng, 0, (int)buildings.size())];
+		if (b->owner->getRelationTo(getPlayer()) >= 0.0f)
+		{
+			target = b;
+		}
+	}
+	if (!target)
+	{
+		LogError("No building to seed the first aliens into");
+		return;
+	}
+	target->current_crew[{this, "AGENTTYPE_BRAINSUCKER"}] =
+	    randBoundsInclusive(rng, 0, difficulty / 2 + 1) + 1;
+	target->current_crew[{this, "AGENTTYPE_ANTHROPOD"}] =
+	    randBoundsInclusive(rng, 0, difficulty / 2 + 2) + 1;
+	LogInfo("First aliens seeded into {0}", target->name);
 }
 
 void GameState::invasion()

@@ -28,17 +28,31 @@ only.
 - A building record is 0xE2 bytes and is identical in memory and in `UFODATA/CITYMAPn.BLD`. Bytes
   0xD4..0xE1 are the building's alien counts, one unsigned byte per species, in the order above.
 
-## 1. New game: no building starts infested
+## 1. New game: one building starts infested (the first mission)
 
 - The new-game routine (0xB94C0) loads the city map and its `.BLD` building file, initialises the
   alien side (0x6CDD0), sets the date to Tuesday 7 March 2084, week 1, 12:00:00, and runs one
   weekly UFO production step (see 2).
-- No new-game step writes any building's alien counts. All five `CITYMAPn.BLD` files on the CD have
-  zero aliens in every building (68, 78, 84, 96 and 109 buildings).
-- The ways a building's alien counts change during the game are: a UFO
-  infiltration deposit (4), hourly growth (5), hourly movement (6), and battle outcomes.
-- Requirement: a new game SHALL start with no aliens in any city building. The first aliens in the
-  city SHALL arrive with the first UFO incursion.
+- The `.BLD` files carry no aliens: all five `CITYMAPn.BLD` files on the CD have zero aliens in
+  every building (68, 78, 84, 96 and 109 buildings).
+- **Seeding (v1.0 0x15400, GOG 0x15620; corrected 2026-12-02).** The routine that places the
+  player's first base and its starting vehicles ends by seeding one building:
+  - pick a random building; repeat while its owner's relation towards X-COM is negative;
+  - brainsuckers = random(difficulty / 2 + 1) + 1, i.e. 1 .. difficulty / 2 + 2;
+  - anthropods = random(difficulty / 2 + 2) + 1, i.e. 1 .. difficulty / 2 + 3;
+  - nothing else. By difficulty 0..4: brainsuckers up to 2, 2, 3, 3, 4; anthropods up to 3, 3,
+    4, 4, 5.
+  - The building is picked after the base is placed, so in principle it can be the base's own
+    building (X-COM's relation to itself is not negative).
+- This building is the first mission. Its aliens exist from noon on day 1, so the day-one
+  detection boost (9) makes it detected within about an hour, long before the first UFO
+  incursion (3). The aliens the first UFOs drop off (4) make up the later missions.
+- Earlier versions of this spec said no building starts infested. That was wrong: the search for
+  code writing alien counts missed this routine's indexed writes, and the routine was then
+  mislabelled. Players' reports (brainsuckers and anthropods only in the first mission, more on
+  harder levels) are what led to finding it.
+- The ways a building's alien counts change later in the game are: a UFO infiltration deposit
+  (4), hourly growth (5), hourly movement (6), and battle outcomes.
 - City map choice (0x14854): the map files are `UFODATA\CITYMAPn` and `CITYMAPn.BLD` with
   n = difficulty + 1 (difficulty 0..4, global 0xE0C9C). The choice is fixed by difficulty, not random.
 
@@ -324,9 +338,8 @@ becomes available.
 - Detection value V = sum over species of count x species weight. Species weights (data 0xE0CD0):
   egg 1, brainsucker 1, multiworm 3, hyperworm 1, chrysalis 1, anthropod 3, skeletoid 3, spitter 3,
   popper 2, megaspawn 10, psimorph 8, queenspawn 20, overspawn 1, micronoid 0.
-- Day-one boost: in week 1, on the starting weekday, before 16:00, V is multiplied by 100. As no
-  aliens exist before the first incursion (22:00 at the earliest, see 3), this never matters in
-  a normal v1.0 game.
+- Day-one boost: in week 1, on the starting weekday, before 16:00, V is multiplied by 100. It
+  makes the building seeded at new game (1) detected within about an hour of the start.
 - V = V x (building function weight - 2 x difficulty) / 100, rounded towards zero. Function weights
   are at data 0xF3CB0 (49 entries, the same values as OpenApoc's
   `buildingFunctionDetectionWeights`). Difficulty is 0..4.
@@ -428,6 +441,8 @@ handling are the same at every level. The number of aliens in a battle does not 
 either (7). Where difficulty is used:
 
 - **City map**: difficulty + 1 (1).
+- **First infested building**: 1..difficulty/2+2 brainsuckers and 1..difficulty/2+3 anthropods
+  (1).
 - **Detection**: V is scaled by the function weight minus 2 x difficulty (9), so detection is
   slower at higher levels.
 - **Infiltration rise** (hourly, GOG 0x6FD20; this is the "raised by brainsuckers" value of 8):
@@ -478,23 +493,14 @@ either (7). Where difficulty is used:
   13 species counts of the building are 0, the owner's relation towards X-COM changes by
   -(5 + difficulty), with the usual knock-on effect (0x5FAF0).
 - **Diplomacy and money, not alien-related**: starting funds (new game), initial relations
-  (GOG 0x15620, 0x99710), organisation raids on each other (GOG 0x92550, with a timer of
+  (GOG 0x99710), organisation raids on each other (GOG 0x92550, with a timer of
   80 - 2 x difficulty and a difficulty-biased roll in GOG 0x636D0), bribe requests and bribe cost
   (GOG 0x97170, 0x977F0).
 
 ## Open questions
 
-- Player memory disagrees: the user, who has played the original, says its first mission never
-  has four or more alien species. In CD v1.0 a Scout's deposit is 3 eggs, 2 brainsuckers, 2
-  multiworms, 1 anthropod and 5 spitters (re-read from 0xDD0EC row 1 on 2026-12-02; the vehicle
-  type of a Scout is 1, the first stock is 9 Probes and 9 Scouts because production reads row
-  week - 1, and the wave scan takes the lowest affordable wave, 18). The patched GOG build was
-  checked the same day and behaves identically, so the version does not explain it. The city
-  program itself writes every spawned alien into the battle's unit list (12), so all species
-  reach the battle program, and that program places every unit it has room for (7). Difficulty
-  changes alien stats, not their number or species (12). Remaining explanations: a map too small
-  to place every alien (7), or growth and movement having split the deposit before detection
-  (5, 6).
+- (Resolved 2026-12-02) Players remember the first mission as brainsuckers and anthropods only,
+  more on harder levels. That is the building seeded at new game (1), not a UFO drop-off.
 - How mission codes 5, 8 and 10 pick their targets (they come from categories 1, 2 and 5, which
   first appear in weeks 4, 5 and 7, so they do not affect the first mission).
 - What a UFO does when it has no valid target: it falls back to a random-waypoint flight routine

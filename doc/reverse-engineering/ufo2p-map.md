@@ -126,6 +126,7 @@ Table at `0x160FD8`, 80 slots. Code addresses fields both as `[reg + offset]` an
 |---|---|
 | `0xB94C0` | New game: city setup, date 2084-03-07 12:00, week 1, starting funds by difficulty, base stats recount, one weekly UFO production step |
 | `0x14854` | City setup: load `CITYMAPn` and its `.BLD` with n = difficulty + 1, reset many tables, then alien-side setup |
+| `0x15400` | New game: place the first X-COM base and its vehicles, then seed one building with brainsuckers and anthropods by difficulty (GOG `0x15620`) |
 | `0x6CDD0` | Alien-side setup: clear UFO stock and wave state, first incursion timer (10 h + random(7200) s), place dimension gates |
 | `0x6EAB0` | Place one dimension gate (per city) |
 | `0x4AC40` | Clock tick: seconds, minutes, hours, days, weeks; calls the hourly, daily and weekly work |
@@ -203,6 +204,7 @@ differ. Matched with `tools/compare_semantics.py` (README, recipe 10):
 |---|---|
 | `0xB94C0` | `0xBA360` |
 | `0x14854` | `0x14A30` |
+| `0x15400` | `0x15620` |
 | `0x6CDD0` | `0x6CDD0` |
 | `0x6EAB0` | `0x6EB10` |
 | `0x4AC40` | `0x4AB30` |
