@@ -29,14 +29,14 @@ programs. Start there to continue the work.
 
 ## Known differences in OpenApoc
 
-Found while writing the specs; not fixed yet unless noted.
+Found while writing the specs; not fixed yet unless marked **Fixed** (with the plan step from
+[first-mission-plan.md](first-mission-plan.md)).
 
 ### Alien infestation (see first-infestation-spec.md)
 
-- OpenApoc seeds one random building with a brainsucker and an anthropod at new game
-  (`GameState::startGame`, counts from `tools/extractors/extract_agent_types.cpp`). The original
-  seeds nothing: the first aliens arrive with the first incursion, 3 infiltrating Scouts on the
-  evening of day 1.
+- **Fixed (plan step 2.1).** OpenApoc seeded one random building with a brainsucker and an
+  anthropod at new game. Like the original, it now seeds nothing: the first aliens arrive with the
+  first incursion, 3 infiltrating Scouts on the evening of day 1.
 - Infiltration target: the original picks, at spawn, a random building near the UFO's gate within
   an octagon (30 tiles along an axis, 20 diagonally) that is at least 10% intact, whoever owns it.
   OpenApoc picks within a diamond (|dx| + |dy| <= 30) around the UFO's current position and accepts
@@ -53,8 +53,8 @@ Found while writing the specs; not fixed yet unless noted.
 - Micronoids: the original turns them into brainsuckers at 20% per hour and spawns them as
   brainsuckers in battle. OpenApoc never changes them.
 - Queenspawn: in the original each lays one egg per hour. OpenApoc does not model it.
-- `GameState::startGame` building pick: the retry loop's give-up condition is inverted, so it never
-  ends if it keeps hitting hostile owners.
+- **Fixed (plan step 2.1, code removed).** `GameState::startGame` building pick: the retry loop's
+  give-up condition was inverted, so it never ended if it kept hitting hostile owners.
 - Infiltration deposit: the original adds the crew species by species, caps each count at 100 and
   runs movement after each species. OpenApoc adds everything at once, uncapped, and runs movement
   once. On the player's base building the original starts a base defence without depositing;

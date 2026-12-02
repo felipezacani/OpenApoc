@@ -620,27 +620,8 @@ void GameState::startGame()
 		}
 	}
 
-	// Add aliens into random building
-	int counter = 0;
-	int giveUpCount = 100;
-	auto buildingIt = this->cities["CITYMAP_HUMAN"]->buildings.begin();
-	do
-	{
-		int buildID =
-		    randBoundsExclusive(rng, 0, (int)this->cities["CITYMAP_HUMAN"]->buildings.size());
-		buildingIt = this->cities["CITYMAP_HUMAN"]->buildings.begin();
-		for (int i = 0; i < buildID; i++)
-		{
-			buildingIt++;
-		}
-		counter++;
-	} while ((*buildingIt)->owner->current_relations[player] < 0 || counter >= giveUpCount);
-
-	for (auto &l : initial_aliens.at(difficulty))
-	{
-		(*buildingIt)->current_crew[l.first] = randBoundsExclusive(rng, l.second.x, l.second.y);
-	}
-	(*buildingIt)->initialInfiltration = true;
+	// No building starts infested: the first aliens arrive with the first UFO incursion
+	// (doc/first-infestation-spec.md section 1).
 
 	gameTime = GameTime::midday();
 
