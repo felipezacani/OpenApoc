@@ -14,12 +14,14 @@ workspace.
 |---|---|
 | [first-infestation-spec.md](first-infestation-spec.md) | The alien campaign in the city and its battles: the building seeded at new game (the first mission), UFO stock and incursions, infiltration targets and deposits, hourly growth and movement, detection, organisation takeover, battle set-up (who takes part, map size, deployment), what happens after a battle, known bases, and every use of difficulty. Starts with a one-page summary of the rules |
 | [combat-experience-spec.md](combat-experience-spec.md) | How agents gain stats from combat |
+| [battle-ai-spec.md](battle-ai-spec.md) | The battle AI of aliens, humans and civilians: a learning model (`BRAIN`, `EXPERIEN`, `WEAPEXP` files kept per save), squad and unit decision layers, outcome grading, enemy memory and danger map. First pass; starts with a summary |
 
 ## Plans
 
 | File | Covers |
 |---|---|
 | [first-mission-plan.md](first-mission-plan.md) | Steps to make the first and later missions match the original: missing reverse engineering first, then city changes, then checks |
+| [battle-ai-plan.md](battle-ai-plan.md) | Steps to replace OpenApoc's battle AI with the original's: the reverse engineering still needed (model inputs first), then implementation in order |
 
 ## Reverse engineering
 
@@ -178,6 +180,19 @@ Not fixed yet (also listed in the plan's Phase 3):
   0xB1AE0) was not analysed.
 
 Open questions that still need reverse engineering are listed at the end of each spec.
+
+### Battle AI (see battle-ai-spec.md)
+
+- OpenApoc's battle AI has no source in the original. The original uses a learning model that
+  ships with the game (`BRAIN0.DAT`, `EXPER0.DAT`, `WEAPEXP0.DAT`), copied per campaign and kept in
+  saves; squads of up to 6 choose among 11 actions and units among 12, each scored by the model, and
+  outcomes (damage dealt against taken) feed back into it. OpenApoc reads none of these files and
+  uses hand-written scores, unit-type groupings made up by the extractor, random patrols and the
+  live visibility sets instead of remembered enemies and a danger map. To be replaced
+  ([battle-ai-plan.md](battle-ai-plan.md)).
+- Civilians in the original avoid danger and never attack; OpenApoc's civilians patrol at random.
+- Bugs in the current AI (spec 11): AI sides never retreat (integer division), fallback and
+  retreat rolls are inverted, take-cover only goes prone, the weapon swap never happens.
 
 ### Combat experience (see combat-experience-spec.md)
 

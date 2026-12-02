@@ -284,3 +284,12 @@ builds.
 | `0x1303E0` | char*[59] | Battle map names (`01SENATE` ... `58UFO8`) |
 | `0x130730` | i32[10] | Civilian percentages (0, 15, ..., 150) |
 | `0x244524` / `0x244528` / `0x24452C` | i32 | Battle headcounts: non-civilians / aliens / civilians |
+
+### Battle AI files (GOG, 2026-12-02)
+
+| Address | Meaning |
+|---|---|
+| `0xA61E0` | New game (from `0xBA360`): copy `BRAIN0`, `EXPER0`, `WEAPEXP0` over `TACDATA/BRAIN.DAT`, `EXPERIEN.DAT`, `WEAPEXP.DAT` |
+| `0xA5F40` | Save (from `0xA3BA0`): append the three files to the save game |
+| `0xA6040` | Load (from `0xA49D0`): write the three files back from the save |
+

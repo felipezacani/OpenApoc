@@ -55,3 +55,26 @@ GOG addresses found on 2026-12-02 (first-infestation-spec.md section 12):
 | `0xA3B60` | Find a free spot for a unit in a block (25 tries) |
 | `0xA51D0` | Block edge rule: player near its entrance edges, enemies away from them |
 | `0x136148` | Line-of-sight blocks, 0x88 bytes each, same layout as OpenApoc's `LineOfSightData` (+0x84 spawn type, +0x85 priority, +0x86 large, +0x87 walkers; +0x5C neighbour count, list at +0x14) |
+
+### Battle AI (GOG, 2026-12-02)
+
+Full list with v1.0 twins in `../battle-ai-spec.md` ("Addresses"); unit fields in its section 12.
+
+| Address | Meaning |
+|---|---|
+| `0x93C70` / `0x8E770` / `0x89230` / `0x91C90` | Squad / unit / attack / psionic layers, called from the main tick `0x116B0` |
+| `0x9B140` / `0x9CAC0` / `0x9D250` | Danger map / enemy groups / danger-weighted route over line-of-sight blocks |
+| `0x9F330` / `0x9FA40` | Score with a net / rebuild the model from `EXPERIEN.DAT` |
+| `0x95880` | Per-hit damage tallies and `WEAPEXP` update |
+| `0x21180` | Allocate a command queue entry (+4 command, +5 unit); the AI's only way to act |
+
+| Data | Type | Meaning |
+|---|---|---|
+| `0x1EF054` / `0x1EF058` | i32 / 25 x 0x56DC | Net count / nets (the `BRAIN.DAT` image) |
+| `0x1CAE18`, `0x1CF120` | u8[44][26][15] each | Weapon-effectiveness tables (the `WEAPEXP.DAT` image) |
+| `0x276BD4` | 100 x 0x72 | Experience buffer (`EXPERIEN.DAT` records) |
+| `0xEA0EC` / `0xEA1B4` | u16[100] | Damage taken / dealt per experience slot |
+| `0x293AB8` | u16[side][7000] | Per-side visit counters per line-of-sight block |
+| `0x30A758` / `0x30A848` | | Squad list of the current organisation / count |
+| `0x1D3428` | u8[28][28] | Organisation relations used for hostility |
+

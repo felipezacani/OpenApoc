@@ -115,6 +115,7 @@ All are ours and contain nothing from the game. Run them from the workspace root
 | `decomp.sh UFO2P OUT ADDR...` | Decompile the functions containing each address into `OUT` (creates a function if none exists). |
 | `ghidra.sh UFO2P SCRIPT.java OUT ARGS...` | Run one of the scripts below on the project, read-only. Use `UFO2P_GOG` / `TACP_GOG` for the patched build. |
 | `compare_semantics.py notes/printsfull_A.txt notes/printsfull_B.txt ADDR...` | For each function of build A, find the matching function of build B and list the data addresses and constants that differ (recipe 10). |
+| `callgraph.py notes/calls.txt up\|down ADDR [DEPTH]` | Callers or callees of a function as a tree, from a `FindInsn.java` dump of `'^CALL 0x'` (make the dump once per build). |
 | `ufo_tables.py elf/UFO2P.elf OPENAPOC/data/common_patch/gamestate` | Compare the UFO caps, weekly production, weekly categories and incursion waves with OpenApoc's XML; prints which XML incursion each wave matches. |
 
 Ghidra scripts (`tools/ghidra_scripts/`), each writes its result to the OUT file:
@@ -243,6 +244,7 @@ APFS so there are no snapshots). It was deleted once and rebuilt:
 | Area | Spec | State |
 |---|---|---|
 | Combat experience (TACP + UFO2P) | `../combat-experience-spec.md` | Done, compared with OpenApoc; checked against the GOG build |
+| Battle AI (TACP + UFO2P file handling) | `../battle-ai-spec.md` | First pass done on the GOG build (structure, files, model, cycle, grading); v1.0 twins found; model inputs, attack and psionic layers open (`../battle-ai-plan.md` Phase 1) |
 | First infestation, UFO incursions, alien growth/movement, takeover, detection, city map choice (UFO2P) | `../first-infestation-spec.md` | Phase 1 of the plan done (A-G); Phase 2 implemented; checked against the GOG build |
 
 Address maps: [`ufo2p-map.md`](ufo2p-map.md), [`tacp-map.md`](tacp-map.md).
