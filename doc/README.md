@@ -183,16 +183,37 @@ Open questions that still need reverse engineering are listed at the end of each
 
 ### Battle AI (see battle-ai-spec.md)
 
-- OpenApoc's battle AI has no source in the original. The original uses a learning model that
-  ships with the game (`BRAIN0.DAT`, `EXPER0.DAT`, `WEAPEXP0.DAT`), copied per campaign and kept in
-  saves; squads of up to 6 choose among 11 actions and units among 12, each scored by the model, and
-  outcomes (damage dealt against taken) feed back into it. OpenApoc reads none of these files and
-  uses hand-written scores, unit-type groupings made up by the extractor, random patrols and the
-  live visibility sets instead of remembered enemies and a danger map. To be replaced
-  ([battle-ai-plan.md](battle-ai-plan.md)).
-- Civilians in the original avoid danger and never attack; OpenApoc's civilians patrol at random.
-- Bugs in the current AI (spec 11): AI sides never retreat (integer division), fallback and
-  retreat rolls are inverted, take-cover only goes prone, the weapon swap never happens.
+Branch `feat/og-battle-ai` implements the original's AI (`BattleAIOriginal`, `BrainModel`): the
+learned model read from `BRAIN0.DAT` / rebuilt from experiences, enemy memory, enemy groups, the
+danger map, danger-weighted routes, the squad layer (11 actions) and the unit layer (12 actions),
+grading and learning across the campaign. What still differs:
+
+- **Attacks, psionics and morale** are still OpenApoc's (`UnitAIVanilla::getAttackDecision`,
+  `UnitAILowMorale`): the original's attack and psionic layers are not reverse engineered yet
+  (spec open questions 5..7). OpenApoc's movement AI (patrols, cover, fallback, pursuit, retreat)
+  is removed.
+- **Per-battle AI state is not saved**: loading a battle in progress starts the AI with an empty
+  memory and no running orders. What it has learned (experiences, weapon tables) is saved.
+- **Weapon tables** are keyed by damage type instead of the original's 44 weapon types (OpenApoc's
+  projectiles do not carry their weapon), armour classes come from the armour value (worn armour
+  1..15 by value / 10, natural armour 16..20), target classes from a hash of the damage modifier;
+  they start at 50 everywhere, where the factory `WEAPEXP0.DAT` differs from 50 in 63 entries.
+- **Blocks and distances**: OpenApoc's line-of-sight blocks and link costs are its own; link costs
+  are halved to approximate the original's distance figure. The route's per-block weight and
+  slope term are left out, and the danger weight is 100 (the original's is a scenario value that
+  is not identified). Danger spreads to blocks within 16 tiles without the original's visibility
+  test.
+- **Moves**: the formation move is OpenApoc's group move; the routed move sends each member
+  straight to the target with OpenApoc's path-finding; the spread move uses rings of 1 tile per 8
+  members. "Move into range" does not check line of sight to the enemy; "step out of sight" picks
+  the neighbouring block farthest from the enemy rather than a random tile hidden from it.
+- **Intercept** (actions 9, 10) is a simplified version of the original's simulation: blocks the
+  squad reaches before the enemies could, coverage = such blocks / blocks the enemies can reach.
+- **Row 1 of unit orders** is graded by damage like row 0, not by the original's travel-time
+  measure; the game-speed factor in the give-up chance is 1; the short stage list is never used.
+- **Turn-based**: each squad and unit decides once per turn; running orders are re-issued at the
+  start of the side's turn.
+- **Time**: the AI counts the original's ticks as 4 OpenApoc ticks (36 per second).
 
 ### Combat experience (see combat-experience-spec.md)
 

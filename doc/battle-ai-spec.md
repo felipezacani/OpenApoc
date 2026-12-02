@@ -481,7 +481,9 @@ into fights.
 
 ## 11. Comparison with OpenApoc
 
-OpenApoc (`game/state/battle/ai/`, as of fork master `ea7eac0f`) shares nothing with this design:
+Branch `feat/og-battle-ai` implements this design (`BattleAIOriginal`); what it still does
+differently is listed in [README.md](README.md). Before it, OpenApoc (`game/state/battle/ai/`, as
+of fork master `ea7eac0f`) shared nothing with this design:
 
 - **No model, no learning.** OpenApoc never reads `BRAIN0.DAT`, `EXPER0.DAT` or `WEAPEXP0.DAT` and
   keeps no AI state in saves.
