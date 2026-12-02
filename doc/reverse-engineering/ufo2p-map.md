@@ -257,7 +257,7 @@ builds.
 |---|---|
 | `0x6FD20` | Hourly infiltration rise for every organisation (calls `0x6FC80`, the GOG copy of v1.0 `0x6FC34`) |
 | `0xAE410` | Create one battle unit from an agent type into the unit list, stats scaled by difficulty |
-| `0xAEAB0` / `0xAECF0` / `0xAF130` | Add a building's guards / aliens (v1.0 `0xAE218`) / civilians to the battle unit list |
+| `0xAEAB0` / `0xAECF0` | Add the aliens of an alien-dimension building (table `0x130500`) / of any other building (v1.0 `0xAE218`) to the battle unit list |
 | `0xADE30` / `0xADBF0` | Equip a battle unit with / without an inventory |
 | `0x98180` | Set the equipment unlock flags from the score thresholds |
 | `0xB4B20` / `0xB4B80` | Is equipment item EAX unlocked (flags 0..3 / 4..8) |
@@ -266,6 +266,10 @@ builds.
 | `0x97170` / `0x977F0` | Bribe request / bribe cost |
 | `0xB0F70` | Write `scenario/scenario.dat` (0xD4 bytes from `0x243FEC`), `building.dat`, `losarea.dat` |
 | `0xACD70` | Write `scenario/unit.dat` (the unit list) |
+| `0xACDC0` | Battle set-up: add agents, aliens, guards, civilians, then write the battle files (`0xB0F70`) |
+| `0xAD630` | Add one X-COM agent to the battle (at most 36) |
+| `0xAF7A0` | Add a building's guards; `0xAF130` adds its civilians |
+| `0xB44C0` | Pick the map size by headcount from the per-map size table |
 
 | Data | Type | Meaning |
 |---|---|---|
@@ -274,3 +278,7 @@ builds.
 | `0x243FEC` | 0xD4 bytes | Scenario block written to `scenario/scenario.dat`; difficulty copied to `0x244098` |
 | `0xE0AD0` | i32[9][5] | Equipment unlock score thresholds, row = flag, column = difficulty |
 | `0xE0B84` | u8[9] | Equipment unlock flags |
+| `0xDFFBC` | i32[4][3] per map (0x30 bytes) | Battle map sizes in chunks (x, y, z) for sizes 0..3 |
+| `0x1303E0` | char*[59] | Battle map names (`01SENATE` ... `58UFO8`) |
+| `0x130730` | i32[10] | Civilian percentages (0, 15, ..., 150) |
+| `0x244524` / `0x244528` / `0x24452C` | i32 | Battle headcounts: non-civilians / aliens / civilians |

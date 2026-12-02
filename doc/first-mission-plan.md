@@ -229,6 +229,10 @@ Left over from Phase 2 (also in the README's "Not fixed yet" list):
   and the base-defence loss path (`0xB3114`).
 - `0xF3C78`: set after winning an alien-dimension building mission of building function 7; find what
   reads it. Raids on alien-dimension buildings: `crew_alien_building` (`0x130500`) row layout.
+- Battle set-up (spec 7, "Battle set-up"): extract the original's per-map size table and choose
+  the size by headcount in `BattleMap::generateMap`; use the original's civilian count and guard
+  condition; decide whether to copy the original's spawn-block rules and the removal of units that
+  do not fit (removal makes the game harder, but it is what the original does).
 - Difficulty (spec 12): scale battle unit stats as the original does (`Agent::createAgent` for
   battle units, and units spawned during a battle); change `Organisation::updateInfiltration` to
   S / (42 - difficulty) with no subtraction of difficulty; add the -(5 + difficulty) relation

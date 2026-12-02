@@ -207,15 +207,62 @@ deposit:
   put back after the battle (11).
 - The battle program places every unit of that list on the map (TACP GOG 0x14EA0 loads
   `scenario/unit.dat`, 0x14F60 copies each non-empty record, 0xA43B0 deploys). It does not
-  filter by species. Deployment runs up to four passes over all unplaced units, in three
-  placement groups per pass, relaxing its constraints in later passes. Large units (size sum above
-  5) need map sections that allow them. A unit that still has no spot after the fourth pass is
-  removed from the battle. Removed units of the player's own side are counted, most likely
-  for an on-screen message. A removed
-  unit is written back as an empty record in `scenario/unitr.dat`, so a removed alien is lost
-  like any other alien that took part (11). With a small map and many aliens, some can therefore
-  be missing from the battle. How often this happens depends on the map sections' spawn flags
-  (section records of 0x88 bytes at TACP 0x136148), which were not decoded.
+  filter by species. A unit that still has no spot after the fourth placement pass is removed
+  from the battle (details in "Battle set-up" below); removed units of the player's own side are
+  counted, most likely for an on-screen message. A removed unit is written back as an empty
+  record in `scenario/unitr.dat`, so a removed alien is lost like any other alien that took part
+  (11). Because the map grows with the number of units (below), this should be rare, but on a map
+  with few enemy spawn blocks some aliens can be missing from the battle. How often it happens
+  could only be measured in the original game.
+
+### Battle set-up in a building (GOG build, 0xACDC0)
+
+Checked on 2026-12-02 in the patched GOG build; GOG addresses.
+
+- **Order.** The city program adds units in this order: X-COM agents, aliens, guards, civilians.
+  - X-COM agents: at most 36 (GOG 0xAD630).
+  - Aliens: as above.
+  - Guards and civilians: see below.
+  - The battle holds at most 60 units. Only after every unit is added does the city program pick
+    the map size and build the map (0xB0F70).
+- **Guards** (0xAF7A0): added only when the building's owner and X-COM are hostile (relation
+  <= -50 in either direction) or for battle kinds 3 and 4. The count is the owner's average guards
+  x (75 + random(50)) / 100, at most 20.
+- **Civilians** (0xAF130), battle kinds 0, 2, 3 and 4:
+  - Start with a time score by game hour: 6 for hour 12, 3 for hours 9..15, 1 for hours 6..18,
+    and 0 otherwise.
+  - Add a building score from the building's u16 at +0x0C (most likely its population): +1 above
+    250, +2 above 500, +3 above 750, +4 above 1000, +5 above 1500, +6 above 2000.
+  - Scale the total by building function, rounding down:
+    - x 125% for functions 1, 4, 6, 9, 11, 12, 14, 28, 35 and 50;
+    - x 25% for 2, 5, 18, 19, 20, 22, 23, 32 and 33;
+    - x 75% for 3, 7, 8, 10, 15, 21, 25, 26, 27 and 30;
+    - x 0 for 36 and 37;
+    - unchanged for the rest.
+  - Civilians = (number of non-civilian units) x P / 100, at most 20, where P is entry
+    (score x 9) / 15 of the table 0, 15, 30, 45, 60, 75, 90, 100, 120, 150 (data 0x130730).
+- **Map size** (0xB44C0): n = non-civilian units + civilians / 2 (X-COM agents included).
+  - n < 15 picks size 0, n < 30 size 1, anything else size 2.
+  - Each battle map has a table of four sizes in chunks, x by y by z (data 0xDFFBC, 0x30 bytes per
+    map, indexed like the map name list at 0x1303E0); size 3 is not used by this rule.
+  - Examples for sizes 0 / 1 / 2: 06OFFICE 3x2x1 / 3x2x1 / 3x3x1, 14ACNORM 2x2x1 / 3x2x1 / 3x3x1,
+    28SLUMS 1x1x1 / 1x1x1 / 1x2x1.
+- **Placement** (TACP 0xA43B0). Spawn blocks are the map's line-of-sight blocks with the spawn
+  fields OpenApoc already extracts: spawn type, priority, large units, walkers.
+  - **Picking a block:** for each unplaced unit, a block of the unit's spawn type is picked at
+    random, weighted by spawn priority. Only blocks that allow the unit's size and movement, and
+    where a trial placement succeeds, take part. If no block of its own type qualifies, the other
+    spawn types are tried in turn.
+  - **Edge rules:** player-side blocks must be within 6 tiles of an entrance edge assigned to that
+    side, and inside the entry level range. Enemy blocks must keep at least 6 tiles (more on some
+    maps, at random) from the edges the player enters by. A block, and the blocks in its neighbour
+    list, must not already hold another side's units.
+  - **Spot inside a block:** up to 25 tries, each scanning from a random tile towards the block's
+    far corner; the last try scans the whole block. A spot must be inside the map, standable, free,
+    and not overlap another unit.
+  - **Squads:** squadmates (same side and squad) then go into the same block or its neighbours.
+  - **Passes and dropping:** the whole procedure runs up to four passes, relaxing the size and edge
+    rules in later passes. Units still unplaced after the fourth pass are removed (see above).
 
 ## 8. Organisation takeover (0x6FD9C)
 
