@@ -110,8 +110,12 @@ only.
   `2 x max(|dx|, |dy|) + min(|dx|, |dy|)` (tiles). That reaches 30 tiles along an axis and 20 tiles
   diagonally (an octagon). The owner is not checked: any organisation, including X-COM, the
   government and alien-friendly owners.
-- A candidate must be at least 10% intact: the sum of its current scenery structure over the
-  building's footprint, x10, must not be below the building's original structure value.
+- A candidate must be at least 10% intact: the sum of the `value` of the general scenery
+  (tile type 0) over the building's footprint, levels 0..9, x10, must not be below the building's
+  original structure value (GOG 0x70B70). The original computes that value the same way at new
+  game (GOG 0x14FC0) and keeps it in the building record (+0x0C); the numbers stored in the .BLD
+  files are overwritten and differ for 14 of the 68 buildings of city map 1. The footprint runs
+  from x0 to x1 and y0 to y1 inclusive, and a building's centre is x0 + (x1 - x0) / 2.
 - Each candidate gets a `random(100)` score in building order; the first candidate is taken, then
   replaced by any later one with a strictly higher score. In effect a near-uniform random pick
   (ties favour earlier buildings).
@@ -501,8 +505,6 @@ either (7). Where difficulty is used:
   and 0x70A2C (type 4, no known code) pick.
 - Whether a UFO that returns to the alien dimension goes back into the stock (2); OpenApoc counts
   the UFOs physically present in the alien city, so for it a returning UFO is available again.
-- Building records: whether x1 / y1 are inclusive. OpenApoc computes centres from its own bounds,
-  which may put them half a tile away from the original's x0 + (x1 - x0) / 2.
 - Detection (9): what the per-building table at 0x170EBC means beyond "state 2 = detected", what
   the alert screen shows (the reported species?) and what its choices do, what 0xD5064 is, and whether anything other than 0x6F964 detects
   a building (e.g. agents or vehicles visiting, the alien detector).
