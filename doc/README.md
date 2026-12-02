@@ -1,7 +1,7 @@
 # Original game behaviour
 
-Notes on how the original X-COM: Apocalypse (CD v1.0, June 1997) behaves, for making OpenApoc
-match it.
+Notes on how the original X-COM: Apocalypse (CD v1.0, June 1997, and the patched GOG build, which
+behaves the same) behaves, for making OpenApoc match it.
 
 These are clean-room write-ups: behaviour, rules, constants and timings described in our own words.
 They contain no original code, decompiler output, disassembly or game data files, and none of that
@@ -12,7 +12,7 @@ workspace.
 
 | File | Covers |
 |---|---|
-| [first-infestation-spec.md](first-infestation-spec.md) | How the first aliens reach the city, UFO stock and incursion choice, infiltration targets and deposits, hourly alien growth and movement, battle spawn limits, organisation takeover |
+| [first-infestation-spec.md](first-infestation-spec.md) | The alien campaign in the city and its battles: the building seeded at new game (the first mission), UFO stock and incursions, infiltration targets and deposits, hourly growth and movement, detection, organisation takeover, battle set-up (who takes part, map size, deployment), what happens after a battle, known bases, and every use of difficulty. Starts with a one-page summary of the rules |
 | [combat-experience-spec.md](combat-experience-spec.md) | How agents gain stats from combat |
 
 ## Plans

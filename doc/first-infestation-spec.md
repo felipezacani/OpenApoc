@@ -28,6 +28,40 @@ only.
 - A building record is 0xE2 bytes and is identical in memory and in `UFODATA/CITYMAPn.BLD`. Bytes
   0xD4..0xE1 are the building's alien counts, one unsigned byte per species, in the order above.
 
+## Rules at a glance
+
+Each line is detailed in the section given. "d" is the difficulty, 0..4.
+
+- **New game (1)**: city map d + 1. After the first base is placed, one random building whose
+  owner is not hostile to X-COM gets 1..d/2+2 brainsuckers and 1..d/2+3 anthropods. It is found
+  within the hour (9) and is the first mission.
+- **UFO stock and incursions (2, 3)**: 9 Probes and 9 Scouts in week 1, production by weekly table.
+  The first incursion fires 10-12 h after the start and is always 3 Scouts infiltrating with 2
+  Probe escorts; later ones come 24 h to about 72 h apart.
+- **Infiltration (4)**: a Scout picks a random building at least 10% intact within 30 tiles
+  (20 diagonally) of its gate and drops 3 eggs, 2 brainsuckers, 2 multiworms, 1 anthropod and
+  5 spitters, species by species, each count capped at 100. At an X-COM base it starts a base
+  defence instead.
+- **Hourly growth and movement (5, 6)**: in place and in species order; groups of at least 3
+  movers may move to one of the first 15 intact buildings within 14 tiles.
+- **Battles (7)**: aliens join in species order up to 36 aliens and 60 units and leave the
+  building. Guards come when the owner and X-COM are hostile, civilians by hour, building size,
+  function and unit count; raids bring no aliens and set the owner to -60. The map size comes
+  from a per-map table by unit count. Units deploy by placement group and spawn type, X-COM from
+  one map edge and defenders far from it; units that find no spot are left out.
+- **After a battle (11)**: aliens that fought are gone whatever the result; any left in the
+  building move together to one neighbour.
+- **Takeover (8)**: one organisation checked every 5 minutes (each every 5 hours); taken over if
+  random(100) < infiltration - 100. Infiltration rises hourly by S / (42 - d) (12).
+- **Detection (9)**: 5 buildings examined every 5 minutes; value from species and function
+  weights, x100 on day 1 before 16:00, halved for alien-friendly or X-COM-hostile owners and
+  again for taken-over ones;
+  detected if random(100) < value - 10.
+- **Known bases (10)**: aliens moving, dropped or pushed into an X-COM base's building may make
+  the base known (5% per alien), which lets a later attack-base UFO target it.
+- **Difficulty (12)**: also scales battle units' stats (+4 d % health, speed, stamina, reactions,
+  better aim, +16 d % natural armour; not the Corporate Boss).
+
 ## 1. New game: one building starts infested (the first mission)
 
 - The new-game routine (0xB94C0) loads the city map and its `.BLD` building file, initialises the
@@ -363,11 +397,14 @@ becomes available.
   29 x 96 / 100 = 27, so the chance per examination is `random(100) < 17`, 17/101. On city map 3
   (84 buildings) that is one examination every 84 minutes, about 8 hours on average before
   detection, before growth and movement change the counts.
-- In practice the first alert comes sooner, because the first incursion puts three Scout loads
-  into three buildings. In 12 seeded headless runs of OpenApoc with these rules (difficulty 0, city
-  map 1 with 68 buildings, so each building is examined every 68 minutes) it came 10 minutes to
-  18 hours after the first deposit, about 2 hours in the median: usually around midnight to 03:00
-  on the first night.
+- The first alert of a game is the building seeded at new game (1): with the day-one boost its
+  V is in the hundreds, so it is detected at its first examination, within about the first hour
+  (in OpenApoc's headless run with these rules: 12:10 on day 1). The worked example and the
+  measurement below apply to the Scout drop-offs that follow.
+- Scout drop-offs are found later: in 12 seeded headless runs of OpenApoc with these rules but
+  without the new-game seeding (difficulty 0, city map 1 with 68 buildings, so each building is
+  examined every 68 minutes) the first Scout building was found 10 minutes to 18 hours after the
+  first deposit, about 2 hours in the median.
 
 ## 10. X-COM bases known to the aliens
 
