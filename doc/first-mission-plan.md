@@ -81,7 +81,8 @@ found with what was tried.
 - **F. City map choice.** Done 2026-12-02: the original uses map difficulty + 1, as OpenApoc
   does (spec section 1). Was: OpenApoc ties city map N to difficulty N; a walkthrough says the
   original picks at random. Look at `0xB94C0` / `0x14854` where `UFODATA\%s.BLD` is formatted.
-- **G. Data checks.** Dump the original tables with `readva.py` and compare them with OpenApoc's
+- **G. Data checks.** Done 2026-12-02: infiltration speeds come from the same tables; UFO data
+  differences listed in the README (`tools/ufo_tables.py`). Was: dump the original tables with `readva.py` and compare them with OpenApoc's
   data, writing any difference into the README:
   - brainsucker infiltration: `0xE0D48` (building function) and `0xE0E0C` (organisation) against
     the extractor's `BuildingFunction::infiltrationSpeed` and `Organisation::infiltrationSpeed`
@@ -148,8 +149,7 @@ decides the step. In order of impact on the first mission:
 - Queenspawn: after the species pass, add one egg per queenspawn.
 - Chrysalis roll: `random(100)` is 0..100 in the original; OpenApoc uses `randBoundsExclusive(0,
   100)`, i.e. 0..99. Popper odds change from 20/100 to 21/101.
-- Brainsucker infiltration: fix the extractor if Phase 1, item G found differences. The original
-  uses only the organisation and building-function speeds (no per-species factor).
+- Brainsucker infiltration already matches (same tables, same formula).
 - Apply each species' change to `current_crew` immediately, iterating in species order, so new
   aliens roll again later in the same pass (spec 5). Don't copy the byte wrap-around: cap at 255
   or leave ints uncapped, and note it in the README.
@@ -203,8 +203,11 @@ Rewrite `Building::alienMovement`:
 - Timer after each attempt: OpenApoc uses 24 h + 0..72 h (24-96 h). The original uses
   24 h + `random(2820)` minutes + `random(3600)` seconds (24 to about 72 h). Fix in
   `GameState::invasion`.
-- If Phase 1, item G found the XML differs from the original's tables, regenerate it from the
-  tables (numbers only, which is allowed).
+- Fix the XML to match the original's tables (numbers only, which is allowed): add
+  `UFO_MISSION_PREFERENCE_13`, fix week 14, the counts in I9, A5, A7 and S8, and give wave 2 the
+  priority that puts it before waves 3 and 4 (renumber I3..I5). Re-run
+  `doc/reverse-engineering/tools/ufo_tables.py` until every wave maps to its incursion in order.
+  Code 5 = Attack, 8 = Subversion, 10 = Overspawn.
 - The original picks a category from a 20-week x 10-column table, then the first affordable wave
   in that category's range. OpenApoc picks a mission type from a per-week list, then the
   lowest-priority affordable incursion of that type. These are the same if the XML mirrors the

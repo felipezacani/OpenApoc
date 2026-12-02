@@ -85,6 +85,12 @@ Found while writing the specs; not fixed yet unless noted.
   spawns up to 36, so aliens beyond 36 are lost; spawn order follows agent type ids.
 - Incursion timer after each attempt: original 24 h + `random(2820)` min + `random(3600)` s (24 to
   about 72 h); OpenApoc 24 h + 0..72 h (24-96 h). The first timer matches.
+- UFO data (checked with `reverse-engineering/tools/ufo_tables.py`). Production and caps match.
+  In `ufo_mission_preference.xml`, week 13 has no list (it falls back to the week-20 mix) and week 14
+  has 3 Infiltration + 3 Overspawn where the original has 4 + 2. In `ufo_incursions.xml`, I9 has 1
+  assault ship (original 2), A5 has 2 bombers (3), A7 has 3 fast attack escorts (2), S8 has 2 probes
+  (3), and I5 (= wave 2) is ordered after I3 and I4, while the original tries wave 2 before
+  waves 3 and 4. None of this affects weeks 1-3.
 - Organisation takeover: the original checks one organisation every 5 minutes (each one every 5 hours)
   with `random(100) < infiltration - 100`, so nothing below 101 is taken over. OpenApoc checks every
   organisation every 125 minutes with `random(0..199) < infiltration`, so it can take over well below

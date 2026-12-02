@@ -94,6 +94,7 @@ All are ours and contain nothing from the game. Run them from the workspace root
 | `readva.py elf/UFO2P.elf VA COUNT FORMAT [STRIDE]` | Print data at an address as Python `struct` entries, e.g. `readva.py elf/UFO2P.elf 0xDEEFE 14 B` or `... 0xDC758 45 21h 42`. Reads past a segment's file data (BSS) come back as zero. |
 | `decomp.sh UFO2P OUT ADDR...` | Decompile the functions containing each address into `OUT` (creates a function if none exists). |
 | `ghidra.sh UFO2P SCRIPT.java OUT ARGS...` | Run one of the scripts below on the project, read-only. |
+| `ufo_tables.py elf/UFO2P.elf OPENAPOC/data/common_patch/gamestate` | Compare the UFO caps, weekly production, weekly categories and incursion waves with OpenApoc's XML; prints which XML incursion each wave matches. |
 
 Ghidra scripts (`tools/ghidra_scripts/`), each writes its result to the OUT file:
 
@@ -198,11 +199,12 @@ APFS so there are no snapshots). It was deleted once and rebuilt:
 | Area | Spec | State |
 |---|---|---|
 | Combat experience (TACP + UFO2P) | `../combat-experience-spec.md` | Done, compared with OpenApoc |
-| First infestation, UFO incursions, alien growth/movement, takeover, detection, city map choice (UFO2P) | `../first-infestation-spec.md` | Phase 1 items A-F of the plan done; G open |
+| First infestation, UFO incursions, alien growth/movement, takeover, detection, city map choice (UFO2P) | `../first-infestation-spec.md` | Phase 1 of the plan done (A-G) |
 
 Address maps: [`ufo2p-map.md`](ufo2p-map.md), [`tacp-map.md`](tacp-map.md).
 
-Next targets, in priority order: Phase 1 (items A-G) of [`../first-mission-plan.md`](../first-mission-plan.md),
-item G remains (A-F done 2026-12-02). Its Phase 2 (code changes) waits for those
-answers. Then its Phase 3 (target rules for incursion mission codes 5, 8 and 10, the default UFO
-flight routine, UFOs returning to the stock).
+Next targets: Phase 1 of [`../first-mission-plan.md`](../first-mission-plan.md) is done (2026-12-02),
+so the first mission is fully specified and Phase 2 (code changes) can start. Reverse engineering
+continues with its Phase 3: target rules for incursion codes 5, 8 and 10 and the vehicle mission
+types they become, the default UFO flight routine, UFOs returning to the stock, and the open
+questions at the end of each spec.

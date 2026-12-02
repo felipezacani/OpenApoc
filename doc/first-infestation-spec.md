@@ -66,6 +66,11 @@ only.
 - Mission codes in the wave table: 7 = infiltration (primary), 11 = escort; waves 20..29 use 5,
   waves 30..39 use 8, waves 40..44 use 10 (the remaining primary missions; OpenApoc's hand-written
   `ufo_incursions.xml` mirrors this table, e.g. its I19 = wave 18).
+- In OpenApoc's terms, matching the XML against the tables: category 1 / code 5 = Attack (its
+  incursions A1..A10 = waves 20..29), category 2 / code 8 = Subversion (S1..S10 = waves 30..39),
+  category 5 / code 10 = Overspawn (O1..O5 = waves 40..44), everything else = Infiltration
+  (I1..I20 = waves 0..19). A code-5 slot inside another wave is OpenApoc's `attackList`. Each wave
+  record also has 18 bytes of per-slot parameters that were not decoded.
 - With a week-1 stock (9 Probes, 9 Scouts) every wave 0..17 needs a larger UFO type, so the first
   incursion is always wave 18: 3 Scouts on infiltration, escorted by 2 Probes.
 - Difficulty does not enter any step of this.
@@ -302,7 +307,8 @@ becomes available.
   appear in weeks 5 and 7, so they do not affect the first mission).
 - What a UFO does when it has no valid target: it falls back to a random-waypoint flight routine
   (0x3B724) that was not analysed.
-- How code 5's per-gate building is precomputed when a wave is chosen (0x6CFB4): it involves the
+- Which vehicle mission types codes 5, 8 and 10 turn into (the attack-a-known-base type 2 is
+  probably one of them), and how code 5's per-gate building is precomputed when a wave is chosen (0x6CFB4): it involves the
   building owner not being taken over and a relation check, but the exact rule was not worked out.
 - Detection (9): what the per-building table at 0x170EBC means beyond "state 2 = detected", what
   the alert screen's choices do, what 0xD5064 is, and whether anything other than 0x6F964 detects
