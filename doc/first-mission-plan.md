@@ -11,26 +11,28 @@ unchanged since b95c9005). Line numbers drift, so search for the function names.
 
 ## What the first mission is in the original
 
-1. 12:00 day 1: no building holds aliens. The alien stock is 9 Probes and 9 Scouts (spec 1, 2).
-2. Between 22:00 and 00:00 the first incursion fires. It is always the same wave: 3 Scouts
+Corrected 2026-12-02 (spec 1): an earlier version of this plan said no building starts infested.
+
+1. 12:00 day 1: right after placing the first base, the new game seeds one random building whose
+   owner is not hostile to X-COM with 1..difficulty/2+2 brainsuckers and 1..difficulty/2+3
+   anthropods (spec 1). The alien stock is 9 Probes and 9 Scouts (spec 2).
+2. The day-one detection boost (x100 before 16:00 on day 1) gets that building detected within
+   about an hour (spec 9). **This is the first mission**: brainsuckers and anthropods only, more of
+   them on harder levels.
+3. Between 22:00 and 00:00 the first incursion fires. It is always the same wave: 3 Scouts
    infiltrating, escorted by 2 Probes (spec 3).
-3. Each Scout picks, when it spawns, a random building within 30 tiles (20 diagonally) of its gate
-   that is at least 10% intact, whoever owns it (spec 4).
-4. On arrival a Scout puts 3 eggs, 2 brainsuckers, 2 multiworms, 1 anthropod and 5 spitters into the
-   building, species by species, running the movement check after each species. If the building
-   holds the player's base it deposits nothing and a base defence starts instead, against 2
-   brainsuckers, 2 multiworms, 1 anthropod and 5 spitters (spec 4).
-5. Every hour the aliens grow, in place, so a new multiworm can grow again in the same hour
-   (spec 5), and then may spread to buildings within 14 tiles (spec 6).
-6. Every 68-109 minutes each building is examined for detection. A fresh Scout load in an average
-   building is found after about 8 hours on average, so the first alert typically comes on the
-   morning of day 2 (spec 9).
-7. The player raids. Up to 36 aliens spawn. After the battle, won or lost, survivors vanish and any
+4. Each Scout picks, when it spawns, a random building within 30 tiles (20 diagonally) of its gate
+   that is at least 10% intact, whoever owns it, and puts 3 eggs, 2 brainsuckers, 2 multiworms,
+   1 anthropod and 5 spitters into it, species by species. If the building holds the player's
+   base it starts a base defence instead (spec 4). These are the later missions.
+5. Every hour the aliens grow in place (spec 5) and may spread to buildings within 14 tiles
+   (spec 6). Buildings are examined for detection every 68-109 minutes (spec 9).
+6. The player raids. Up to 36 aliens spawn. After the battle, won or lost, survivors vanish and any
    aliens left in the building move together to one neighbouring building (spec 7, 11).
 
-OpenApoc instead seeds a building with 1 brainsucker and 1 anthropod at game start and forces the
-first detection, so the first alert comes almost at once and the brainsucker has usually died by
-then. That is the lone alien the user met.
+OpenApoc before this work seeded the building with too few aliens (1 brainsucker and 1 anthropod
+at the easiest levels, because its upper bounds were exclusive and one too low) and forced the
+first detection; brainsuckers dying 20% per hour usually left the lone anthropod the user met.
 
 ## Ground rules for the work
 

@@ -33,10 +33,14 @@ Found while writing the specs; not fixed yet unless noted.
 
 ### Alien infestation (see first-infestation-spec.md)
 
-- OpenApoc seeds one random building with a brainsucker and an anthropod at new game
-  (`GameState::startGame`, counts from `tools/extractors/extract_agent_types.cpp`). The original
-  seeds nothing: the first aliens arrive with the first incursion, 3 infiltrating Scouts on the
-  evening of day 1.
+- First mission (corrected 2026-12-02): the original seeds one building, picked after the first
+  base among those whose owner is not hostile to X-COM, with 1..difficulty/2+2 brainsuckers and
+  1..difficulty/2+3 anthropods; its day-one detection boost gets it found within the hour.
+  OpenApoc seeds the same way (`GameState::startGame`) but with too few aliens: its upper bounds
+  (`tools/extractors/extract_agent_types.cpp`) are exclusive and one too low, giving 1 brainsucker
+  and 1 anthropod at the two easiest levels. It also seeds before placing the base and avoids
+  that building, and forces the first detection instead of the boost. (An earlier version of this
+  list said the original seeds nothing; that was wrong.)
 - Infiltration target: the original picks, at spawn, a random building near the UFO's gate within
   an octagon (30 tiles along an axis, 20 diagonally) that is at least 10% intact, whoever owns it.
   OpenApoc picks within a diamond (|dx| + |dy| <= 30) around the UFO's current position and accepts
