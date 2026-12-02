@@ -52,8 +52,10 @@ Found while writing the specs; not fixed yet unless marked **Fixed** (with the p
   taken over or Allied (relation >= 75) with the aliens. OpenApoc checks the owner of the building
   they move to, and also gives it at Friendly.
 - Micronoids: the original turns them into brainsuckers at 20% per hour and spawns them as
-  brainsuckers in battle. OpenApoc never changes them.
-- Queenspawn: in the original each lays one egg per hour. OpenApoc does not model it.
+  brainsuckers in battle. **Hourly part fixed (plan step 2.5**, extractor: re-extract the data);
+  the battle part is still open.
+- **Fixed (plan step 2.5).** Queenspawn: in the original each lays one egg per hour. OpenApoc did
+  not model it.
 - **Fixed (plan step 2.1, code removed).** `GameState::startGame` building pick: the retry loop's
   give-up condition was inverted, so it never ended if it kept hitting hostile owners.
 - **Fixed (plan step 2.3).** Infiltration deposit: the original adds the crew species by species,
@@ -70,14 +72,15 @@ Found while writing the specs; not fixed yet unless marked **Fixed** (with the p
   known to the aliens (`random(100) < 5 x moved`), which makes it a target for later attack UFOs.
   It never starts a base defence. OpenApoc starts a base defence (or destroys an empty base) on
   every such move. OpenApoc has no "known base" flag.
-- Hourly order: the original grows aliens in every building, then moves them. OpenApoc moves first,
-  then grows, building by building.
-- Growth within one hour: the original updates counts species by species as it goes, so a
-  multiworm hatched from an egg can grow again in the same hour (down to chrysalis and its
-  products). OpenApoc applies all changes at the end, so nothing grows twice in one hour. The
-  original also lets counts wrap past 255 here; OpenApoc's counts are ints.
-- Chrysalis growth roll: `random(100)` is 0..100 in the original, 0..99 in OpenApoc (popper odds 21/101
-  vs 20/100).
+- **Fixed (plan step 2.5).** Hourly order: the original grows aliens in every building, then moves
+  them, and only while the human city is the one being played. OpenApoc moved first, then grew,
+  building by building, in every city.
+- **Fixed (plan step 2.5).** Growth within one hour: the original updates counts species by
+  species as it goes, so a multiworm hatched from an egg can grow again in the same hour (down to
+  chrysalis and its products). OpenApoc applied all changes at the end. Not copied: the original
+  lets counts wrap past 255 here; OpenApoc's counts are ints.
+- **Fixed (plan step 2.5).** Chrysalis growth roll: `random(100)` is 0..100 in the original; OpenApoc
+  rolled 0..99 (popper odds 21/101 vs 20/100).
 - After a battle at a building: the original never puts surviving aliens back, and moves every
   alien left in the building (those the spawn limits left out) to one neighbouring building,
   whatever the result. OpenApoc puts survivors back into the building (or the closest building if
