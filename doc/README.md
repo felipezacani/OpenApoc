@@ -99,20 +99,17 @@ Found while writing the specs; not fixed yet unless marked **Fixed** (with the p
   with `random(100) < infiltration - 100`, so nothing below 101 is taken over. OpenApoc checks every
   organisation every 125 minutes with `random(0..199) < infiltration`, so it can take over well below
   100. The effects of a takeover match (OpenApoc also sets `militarized`).
-- Detection of infested buildings (spec section 9, `Building::detect`). The value formula, the
-  function weights, the 6-hour cooldown and the -30 score match. Differences:
-  - OpenApoc only goes ahead if a per-species roll of `100 / (count + 1)` passes at least once (50%
-    for a lone alien). The original just picks a species to report, which fails at most 1 time in 101.
-  - OpenApoc forces detection for the first detection of a game and for any player-owned building,
-    and a detection in a player base starts a base defence. The original does none of this.
-  - Halving: OpenApoc halves for an owner allied with the aliens and again for one hostile to the
-    player. The original halves for only one of the two, and its hostile test is relation <= -50
-    (OpenApoc: < -50).
-  - Final roll 0..99 in OpenApoc, 0..100 in the original. Micronoid weight 1 vs 0.
-  - Timing: OpenApoc checks each building on its own timer (70-110 minutes by difficulty, rounded
-    from the original's building counts). The original walks the buildings 5 at a time every 5
-    minutes and stops after a detection. Its day-one boost (x100 before 16:00 on day 1) is missing
-    but never matters.
+- **Fixed (plan step 2.4).** Detection of infested buildings (spec section 9). OpenApoc had its
+  own rule: a per-species spotting roll (50% for a lone alien), forced detection for the first
+  detection of a game and for player-owned buildings (with a base defence for a base building),
+  double halving for relations, a 0..99 final roll, micronoid weight 1 and per-building timers.
+  It now follows the original: `GameState::updateAlienDetection` examines the next 5 human-city
+  buildings every 5 minutes and stops after a detection, `Building::getDetectionValue` and
+  `Building::detect` apply the value, halving, reported-species and final-roll rules, and the
+  extractor gives micronoids weight 0 (needs re-extraction). Remaining differences: the alert
+  does not show the reported species (OpenApoc's alert screen has no field for it), and a
+  building's `detected` flag now stays set until a battle there or until its aliens are gone,
+  like the original's per-building state, instead of clearing when the 6-hour cooldown ends.
 
 Open questions that still need reverse engineering are listed at the end of each spec.
 
