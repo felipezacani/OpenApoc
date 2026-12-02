@@ -320,6 +320,13 @@ becomes available.
 
 ## Open questions
 
+- Player memory disagrees: the user, who has played the original, says its first mission never
+  has four or more alien species. In CD v1.0 a Scout's deposit is 3 eggs, 2 brainsuckers, 2
+  multiworms, 1 anthropod and 5 spitters (re-read from 0xDD0EC row 1 on 2026-12-02; the vehicle
+  type of a Scout is 1, the first stock is 9 Probes and 9 Scouts because production reads row
+  week - 1, and the wave scan takes the lowest affordable wave, 18). Check the patched Steam/GOG
+  build's tables at the same addresses, and whether the battle program spawns every species it is
+  given (TACP, not analysed).
 - How mission codes 5, 8 and 10 pick their targets (they come from categories 1, 2 and 5, which
   first appear in weeks 4, 5 and 7, so they do not affect the first mission).
 - What a UFO does when it has no valid target: it falls back to a random-waypoint flight routine
