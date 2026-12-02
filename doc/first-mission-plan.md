@@ -22,9 +22,9 @@ unchanged since b95c9005). Line numbers drift, so search for the function names.
    brainsuckers, 2 multiworms, 1 anthropod and 5 spitters (spec 4).
 5. Every hour the aliens grow, in place, so a new multiworm can grow again in the same hour
    (spec 5), and then may spread to buildings within 14 tiles (spec 6).
-6. Every 68-109 minutes each building is examined for detection. A fresh Scout load in an average
-   building is found after about 8 hours on average, so the first alert typically comes on the
-   morning of day 2 (spec 9).
+6. Every 68-109 minutes each building is examined for detection. With three fresh Scout loads the
+   first alert usually comes 1-3 hours after the drop, around midnight to 03:00 on the first night
+   (spec 9; measured in headless runs, see "Checking the work").
 7. The player raids. Up to 36 aliens spawn. After the battle, won or lost, survivors vanish and any
    aliens left in the building move together to one neighbouring building (spec 7, 11).
 
@@ -63,7 +63,12 @@ then. That is the lone alien the user met.
 | F. City map choice | Map = difficulty + 1, as OpenApoc does | 1 |
 | G. Data checks | Infiltration speeds match; UFO XML has a few errors (README) | 2, 3 |
 
-## Phase 2: city changes
+## Phase 2: city changes (done 2026-12-02)
+
+Implemented on branch `feat/og-alien-lifecycle`, one commit per step (2.1 39f4373e ... 2.9
+a5916e5e), each with its tests in `tests/test_alien_lifecycle.cpp` and its entry marked **Fixed** in
+[README.md](README.md). Data changes: the extractor (micronoid growth and detection weight) needs a
+re-extraction, which the normal build does; `data/common_patch/gamestate/ufo_*.xml` changed in 2.9.
 
 In order of impact on the first mission, respecting dependencies (7 reuses 6's target rule).
 
@@ -197,6 +202,13 @@ Rewrite `Building::alienMovement`:
 
 The first three weeks only use infiltration. From week 4 on, other missions appear.
 
+Left over from Phase 2:
+
+- The alert screen does not show the reported species (it has no field for it).
+- "10% intact" counts building tiles; the original sums structure points.
+- UFO crash battles still spawn their crew without the species order and the 60-unit cap.
+- An X-COM base attacked while nobody is in it is still destroyed; the original's rule is unknown.
+
 - Target rules for codes 5 (Attack), 8 (Subversion) and 10 (Overspawn): `0x70E6C`, `0x702E4`,
   `0x70A2C`, the per-gate building for code 5 (`0x6CFB4`), and which vehicle mission type each
   becomes. Then wire them in `GameState::invasion`.
@@ -227,13 +239,18 @@ The first three weeks only use infiltration. From week 4 on, other missions appe
   - a fresh Scout load in a function-weight-100 building at difficulty 2 has V = 27, a 17/101 chance
     per examination;
   - a Scout attacking a base brings 10 aliens.
+- **Headless run**: `test_alien_lifecycle`'s "first days" test starts a new game and runs the city
+  for two days without the UI (5-minute turbo steps when allowed, 1-second steps while UFOs fly),
+  checking the first wave's time and make-up and that no detection comes before the aliens. To
+  measure something over many games, seed `state->rng` with different values in that test (that is
+  how the detection timing in spec 9 was measured: 12 seeds).
 - **Playtest checklist** for a new game, with a log line on each incursion, deposit, growth,
   movement and detection:
   1. no infested building at 12:00 day 1;
   2. 3 Scouts and 2 Probes come out between 22:00 and 00:00;
   3. each Scout goes to a building within 30 tiles of its gate;
   4. buildings fill with eggs, worms and spitters, then spread to neighbours over the next hours;
-  5. the first alert comes hours later, not at once (typically day 2);
+  5. the first alert comes after the aliens arrive, not at once (usually 1-3 hours later);
   6. the first raid has well over two aliens of several species; afterwards the building is empty
      or its leftovers have moved next door;
   7. the next incursion comes 24-72 h later.

@@ -250,6 +250,11 @@ becomes available.
   29 x 96 / 100 = 27, so the chance per examination is `random(100) < 17`, 17/101. On city map 3
   (84 buildings) that is one examination every 84 minutes, about 8 hours on average before
   detection, before growth and movement change the counts.
+- In practice the first alert comes sooner, because the first incursion puts three Scout loads
+  into three buildings. In 12 seeded headless runs of OpenApoc with these rules (difficulty 0, city
+  map 1 with 68 buildings, so each building is examined every 68 minutes) it came 10 minutes to
+  18 hours after the first deposit, about 2 hours in the median: usually around midnight to 03:00
+  on the first night.
 
 ## 10. X-COM bases known to the aliens
 
