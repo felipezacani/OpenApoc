@@ -56,13 +56,16 @@ Found while writing the specs; not fixed yet unless marked **Fixed** (with the p
 - Queenspawn: in the original each lays one egg per hour. OpenApoc does not model it.
 - **Fixed (plan step 2.1, code removed).** `GameState::startGame` building pick: the retry loop's
   give-up condition was inverted, so it never ended if it kept hitting hostile owners.
-- Infiltration deposit: the original adds the crew species by species, caps each count at 100 and
-  runs movement after each species. OpenApoc adds everything at once, uncapped, and runs movement
-  once. On the player's base building the original starts a base defence without depositing;
-  OpenApoc deposits, then starts the defence (or destroys an empty base).
-- Base defence started by a UFO: the original's attackers are the UFO type's deposit crew without
-  eggs, chrysalises and queenspawn (10 aliens for a Scout), and the building's aliens are left
-  alone. OpenApoc fights the building's whole alien count after adding the deposit, eggs included.
+- **Fixed (plan step 2.3).** Infiltration deposit: the original adds the crew species by species,
+  caps each count at 100 and runs movement after each species; OpenApoc added everything at once,
+  uncapped, and ran movement once. On the player's base building the original deposits nothing
+  and starts a base defence; OpenApoc deposited and then started the defence. Both now follow the
+  original (`VehicleMission::depositAliens`). An empty base is still destroyed, as before: the
+  original's rule for that case is not known.
+- **Fixed (plan step 2.3).** Base defence started by a UFO: the original's attackers are the UFO
+  type's deposit crew without eggs, chrysalises and queenspawn (10 aliens for a Scout), and the
+  building's aliens are left alone. OpenApoc fought the building's whole alien count; it now passes
+  the UFO's crew to the battle (`VehicleMission::getBaseAttackers`, `GameDefenseEvent::attackers`).
 - Aliens moving into the player's base building: the original adds them and may mark the base as
   known to the aliens (`random(100) < 5 x moved`), which makes it a target for later attack UFOs.
   It never starts a base defence. OpenApoc starts a base defence (or destroys an empty base) on
