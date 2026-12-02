@@ -33,3 +33,15 @@ copies the finished stat values into its agent records (UFO2P `0xB21A8`). The st
 `TACP.EXE` SHA-1 `48ef00969d8880a0a152de1b652853fa7ac27393`. Data object at the same address
 (0xE0000); code recompiled and moved. `0xB3F74` is at `0xB2510`, `0x15494` at `0x156A0`; both have
 the same logic as in v1.0.
+
+GOG addresses found on 2026-12-02 (first-infestation-spec.md section 12):
+
+| Address | Meaning |
+|---|---|
+| `0x14030` | Load the scenario files; `scenario/scenario.dat` goes to `0x1ED294` |
+| `0x1ED340` | Difficulty (the scenario block's +0xAC) |
+| `0x1F9E0` | Create a battle unit during the battle, stats scaled by difficulty (same rule as UFO2P `0xAE410`) |
+| `0x24B30` | Unit set-up; equips it through `0x250E0` (no inventory) or `0x25370` (inventory) |
+| `0x250E0` | Built-in equipment: set chosen by a roll of 0..14 + difficulty |
+| `0x25370` | Inventory equipment by tactical score against the difficulty's threshold row (`0x2B305C`) |
+| `0x2B0054` | Agent types (same layout as UFO2P `0xF3ED0`); +0x53 the five built-in set indices |
