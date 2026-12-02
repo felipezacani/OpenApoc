@@ -51,6 +51,8 @@ print("caps  xml ", growth.get("UFO_GROWTH_LIMIT"))
 for w in range(16):
     key = f"UFO_GROWTH_{w + 1}"
     x = growth.get(key)
+    if x is None:
+        key, x = "UFO_GROWTH_DEFAULT (no list for this week)", growth.get("UFO_GROWTH_DEFAULT")
     mark = "" if x == list(prod[w]) else "   <-- differs"
     print(f"week {w + 1:2d} orig {list(prod[w])} xml {x}{mark}")
 print("xml default (weeks without a list):", growth.get("UFO_GROWTH_DEFAULT"))

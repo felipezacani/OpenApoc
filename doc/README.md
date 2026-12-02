@@ -92,14 +92,15 @@ Found while writing the specs; not fixed yet unless marked **Fixed** (with the p
   leaves the rest in the building. OpenApoc emptied the building and spawned up to 36 in agent-type
   id order, losing the rest (`BattleMap::pickBattleAliens`). UFO crash battles still spawn their
   crew the old way.
-- Incursion timer after each attempt: original 24 h + `random(2820)` min + `random(3600)` s (24 to
-  about 72 h); OpenApoc 24 h + 0..72 h (24-96 h). The first timer matches.
-- UFO data (checked with `reverse-engineering/tools/ufo_tables.py`). Production and caps match.
-  In `ufo_mission_preference.xml`, week 13 has no list (it falls back to the week-20 mix) and week 14
-  has 3 Infiltration + 3 Overspawn where the original has 4 + 2. In `ufo_incursions.xml`, I9 has 1
-  assault ship (original 2), A5 has 2 bombers (3), A7 has 3 fast attack escorts (2), S8 has 2 probes
-  (3), and I5 (= wave 2) is ordered after I3 and I4, while the original tries wave 2 before
-  waves 3 and 4. None of this affects weeks 1-3.
+- **Fixed (plan step 2.9).** Incursion timer after each attempt: original 24 h + `random(2820)` min
+  + `random(3600)` s (24 to about 72 h); OpenApoc used 24 h + 0..72 h (24-96 h). The first timer
+  already matched.
+- **Fixed (plan step 2.9).** UFO data (checked with `reverse-engineering/tools/ufo_tables.py`, which
+  now reports no difference). `ufo_mission_preference.xml` had no week 13 (it fell back to the
+  week-20 mix) and 3 Infiltration + 3 Overspawn in week 14 where the original has 4 + 2.
+  `ufo_incursions.xml` had 1 assault ship in I9 (original 2), 2 bombers in A5 (3), 3 fast attack
+  escorts in A7 (2) and 2 probes in S8 (3), and tried wave 2 after waves 3 and 4; I3..I5 are now
+  waves 2..4 in order. None of this affected weeks 1-3.
 - **Fixed (plan step 2.8).** Organisation takeover: the original checks one organisation slot every
   5 minutes in the human city (each organisation every 5 hours) with
   `random(100) < infiltration - 100`, so nothing below 101 is taken over. OpenApoc checked every
