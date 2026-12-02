@@ -137,6 +137,19 @@ Not fixed yet (also listed in the plan's Phase 3):
 - The battle value D (owner's funds and relation after a battle, spec 11) is not applied.
 - Alien UFO stock: OpenApoc uses the UFOs physically present in the alien city, the original a
   counter; whether a returning UFO counts again in the original is not known.
+- Difficulty (spec 12), found 2026-12-02:
+  - The original scales the stats of every battle unit it creates except the Corporate Boss
+    (aliens, guards, civilians) by difficulty: up to +16% health, speed, stamina and reactions,
+    16% better aim and +64% natural armour at the hardest level. OpenApoc does not scale stats
+    by difficulty at all.
+  - Infiltration rises each hour by S / (42 - difficulty) in the original, so harder levels mean
+    faster takeovers. `Organisation::updateInfiltration` divides by 41 and then subtracts
+    difficulty every hour, which is the other way round.
+  - Raiding a building with no aliens costs -(5 + difficulty) relation with the owner in the
+    original; OpenApoc has no such penalty.
+  - The original lets aliens use the Devastator Cannon, Personal Disruptor Shield, Cloaking Field
+    and Teleporter only after score thresholds that drop with difficulty, and gates five more
+    items by another score category. Not yet checked against OpenApoc.
 
 Open questions that still need reverse engineering are listed at the end of each spec.
 

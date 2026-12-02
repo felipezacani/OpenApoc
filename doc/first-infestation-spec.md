@@ -212,7 +212,7 @@ deposit:
   only indices 2..26 are real organisations, so each is checked once every 5 game hours. X-COM (0)
   and the Aliens (1) are never checked.
 - A not-yet-taken-over organisation is taken over if `random(100) < infiltration - 100`, where
-  infiltration is the value brainsuckers raise in 5 (capped at 200). Below 101 it cannot happen; at
+  infiltration is the value that rises every hour (12; capped at 200). Below 101 it cannot happen; at
   200 the chance is 100/101.
 - On takeover: infiltration is set to 200, the organisation is marked as taken over, its relations
   with the Aliens become +100 both ways and with X-COM -100 both ways, relations between it and every
@@ -323,6 +323,70 @@ becomes available.
   function (table 0x1304D8); function 2 changes relations involving organisation 24; function 7
   sets the global 0xF3C78. Not analysed further.
 
+## 12. Difficulty
+
+Every read of the difficulty global (0xE0C9C, 0..4) in the city program and of the copy the battle
+program gets was listed and checked on 2026-12-02 in the patched GOG build. Addresses in this
+section are GOG addresses, because the v1.0 equivalents of most of these routines were not looked
+up. Rules 2 to 8 and 11 never read difficulty: the UFO stock, the incursion timer and wave choice,
+infiltration targets, the deposit, growth, movement, the takeover roll and the after-battle
+handling are the same at every level. The number of aliens in a battle does not depend on it
+either (7). Where difficulty is used:
+
+- **City map**: difficulty + 1 (1).
+- **Detection**: V is scaled by the function weight minus 2 x difficulty (9), so detection is
+  slower at higher levels.
+- **Infiltration rise** (hourly, GOG 0x6FD20; this is the "raised by brainsuckers" value of 8):
+  - an organisation that has been taken over is set to 200;
+  - for every other organisation, the value rises by S / (42 - difficulty), rounded towards zero,
+    where S is the sum over its buildings of aliens x species infiltration speed x building
+    function speed x organisation speed (v1.0 0x6FC34);
+  - then it drops by 1 on odd hours;
+  - the result is clamped to 0..200.
+  Higher difficulty therefore means faster infiltration and earlier takeovers.
+- **Battle unit stats**: the city program builds the whole unit list of a battle itself (GOG
+  0xAE410). That list holds the aliens, guards and civilians, 60 records of 0x92 bytes at 0x241D98,
+  and is written to `scenario/unit.dat`. The battle program uses the same rule for units created
+  during the battle (TACP GOG 0x1F9E0); the city passes difficulty to it in `scenario/scenario.dat`.
+  Each stat is rolled from the agent type's base and range as usual, then scaled for every agent
+  type except the Corporate Boss (type id 21). Divisions round towards zero:
+  - health, speed, stamina and reactions: x (100 + 4 x difficulty) / 100;
+  - accuracy: the stored figure (OpenApoc's 100 - accuracy) is multiplied by
+    (100 - 4 x difficulty) / 100, so units aim better at higher levels;
+  - psi energy: x (100 + 2 x difficulty) / 100, at most 100;
+  - psi attack: x (100 + difficulty) / 100, at most 100;
+  - psi defence: (value + 2 x difficulty) x (100 + difficulty) / 100, at most 100;
+  - armour, all six locations, for types that have natural armour: x (100 + 16 x difficulty) / 100;
+  - strength, bravery and the remaining fields are not scaled.
+  At difficulty 0 nothing changes. At difficulty 4 health, speed, stamina and reactions are 16%
+  higher, the accuracy figure is 16% lower, and natural armour is 64% higher.
+- **Battle equipment**:
+  - Units with an inventory get a weapon tier from the tactical score compared with a threshold
+    row chosen by difficulty (TACP GOG 0x25370; the city's 0xADE30 is the same idea).
+  - Units without an inventory get one of their type's five built-in sets, chosen by a roll of
+    0..14 + difficulty (TACP GOG 0x250E0: below 5 gives set 1, 5..8 set 2, 9..11 set 3, 12..13
+    set 4, otherwise set 5). For every alien the five sets are the same, except anthropods and
+    skeletoids, which have inventories and so probably take the score path.
+- **Equipment unlocks**: GOG 0x98180 runs with the score update. It sets nine flags, each once a
+  score passes its threshold. The thresholds are in table 0xE0AD0 and drop with difficulty:
+  - flags 0..3 use the tactical score (category 0), with first thresholds of 2000, 4000, 8000 and
+    16000 at difficulty 0 and 1000, 2000, 4000 and 8000 at difficulty 4;
+  - flags 4..8 use score category 3, with thresholds of 2000 to 32000 at difficulty 0 and 1000 to
+    16000 at difficulty 4.
+  Flags 0..3 gate equipment items 42, 50, 52 and 51 while units are equipped (GOG 0xB4B20). In
+  OpenApoc's equipment name order those are the Devastator Cannon, Personal Disruptor Shield,
+  Personal Cloaking Field and Personal Teleporter. Flags 4..8 gate items 44..48 (Power Sword,
+  Brainsucker Launcher, Entropy Launcher, Dimension Missile Launcher, Dimension Missile). They are
+  checked after a battle (GOG 0xB3FA0) and by GOG 0x5D210; neither use was analysed.
+- **Raiding a building with no aliens**: at battle start (GOG 0xACB00 -> 0xB4FA0), for battle
+  kind 0, if the global flag 0xD5060 is clear (most likely "not in the alien dimension") and all
+  13 species counts of the building are 0, the owner's relation towards X-COM changes by
+  -(5 + difficulty), with the usual knock-on effect (0x5FAF0).
+- **Diplomacy and money, not alien-related**: starting funds (new game), initial relations
+  (GOG 0x15620, 0x99710), organisation raids on each other (GOG 0x92550, with a timer of
+  80 - 2 x difficulty and a difficulty-biased roll in GOG 0x636D0), bribe requests and bribe cost
+  (GOG 0x97170, 0x977F0).
+
 ## Open questions
 
 - Player memory disagrees: the user, who has played the original, says its first mission never
@@ -330,8 +394,10 @@ becomes available.
   multiworms, 1 anthropod and 5 spitters (re-read from 0xDD0EC row 1 on 2026-12-02; the vehicle
   type of a Scout is 1, the first stock is 9 Probes and 9 Scouts because production reads row
   week - 1, and the wave scan takes the lowest affordable wave, 18). The patched GOG build was
-  checked the same day and behaves identically, so the version does not explain it. Still open:
-  whether the battle program spawns every species it is given (TACP, not analysed).
+  checked the same day and behaves identically, so the version does not explain it. The city
+  program itself writes every spawned alien into the battle's unit list (12), so all species
+  reach the battle program; whether it places every unit it is given was not checked. Difficulty
+  changes alien stats, not their number or species (12).
 - How mission codes 5, 8 and 10 pick their targets (they come from categories 1, 2 and 5, which
   first appear in weeks 4, 5 and 7, so they do not affect the first mission).
 - What a UFO does when it has no valid target: it falls back to a random-waypoint flight routine

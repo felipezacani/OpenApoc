@@ -246,3 +246,31 @@ differ. Matched with `tools/compare_semantics.py` (README, recipe 10):
 | `0xB71B4` | `0xB8000` |
 | `0xB21A8` | `0xB2E80` |
 | `0x5D288` | `0x5CDC0` |
+
+### Found in the GOG build only (2026-12-02)
+
+Found while listing every read of the difficulty global (first-infestation-spec.md section 12).
+These are GOG addresses; the v1.0 equivalents were not looked up. Data addresses are valid for both
+builds.
+
+| Address | Meaning |
+|---|---|
+| `0x6FD20` | Hourly infiltration rise for every organisation (calls `0x6FC80`, the GOG copy of v1.0 `0x6FC34`) |
+| `0xAE410` | Create one battle unit from an agent type into the unit list, stats scaled by difficulty |
+| `0xAEAB0` / `0xAECF0` / `0xAF130` | Add a building's guards / aliens (v1.0 `0xAE218`) / civilians to the battle unit list |
+| `0xADE30` / `0xADBF0` | Equip a battle unit with / without an inventory |
+| `0x98180` | Set the equipment unlock flags from the score thresholds |
+| `0xB4B20` / `0xB4B80` | Is equipment item EAX unlocked (flags 0..3 / 4..8) |
+| `0xB4FA0` | At battle start: relation penalty for a building with no aliens |
+| `0x92550` | Organisations' raids on each other |
+| `0x97170` / `0x977F0` | Bribe request / bribe cost |
+| `0xB0F70` | Write `scenario/scenario.dat` (0xD4 bytes from `0x243FEC`), `building.dat`, `losarea.dat` |
+| `0xACD70` | Write `scenario/unit.dat` (the unit list) |
+
+| Data | Type | Meaning |
+|---|---|---|
+| `0xF3ED0` | 47 x 0x6A | Agent types (OpenApoc's `AgentTypeData`); +0x68 is the type id (21 = Corporate Boss, 1..13 = the alien species in order) |
+| `0x241D98` | 60 x 0x92 | Battle unit list, written to `scenario/unit.dat`; count at `0x2440D4`, aliens counted at `0x244528` |
+| `0x243FEC` | 0xD4 bytes | Scenario block written to `scenario/scenario.dat`; difficulty copied to `0x244098` |
+| `0xE0AD0` | i32[9][5] | Equipment unlock score thresholds, row = flag, column = difficulty |
+| `0xE0B84` | u8[9] | Equipment unlock flags |
