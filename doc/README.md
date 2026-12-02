@@ -59,6 +59,13 @@ Found while writing the specs; not fixed yet unless noted.
   runs movement after each species. OpenApoc adds everything at once, uncapped, and runs movement
   once. On the player's base building the original starts a base defence without depositing;
   OpenApoc deposits, then starts the defence (or destroys an empty base).
+- Base defence started by a UFO: the original's attackers are the UFO type's deposit crew without
+  eggs, chrysalises and queenspawn (10 aliens for a Scout), and the building's aliens are left
+  alone. OpenApoc fights the building's whole alien count after adding the deposit, eggs included.
+- Aliens moving into the player's base building: the original adds them and may mark the base as
+  known to the aliens (`random(100) < 5 x moved`), which makes it a target for later attack UFOs.
+  It never starts a base defence. OpenApoc starts a base defence (or destroys an empty base) on
+  every such move. OpenApoc has no "known base" flag.
 - Hourly order: the original grows aliens in every building, then moves them. OpenApoc moves first,
   then grows, building by building.
 - Chrysalis growth roll: `random(100)` is 0..100 in the original, 0..99 in OpenApoc (popper odds 21/101
@@ -72,8 +79,20 @@ Found while writing the specs; not fixed yet unless noted.
   with `random(100) < infiltration - 100`, so nothing below 101 is taken over. OpenApoc checks every
   organisation every 125 minutes with `random(0..199) < infiltration`, so it can take over well below
   100. The effects of a takeover match (OpenApoc also sets `militarized`).
-- Detection of infested buildings (`Building::detect`): OpenApoc's formula has no known source; the
-  original's rule has not been reverse engineered yet.
+- Detection of infested buildings (spec section 9, `Building::detect`). The value formula, the
+  function weights, the 6-hour cooldown and the -30 score match. Differences:
+  - OpenApoc only goes ahead if a per-species roll of `100 / (count + 1)` passes at least once (50%
+    for a lone alien). The original just picks a species to report, which fails at most 1 time in 101.
+  - OpenApoc forces detection for the first detection of a game and for any player-owned building,
+    and a detection in a player base starts a base defence. The original does none of this.
+  - Halving: OpenApoc halves for an owner allied with the aliens and again for one hostile to the
+    player. The original halves for only one of the two, and its hostile test is relation <= -50
+    (OpenApoc: < -50).
+  - Final roll 0..99 in OpenApoc, 0..100 in the original. Micronoid weight 1 vs 0.
+  - Timing: OpenApoc checks each building on its own timer (70-110 minutes by difficulty, rounded
+    from the original's building counts). The original walks the buildings 5 at a time every 5
+    minutes and stops after a detection. Its day-one boost (x100 before 16:00 on day 1) is missing
+    but never matters.
 
 Open questions that still need reverse engineering are listed at the end of each spec.
 

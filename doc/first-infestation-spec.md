@@ -34,6 +34,8 @@ only.
   infiltration deposit (4), hourly growth (5), hourly movement (6), and battle outcomes.
 - Requirement: a new game SHALL start with no aliens in any city building. The first aliens in the
   city SHALL arrive with the first UFO incursion.
+- City map choice (0x14854): the map files are `UFODATA\CITYMAPn` and `CITYMAPn.BLD` with
+  n = difficulty + 1 (difficulty 0..4, global 0xE0C9C). The choice is fixed by difficulty, not random.
 
 ## 2. Alien UFO stock
 
@@ -97,10 +99,29 @@ only.
 - The UFO flies to a point above the building's centre. If no candidate exists the UFO is left
   with no mission and falls back to its default flight routine (random waypoints; not analysed).
 - On arrival, if the building holds an active X-COM base the UFO does not deposit: a base defence
-  battle starts instead. Otherwise the deposit in this section happens.
+  battle starts instead (see "Base defence started by a UFO" below). Otherwise the deposit in this
+  section happens.
+- Adding aliens to a building that holds an X-COM base also gives a `random(100) < 5` chance that
+  the base becomes known to the aliens (10). In practice the deposit never reaches a base building
+  (previous point), unless the two base lookups involved disagree (not analysed).
 - Consequence for the first mission: as the target can be any building near a gate, a Scout can
   pick the building holding the player's base, in which case the first mission is a base defence
   rather than a raid on an infested building.
+
+### Base defence started by a UFO (0x3A910 -> 0xAC08C -> 0xAC348 -> 0xAE218)
+
+- Two arrivals start one: an infiltrating UFO whose target building holds an active X-COM base
+  (above), and a UFO on vehicle mission type 2 arriving at a base known to the aliens (10). In
+  both, the UFO's mission is marked finished and no aliens are put into the building.
+- The attackers are the UFO type's **deposit crew** (the same table as the deposit), leaving out
+  eggs, chrysalises and queenspawn. They are spawned species by species in species order while the
+  battle has fewer than 60 units and fewer than 36 aliens. Aliens already in the building are not
+  used, and the building's counts do not change.
+- For the first incursion this means a Scout brings 2 brainsuckers, 2 multiworms, 1 anthropod and
+  5 spitters (10 aliens). A Probe would bring 1 brainsucker, 1 anthropod and 2 spitters.
+- The routine also serves other base defences: when the attacker is a human organisation (a raid
+  queued by 0x92470 and started by 0x99E04 one game minute later), human guards are spawned instead
+  (0xAEDB0, not analysed).
 
 ## 5. Hourly growth (0x6F3A8)
 
@@ -142,6 +163,9 @@ deposit:
   the Aliens organisation is at least 75 (OpenApoc's "Allied"). Only the source building's owner
   matters; the target building's owner is not checked.
 - On a move, every species' moving amount goes from this building to the target together.
+- Moving into a building that holds an X-COM base does **not** start a base defence. The aliens
+  are added to the building like anywhere else, and the base becomes known to the aliens (10) if
+  `random(100) < 5 x total moved`.
 
 ## 7. Battle spawn from a building (0xAE218)
 
@@ -162,6 +186,69 @@ deposit:
   other taken-over organisation become +90 both ways, and the takeover screen is shown.
 - New game clears every organisation's taken-over mark.
 
+## 9. Detection of infested buildings (0x6F964)
+
+This decides when the player learns about aliens in a building, and so when the first mission
+becomes available.
+
+- Runs every 5 game minutes (from 0x4AB04, right after the takeover check), only while the human
+  city is the current map.
+- A cursor walks the building table in order and wraps at the end; it carries over between runs.
+  Each run examines up to 5 buildings and stops early after a detection. With 68, 78, 84, 96 or 109
+  buildings (city maps 1-5), each building is examined about every 68, 78, 84, 96 or 109 minutes.
+- A building whose detection cooldown (building +0xBC) is not zero is skipped (it still counts
+  towards the 5).
+- Reported species: going through the species in order, for the k-th species present (count > 0),
+  `random(100) < 100 / k` (integer division) makes it the reported species, replacing any earlier
+  pick. This is a near-uniform choice of one present species. If no species was picked (at most a
+  1/101 chance) nothing is detected.
+- Detection value V = sum over species of count x species weight. Species weights (data 0xE0CD0):
+  egg 1, brainsucker 1, multiworm 3, hyperworm 1, chrysalis 1, anthropod 3, skeletoid 3, spitter 3,
+  popper 2, megaspawn 10, psimorph 8, queenspawn 20, overspawn 1, micronoid 0.
+- Day-one boost: in week 1, on the starting weekday, before 16:00, V is multiplied by 100. As no
+  aliens exist before the first incursion (22:00 at the earliest, see 3), this never matters in
+  a normal v1.0 game.
+- V = V x (building function weight - 2 x difficulty) / 100, rounded towards zero. Function weights
+  are at data 0xF3CB0 (49 entries, the same values as OpenApoc's
+  `buildingFunctionDetectionWeights`). Difficulty is 0..4.
+- Then V is halved once if the owner's relation towards the Aliens is at least 75, or otherwise
+  once if the owner's relation towards X-COM is at most -50 (never both). It is halved again if
+  the owner has been taken over (8). Halving rounds towards zero.
+- The building is detected if a species was picked and `random(100) < V - 10`.
+- On detection:
+  - the building's cooldown is set to 360; it drops by 1 every game minute, so the building is not
+    examined again for 6 hours (0x49B4C; it drops 5 per minute while 0xD5064 is set, meaning
+    unknown);
+  - the building's entry in a per-building table (0x170EBC, 10 bytes each) gets state 2 and the
+    reported species;
+  - the alien incidents score drops by 30 (score category 2);
+  - the alert screen opens (0xB71B4), then something is done at the building's centre
+    (0x63A00 / 0x2AE1C; likely a map marker or centring the view, not analysed).
+- There is no forced detection: not for the first detection of a game, and not for buildings
+  owned by X-COM. Detection never starts a base defence.
+- Worked example: one Scout deposit (3 eggs, 2 brainsuckers, 2 multiworms, 1 anthropod, 5 spitters)
+  gives V = 3 + 2 + 6 + 3 + 15 = 29. In a building with function weight 100 at difficulty 2:
+  29 x 96 / 100 = 27, so the chance per examination is `random(100) < 17`, 17/101. On city map 3
+  (84 buildings) that is one examination every 84 minutes, about 8 hours on average before
+  detection, before growth and movement change the counts.
+
+## 10. X-COM bases known to the aliens
+
+- Each X-COM base has a "known to the aliens" flag (a u16 at 0xD96EA + base x 0x2BE). It starts at
+  0 and is only ever set to 1:
+  - when aliens move into the base's building (6): `random(100) < 5 x total moved`;
+  - when aliens are added to the base's building by a deposit (4): `random(100) < 5`;
+  - when the late-game routine 0xB32AC moves all aliens out of a building (0x6F738) into the
+    base's building: per species, `random(100) < 5 x count`.
+- 0x705A8 answers "does this building hold a base the aliens know about?" It is true for an
+  active base whose flag is set, or for any active base while the global 0xE0CC0 is non-zero.
+  No instruction sets 0xE0CC0 to a non-zero value (its built-in value is 0); a UFO reaching a
+  known base resets it to 0. The incursion choice forces category 2 while it is non-zero (3).
+- Vehicle mission type 2 (target rule 0x702E4, not analysed in full) looks for known bases. On
+  arrival at a known base the UFO starts a base defence (4, "Base defence started by a UFO").
+- So aliens spreading into the player's base building do not attack it directly. They can make
+  the base known, which lets a later mission type 2 UFO attack it.
+
 ## Open questions
 
 - How mission codes 8 and 10 pick their targets (they come from categories 2 and 5, which first
@@ -170,12 +257,19 @@ deposit:
   (0x3B724) that was not analysed.
 - How code 5's per-gate building is precomputed when a wave is chosen (0x6CFB4): it involves the
   building owner not being taken over and a relation check, but the exact rule was not worked out.
-- How the original detects an infested building and tells the player (when the first mission
-  becomes available). OpenApoc's `Building::detect` has no known source.
-- Which aliens fight the base defence that starts when an infiltrating UFO reaches the player's base
-  building (start at `0xAC08C` and its caller in `0x3A910`).
+- Detection (9): what the per-building table at 0x170EBC means beyond "state 2 = detected", what
+  the alert screen's choices do, what 0xD5064 is, and whether anything other than 0x6F964 detects
+  a building (e.g. agents or vehicles visiting, the alien detector).
+- What happens to a UFO after it starts a base defence (0x59148), and what the original does when
+  the base has no agents to defend it.
+- Which incursion mission code gives vehicle mission type 2 (attack a known base), and the rest of
+  its target rule (0x702E4).
+- The base table layout: the "known" flag at base x 0x2BE + 0xD96EA falls at +0x2BE from the
+  0xD942C record start, i.e. on the next record's first field. The record start may be off by a
+  few bytes; recheck.
+- Whether anything happens to aliens sitting in the player's base building other than detection
+  (9) and the known flag (10).
 - What happens after a battle in a building: surviving or retreated aliens, the building's remaining
   counts, score.
 - Whether aliens produced earlier in the hourly growth pass (e.g. a multiworm from an egg) roll again
   in the same pass (order of reads and writes in `0x6F3A8`).
-- Whether hourly movement into a building holding the player's base starts a base defence.

@@ -22,8 +22,8 @@ From the spec, a new game plays out like this:
    the player's base, a base defence starts instead.
 5. Every hour the aliens grow (eggs into multiworms, multiworms into hyperworms, brainsuckers
    infiltrate the owner and die, and so on) and may spread to buildings within 14 tiles.
-6. At some point the player is told about an infested building (detection: **not yet specified**,
-   Phase 1, item A)
+6. Every few hours on average the game examines each building and may raise an alert (spec
+   section 9; about 8 hours for one fresh Scout load on a medium-weight building)
    and raids it. Up to 36 aliens spawn; the rest stay in the building.
 
 So the first mission is normally a raid on one of up to three buildings near a gate, holding a mix
@@ -56,12 +56,15 @@ Do these before any code changes, in this order. Each one ends with a spec updat
 Phase 2 starts when every item has an answer in the spec, or is written up there as not
 found with what was tried.
 
-- **A. Detection of infested buildings.** This decides when the first mission becomes available.
+- **A. Detection of infested buildings.** Done 2026-12-02: spec section 9; differences in the
+  README. Notes kept for reference: this decides when the first mission becomes available.
   OpenApoc's `Building::detect` (per-difficulty attempt interval, `100 / (count + 1)` spotting
   roll, function weight minus 2 x difficulty, halved for allied/hostile/taken-over owners) has no
   cited source. Start from the "aliens detected" message string or the building table's
   `+0xD4..+0xE1` readers that are not growth, movement, deposit or battle spawn.
-- **B. Base defence from an infiltrating UFO.** Which aliens attack: the deposit crew, the
+- **B. Base defence from an infiltrating UFO.** Done 2026-12-02: the UFO type's deposit crew
+  without eggs, chrysalises and queenspawn; the building's aliens are not used (spec 4, "Base
+  defence started by a UFO"). Was: which aliens attack: the deposit crew, the
   downed-UFO crew, or something else. Start at `0xAC08C` and its caller in `0x3A910`.
 - **C. Battle outcome back to the city.** What the original does with surviving or retreated
   aliens, with the building's remaining counts after a win or a loss, and with score. Start at
@@ -70,10 +73,12 @@ found with what was tried.
 - **D. Growth within one pass.** Does an alien produced earlier in the hourly pass (e.g. a
   multiworm from an egg) roll again in the same hour? Read the order of reads and writes in
   `0x6F3A8`.
-- **E. Movement into the player's base building.** Does `0x6F7F8` start a base defence, or treat it
+- **E. Movement into the player's base building.** Done 2026-12-02: no base defence; the base may
+  become known to the aliens (spec 6 and 10). Was: does `0x6F7F8` start a base defence, or treat it
   like any building?
-- **F. City map choice.** OpenApoc ties city map N to difficulty N; a walkthrough says the original
-  picks at random. Look at `0xB94C0` / `0x14854` where `UFODATA\%s.BLD` is formatted.
+- **F. City map choice.** Done 2026-12-02: the original uses map difficulty + 1, as OpenApoc
+  does (spec section 1). Was: OpenApoc ties city map N to difficulty N; a walkthrough says the
+  original picks at random. Look at `0xB94C0` / `0x14854` where `UFODATA\%s.BLD` is formatted.
 - **G. Data checks.** Dump the original tables with `readva.py` and compare them with OpenApoc's
   data, writing any difference into the README:
   - brainsucker infiltration: `0xF3D78` (species), `0xE0D48` (building function), `0xE0E0C`
@@ -124,7 +129,9 @@ decides the step. In order of impact on the first mission:
   - add the deposit crew species by species in species order, cap each count at 100, and call
     `alienMovement` after each species (today: everything at once, no cap, one movement check);
   - if the target holds the player's base: do **not** deposit, start a base defence. Which aliens
-    fight that battle comes from Phase 1, item B.
+    fight that battle is the UFO type's deposit crew minus eggs, chrysalises and queenspawn,
+    spawned from the UFO's crew table, not from the building (spec 4). The building's counts do
+    not change. Pass the UFO's type to `BattleMap::createBattle` instead of using `current_crew`.
 
 ### 2.4 Hourly growth (spec 5)
 
@@ -153,7 +160,9 @@ Rewrite `Building::alienMovement`:
   tiles on both x and y (OpenApoc: diamond of 15, intact not checked);
 - move chance `random(100) < 15 + 3 x total`, +20 if the **source** building's owner is taken over or
   Allied (relation >= 75) with the aliens (OpenApoc: target owner, Friendly or better);
-- moving into a building with the player's base: as Phase 1, item E found.
+- moving into a building with the player's base: no base defence. Add a "known to the aliens"
+  flag to `Base` (saved), set with `random(100) < 5 x total moved`; also set by a deposit
+  (`random(100) < 5`). The attack-base UFO mission that uses it is Phase 3.
 
 ### 2.6 Battle spawn from a building (spec 7)
 
@@ -192,6 +201,22 @@ Rewrite `Building::alienMovement`:
   lowest-priority affordable incursion of that type. These are the same if the XML mirrors the
   tables and categories map one-to-one to mission types. The mapping for codes 5, 8, 10 is Phase 3.
 
+### 2.9 Detection (spec 9)
+
+`Building::updateDetection` and `Building::detect`:
+
+- drop the `100 / (count + 1)` spotting roll; pick the reported species as the spec says, and pass
+  it to the alert;
+- drop forced detection (`firstDetection`, player-owned buildings) and the base defence started
+  from `detect`. Keep the `firstDetection` field for old saves;
+- halve once for (allied with aliens) or else (relation to the player <= -50), and again if taken
+  over; final roll `randBoundsInclusive(0, 100) < V - 10`;
+- micronoid detection weight 0 (extractor);
+- schedule: a round-robin cursor over the city's buildings, 5 per 5 minutes, stopping after a
+  detection, instead of per-building timers. Keep the cursor in `GameState` and save it. Add the
+  day-one x100 boost too; it costs one line;
+- cooldown (6 h) and score (-30) already match.
+
 ## Phase 3: later missions
 
 The first weeks only use infiltration (category 3). From week 5 on, other mission codes appear.
@@ -202,7 +227,9 @@ The first weeks only use infiltration (category 3). From week 5 on, other missio
 - What a UFO with no target does (`0x3B724`), and whether a UFO that returns to the alien dimension
   goes back into the stock. OpenApoc counts UFOs physically present in `CITYMAP_ALIEN`, so a
   returning UFO is available again; the original keeps a counter.
-- `0xE0CC0`: a UFO reaching an X-COM base can force the next category to 2. Work out the condition.
+- Mission type 2 (attack a known X-COM base, target rule `0x702E4`): which incursion code gives it,
+  and the rest of its target rule. `0xE0CC0` (all bases known, forces category 2) is never set by
+  code in v1.0, so it can be ignored unless the save format restores it.
 - `0xF3C78`: late-game alien assault mode.
 - Raids on alien-dimension buildings: `crew_alien_building` (`0x130500`) row layout.
 - Combat experience: implement the differences in combat-experience-spec.md once its open
@@ -216,7 +243,7 @@ The first weeks only use infiltration (category 3). From week 5 on, other missio
 - **Unit tests** in `tests/` (the existing ones, e.g. `test_org_relations.cpp`, load a
   `GameState`): the target metric and the 10% check, the movement threshold and the source-owner
   bonus, the takeover chance at 100/101/200, and battle spawn leaving leftovers above 36.
-- **Hand-worked examples from the spec** (recipe 6 in reverse-engineering/README.md): e.g. a Scout
+- **Hand-worked examples from the spec** (recipe 7 in reverse-engineering/README.md): e.g. a Scout
   deposit into an empty building adds 13 aliens and runs movement 5 times; with 3 aliens moving and
   no bonus, the chance is 24/101.
 - **Playtest checklist** for a new game, with a log line on each incursion, deposit, growth and

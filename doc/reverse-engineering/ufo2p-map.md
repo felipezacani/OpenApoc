@@ -32,6 +32,7 @@ and `ALBUILD.BLD` records (OpenApoc's `BldFileEntry`), loaded as-is.
 | +0x06 / +0x08 | u16 | y0 / y1 (tiles) |
 | +0x0C | u16 | original structure total, used by the "10% intact" check (likely; at run time, inside the area the .BLD calls `unknown1`) |
 | +0xAA | u16 | building function index |
+| +0xBC | u16 | detection cooldown in game minutes (set to 360 on detection, counted down by `0x49B4C`) |
 | +0xC8 | u8 | owner organisation index |
 | +0xD4..+0xE1 | u8[14] | alien counts by species |
 
@@ -63,8 +64,9 @@ Table at `0x160FD8`, 80 slots. Code addresses fields both as `[reg + offset]` an
 
 | Address | Stride x count | What |
 |---|---|---|
-| `0xD942C` | 0x2BE x 16 | X-COM bases: +0x02 building index (u16), +0x17 slot in use (u8) |
+| `0xD942C` | 0x2BE x 16 | X-COM bases: +0x02 building index (u16), +0x17 slot in use (u8). "Known to the aliens" flag: u16 at `0xD96EA` + base x 0x2BE (= +0x2BE, the next record's first field; record start may be off, recheck) |
 | `0x144918` | 0xCE x 180 | Agents / personnel (hire pool and staff) |
+| `0x170EBC` (pointer) | 10 x building count | Per-building alien status: +0 u8 state (2 = detected; cleared at city setup), +2 i32 reported species. Also read by battle start and spawn code (`0xAC08C`, `0xAE218`, `0xAE924`); other states not analysed |
 
 ## Globals
 
@@ -84,14 +86,20 @@ Table at `0x160FD8`, 80 slots. Code addresses fields both as `[reg + offset]` an
 | `0xD5072` | u16[10] | per-gate target building for mission code 5 |
 | `0x143D40` | i16[10] | alien UFO stock per UFO type |
 | `0xF3C78` | u32 | late-game alien assault mode (set by `0xB32AC`; not analysed) |
-| `0xE0CC0` | u32 | set when a UFO reaches an X-COM base; can force the next incursion's category to 2 (condition not worked out) |
+| `0xE0CC0` | u32 | non-zero: every active X-COM base counts as known to the aliens, and the incursion choice forces category 2. Built-in 0; reset to 0 when a UFO reaches a known base; no instruction sets it non-zero |
 | `0xF3DB4` | i32 | organisation index the takeover check looks at next (2..61) |
+| `0xE0C9C` | u16 | difficulty 0..4 (set by five small routines at `0x62704`..`0x62734`; picks the city map, enters detection) |
+| `0xF3D74` | ptr | detection cursor: next building record to examine (0 = start of table) |
+| `0xE0C5C` | i32 pairs, stride 8 | score by category (index 2 = alien incidents); `0x983DC` adds to one |
+| `0xD5064` | u16 | unknown; when set, the per-minute cooldown countdown runs 5 times |
 
 ## Data tables
 
 | Address | Layout | Contents |
 |---|---|---|
 | `0xDEEFE` | u8[14] | growth chance per species (out of 101) |
+| `0xE0CD0` | i32[14] | detection weight per species |
+| `0xF3CB0` | i32[49] | detection weight per building function (same values as OpenApoc's `buildingFunctionDetectionWeights`) |
 | `0xE0D0C` | i32[14] | movement percent per species |
 | `0xF3D78` | i32[14] | infiltration speed per species |
 | `0xE0D48` | i32[49] | infiltration speed per building function |
@@ -112,12 +120,12 @@ Table at `0x160FD8`, 80 slots. Code addresses fields both as `[reg + offset]` an
 | Address | What it does |
 |---|---|
 | `0xB94C0` | New game: city setup, date 2084-03-07 12:00, week 1, starting funds by difficulty, base stats recount, one weekly UFO production step |
-| `0x14854` | City setup: load the city map and its `.BLD`, reset many tables, then alien-side setup |
+| `0x14854` | City setup: load `CITYMAPn` and its `.BLD` with n = difficulty + 1, reset many tables, then alien-side setup |
 | `0x6CDD0` | Alien-side setup: clear UFO stock and wave state, first incursion timer (10 h + random(7200) s), place dimension gates |
 | `0x6EAB0` | Place one dimension gate (per city) |
 | `0x4AC40` | Clock tick: seconds, minutes, hours, days, weeks; calls the hourly, daily and weekly work |
 | `0x4AA7C` | Every game minute; calls `0x4AB04` on minutes divisible by 5 and recounts base statistics every 30 minutes |
-| `0x4AB04` | Every 5 game minutes: incursion timer, organisation takeover check, other periodic work |
+| `0x4AB04` | Every 5 game minutes: in the human city calls `0x5EAA0`, `0x87858`, `0x92470`, `0x78310`, `0x5F158`, takeover `0x6FD9C`, detection `0x6F964`, `0x63194`, then the incursion timer |
 | `0x4ABD4` / `0x4AC24` | The hourly / weekly bundles on their own |
 | `0x6D384` | Per-update incursion timer and launching of the chosen wave's UFOs one at a time |
 | `0x6CFB4` | Choose an incursion wave (category roll, first wave the stock can pay for) |
@@ -130,7 +138,6 @@ Table at `0x160FD8`, 80 slots. Code addresses fields both as `[reg + offset]` an
 | `0x3A910` | Vehicle arrival / mission step; UFO deposit into a building |
 | `0x5FDDC` | Add n aliens of one species to a building (capped at 100) |
 | `0x705F8` | Find the X-COM base in a building (-1 if none) |
-| `0xAC08C` | Start a base defence (likely) |
 | `0x6F3A8` | Hourly alien growth in every building |
 | `0x6F7D4` -> `0x6F7F8` | Hourly alien movement, per building |
 | `0x6F5E4` | Movement target choice (buildings within +/-14 tiles) |
@@ -140,8 +147,20 @@ Table at `0x160FD8`, 80 slots. Code addresses fields both as `[reg + offset]` an
 | `0x6FC34` | Sum over an organisation's buildings of aliens x species speed x function speed x organisation speed (used by infiltration display or update; not analysed) |
 | `0x6FD6C` | Daily shift of the infiltration history |
 | `0x6FD9C` | Organisation takeover check |
+| `0x6F964` | Detection of infested buildings (up to 5 buildings per run) |
+| `0xAC08C` | Start a battle at a building: EAX building, EDX kind (5 = attack on an X-COM base; 0-4 player missions, not analysed), EBX attacking organisation (1 = Aliens), ECX UFO type or -1 |
+| `0xAC348` | Battle setup by kind; for kind 5 with attacker Aliens spawns the UFO's crew, otherwise human guards (`0xAEDB0`) |
+| `0xAE218` | Spawn battle aliens: kinds 0/2/3/4 from the building's counts, kind 5 from the UFO type's deposit crew without eggs, chrysalises and queenspawn, kind 1 from the UFO type's downed crew |
+| `0x705A8` | Building holds an active base known to the aliens (flag or `0xE0CC0`) |
+| `0x5F15C` | Base index in a building, or -1 (used by the "known" flag writers) |
+| `0x6F738` | Move all aliens of a building to a movement target (called from the late-game routine `0xB32AC`) |
+| `0x92470` | Every 5 minutes; among other things queues an organisation raid on an X-COM base (`0x127798`/`0x12779C`/`0x1277A0`: pending flag, building, organisation) |
+| `0x99E04` | Every game minute: starts a queued organisation raid as a base defence |
+| `0x49B4C` | Count down every building's detection cooldown (called each game minute from `0x4AA7C`) |
+| `0x91DB0` | Relation(a, b) <= -50 |
+| `0x983DC` | Add to a score category (EAX = category, EDX = amount) |
+| `0xB71B4` | Alien alert screen (modal loop; its result sets the game speed) |
 | `0x91DE4` | Relation(a, b) >= 75 |
-| `0xAE218` | Spawn battle aliens from a building / UFO crew |
 | `0xA4054` | Load a city save game (re-runs city setup, then reads the globals in a fixed order) |
 | `0xA3234` | Writes `scenario/savegame.dat` with `"wb"` (likely the save) |
 | `0xB1DC0` | Read `scenario/unitr.dat` after a battle |
@@ -152,7 +171,7 @@ Table at `0x160FD8`, 80 slots. Code addresses fields both as `[reg + offset]` an
 
 ## Save file (city), first fields
 
-From the loader's read order (recipe 4 in `README.md`):
+From the loader's read order (recipe 5 in `README.md`):
 
 | File offset | Size | Global |
 |---|---|---|

@@ -117,7 +117,13 @@ These are the moves that found everything in the specs so far.
    table's address and size. The few functions that touch it are the ones that implement the rule.
    Example: the UFO deposit crew table led to the deposit routine, which showed where buildings keep
    their aliens.
-2. **Learn a record layout from one user, then find every writer.** Once you know a field (e.g. a
+2. **Find a table OpenApoc hard-codes.** Some OpenApoc tables were typed in by hand with no source
+   (e.g. `buildingFunctionDetectionWeights` in `tools/extractors/extractors.cpp`). Search the ELF
+   for the first 8 values packed as int32, int16 and bytes, map the file offset to an address (data
+   object: VA = offset - 0xC0000 + 0xD0000 in UFO2P), then `RangeXrefs` it. That found the
+   detection routine in one step. Tables that sit next to it are often related: the species
+   detection weights were found the same way from OpenApoc's per-species values.
+3. **Learn a record layout from one user, then find every writer.** Once you know a field (e.g. a
    building's alien counts at +0xD4..+0xE1), search for writes with `FindInsn`. Run all the
    addressing forms, because each misses the others:
    - `^(MOV|ADD|SUB|INC|DEC) byte ptr \[E[A-Z]{2} \+ 0x(d[4-9a-f]|e1)\],` (base + offset)
@@ -126,25 +132,25 @@ These are the moves that found everything in the specs so far.
    - `^LEA E[A-Z]{2},\[E[A-Z]{2} \+ 0xd5\]` (pointer formed first, written later)
    - for globals: `\[0x000d4d6[0-9a-f]\]` (absolute, 8 hex digits)
    Then decompile each writer and discard the ones that use another record with the same offset.
-3. **Read call arguments from the disassembly.** Watcom passes arguments in EAX, EDX, EBX, ECX, so the
+4. **Read call arguments from the disassembly.** Watcom passes arguments in EAX, EDX, EBX, ECX, so the
    decompiler often shows `FUN_0005d1d8()` with no arguments. Find the call sites with `FindInsn
    '^CALL 0x0005d1d8'` and disassemble 0x10-0x20 bytes before each: `MOV EAX,0x64` before the RNG
    call means `random(100)`.
-4. **Name a global through the save format.** OpenApoc's `tools/extractors/docs/hexa.txt` documents
+5. **Name a global through the save format.** OpenApoc's `tools/extractors/docs/hexa.txt` documents
    some save-file offsets. The save loader (`0xA4054`, opens with mode `"rb"`) reads the file as a
    sequence of `fread(address, 1, size, file)` calls, so walking its disassembly and adding up the
    sizes tells which global sits at each file offset. That is how "time before next UFO incursion"
    (save offset 176) became the global 0xD5068.
-5. **Find the start of something by its initial value.** The new game sets known values (date
+6. **Find the start of something by its initial value.** The new game sets known values (date
    2084-03-07 12:00 = year 0x824, month index 2, day 7, hour 12). Search for stores of those
    constants into the date globals, or read the globals' built-in values with `readva.py`. Only the
    `.data` part has built-in values; BSS is zero until code fills it.
-6. **Check a hypothesis against the data before believing it.** Dump the table (`readva.py`) and
+7. **Check a hypothesis against the data before believing it.** Dump the table (`readva.py`) and
    work an example by hand. This caught that the first incursion is always the same wave, and that
    none of the city map files contain starting aliens.
-7. **Compare with OpenApoc last**, after the behaviour is written down, and record each difference in
+8. **Compare with OpenApoc last**, after the behaviour is written down, and record each difference in
    `../README.md`.
-8. **Write it down as you go.** Put every finding, conclusion and open question into the spec and
+9. **Write it down as you go.** Put every finding, conclusion and open question into the spec and
    `../README.md` before reporting it, including what was not analysed.
 
 ## Pitfalls
@@ -192,11 +198,11 @@ APFS so there are no snapshots). It was deleted once and rebuilt:
 | Area | Spec | State |
 |---|---|---|
 | Combat experience (TACP + UFO2P) | `../combat-experience-spec.md` | Done, compared with OpenApoc |
-| First infestation, UFO incursions, alien growth/movement, takeover (UFO2P) | `../first-infestation-spec.md` | Done for the first mission; open questions at its end |
+| First infestation, UFO incursions, alien growth/movement, takeover, detection, city map choice (UFO2P) | `../first-infestation-spec.md` | Phase 1 items A, B, E and F of the plan done; C, D and G open |
 
 Address maps: [`ufo2p-map.md`](ufo2p-map.md), [`tacp-map.md`](tacp-map.md).
 
 Next targets, in priority order: Phase 1 (items A-G) of [`../first-mission-plan.md`](../first-mission-plan.md),
-starting with how infested buildings are detected. Its Phase 2 (code changes) waits for those
+items C, D and G remain (A, B, E and F done 2026-12-02). Its Phase 2 (code changes) waits for those
 answers. Then its Phase 3 (target rules for incursion mission codes 5, 8 and 10, the default UFO
 flight routine, UFOs returning to the stock).
