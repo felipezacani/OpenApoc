@@ -100,10 +100,12 @@ Found while writing the specs; not fixed yet unless marked **Fixed** (with the p
   assault ship (original 2), A5 has 2 bombers (3), A7 has 3 fast attack escorts (2), S8 has 2 probes
   (3), and I5 (= wave 2) is ordered after I3 and I4, while the original tries wave 2 before
   waves 3 and 4. None of this affects weeks 1-3.
-- Organisation takeover: the original checks one organisation every 5 minutes (each one every 5 hours)
-  with `random(100) < infiltration - 100`, so nothing below 101 is taken over. OpenApoc checks every
-  organisation every 125 minutes with `random(0..199) < infiltration`, so it can take over well below
-  100. The effects of a takeover match (OpenApoc also sets `militarized`).
+- **Fixed (plan step 2.8).** Organisation takeover: the original checks one organisation slot every
+  5 minutes in the human city (each organisation every 5 hours) with
+  `random(100) < infiltration - 100`, so nothing below 101 is taken over. OpenApoc checked every
+  organisation every 125 minutes with `random(0..199) < infiltration`, taking organisations over
+  well below 100 (`GameState::updateTakeOverCheck`, `Organisation::takeOver`). The effects of a
+  takeover already matched (OpenApoc also sets `militarized`).
 - **Fixed (plan step 2.4).** Detection of infested buildings (spec section 9). OpenApoc had its
   own rule: a per-species spotting roll (50% for a lone alien), forced detection for the first
   detection of a game and for player-owned buildings (with a base defence for a base building),
