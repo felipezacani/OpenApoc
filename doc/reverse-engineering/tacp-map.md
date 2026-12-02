@@ -45,3 +45,10 @@ GOG addresses found on 2026-12-02 (first-infestation-spec.md section 12):
 | `0x250E0` | Built-in equipment: set chosen by a roll of 0..14 + difficulty |
 | `0x25370` | Inventory equipment by tactical score against the difficulty's threshold row (`0x2B305C`) |
 | `0x2B0054` | Agent types (same layout as UFO2P `0xF3ED0`); +0x53 the five built-in set indices |
+| `0x14EA0` | Load `scenario/unit.dat` into `0x2B9310` (60 x 0x92), then `0x14F60` |
+| `0x14F60` | Copy each non-empty unit.dat record into the unit array (`0x109ED0`, 60 x 0x49C) |
+| `0xA43B0` | Deploy units at battle start: up to 4 passes; unplaced units are removed (type set to -1, old type kept at +2) |
+| `0x24390` | Create units marked in the map itself (map codes 0xE6..0xED) |
+| `0x24640` | Reinforcements on a timer (scenario block +0xB0), placed by `0x24B30` |
+| `0x156A0` | Write `scenario/unitr.dat` (GOG address of v1.0 `0x15494`) |
+| `0x136148` | Map section records, 0x88 bytes each (spawn flags, not decoded) |

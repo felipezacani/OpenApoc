@@ -205,6 +205,17 @@ deposit:
 - Aliens are spawned species by species, one at a time, while the battle has fewer than 60 units
   and fewer than 36 aliens; each spawned alien is removed from the building count. They are not
   put back after the battle (11).
+- The battle program places every unit of that list on the map (TACP GOG 0x14EA0 loads
+  `scenario/unit.dat`, 0x14F60 copies each non-empty record, 0xA43B0 deploys). It does not
+  filter by species. Deployment runs up to four passes over all unplaced units, in three
+  placement groups per pass, relaxing its constraints in later passes. Large units (size sum above
+  5) need map sections that allow them. A unit that still has no spot after the fourth pass is
+  removed from the battle. Removed units of the player's own side are counted, most likely
+  for an on-screen message. A removed
+  unit is written back as an empty record in `scenario/unitr.dat`, so a removed alien is lost
+  like any other alien that took part (11). With a small map and many aliens, some can therefore
+  be missing from the battle. How often this happens depends on the map sections' spawn flags
+  (section records of 0x88 bytes at TACP 0x136148), which were not decoded.
 
 ## 8. Organisation takeover (0x6FD9C)
 
@@ -396,8 +407,10 @@ either (7). Where difficulty is used:
   week - 1, and the wave scan takes the lowest affordable wave, 18). The patched GOG build was
   checked the same day and behaves identically, so the version does not explain it. The city
   program itself writes every spawned alien into the battle's unit list (12), so all species
-  reach the battle program; whether it places every unit it is given was not checked. Difficulty
-  changes alien stats, not their number or species (12).
+  reach the battle program, and that program places every unit it has room for (7). Difficulty
+  changes alien stats, not their number or species (12). Remaining explanations: a map too small
+  to place every alien (7), or growth and movement having split the deposit before detection
+  (5, 6).
 - How mission codes 5, 8 and 10 pick their targets (they come from categories 1, 2 and 5, which
   first appear in weeks 4, 5 and 7, so they do not affect the first mission).
 - What a UFO does when it has no valid target: it falls back to a random-waypoint flight routine
