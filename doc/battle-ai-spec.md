@@ -21,6 +21,11 @@ morale states are described from the third pass; a few details remain, see "Open
   references and only the usual encoding differences. Exception still to check by hand: the
   squad decision routine calls its squad-swap helper 13 times in v1.0 and twice in GOG (open
   question 9).
+- Compared with the pre-release "Second Beta" (TACP dated 12 June 1997) in
+  [battle-ai-beta-comparison.md](battle-ai-beta-comparison.md): the model, the squad layer and
+  learning are the same there; the release added limits (psionics and teleporters real time only,
+  the short stage list) and safety checks.
+- The GOG programs are byte-identical to `TACP4.EXE` / `UFO2P4.EXE` on the v1.0 CD.
 - Data files examined: `TACDATA/BRAIN0.DAT`, `EXPER0.DAT`, `WEAPEXP0.DAT` from the CD image, and the
   `TACDATA/BRAIN.DAT`, `EXPERIEN.DAT`, `WEAPEXP.DAT` that the user's GOG install had written during
   play.
@@ -236,7 +241,9 @@ following a stage list:
 
 - normal battles: actions 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, then the final stage;
 - when two scenario values (`scenario.dat` +0x38 and +0x60) are both 1: actions 1..7, 11, final
-  (no 8, 9, 10; open question 8 says which battles these are).
+  (no 8, 9, 10). +0x38 = 1 is a battle in a building and +0x60 the building's owner organisation,
+  1 = Aliens: so these are the battles in alien buildings (the Alien Dimension). The pre-release
+  beta has no short list.
 
 Actions 2..7 and 9..10 are evaluated once per **enemy group** (see section 7); those stages take
 one tick per group.
@@ -256,7 +263,9 @@ For each candidate the stage computes its value V (section 3), then:
    `base = (conscious units of the organisation / its units) x (mean health / mean max health) x
    mean morale / 100` over the squad's active members, the chance is `p = 1 - base^e` (0 when
    e <= 0). When `round(1000 p)` beats a random draw the squad's running orders are ended (and
-   graded) and nothing new is chosen this cycle. So healthy, confident squads with good options
+   graded), nothing new is chosen this cycle, and the squad is sent back to its centre with
+   cautious settings (`0x9A890`; it first issues command 0x29 with up to six members, whose effect
+   is open). So healthy, confident squads with good options
    rarely give up; battered ones with only poor options often do.
 2. Otherwise `random(999) < 800` (an 80% chance) takes the best candidate; else the weighted draw.
 3. **Keep or replace** (`0x953B0`): a squad with no running order always takes the new one. One with
@@ -838,11 +847,15 @@ commands, the settings, the unit kinds, individual control, the enemy memory wri
 numerics, the row-1 measure and the give-up formula.
 
 1. Resolved in the third pass: +0x7C is the morale state and +0x2B8 the item use flag (section 8).
-2. Why the user's `BRAIN.DAT` was unchanged after a battle that added 5 experiences: identify the
-   two flags tested at battle end (`0x27A805`, `0x1B7BAC` is multiplayer).
-3. Which battles use the short stage list (`scenario.dat` +0x38 and +0x60 both 1).
-4. How the second squad number (+0x412) is chosen (`0x9C350`, `0x9A890`), and whether v1.0's extra
-   squad-swap calls change behaviour.
+2. Why the user's `BRAIN.DAT` was unchanged after a battle that added 5 experiences. The battle-end
+   flags are identified: the rebuild runs unless `0x27A805` (the `DEMO` command-line switch) or
+   `0x1B7BAC` (multiplayer) is set, and only when graded experiences were appended this battle
+   (`0x27985C`, set by `0x9F680` and `0x9F700`). Nothing checks for a CD. Still open why that
+   battle's rebuild left the file unchanged.
+3. Resolved: the short stage list is used in battles in alien-owned buildings (section 4).
+4. How the second squad number (+0x412) is chosen, and whether v1.0's extra squad-swap calls
+   change behaviour. Only `0x966E0` and `0x96748` (v1.0) write +0x412; `0x9A890` is the
+   after-give-up regroup, not the chooser.
 5. Resolved in the third pass (section 8). Still open there: the exact explosion spread the
    blast evaluation simulates (`0x7BCA0`), the fuse chosen for a throw (`0x58CA0`), the proximity
    mine path search (`0x48350`), morale state 1, and the engine's automatic fire target choice
@@ -855,7 +868,8 @@ numerics, the row-1 measure and the give-up formula.
 7. Panic and berserk are the morale states of section 8 (`0xB15B0`..`0xB1C70`); the details of
    their moves and of what triggers them are not analysed.
 8. Real-time pacing: how the game-speed factor (`0xE6C24`, 4 in real time, 0 in turn-based)
-   scales the per-tick work and the give-up chance, and what `0x27A805` (speed 1) stands for.
+   scales the per-tick work and the give-up chance. (`0x27A805` is the `DEMO` switch, not a
+   speed.)
 9. The fire-mode order of +0x226 rests on the order in which the panel routine tests the values
    (0, 3, 2, 1) and on the aiming-error factors; confirm with the button sprites.
 10. The exact visibility test behind the danger spread (`0x9B9E0`) and the intercept simulation's

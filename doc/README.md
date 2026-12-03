@@ -15,6 +15,7 @@ workspace.
 | [first-infestation-spec.md](first-infestation-spec.md) | The alien campaign in the city and its battles: the building seeded at new game (the first mission), UFO stock and incursions, infiltration targets and deposits, hourly growth and movement, detection, organisation takeover, battle set-up (who takes part, map size, deployment), what happens after a battle, known bases, and every use of difficulty. Starts with a one-page summary of the rules |
 | [combat-experience-spec.md](combat-experience-spec.md) | How agents gain stats from combat |
 | [battle-ai-spec.md](battle-ai-spec.md) | The battle AI of aliens, humans and civilians: a learning model (`BRAIN`, `EXPERIEN`, `WEAPEXP` files kept per save), squad and unit decision layers, outcome grading, enemy memory and danger map. First pass; starts with a summary |
+| [battle-ai-beta-comparison.md](battle-ai-beta-comparison.md) | The pre-release "Second Beta" battle AI against the release: same model and squad AI; the release added real-time-only psionics and teleporters, the Alien Dimension's short stage list, per-campaign AI files and target checks |
 | [damage-spec.md](damage-spec.md) | How a hit damages a battle unit: the damage roll, shields, worn and natural armour (armour wears on every hit), and how OpenApoc differs |
 | [city-view-spec.md](city-view-spec.md) | City view: the size and placement of the vehicle selection brackets, and the camera mode that follows the selected vehicle |
 
@@ -248,7 +249,10 @@ grading and learning across the campaign. What still differs:
   (`fire_delay / mode`, the full delay for aimed) whenever the unit's fire mode changes
   (`AEquipment::update`), so a unit whose mode keeps changing may never shoot; with "no shot" it
   does not shoot at all. Not confirmed which happened: the log does not record fire mode changes.
-  Whether the original restarts its aim on a mode change is not analysed.
+  Whether the original restarts its aim on a mode change is not analysed. Lead: the original gives
+  every unit a countdown (+0x28A, (behaviour + 1) x 40 + 20 ticks) whenever its settings or a move
+  are ordered, and holds back the unit's own behaviour reactions until it runs out
+  (battle-ai-beta-comparison.md, open question 5).
 - **Morale**: panic and berserk are still OpenApoc's `UnitAILowMorale`, not the original's moves
   (spec section 8, "Morale state"). OpenApoc's movement AI (patrols, cover, fallback, pursuit,
   retreat) is removed.
@@ -270,7 +274,9 @@ grading and learning across the campaign. What still differs:
 - **Intercept** (actions 9, 10) is a simplified version of the original's simulation: blocks the
   squad reaches before the enemies could, coverage = such blocks / blocks the enemies can reach.
 - **Row 1 of unit orders** is graded by damage like row 0, not by the original's travel-time
-  measure; the game-speed factor in the give-up chance is 1; the short stage list is never used.
+  measure; the game-speed factor in the give-up chance is 1; the short stage list is never used
+  (the original uses it in battles in alien-owned buildings, i.e. the Alien Dimension: no withdraw
+  or intercept there; see battle-ai-beta-comparison.md).
 - **Turn-based**: each squad and unit decides once per turn; running orders are re-issued at the
   start of the side's turn.
 - **Time**: the AI counts the original's ticks as 4 OpenApoc ticks (36 per second).

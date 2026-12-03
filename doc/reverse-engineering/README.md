@@ -38,6 +38,17 @@ so a person or an agent can pick the work up cold. The specs themselves are in [
     sectors) still contains the v1.0 programs, but newer art such as `UFODATA/TITLES.PCX`; the CD
     image OpenApoc uses on the original machine (`data/cd.iso`) has the old art, which is why
     OpenApoc's `test_images` fails there.
+  - **Pre-release "Second Beta"** (programs dated 12 and 16 June 1997), from a third-party DOSBox
+    repack ("XCom Apocalypse BETA - FilmBoy84 Version", game folder `XCOMA/`): `UFO2P.EXE` SHA-1
+    `735a3ad8b638907632603ed173f167467755dedc`, `TACP.EXE` SHA-1
+    `05cc388a273cd73aa521dd05988a743c7dfb81de`. In the workspace as `bin/*_BETA.EXE`,
+    `elf/*_BETA.elf` and Ghidra programs `TACP_BETA` / `UFO2P_BETA`. Different data layout (TACP
+    data object at 0xD0000), so compare it with recipe 11. Its battle AI is compared in
+    [`../battle-ai-beta-comparison.md`](../battle-ai-beta-comparison.md).
+- The "patched GOG build" is not a later patch: its two programs are byte-identical to
+  `XCOM3/TACEXE/TACP4.EXE` and `XCOM3/UFOEXE/UFO2P4.EXE`, which the v1.0 CD carries next to
+  `TACP.EXE` and `UFO2P.EXE`. How the CD's installer picks between them was not found (its
+  `GSETUP.EXE` and the launcher name only `tacp.exe` / `ufo2p.exe`).
 - The GOG build is a recompile of the same game: same object layout, data object identical apart
   from pointers into the code, code moved and encoded differently. Every routine the specs rely on
   was compared on 2026-12-02 and has the same logic (recipe 10); GOG addresses are listed at the
@@ -115,6 +126,8 @@ All are ours and contain nothing from the game. Run them from the workspace root
 | `decomp.sh UFO2P OUT ADDR...` | Decompile the functions containing each address into `OUT` (creates a function if none exists). |
 | `ghidra.sh UFO2P SCRIPT.java OUT ARGS...` | Run one of the scripts below on the project, read-only. Use `UFO2P_GOG` / `TACP_GOG` for the patched build. |
 | `compare_semantics.py notes/printsfull_A.txt notes/printsfull_B.txt ADDR...` | For each function of build A, find the matching function of build B and list the data addresses and constants that differ (recipe 10). |
+| `match_builds.py notes/printsfull_A.txt DATA_A notes/printsfull_B.txt DATA_B [-o PAIRS] [-m DATAMAP] ADDR...` | Pair functions of two builds whose data sits at different addresses (e.g. the beta, `0xd0000`, against v1.0, `0xe0000`), derive the data-address map, and diff each ADDR of A with its twin, B's addresses translated (recipe 11). |
+| `translate_decomp.py PAIRS DATAMAP IN.c` | Rewrite build B's decompiled C into build A's function and data addresses, so the two can be diffed (recipe 11). |
 | `callgraph.py notes/calls.txt up\|down ADDR [DEPTH]` | Callers or callees of a function as a tree, from a `FindInsn.java` dump of `'^CALL 0x'` (make the dump once per build). |
 | `brain_rebuild.py EXPER.DAT [BRAIN.DAT] [-o OUT]` | Rebuild a `BRAIN.DAT` model from an experience file as the original does (battle-ai-spec 3), and compare with a reference model net by net. |
 | `brain_ranges.py EXPER.DAT` | Per-net input minimum and maximum in an experience file. |
@@ -185,6 +198,20 @@ These are the moves that found everything in the specs so far.
     what differs. Ignore the encoding noise described under "Pitfalls"; anything else, diff the two
     functions' instructions by hand. Data tables can be compared directly: the data objects are
     byte-identical apart from code pointers.
+11. **Compare a build with a different data layout** (the beta). Fingerprint it
+    (`ghidra.sh TACP_BETA FunctionPrints.java notes/printsfull_TACP_BETA.txt full`), then
+    `match_builds.py notes/printsfull_TACP.txt 0xe0000 notes/printsfull_TACP_BETA.txt 0xd0000 -o
+    notes/beta_pairs_tacp.txt -m notes/beta_datamap_tacp.txt ADDR...`. It anchors on functions
+    identical apart from data addresses (about 1000 of 1600), fills the gaps by similarity, maps
+    the data addresses through the aligned instructions and prints a diff per function. Normalise
+    the hex form of both sides before diffing (done in the tool) or every address shows up as a
+    difference. For a readable comparison, decompile both functions (`decomp.sh`), run the beta
+    file through `translate_decomp.py` with the pairs and map, and diff after renaming the
+    decompiler's local variables (`iVarN`, `local_xx`), which differ between builds. Counting the
+    constants each function uses in both builds is a quick check that no formula changed.
+    Pitfalls: a function the matcher leaves unpaired may simply have a different entry (the beta's
+    give-up check was paired by hand); functions outside the range you scan can differ too (the
+    group moves sit past the AI block).
 
 ## Pitfalls
 

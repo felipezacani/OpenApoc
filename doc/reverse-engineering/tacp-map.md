@@ -21,6 +21,18 @@ writers in `0xB3F74`.
 | `0xB3F74` | Apply combat experience to each unit's stats at mission end |
 | `0x15494` | Write per-unit results to `scenario/unitr.dat` |
 | `0x10A37`, `0x10A92` | Calls of the two above in the end-of-mission sequence |
+| `0x8951C` | Battle end: end every psionic link (table `0x1CA968`, 0x14-byte records; kind 6 = mind control, its unit is knocked out) |
+| `0x9C37C` | After a squad gives up: send it to its centre (command 0x29 via `0x9C868`, then moves) |
+| `0x3D9E4` | Unit settings and orders handler; sets the order grace countdown +0x28A |
+| `0x655D0` | Per-tick unit update; counts +0x28A down by game speed |
+| `0x667EC` | Per-unit behaviour routine; holds back reactions while +0x28A is non-zero |
+| `0x94E38` | AI teleporter use (command 0x17); real time only |
+| `0x90920` | Unit layer: which of the 12 unit actions a unit may take |
+
+Globals: `0x27A805` = `DEMO` command-line switch; `0x27985C` = graded experiences were written this
+battle (model rebuild gate); `0x1ED294` = `scenario.dat` (+0x38 battle kind, +0x60 building owner).
+The pre-release beta's TACP has its data at 0xD0000; most of its globals are these minus 0x10104
+(see `../battle-ai-beta-comparison.md`).
 
 ## Hand-over to the city program
 
