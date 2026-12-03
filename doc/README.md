@@ -233,6 +233,14 @@ grading and learning across the campaign. What still differs:
     agent's psi energy; the cost and upkeep figures are the original's table. As in the original,
     the psionic layer runs in real time only: in turn-based play AI units do not start psionic
     attacks (OpenApoc's old AI did).
+- **Fire mode changes and OpenApoc's firing delay** (open, seen in play 2026-12-02: in the first
+  mission an anthropod stopped and aimed at the soldiers but never fired). The AI sets the fire
+  mode through squad settings (3 - behaviour) and unit actions 108/109, which cycle through "no
+  shot" (OpenApoc's cease fire). In OpenApoc a gun that is firing restarts its delay
+  (`fire_delay / mode`, the full delay for aimed) whenever the unit's fire mode changes
+  (`AEquipment::update`), so a unit whose mode keeps changing may never shoot; with "no shot" it
+  does not shoot at all. Not confirmed which happened: the log does not record fire mode changes.
+  Whether the original restarts its aim on a mode change is not analysed.
 - **Morale**: panic and berserk are still OpenApoc's `UnitAILowMorale`, not the original's moves
   (spec section 8, "Morale state"). OpenApoc's movement AI (patrols, cover, fallback, pursuit,
   retreat) is removed.
