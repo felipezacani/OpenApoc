@@ -33,9 +33,10 @@ battle, then delete it.
 
 ## Phase 1: reverse engineering still needed
 
-Status after the second pass (2026-12-02): A, B, C, D, E, H done (spec 3..7, 13). G partly (lone
-units join squads; the second squad number is still open). F, I, J and K remain; the
-implementation keeps OpenApoc's attack, psionic and morale code for them in the meantime.
+Status after the third pass (2026-12-03): A, B, C, D, E, F, H, I done (spec 3..8, 13). G partly
+(lone units join squads; the second squad number is still open). J partly: the morale states are
+identified (spec 8, "Morale state") but their moves and triggers are not analysed. K open. The
+implementation keeps OpenApoc's panic and berserk code until J is done.
 
 In order of what blocks the most:
 
@@ -86,9 +87,14 @@ file is kept in the game state as text.
    buffer, appending every 500 ticks, the rebuild at battle end.
 8. **Unit layer.** The 12 actions, 1.25x keep rule, the fixed routine for kinds 2, 4, 9.
 9. **Civilians.** They come with steps 6 and 8 (organisation 27 rules); check they flee.
-10. **Attack layer and psionics** once Phase 1 F and I are done.
+10. **Item layer and psionics** (done 2026-12-03).
 11. **Remove** `TacticalAIVanilla`, `UnitAIVanilla`, `UnitAIHelper` code that is no longer used,
-    and the per-type `aiType` the extractor makes up.
+    and the per-type `aiType` the extractor makes up. Partly done: `TacticalAIVanilla` keeps only
+    its turn-start routine, `UnitAIHelper` only `ensureItemInSlot`, `UnitAIVanilla` only the
+    brainsucker and popper attacks and its routine (reloading empty guns, the turn-based reserve
+    settings). `aiType` remains: the battle code uses it when spawning units
+    (civilians and loners one by one), for turn-based interrupts and `isBusy` (civilians get
+    neither), in automatic fire (civilians are not shot at) and for the low-morale AI.
 
 Checks after each step: a battle against each alien mix and a building raid with civilians runs
 to the end; the AI's decisions can be logged (action, value, best or drawn) to compare with the
@@ -96,14 +102,31 @@ spec.
 
 ## Phase 3: later
 
-- Morale, panic and berserk from the original (Phase 1 J).
+Still to do, in rough order of how much they change play:
+
+- **Carried clip** (spec open question 5): find what the act routine does with a chosen carried
+  clip; it decides how often units with spare ammunition throw grenades. Check in play first.
+- **Morale**, panic and berserk from the original (Phase 1 J; spec 8 describes the moves found so
+  far: panic hill-climbs away from up to 10 seen enemies, berserk runs to a random tile within
+  10).
+- **Best targets left out** (spec 8): the opening on the unit's route, the proximity mine on an
+  enemy's path (`0x48350`), the boomeroid's open block; the explosion spread of the blast
+  evaluation (`0x7BCA0`) and the throw fuse (`0x58CA0`).
+- **Engine's automatic fire target choice** (`0x614C0`): AI units shoot through OpenApoc's
+  automatic fire, whose choice of target is OpenApoc's.
+- **Second squad number** (+0x412, Phase 1 G, spec open question 4).
+- **Pacing** (Phase 1 K, spec open questions 2, 3, 8).
+- **Saving per-battle AI state** (memory, groups, danger, running orders) so a loaded battle
+  continues where it was.
+- **Repeatability**: find why battles with a fixed seed differ between runs (README, "Battle
+  AI").
+- The remaining approximations listed in [README.md](README.md) under "Battle AI".
 - Multiplayer rules (host only; the alternative move commands).
 - Balancing questions the original leaves open, for example whether the learning should be kept
   at all for players who prefer a fixed AI. The original has no such switch; adding one would be
   an OpenApoc option, not "vanilla".
 
-## Fixing OpenApoc's current AI in the meantime
+## OpenApoc's old AI bugs
 
 The bugs in spec 11 (never retreating, inverted fallback and retreat rolls, no take-cover, no
-weapon swap) are in code that this plan replaces. Fix them only if Phase 2 is far off and the
-current AI is in the way of testing; they do not make it behave like the original.
+weapon swap) were in code that branch `feat/og-battle-ai` removes; they remain only on master.

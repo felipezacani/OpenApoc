@@ -109,8 +109,13 @@ without a grade.
 ## 2. Where the AI runs
 
 - The battle's main tick (TACP `0x116B0`) calls, in this order: the squad layer (`0x93C70`), the
-  unit layer (`0x8E770`), the attack layer (`0x89230`) and, in real time only, the psionic layer
+  unit layer (`0x8E770`), the item layer (`0x89230`) and, in real time only, the psionic layer
   (`0x91C90`). It then always calls the danger-map update (`0x9B140`).
+- "Real time only": the psionic layer is called when the game-speed value `0xE6C24` is not 0.
+  Battle set-up writes 4 there when the battle runs in real time (`0xE6D66` set) and 0 in
+  turn-based play (1 instead of 4 when `0x27A805` is set); the game also writes 0 for a while and
+  restores it around some screens. So in turn-based play the computer never starts a psionic
+  attack.
 - In turn-based mode these run only during the turn of the side the AI controls. In a multiplayer
   game only the host runs them.
 - Each layer does a small slice of work per tick and keeps its place between ticks:
@@ -404,7 +409,7 @@ merged while d <= 100, if both are on the same level or connected; the merged en
 average position with r^2 = d. Afterwards every enemy is assigned to the nearest cluster by its
 **true** position, and clusters are numbered by first appearance. There are four independent
 cluster sets (unit byte +0x414 + set): 0 for the unit layer, 1 for the squad actions 2..7 and
-9..10 (recomputed at the first candidate of each pass), 2 for `0x96940`, 3 for the attack layer.
+9..10 (recomputed at the first candidate of each pass), 2 for `0x96940`, 3 for the item layer.
 
 ### Danger map (TACP `0x9B140`)
 
@@ -437,7 +442,7 @@ On each hit the entry becomes `(9 x old + 4 x (60 x damage / weapon's nominal da
 clamped to 0..255. A weapon that always does its nominal damage settles at 240. The first table
 is updated from the attacker's point of view, the second from the victim's (they differ because
 only the side whose turn it is updates in turn-based play). The tables feed the danger map, the
-model inputs and the attack layer.
+model inputs and the item layer.
 
 ## 8. Item and psionic layers
 
@@ -849,8 +854,8 @@ numerics, the row-1 measure and the give-up formula.
 6. Resolved in the third pass (section 8). Open: the psi path checks `0x63100` and `0x73780`.
 7. Panic and berserk are the morale states of section 8 (`0xB15B0`..`0xB1C70`); the details of
    their moves and of what triggers them are not analysed.
-8. Real-time pacing: how the game-speed factor (`0xE6C24`) scales the per-tick work and the
-   give-up chance.
+8. Real-time pacing: how the game-speed factor (`0xE6C24`, 4 in real time, 0 in turn-based)
+   scales the per-tick work and the give-up chance, and what `0x27A805` (speed 1) stands for.
 9. The fire-mode order of +0x226 rests on the order in which the panel routine tests the values
    (0, 3, 2, 1) and on the aiming-error factors; confirm with the button sprites.
 10. The exact visibility test behind the danger spread (`0x9B9E0`) and the intercept simulation's

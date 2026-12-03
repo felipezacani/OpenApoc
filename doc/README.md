@@ -213,6 +213,8 @@ grading and learning across the campaign. What still differs:
   - A carried clip, when chosen, is loaded into a gun in hand that takes it and holds fewer
     rounds, else nothing happens (spec open question 5). So a unit with a spare clip rarely throws
     grenades.
+  - `UnitAIVanilla::routine` still reloads every gun that needs it and sets the turn-based
+    reserve settings, as OpenApoc did; the original reloads only through the item layer.
   - Acting: an item goes into the right hand (the left when only it is free) with OpenApoc's
     `ensureItemInSlot`; hands are not swapped separately (command 7). Grenades are primed as
     OpenApoc's AI did before (impact, or boomeroid), not with a fuse for the distance. Taking an
@@ -223,7 +225,9 @@ grading and learning across the campaign. What still differs:
   - Teleporter: the walking time is OpenApoc's travel time to the order's target, without the
     recharge time taken off.
   - Psionics: chance is `getPsiChanceForEquipment` (OpenApoc's formula and checks), energy is the
-    agent's psi energy; the cost and upkeep figures are the original's table.
+    agent's psi energy; the cost and upkeep figures are the original's table. As in the original,
+    the psionic layer runs in real time only: in turn-based play AI units do not start psionic
+    attacks (OpenApoc's old AI did).
 - **Morale**: panic and berserk are still OpenApoc's `UnitAILowMorale`, not the original's moves
   (spec section 8, "Morale state"). OpenApoc's movement AI (patrols, cover, fallback, pursuit,
   retreat) is removed.
@@ -287,6 +291,10 @@ grading and learning across the campaign. What still differs:
   original also requires single player and two unidentified flags, spec open question 2); the
   rebuild itself runs at the start of the next battle.
 - **Fire mode order** (no shot, auto, snap, aimed) rests on spec open question 9.
+- **Repeatability**: with a fixed seed (`tests/test_battle_ai.cpp`) two runs of the same raid still
+  differ (number of decisions, item actions, units moved). The AI's own containers are ordered by
+  id, so the cause is elsewhere in the battle code (not investigated); it makes a given fight hard
+  to replay exactly.
 
 ### Combat experience (see combat-experience-spec.md)
 
