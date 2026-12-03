@@ -1,0 +1,178 @@
+{
+  "difficulty": 2,
+  "ground": {
+    "turn_based": false,
+    "ai_controls_player": true,
+    "player": {
+      "units": [
+        {
+          "type": "AGENTTYPE_X-COM_AGENT_HUMAN",
+          "equipment": [
+            "AEQUIPMENTTYPE_MEGAPOL_HELMET",
+            "AEQUIPMENTTYPE_MEGAPOL_BODY_ARMOR",
+            "AEQUIPMENTTYPE_MEGAPOL_LEFT_ARM_ARMOR",
+            "AEQUIPMENTTYPE_MEGAPOL_RIGHT_ARM_ARMOR",
+            "AEQUIPMENTTYPE_MEGAPOL_LEG_ARMOR",
+            "AEQUIPMENTTYPE_MARSEC_M4000_MACHINE_GUN",
+            "AEQUIPMENTTYPE_MARSEC_M4000_GUN_CLIP",
+            "AEQUIPMENTTYPE_MARSEC_M4000_GUN_CLIP",
+            "AEQUIPMENTTYPE_MEGAPOL_AP_GRENADE"
+          ]
+        },
+        {
+          "type": "AGENTTYPE_X-COM_AGENT_HUMAN",
+          "equipment": [
+            "AEQUIPMENTTYPE_MEGAPOL_HELMET",
+            "AEQUIPMENTTYPE_MEGAPOL_BODY_ARMOR",
+            "AEQUIPMENTTYPE_MEGAPOL_LEFT_ARM_ARMOR",
+            "AEQUIPMENTTYPE_MEGAPOL_RIGHT_ARM_ARMOR",
+            "AEQUIPMENTTYPE_MEGAPOL_LEG_ARMOR",
+            "AEQUIPMENTTYPE_MEGAPOL_LASER_SNIPER_GUN",
+            "AEQUIPMENTTYPE_MEGAPOL_LASER_POD",
+            "AEQUIPMENTTYPE_MEGAPOL_LASER_POD"
+          ]
+        },
+        {
+          "type": "AGENTTYPE_X-COM_AGENT_HYBRID",
+          "equipment": [
+            "AEQUIPMENTTYPE_MARSEC_HEAD_UNIT",
+            "AEQUIPMENTTYPE_MARSEC_BODY_UNIT",
+            "AEQUIPMENTTYPE_MARSEC_LEFT_ARM_UNIT",
+            "AEQUIPMENTTYPE_MARSEC_RIGHT_ARM_UNIT",
+            "AEQUIPMENTTYPE_MARSEC_LEG_UNITS",
+            "AEQUIPMENTTYPE_MARSEC_MINILAUNCHER",
+            "AEQUIPMENTTYPE_MINILAUNCHER_HE_MISSILE",
+            "AEQUIPMENTTYPE_MINILAUNCHER_HE_MISSILE"
+          ]
+        },
+        {
+          "type": "AGENTTYPE_X-COM_AGENT_ANDROID",
+          "equipment": [
+            "AEQUIPMENTTYPE_X-COM_HEAD_SHIELD",
+            "AEQUIPMENTTYPE_X-COM_BODY_SHIELD",
+            "AEQUIPMENTTYPE_X-COM_LEFT_ARM_SHIELD",
+            "AEQUIPMENTTYPE_X-COM_RIGHT_ARM_SHIELD",
+            "AEQUIPMENTTYPE_X-COM_LEG_SHIELDS",
+            "AEQUIPMENTTYPE_MEGAPOL_PLASMA_GUN",
+            "AEQUIPMENTTYPE_MEGAPOL_PLASMA_POD",
+            "AEQUIPMENTTYPE_MEGAPOL_PLASMA_POD",
+            "AEQUIPMENTTYPE_MEDI-KIT"
+          ]
+        }
+      ]
+    },
+    "enemy": {
+      "organisation": "ORG_ALIEN",
+      "units": [
+        {
+          "type": "AGENTTYPE_ANTHROPOD",
+          "equipment": [
+            "AEQUIPMENTTYPE_TOXIGUN",
+            "AEQUIPMENTTYPE_TOXIGUN_A-CLIP",
+            "AEQUIPMENTTYPE_TOXIGUN_A-CLIP"
+          ]
+        },
+        {
+          "type": "AGENTTYPE_ANTHROPOD",
+          "equipment": [
+            "AEQUIPMENTTYPE_ENTROPY_LAUNCHER",
+            "AEQUIPMENTTYPE_ENTROPY_POD",
+            "AEQUIPMENTTYPE_ENTROPY_POD"
+          ]
+        },
+        {
+          "type": "AGENTTYPE_SKELETOID",
+          "equipment": [
+            "AEQUIPMENTTYPE_DISRUPTOR_GUN",
+            "AEQUIPMENTTYPE_BOOMEROID"
+          ]
+        },
+        {
+          "type": "AGENTTYPE_SPITTER"
+        }
+      ]
+    }
+  },
+  "vehicle": {
+    "ai_controls_player": true,
+    "player": {
+      "vehicles": [
+        {
+          "type": "VEHICLETYPE_HAWK_AIR_WARRIOR",
+          "altitude": "standard",
+          "attack_mode": "aggressive",
+          "equipment": [
+            "VEQUIPMENTTYPE_SD_ELITE",
+            "VEQUIPMENTTYPE_RENDOR_PLASMA_GUN",
+            "VEQUIPMENTTYPE_PROPHET_MISSILE_ARRAY",
+            "VEQUIPMENTTYPE_JANITOR_MISSILE_ARRAY"
+          ]
+        },
+        {
+          "type": "VEHICLETYPE_VALKYRIE_INTERCEPTOR",
+          "altitude": "standard",
+          "attack_mode": "aggressive",
+          "equipment": [
+            "VEQUIPMENTTYPE_SD_TURBO",
+            "VEQUIPMENTTYPE_LANCER_7000_LASER_GUN",
+            "VEQUIPMENTTYPE_JANITOR_MISSILE_ARRAY"
+          ]
+        },
+        {
+          "type": "VEHICLETYPE_PHOENIX_HOVERCAR",
+          "altitude": "low",
+          "attack_mode": "aggressive",
+          "equipment": [
+            "VEQUIPMENTTYPE_SD_SPORTS",
+            "VEQUIPMENTTYPE_BOLTER_4000_LASER_GUN",
+            "VEQUIPMENTTYPE_JANITOR_MISSILE_ARRAY"
+          ]
+        },
+        {
+          "type": "VEHICLETYPE_GRIFFON_AFV",
+          "attack_mode": "aggressive",
+          "equipment": [
+            "VEQUIPMENTTYPE_METRO_MULTIPOWER_PLUS",
+            "VEQUIPMENTTYPE_RUMBLE_CANNON"
+          ]
+        }
+      ]
+    },
+    "enemy": {
+      "organisation": "ORG_ALIEN",
+      "vehicles": [
+        {
+          "type": "VEHICLETYPE_ALIEN_FAST_ATTACK_SHIP",
+          "altitude": "standard",
+          "equipment": [
+            "VEQUIPMENTTYPE_MEDIUM_DISRUPTOR_BEAM",
+            "VEQUIPMENTTYPE_SMALL_DISRUPTION_SHIELD"
+          ]
+        },
+        {
+          "type": "VEHICLETYPE_ALIEN_FAST_ATTACK_SHIP",
+          "altitude": "low",
+          "equipment": [
+            "VEQUIPMENTTYPE_MEDIUM_DISRUPTOR_BEAM",
+            "VEQUIPMENTTYPE_SMALL_DISRUPTION_SHIELD"
+          ]
+        },
+        {
+          "type": "VEHICLETYPE_ALIEN_SCOUT",
+          "altitude": "standard",
+          "equipment": [
+            "VEQUIPMENTTYPE_LIGHT_DISRUPTOR_BEAM",
+            "VEQUIPMENTTYPE_SMALL_DISRUPTION_SHIELD"
+          ]
+        },
+        {
+          "type": "VEHICLETYPE_ALIEN_PROBE",
+          "altitude": "high",
+          "equipment": [
+            "VEQUIPMENTTYPE_LIGHT_DISRUPTOR_BEAM"
+          ]
+        }
+      ]
+    }
+  }
+}

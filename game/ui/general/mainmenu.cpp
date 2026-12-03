@@ -7,6 +7,7 @@
 #include "framework/framework.h"
 #include "framework/jukebox.h"
 #include "framework/keycodes.h"
+#include "game/ui/arena/arena.h"
 #include "game/ui/debugtools/debugmenu.h"
 #include "game/ui/general/difficultymenu.h"
 #include "game/ui/general/loadingscreen.h"
@@ -66,6 +67,16 @@ void MainMenu::eventOccurred(Event *e)
 		if (e->forms().RaisedBy->Name == "BUTTON_CREDITS")
 		{
 			fw().stageQueueCommand({StageCmd::Command::PUSH, mksp<CreditsMenu>()});
+			return;
+		}
+		if (e->forms().RaisedBy->Name == "BUTTON_GROUND_ARENA")
+		{
+			fw().stageQueueCommand({StageCmd::Command::PUSH, createArena(ArenaType::Ground)});
+			return;
+		}
+		if (e->forms().RaisedBy->Name == "BUTTON_VEHICLE_ARENA")
+		{
+			fw().stageQueueCommand({StageCmd::Command::PUSH, createArena(ArenaType::Vehicle)});
 			return;
 		}
 		if (e->forms().RaisedBy->Name == "BUTTON_QUIT")

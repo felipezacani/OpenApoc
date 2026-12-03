@@ -255,6 +255,13 @@ void InGameOptions::eventOccurred(Event *e)
 			                      MessageBox::ButtonOptions::YesNo,
 			                      [this]
 			                      {
+				                      // A test arena keeps nothing: back to the main menu
+				                      if (state->current_battle->arena)
+				                      {
+					                      fw().stageQueueCommand(
+					                          {StageCmd::Command::REPLACEALL, mksp<MainMenu>()});
+					                      return;
+				                      }
 				                      state->current_battle->abortMission(*state);
 				                      Battle::finishBattle(*state);
 				                      fw().stageQueueCommand({StageCmd::Command::REPLACEALL,

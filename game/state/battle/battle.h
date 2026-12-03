@@ -196,6 +196,10 @@ class Battle : public std::enable_shared_from_this<Battle>
 	std::map<StateRef<BattleUnit>, int> interruptUnits;
 
 	bool skirmish = false;
+	// Test arena battle (main menu): ends straight back to the main menu; not saved
+	bool arena = false;
+	// The AI also plays the player's units (arena battles); not saved
+	bool aiControlsPlayer = false;
 	std::map<StateRef<Organisation>, float> relationshipsBeforeSkirmish;
 	int scoreBeforeSkirmish = 0;
 
@@ -326,6 +330,12 @@ class Battle : public std::enable_shared_from_this<Battle>
 	                        const std::map<StateRef<AgentType>, int> *aliens, const int *guards,
 	                        const int *civilians, StateRef<Vehicle> player_craft,
 	                        StateRef<Building> target_building);
+
+	// To be called when a test arena battle must be created on a given map, with no building or
+	// craft; the agents of every side are given
+	static void beginArenaBattle(GameState &state, StateRef<BattleMap> map,
+	                             StateRef<Organisation> opponent,
+	                             std::list<StateRef<Agent>> &agents);
 
 	// To be called when battle must be started, after briefing and squad assign screen
 	static void enterBattle(GameState &state);

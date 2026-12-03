@@ -282,7 +282,8 @@ void BattleAIOriginal::init(GameState &state)
 	auto &battle = *state.current_battle;
 	for (auto &o : battle.participants)
 	{
-		if (o == state.getPlayer() || (battle.hotseat && o != state.getCivilian()))
+		if ((o == state.getPlayer() && !battle.aiControlsPlayer) ||
+		    (battle.hotseat && o != state.getCivilian()))
 		{
 			continue;
 		}

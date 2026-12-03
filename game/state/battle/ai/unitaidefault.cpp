@@ -46,7 +46,7 @@ std::tuple<AIDecision, bool> UnitAIDefault::think(GameState &state, BattleUnit &
 	// Otherwise no AI would work. Sides the computer plays also fire on their own turn: their
 	// attacks are this automatic fire, as in the original (doc/battle-ai-spec.md, section 8)
 	active = realTime || u.owner != state.current_battle->currentActiveOrganisation ||
-	         u.owner != state.getPlayer();
+	         u.owner != state.getPlayer() || state.current_battle->aiControlsPlayer;
 
 	if (!active)
 	{

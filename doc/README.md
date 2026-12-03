@@ -24,6 +24,12 @@ workspace.
 | [first-mission-plan.md](first-mission-plan.md) | Steps to make the first and later missions match the original: missing reverse engineering first, then city changes, then checks |
 | [battle-ai-plan.md](battle-ai-plan.md) | Steps to replace OpenApoc's battle AI with the original's: the reverse engineering still needed (model inputs first), then implementation in order |
 
+## Tools
+
+| File | Covers |
+|---|---|
+| [test-arenas.md](test-arenas.md) | The ground and vehicle combat arenas on the main menu, the `data/arena.json` format, and OpenApoc details found while building them |
+
 ## Reverse engineering
 
 [reverse-engineering/](reverse-engineering/README.md) explains how these specs are produced: workspace

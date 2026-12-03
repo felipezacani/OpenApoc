@@ -8,7 +8,8 @@ set (LIBRARY_SOURCE_FILES
 	colour.cpp
 	strings.cpp
 	voxel.cpp
-	backtrace.cpp)
+	backtrace.cpp
+	json.cpp)
 source_group(library\\sources FILES ${LIBRARY_SOURCE_FILES})
 set (LIBRARY_HEADER_FILES
 	colour.h
@@ -22,7 +23,8 @@ set (LIBRARY_HEADER_FILES
 	voxel.h
 	line.h
 	xorshift.h
-	backtrace.h)
+	backtrace.h
+	json.h)
 source_group(library\\headers FILES ${LIBRARY_HEADER_FILES})
 
 list(APPEND ALL_SOURCE_FILES ${LIBRARY_SOURCE_FILES})

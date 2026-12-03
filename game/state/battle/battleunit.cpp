@@ -1503,7 +1503,7 @@ BattleUnitType BattleUnit::getType() const
 
 bool BattleUnit::isAIControlled(GameState &state) const
 {
-	return owner != state.current_battle->currentPlayer;
+	return owner != state.current_battle->currentPlayer || state.current_battle->aiControlsPlayer;
 }
 
 bool BattleUnit::isCloaked() const { return cloakTicksAccumulated >= CLOAK_TICKS_REQUIRED_UNIT; }

@@ -2894,6 +2894,29 @@ void Battle::beginBattle(GameState &state, bool hotseat, StateRef<Organisation> 
 	state.current_battle = b;
 }
 
+// To be called when a test arena battle must be created on a given map
+void Battle::beginArenaBattle(GameState &state, StateRef<BattleMap> map,
+                              StateRef<Organisation> opponent, std::list<StateRef<Agent>> &agents)
+{
+	if (state.current_battle)
+	{
+		LogError("Battle::beginArenaBattle called while another battle is in progress!");
+		return;
+	}
+	auto b = map->createBattle(state, opponent, opponent, agents, StateRef<Vehicle>(),
+	                           MissionType::AlienExtermination, StateRef<Building>(),
+	                           StateRef<Vehicle>());
+	if (!b)
+	{
+		return;
+	}
+	b->locationOwner = opponent;
+	b->skirmish = true;
+	b->arena = true;
+	opponent->current_relations[state.getPlayer()] = -100.0f;
+	state.current_battle = b;
+}
+
 // To be called when battle must be started, after the player has assigned agents to squads
 void Battle::enterBattle(GameState &state)
 {

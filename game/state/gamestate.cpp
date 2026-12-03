@@ -47,6 +47,11 @@ GameState::GameState() : player(this) {}
 
 GameState::~GameState()
 {
+	// A test arena has no mission location or base to report back to: its game is thrown away
+	if (this->current_battle && this->current_battle->arena)
+	{
+		this->current_battle = nullptr;
+	}
 	if (this->current_battle)
 	{
 		Battle::finishBattle(*this);

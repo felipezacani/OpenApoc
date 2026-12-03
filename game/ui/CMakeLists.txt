@@ -61,6 +61,8 @@ set (GAMEUI_SOURCE_FILES
 	general/transactioncontrol.cpp
 	general/creditsmenu.cpp
 
+	arena/arena.cpp
+	arena/vehiclearenaview.cpp
 	skirmish/skirmish.cpp
 	skirmish/selectforces.cpp
 	skirmish/mapselector.cpp
@@ -134,6 +136,8 @@ set (GAMEUI_HEADER_FILES
 	general/transactioncontrol.h
 	general/creditsmenu.h
 
+	arena/arena.h
+	arena/vehiclearenaview.h
 	skirmish/skirmish.h
 	skirmish/selectforces.h
 	skirmish/mapselector.h

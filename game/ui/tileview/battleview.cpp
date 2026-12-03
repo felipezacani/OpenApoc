@@ -41,6 +41,7 @@
 #include "game/ui/components/controlgenerator.h"
 #include "game/ui/general/aequipscreen.h"
 #include "game/ui/general/ingameoptions.h"
+#include "game/ui/general/mainmenu.h"
 #include "game/ui/general/messagebox.h"
 #include "game/ui/general/messagelogscreen.h"
 #include "game/ui/general/savemenu.h"
@@ -190,6 +191,13 @@ BattleView::BattleView(sp<GameState> gameState)
 			baseForm->findControlTyped<RadioButton>("BUTTON_SPEED0")->setChecked(true);
 			updateSpeed = BattleUpdateSpeed::Pause;
 			lastSpeed = BattleUpdateSpeed::Speed1;
+			// A test arena fights straight away
+			if (battle.arena)
+			{
+				baseForm->findControlTyped<RadioButton>("BUTTON_SPEED1")->setChecked(true);
+				updateSpeed = BattleUpdateSpeed::Speed1;
+				lastSpeed = BattleUpdateSpeed::Pause;
+			}
 			break;
 		case Battle::Mode::TurnBased:
 			mainTab = uiTabsTB[0];
@@ -4143,7 +4151,8 @@ bool BattleView::handleGameStateEvent(Event *e)
 	{
 		state->logEvent(gameEvent);
 		baseForm->findControlTyped<Ticker>("NEWS_TICKER")->addMessage(gameEvent->message());
-		if (battle.mode == Battle::Mode::RealTime)
+		// A test arena only reports in the ticker: it must not stop to show messages
+		if (battle.mode == Battle::Mode::RealTime && !battle.arena)
 		{
 			bool pause = false;
 			if (GameEvent::optionsMap.find(gameEvent->type) != GameEvent::optionsMap.end())
@@ -4206,6 +4215,12 @@ bool BattleView::handleGameStateEvent(Event *e)
 
 void BattleView::endBattle()
 {
+	// A test arena keeps nothing: back to the main menu
+	if (battle.arena)
+	{
+		fw().stageQueueCommand({StageCmd::Command::REPLACEALL, mksp<MainMenu>()});
+		return;
+	}
 	Battle::finishBattle(*state);
 	fw().stageQueueCommand({StageCmd::Command::REPLACEALL, mksp<BattleDebriefing>(state)});
 }
