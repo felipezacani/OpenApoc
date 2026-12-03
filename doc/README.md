@@ -195,7 +195,7 @@ Open questions that still need reverse engineering are listed at the end of each
 Branch `feat/og-battle-ai` implements the original's AI (`BattleAIOriginal`, `BrainModel`): the
 learned model read from `BRAIN0.DAT` / rebuilt from experiences, enemy memory, enemy groups, the
 danger map, danger-weighted routes, the squad layer (11 actions) and the unit layer (12 actions),
-grading and learning across the campaign. What still differs:
+grading and learning that carries over between battles and games. What still differs:
 
 - **Item and psionic layers** (spec section 8) are implemented in `BattleAIOriginal::itemStep`
   and `psiStep`; OpenApoc's attack AI is reduced to the brainsucker's and popper's own attacks,
@@ -330,11 +330,11 @@ grading and learning across the campaign. What still differs:
 - **Action 11** always moves when the slowest member is outside the centre block (the original's
   "no move" case for long routes depends on an unidentified scenario value).
 - **Grading**: knocking out or killing a unit adds its max health to the attacker's squad order
-  (the original adds the victim's health at that moment). Graded experiences go straight into the
-  game state instead of being appended to a file every 500 ticks, so they persist only when the
-  game is saved. The model is marked for rebuilding after every battle that graded anything (the
-  original also requires single player and two unidentified flags, spec open question 2); the
-  rebuild itself runs at the start of the next battle.
+  (the original adds the victim's health at that moment). Graded experiences are kept in memory and
+  written to the battle AI directory when the battle ends, instead of being appended to a file
+  every 500 ticks; quitting the game during a battle loses them. The model is marked for
+  rebuilding after every battle that graded anything (the original also requires single player
+  and no `DEMO` switch); the rebuild itself runs at the start of the next battle.
 - **Fire mode order** (no shot, auto, snap, aimed) rests on spec open question 9.
 - **Repeatability**: with a fixed seed (`tests/test_battle_ai.cpp`) two runs of the same raid still
   differ (number of decisions, item actions, units moved). The AI's own containers are ordered by
