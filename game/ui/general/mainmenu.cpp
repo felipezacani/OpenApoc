@@ -2,11 +2,14 @@
 #include "creditsmenu.h"
 #include "forms/form.h"
 #include "forms/label.h"
+#include "forms/textbutton.h"
 #include "forms/ui.h"
 #include "framework/event.h"
 #include "framework/framework.h"
 #include "framework/jukebox.h"
 #include "framework/keycodes.h"
+#include "framework/options.h"
+#include "framework/sound.h"
 #include "game/ui/arena/arena.h"
 #include "game/ui/debugtools/debugmenu.h"
 #include "game/ui/general/difficultymenu.h"
@@ -22,6 +25,7 @@ MainMenu::MainMenu() : Stage(), mainmenuform(ui().getForm("mainmenu"))
 {
 	auto versionLabel = mainmenuform->findControlTyped<Label>("VERSION_LABEL");
 	versionLabel->setText(OPENAPOC_VERSION);
+	updateSoundButton();
 #ifndef NDEBUG
 	auto debugButton = mainmenuform->findControlTyped<Control>("BUTTON_DEBUG");
 	debugButton->setVisible(true);
@@ -29,6 +33,12 @@ MainMenu::MainMenu() : Stage(), mainmenuform(ui().getForm("mainmenu"))
 }
 
 MainMenu::~MainMenu() = default;
+
+void MainMenu::updateSoundButton()
+{
+	auto soundButton = mainmenuform->findControlTyped<TextButton>("BUTTON_SOUND");
+	soundButton->setText(Options::audioMuteOption.get() ? "Sound: Off" : "Sound: On");
+}
 
 void MainMenu::begin() { fw().jukebox->play(JukeBox::PlayList::City); }
 
@@ -67,6 +77,17 @@ void MainMenu::eventOccurred(Event *e)
 		if (e->forms().RaisedBy->Name == "BUTTON_CREDITS")
 		{
 			fw().stageQueueCommand({StageCmd::Command::PUSH, mksp<CreditsMenu>()});
+			return;
+		}
+		if (e->forms().RaisedBy->Name == "BUTTON_SOUND")
+		{
+			// Saved in the config file, so it stays off until switched back on
+			const bool mute = !Options::audioMuteOption.get();
+			Options::audioMuteOption.set(mute);
+			fw().soundBackend->setGain(
+			    SoundBackend::Gain::Global,
+			    mute ? 0.0f : static_cast<float>(Options::audioGlobalGainOption.get()) / 20.0f);
+			updateSoundButton();
 			return;
 		}
 		if (e->forms().RaisedBy->Name == "BUTTON_GROUND_ARENA")

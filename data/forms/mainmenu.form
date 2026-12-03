@@ -59,6 +59,11 @@
 				<size width="300" height="32"/>
 				<font>smalfont</font>
 			</textbutton>
+			<textbutton id="BUTTON_SOUND" text="Sound: On">
+				<position x="530" y="446"/>
+				<size width="100" height="24"/>
+				<font>smalfont</font>
+			</textbutton>
 			<textbutton id="BUTTON_DEBUG" text="Debug Menu" visible="N">
 				<position x="centre" y="430"/>
 				<size width="300" height="32"/>

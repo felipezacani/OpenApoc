@@ -1039,7 +1039,10 @@ void Framework::audioInitialise(bool headless)
 
 	/* Setup initial gain */
 	this->soundBackend->setGain(SoundBackend::Gain::Global,
-	                            static_cast<float>(Options::audioGlobalGainOption.get()) / 20.0f);
+	                            Options::audioMuteOption.get()
+	                                ? 0.0f
+	                                : static_cast<float>(Options::audioGlobalGainOption.get()) /
+	                                      20.0f);
 	this->soundBackend->setGain(SoundBackend::Gain::Music,
 	                            static_cast<float>(Options::audioMusicGainOption.get()) / 20.0f);
 	this->soundBackend->setGain(SoundBackend::Gain::Sample,

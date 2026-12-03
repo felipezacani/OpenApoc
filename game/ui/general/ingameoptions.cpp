@@ -11,6 +11,7 @@
 #include "framework/event.h"
 #include "framework/framework.h"
 #include "framework/keycodes.h"
+#include "framework/options.h"
 #include "framework/sound.h"
 #include "game/state/battle/battle.h"
 #include "game/state/gamestate.h"
@@ -286,6 +287,10 @@ void InGameOptions::eventOccurred(Event *e)
 			}
 			float gain =
 			    static_cast<float>(slider->getValue()) / static_cast<float>(slider->getMaximum());
+			if (Options::audioMuteOption.get())
+			{
+				gain = 0.0f;
+			}
 			fw().soundBackend->setGain(SoundBackend::Gain::Global, gain);
 		}
 		else if (e->forms().RaisedBy->Name == "MUSIC_GAIN_SLIDER")

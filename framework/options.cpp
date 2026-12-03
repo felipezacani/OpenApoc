@@ -37,6 +37,7 @@ void dumpOptionsToLog()
 	dumpOption(audioGlobalGainOption);
 	dumpOption(audioSampleGainOption);
 	dumpOption(audioMusicGainOption);
+	dumpOption(audioMuteOption);
 	dumpOption(audioConcurrentSampleCount);
 	dumpOption(screenWidthOption);
 	dumpOption(screenHeightOption);
@@ -213,6 +214,7 @@ ConfigOptionInt audioSampleGainOption("Framework.Audio", "SampleGain",
                                       tr("Sample audio gain (0-20)"), 20);
 ConfigOptionInt audioMusicGainOption("Framework.Audio", "MusicGain", tr("Music audio gain (0-20)"),
                                      20);
+ConfigOptionBool audioMuteOption("Framework.Audio", "Mute", tr("Mute all sound"), false);
 ConfigOptionInt
     audioConcurrentSampleCount("Framework.Audio", "ConcurrentSamples",
                                tr("The number of concurrent samples to play at one time"), 10);

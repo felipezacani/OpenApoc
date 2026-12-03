@@ -18,6 +18,11 @@ file), fights, and goes back to the main menu. Nothing is saved, scored or learn
   enemy on the east edge. Every vehicle keeps attacking the nearest vehicle of the other side.
   When one side has nothing left flying or driving, a box says who won; OK goes to the main menu.
 
+The **Sound: On / Off** button in the main menu's bottom-right corner mutes all sound (music and
+effects) without touching the volume levels. The choice is saved in the config file as
+`Framework.Audio.Mute`, so it stays until switched back; `--Framework.Audio.Mute=1` on the command
+line mutes one run only. While muted, the in-game options' global volume slider stays silent.
+
 The code is in `game/ui/arena/` (`arena.cpp` builds both, `vehiclearenaview.cpp` runs the vehicle
 fight) and `Battle::beginArenaBattle`. The file is read with the small JSON reader in
 `library/json.cpp`.

@@ -13,6 +13,8 @@ class MainMenu : public Stage
   private:
 	sp<Form> mainmenuform;
 
+	void updateSoundButton();
+
   public:
 	MainMenu();
 	~MainMenu() override;
