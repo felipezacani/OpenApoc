@@ -214,6 +214,44 @@ grading and learning across the campaign. What still differs:
 - **Turn-based**: each squad and unit decides once per turn; running orders are re-issued at the
   start of the side's turn.
 - **Time**: the AI counts the original's ticks as 4 OpenApoc ticks (36 per second).
+- **Unit figures**: speed (+0x100) is `getActualSpeedValue()`; max health and health are the
+  agent's health stats; the aiming error (input 11, move into range) is 100 - the weapon's
+  accuracy, not the original's `0x63C90` formula; the counters +0x286 / +0x287 are taken to be
+  hits made and hits taken (spec says "very likely"); morale for the give-up chance is the agent's
+  morale stat.
+- **Who takes part**: units count as active when alive, conscious, not retreated and with normal
+  morale (panicking or berserk units are left to OpenApoc's low-morale AI). The original's +0x7C
+  exclusion is not identified (spec open question 1). The AI runs for every side but the player's
+  (in hotseat only for civilians), like OpenApoc's AI before it.
+- **Squads**: only the squad number is used; the original's second squad number (+0x412, swapped
+  evaluations, "change squad" commands) is not implemented (spec open question 4). Lone units
+  join the nearest squad by distance to its first member, not the squad centre.
+- **Enemy memory**: the movement figure is the unit's speed while it moves and 0 when it stands
+  (the original copies its current movement value +0xF8). Noise is checked every 9 ticks from
+  units that are moving or attacking (no separate projectile-origin noise), and idle listeners do
+  not turn towards it. Bodies are known dead when the death happens on a tile the organisation
+  sees, not by the original's later 1200-unit sighting check.
+- **Enemy groups**: two entries may merge when their levels differ by at most 1.5, instead of the
+  original's same-level-or-`0x4C5C0` test.
+- **Danger map**: kept per organisation, not per side through the original's organisation-to-side
+  table; one organisation's map is recomputed in full every 60 ticks instead of one unit per tick;
+  a flood's share is value / blocks covered (the original's extra count divisor is not
+  identified). The block graph is rebuilt every 10 seconds.
+- **Unit layer**: with no enemy group known the unit does nothing (the original's "stand by",
+  `0x91410`, is not analysed); the order state +0x475 is not modelled. Orders that do not move get
+  a deadline of 1 second (36 ticks), an OpenApoc choice so the unit is not re-scored every tick.
+- **Fixed routine**: brainsuckers skip targets that already carry one or are immune
+  (`immuneToBrainsuckers`), not by the original's +0x2A / `0x6BEE0` tests; hyperworms do not skip
+  units with +0x2BD set (not identified); a running squad order's deadline is not extended.
+- **Action 11** always moves when the slowest member is outside the centre block (the original's
+  "no move" case for long routes depends on an unidentified scenario value).
+- **Grading**: knocking out or killing a unit adds its max health to the attacker's squad order
+  (the original adds the victim's health at that moment). Graded experiences go straight into the
+  game state instead of being appended to a file every 500 ticks, so they persist only when the
+  game is saved. The model is marked for rebuilding after every battle that graded anything (the
+  original also requires single player and two unidentified flags, spec open question 2); the
+  rebuild itself runs at the start of the next battle.
+- **Fire mode order** (no shot, auto, snap, aimed) rests on spec open question 9.
 
 ### Combat experience (see combat-experience-spec.md)
 
