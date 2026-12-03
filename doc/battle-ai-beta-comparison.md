@@ -4,9 +4,10 @@ Clean-room behaviour notes, written from analysis of the original executables. T
 original code, decompiler output or disassembly; the raw analysis artifacts stay in the private
 reverse-engineering workspace and must not be copied into OpenApoc.
 
-Status: first pass, 2026-12-03. Every function of the battle AI was paired between the beta and
-the release and diffed; the differences below were read by hand. What was not settled is listed
-under "Open questions".
+Status: second pass, 2026-12-03. Every function of the battle AI was paired between the beta and
+the release and diffed; the differences below were read by hand. The second pass read the
+teleporter rules (AI and game), the pause after an order and the command handler. What was not
+settled is listed under "Open questions".
 
 ## Why
 
@@ -69,9 +70,11 @@ What changed is around that core. Most of it narrows when the AI acts or adds sa
    turns included. The release only calls it when the game-speed factor is non-zero, that is in
    real time. So beta aliens with psionics attack in turn-based mode; release aliens do not
    start psionic attacks there.
-3. **Teleporters in turn-based play.** Likewise, the AI's teleporter use runs every tick in the
-   beta and only in real time in the release. The release also requires a fully charged
-   teleporter and restricts which units may jump (see the table below).
+3. **Teleporters.** Likewise, the AI's teleporter use runs every tick in the beta and only in
+   real time in the release. The rule for teleporting changed too, for the player as well as the
+   AI. In the beta a jump uses charge equal to its distance in tiles, so a teleporter can make
+   several short jumps. In the release it needs a full charge and empties it. The release AI
+   also restricts which units may jump (see the table below).
 4. **Alien Dimension battles.** The release gives battles in alien-owned buildings a short squad
    stage list: actions 1..7 and 11, with no withdraw to safety (8) and no intercept (9, 10).
    The beta always runs all eleven actions. Both builds skip the give-up check in those battles.
@@ -83,9 +86,10 @@ What changed is around that core. Most of it narrows when the AI acts or adds sa
    resolved to the organisation that controls them. Idle units turn towards a noise they hear.
    Projectile origins are remembered as noise.
 
-6. **A longer pause after each order.** Every move or settings order starts a per-unit
-   countdown (+0x28A) during which the unit's own behaviour reactions are held back. The release
-   makes it 20 ticks longer (40 for units with +0x2A8 set) than the beta's (behaviour + 1) x 40.
+6. **A longer pause after each order.** A move or attack order given to a unit in contact with
+   the enemy starts a per-unit countdown (+0x28A). Until it runs out the unit does not turn on
+   its own towards an attacker. The release makes it 20 ticks longer (40 for units with +0x2A8
+   set) than the beta's (behaviour + 1) x 40.
 
 None of this changes the squad structure. Squad formation (lone units join the nearest squad of
 fewer than 6, `0x9D938`), the enemy groups and the danger map are identical code in both builds.
@@ -107,12 +111,16 @@ Addresses: v1.0 first, then beta; the GOG twin of a v1.0 address is in the
 | Battle main tick, AI block (`0x11620` / `0x11620`) | Squad, unit and item layers every AI tick; psionic layer (`0x9341C`) only when the speed factor `0xE6C24` is non-zero (real time) | Squad, unit, item and psionic layers every AI tick (`0x8E64C` called unconditionally) |
 | Battle main tick, extra block | (none) | In real time, when global `0xD6C64` (v1.0 address `0xE6D68`) is set and the battle clock's units digit is 9 (once every 10 time units), calls three routines (`0x75970`, `0x75408`, `0xA3190`). Not analysed (open question 2) |
 | Unit layer (`0x8FD58` / `0x8B1C0`): teleporter routine (`0x94E38` / `0x9007C`) | Called only in real time | Called every tick |
-| Teleporter routine: who may jump | A unit under individual control, or one whose squad order is none of actions 1..7 (gate `0x95284` lists 1..7 and "no order") | Every unit except a squad member whose squad order is action 1 (explore) |
-| Teleporter routine: charge | Only when the teleporter is fully charged (its charge equals the item type's maximum) | When the charge, less 64 for a unit not under individual control, covers half of a figure from `0x1F040` (likely the distance; not analysed) |
+| Teleporter routine: who may jump | A unit under individual control, or one whose squad order (+0x41C) is none of actions 1..7 (gate `0x95284` lists 1..7 and "no order") | Every unit except a squad member whose squad order is action 1 (explore) |
+| Teleporter routine: charge | Only when the teleporter is fully charged (its charge equals the item type's maximum) | When the charge, less 64 for a unit not under individual control, is at least the distance from the unit to its destination (+0x214..+0x218) in tiles |
+| Teleporter routine: where to | The destination, or else the first free tile of 20 around it | Same: the destination, then 8 directions 2 and 3 tiles out, then 4 directions 4 tiles out; one unit jumps per tick, the next pass starts after it |
+| Distance in tiles (beta `0x1E8D4`) | | Larger of the horizontal distance (2 x longer axis + shorter, in half tiles) and twice the vertical one, plus half the smaller, halved |
+| Player's teleport order (`0xABB00` / `0xA58B0`) | Allowed only with a full teleporter | Allowed when the charge is at least the distance in tiles |
+| Teleporting (`0xABC5C` / `0xA5A20`, command 0x17) | Sets the charge to 0 | Takes the distance in tiles off the charge |
 | Unit layer, candidate filter | A separate check (`0x90920`): no actions 0x65..0x67, 0x6A, 0x6B, 0x6E, 0x6F for a unit whose +0x100 is 0; no 0x65, 0x6A, 0x6B without the item use flag (+0x2B8); no fire mode actions 0x6C, 0x6D unless `0x61C5C` allows them; no 0x6E when no target block is known or both candidates are 0x1A; civilians (organisation 27) only 0x6F; unit kind 11 never 0x6E. With a value of 0, action 0x70 and civilians' actions are taken at once | Inline: 0x6A..0x6D need the item use flag, 0x6E and 0x6F need +0x100 non-zero, civilians only 0x6F; only action 0x70 is taken at once with a value of 0 |
 | Unit layer, fire mode action 0x6D | Mode 0 is left as is | Mode 0 is written explicitly |
 | Travel time for a unit order (`0x920C0` / `0x8D244`) | Unchanged formula | Takes the unit's individual control flag (+0x46C) as an extra argument; the routine differs a lot (not analysed) |
-| Order grace period +0x28A, set by individual control (`0x92AC0` / `0x8DD08`), the three group moves (`0xA41B0`, `0xA372C`, `0xA3BEC` / `0x9E69C`, `0x9DC58`, `0x9E0FC`) and the settings handler (`0x3D9E4`) | (behaviour +0x222 + 1) x 40 + 20, plus another 20 when +0x2A8 is set | (behaviour + 1) x 40. The group moves differ from the release only in this |
+| Pause after an order, +0x28A: set by individual control (`0x92AC0` / `0x8DD08`), the three group moves (`0xA41B0`, `0xA372C`, `0xA3BEC` / `0x9E69C`, `0x9DC58`, `0x9E0FC`) and the command handler (`0x3D9E4`: commands 1 move, 2 attack a unit, 5 move by waypoints and 9), each time only when the unit is in contact (`0x6A488`: it sees a live enemy or has a target or threat) | (behaviour +0x222 + 1) x 40 + 20, plus another 20 when +0x2A8 is set | (behaviour + 1) x 40. The group moves differ from the release only in this |
 | Squad layer (`0x95490` / `0x906BC`) | Two stage lists: actions 1..11 then the final stage; in battles with scenario +0x38 = 1 and +0x60 = 1, actions 1..7, 11, final | One stage list, actions 1..11 then final, in every battle. Otherwise identical |
 | Squad give-up check (`0x9BF90` / `0x97504`) | | Identical. Both skip it in the short-list battles |
 | After a give-up (`0x9C37C` / `0x97084`): send the squad to its centre | First issues command 0x29 with up to 6 squad members who pass a route check (`0x9C868`), then tries two candidate targets (`0x9E460`, route check `0x9C65C`); members under individual control get command 0x1B (value 0); the move (command 1) carries all three coordinates of the centre | No command 0x29, one candidate target, no command 0x1B; the centre routine (`0x99348`) returns two values and the move's third coordinate is always 0. Whether that sends squads on upper floors to level 0 or is a different coordinate form was not checked |
@@ -133,13 +141,29 @@ encoding.
 
 ## What this means for OpenApoc
 
-OpenApoc follows the release (the spec), and nothing here changes that. The beta helps in two
-ways:
+The beta confirms which parts are the stable core; those are exactly what OpenApoc implements.
+OpenApoc follows the release (the spec) except for these points, where it follows the beta.
+That is closer to the game as designed: the manual tells players they can exchange their AI
+files to meet different behaviour, which only works when the files persist.
 
-- It confirms which parts are the stable core: those are exactly what OpenApoc implements.
-- It explains the short stage list. OpenApoc's AI never uses it
-  ([README.md](README.md), "Battle AI"). The release uses it for battles in alien-owned
-  buildings, i.e. the Alien Dimension: there squads never withdraw (8) or intercept (9, 10).
+1. **AI files persist.** What the AI learns (experiences, weapon tables) is kept in the battle
+   AI directory (option `Game.BattleAI.Directory`, default `./battleai`), as `experiences.txt` and
+   `weapons.txt`. It is not stored in saved games, and neither a new game nor a load resets it.
+   The files are read when a battle starts and written when it ends. With no files, the factory
+   `EXPER0.DAT` and `BRAIN0.DAT` are used. Copying the two files gives another player's AI.
+2. **Psionics** run in turn-based play too (on the side's own turn).
+3. **Teleporters:** the AI uses them every tick in both modes, with the beta's rules (who may
+   jump, the 64 reserve, landing tiles). A jump uses charge by distance for everyone, the player
+   included.
+4. **Alien Dimension:** OpenApoc always used the full stage list (the beta's). It now also skips
+   the give-up check in alien-owned buildings, as both builds do.
+5. **Pause after an order:** the beta's (behaviour + 1) x 40 ticks, during which a unit does not
+   turn on its own (OpenApoc's default unit AI turning to an attacker or to an enemy it cannot fire
+   at). It is started by the AI's move and attack orders. OpenApoc had no pause, so AI units
+   reacted at once.
+
+The release's target and safety checks (difference 5) stay: brainsuckers ignore dead and
+unconscious targets.
 
 Player reports that the beta AI was harder fit differences 1 to 3: an AI that never forgets
 between games, plus psionics and teleporting in turn-based play.
@@ -175,18 +199,21 @@ Settled while comparing, and copied into the [battle AI spec](battle-ai-spec.md)
    DOSBox with factory-equivalent files.
 2. The beta-only real-time block in the main tick (`0x75970`, `0x75408`, `0xA3190` beta) and the
    global behind it (`0xE6D68` v1.0).
-3. What command 0x29 does (issued by v1.0 `0x9C868` with up to six unit numbers). It does not
-   write +0x412; the command dispatcher was not found from `0x21180` (that is the queue
-   allocator).
+3. What command 0x29 does (issued by v1.0 `0x9C868` with up to six unit numbers). The command
+   handler is `0x3D9E4` (it reads the queue that `0x21008` fills). Command 0x29 calls `0x60720`
+   for each unit given; that routine was not read. Command 0x1B sets a unit's individual control
+   (+0x46C), so after a give-up the release puts its members back under the squad.
 4. Unit fields met here and not identified: +0x2A8 and +0x2A9 (set by the behaviour routine
    `0x667EC`; +0x2A8 also stops the +0x28A countdown), +0x2BC (action state), +0x2BD (hyperworm
-   target check). Also what command 0x1B does.
-5. The +0x28A countdown (release, v1.0 addresses): set as above; it runs down in `0x655D0` by
-   1 every other tick at speed 1, 1 per tick at speed 2 and 2 per tick at speed 4, and not while
-   +0x2A8 is set. While it is non-zero, the behaviour routine `0x667EC` skips the unit's own
-   reactions (`0x6EE20`, `0x6EF10`, for units not under individual control). Which reactions those
-   are (turning, firing) was not read. It may matter for OpenApoc's open "unit aims but never
-   fires" issue ([README.md](README.md), "Battle AI"): the original pauses reactions after every
-   settings change.
+   target check).
+5. The pause, more of it (release, v1.0 addresses). It runs down in `0x655D0` by 1 every other
+   tick at speed 1, 1 per tick at speed 2 and 2 per tick at speed 4, and not while +0x2A8 is set.
+   The reactions it holds back are turning ones: `0x6EF10` turns the unit towards the unit in
+   +0x256 unless it has a target (+0x28E) it can see, and `0x6EE20` finishes a turn step (in
+   turn-based it also changes +0x5A). Firing is not held back. They also never run for a unit
+   under individual control (+0x46C), with or without a pause; OpenApoc does not copy that. The
+   pause applies to the player's units too (the commands come from the player as well);
+   OpenApoc gives it to the AI's units only. So it does not explain OpenApoc's open "unit aims
+   but never fires" issue ([README.md](README.md), "Battle AI").
 6. Whether the beta data files differ in ways that matter for the AI (unit stats, scenario
    values). Only the programs were compared.

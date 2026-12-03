@@ -23,8 +23,9 @@ morale states are described from the third pass; a few details remain, see "Open
   question 9).
 - Compared with the pre-release "Second Beta" (TACP dated 12 June 1997) in
   [battle-ai-beta-comparison.md](battle-ai-beta-comparison.md): the model, the squad layer and
-  learning are the same there; the release added limits (psionics and teleporters real time only,
-  the short stage list) and safety checks.
+  learning are the same there; the release added limits (AI files per campaign, psionics and
+  teleporters real time only, a full charge to teleport, the short stage list, a longer pause after
+  an order) and safety checks. OpenApoc follows the beta on those limits; that document lists how.
 - The GOG programs are byte-identical to `TACP4.EXE` / `UFO2P4.EXE` on the v1.0 CD.
 - Data files examined: `TACDATA/BRAIN0.DAT`, `EXPER0.DAT`, `WEAPEXP0.DAT` from the CD image, and the
   `TACDATA/BRAIN.DAT`, `EXPERIEN.DAT`, `WEAPEXP.DAT` that the user's GOG install had written during
@@ -38,6 +39,8 @@ Nothing like it exists in OpenApoc.
 1. **Three data files carry what the AI knows.** The CD ships "factory" copies (`BRAIN0.DAT`,
    `EXPER0.DAT`, `WEAPEXP0.DAT`). A new game copies them to working files; every save stores the
    working files and every load restores them, so each campaign has its own AI that keeps learning.
+   (The pre-release beta does none of this: its working files persist across games and loads, and
+   so does OpenApoc's AI, see [battle-ai-beta-comparison.md](battle-ai-beta-comparison.md).)
 2. **Two decision layers run every tick, for every side, civilians included.** A squad layer
    chooses one of 11 squad actions (explore, advance on an enemy group in six ways, withdraw to
    safety, two more actions against an enemy group, one squad-wide action). A unit layer chooses
@@ -120,7 +123,7 @@ without a grade.
   Battle set-up writes 4 there when the battle runs in real time (`0xE6D66` set) and 0 in
   turn-based play (1 instead of 4 when `0x27A805` is set); the game also writes 0 for a while and
   restores it around some screens. So in turn-based play the computer never starts a psionic
-  attack.
+  attack. The beta calls the psionic layer in both modes, and so does OpenApoc.
 - In turn-based mode these run only during the turn of the side the AI controls. In a multiplayer
   game only the host runs them.
 - Each layer does a small slice of work per tick and keeps its place between ticks:
@@ -644,7 +647,7 @@ into fights.
   have gone, not where you are.
 - The AI **adapts to your campaign**: weapons that keep hurting a given armour become more feared,
   and actions that went badly become less attractive after the next battle's rebuild. Starting a
-  new game resets it to the factory state.
+  new game resets it to the factory state (in the release; the beta and OpenApoc keep it).
 - The per-unit layer constantly adjusts stance, speed and behaviour settings, and makes short moves
   to cover or back to safety.
 
@@ -713,8 +716,10 @@ where the use is unambiguous, otherwise marked.
 | +0x286, +0x287 | Counters averaged in the squad inputs (hits made and hits taken, very likely) |
 | +0xAA, +0xAC, +0xAE | Position x, y, z |
 | +0xD8..+0xDC | Start position (unit action 112) |
+| +0x214, +0x216, +0x218 | Where the unit is heading, or the position of the unit it attacks (the teleporter routine jumps there) |
 | +0x222, +0x224, +0x226, +0x22A | Behaviour, movement, fire mode, kneel (section 5) |
 | +0x258 | Current target unit (-1 none) |
+| +0x28A | Pause after a move or attack order given in contact: (behaviour + 1) x 40 + 20 ticks (beta: without the + 20); no turning on its own meanwhile ([battle-ai-beta-comparison.md](battle-ai-beta-comparison.md)) |
 | +0x2B8 | Can use items (set by unit kind, section 8) |
 | +0x2C0 | Current line-of-sight block |
 | +0x2C2 + 4 x org | Time last seen by that organisation (-1 never) |
@@ -724,7 +729,7 @@ where the use is unambiguous, otherwise marked.
 | +0x412 | Second squad number (section 4) |
 | +0x414 + set | Enemy group this unit belongs to, for each of the four cluster sets |
 | +0x3F6 + org | Damage when last seen by that organisation |
-| +0x41A, +0x41C | Individual and squad order: target block, -1 none |
+| +0x41A, +0x41C | Individual and squad order: the action, -1 none (written through command 0x1E, `0x97024`, with the experience slot +0x432 / +0x434; the teleporter routine tests the squad action) |
 | +0x41E, +0x41F | Row of each order (section 3) |
 | +0x420, +0x424 | Value of each order |
 | +0x428, +0x429 | Each order was the best (1) or drawn (0) |
@@ -732,7 +737,7 @@ where the use is unambiguous, otherwise marked.
 | +0x432, +0x434 | Experience slots |
 | +0x436 | Up to 20 experience slots of enemy orders that target this unit |
 | +0x45E..+0x46A | Squad data copied when joining a squad |
-| +0x46C | Individual control (unit layer): set when hit or on seeing an enemy, cleared by squad moves |
+| +0x46C | Individual control (unit layer): set when hit or on seeing an enemy, cleared by squad moves; command 0x1B sets it |
 | +0x475 | Order state (1 resume a move after a throw, 2 fixed routine, 3 fetching an item) |
 | +0x478 | Inventory space in use (38 free at most) |
 

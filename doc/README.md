@@ -15,7 +15,7 @@ workspace.
 | [first-infestation-spec.md](first-infestation-spec.md) | The alien campaign in the city and its battles: the building seeded at new game (the first mission), UFO stock and incursions, infiltration targets and deposits, hourly growth and movement, detection, organisation takeover, battle set-up (who takes part, map size, deployment), what happens after a battle, known bases, and every use of difficulty. Starts with a one-page summary of the rules |
 | [combat-experience-spec.md](combat-experience-spec.md) | How agents gain stats from combat |
 | [battle-ai-spec.md](battle-ai-spec.md) | The battle AI of aliens, humans and civilians: a learning model (`BRAIN`, `EXPERIEN`, `WEAPEXP` files kept per save), squad and unit decision layers, outcome grading, enemy memory and danger map. First pass; starts with a summary |
-| [battle-ai-beta-comparison.md](battle-ai-beta-comparison.md) | The pre-release "Second Beta" battle AI against the release: same model and squad AI; the release added real-time-only psionics and teleporters, the Alien Dimension's short stage list, per-campaign AI files and target checks |
+| [battle-ai-beta-comparison.md](battle-ai-beta-comparison.md) | The pre-release "Second Beta" battle AI against the release: same model and squad AI; the release added real-time-only psionics and teleporters, the Alien Dimension's short stage list, per-campaign AI files, a longer pause after orders and target checks. OpenApoc follows the beta on all but the target checks |
 | [damage-spec.md](damage-spec.md) | How a hit damages a battle unit: the damage roll, shields, worn and natural armour (armour wears on every hit), and how OpenApoc differs |
 | [city-view-spec.md](city-view-spec.md) | City view: the size and placement of the vehicle selection brackets, and the camera mode that follows the selected vehicle |
 
@@ -236,12 +236,19 @@ grading and learning across the campaign. What still differs:
     (nothing is taken when there is none); the unit then resumes its order. Primed or falling
     items on the ground are not considered. Attacking an enemy's holder uses `canAttackUnit` /
     `startAttacking`.
-  - Teleporter: the walking time is OpenApoc's travel time to the order's target, without the
-    recharge time taken off.
+  - Teleporter value: the walking time is OpenApoc's travel time to the order's target, without
+    the recharge time taken off.
+  - Teleporting follows the pre-release beta (battle-ai-beta-comparison.md), not the release:
+    `teleportStep` runs every tick in both modes; every unit may jump except a squad member
+    exploring, when the charge (less 64 for a squad member) covers the distance to where it is
+    walking (its goto mission's target). It lands there or on the first free tile around it, by
+    OpenApoc's teleport checks; the 8 directions are OpenApoc's order (the original's table was not
+    read). For everyone, the player included, a jump uses charge equal to its distance in tiles
+    (the beta's rule) instead of needing and emptying a full charge; the TU cost is OpenApoc's.
   - Psionics: chance is `getPsiChanceForEquipment` (OpenApoc's formula and checks), energy is the
-    agent's psi energy; the cost and upkeep figures are the original's table. As in the original,
-    the psionic layer runs in real time only: in turn-based play AI units do not start psionic
-    attacks (OpenApoc's old AI did).
+    agent's psi energy; the cost and upkeep figures are the original's table. As in the
+    pre-release beta, the psionic layer runs in turn-based play too, on the side's own turn (the
+    release runs it in real time only).
 - **Fire mode changes and OpenApoc's firing delay** (open, seen in play 2026-12-02: in the first
   mission an anthropod stopped and aimed at the soldiers but never fired). The AI sets the fire
   mode through squad settings (3 - behaviour) and unit actions 108/109, which cycle through "no
@@ -249,15 +256,25 @@ grading and learning across the campaign. What still differs:
   (`fire_delay / mode`, the full delay for aimed) whenever the unit's fire mode changes
   (`AEquipment::update`), so a unit whose mode keeps changing may never shoot; with "no shot" it
   does not shoot at all. Not confirmed which happened: the log does not record fire mode changes.
-  Whether the original restarts its aim on a mode change is not analysed. Lead: the original gives
-  every unit a countdown (+0x28A, (behaviour + 1) x 40 + 20 ticks) whenever its settings or a move
-  are ordered, and holds back the unit's own behaviour reactions until it runs out
-  (battle-ai-beta-comparison.md, open question 5).
+  Whether the original restarts its aim on a mode change is not analysed. The original's pause
+  after an order (below) holds back only turning, not firing, so it does not explain this.
+- **Pause after an order**: as in the beta, a move or attack order starts a pause of
+  (behaviour + 1) x 40 ticks during which the unit does not turn on its own (`UnitAIDefault`
+  turning to an attacker, or to an enemy it cannot fire at). The release adds 20 ticks. Only the
+  AI's own orders start it; the original pauses the player's units too, sets it only when the unit
+  is in contact, and never lets a unit under individual control make those turns at all.
 - **Morale**: panic and berserk are still OpenApoc's `UnitAILowMorale`, not the original's moves
   (spec section 8, "Morale state"). OpenApoc's movement AI (patrols, cover, fallback, pursuit,
   retreat) is removed.
 - **Per-battle AI state is not saved**: loading a battle in progress starts the AI with an empty
-  memory and no running orders. What it has learned (experiences, weapon tables) is saved.
+  memory and no running orders.
+- **What the AI learns persists**, as in the pre-release beta and as the manual describes (players
+  exchanging AI files): experiences and weapon tables live in `experiences.txt` and `weapons.txt`
+  in the battle AI directory (option `Game.BattleAI.Directory`, default `./battleai`), are read
+  when a battle starts and written when it ends. They are not in saved games, and a new game does
+  not reset them (the release copies the factory files at a new game and keeps them per save).
+  Without the files the factory `EXPER0.DAT` / `BRAIN0.DAT` are used. The files are OpenApoc's
+  own text format, not the original's `EXPERIEN.DAT` / `WEAPEXP.DAT`.
 - **Weapon tables** are keyed by damage type instead of the original's 44 weapon types (OpenApoc's
   projectiles do not carry their weapon), armour classes come from the armour value (worn armour
   1..15 by value / 10, natural armour 16..20), target classes from a hash of the damage modifier;
@@ -274,9 +291,10 @@ grading and learning across the campaign. What still differs:
 - **Intercept** (actions 9, 10) is a simplified version of the original's simulation: blocks the
   squad reaches before the enemies could, coverage = such blocks / blocks the enemies can reach.
 - **Row 1 of unit orders** is graded by damage like row 0, not by the original's travel-time
-  measure; the game-speed factor in the give-up chance is 1; the short stage list is never used
-  (the original uses it in battles in alien-owned buildings, i.e. the Alien Dimension: no withdraw
-  or intercept there; see battle-ai-beta-comparison.md).
+  measure; the game-speed factor in the give-up chance is 1. The short stage list is not used, as
+  in the beta (the release uses it in battles in alien-owned buildings, i.e. the Alien Dimension:
+  no withdraw or intercept there); the give-up check is skipped in those battles, as in both
+  builds (battle-ai-beta-comparison.md).
 - **Turn-based**: each squad and unit decides once per turn; running orders are re-issued at the
   start of the side's turn.
 - **Time**: the AI counts the original's ticks as 4 OpenApoc ticks (36 per second).

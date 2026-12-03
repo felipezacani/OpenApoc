@@ -23,16 +23,23 @@ writers in `0xB3F74`.
 | `0x10A37`, `0x10A92` | Calls of the two above in the end-of-mission sequence |
 | `0x8951C` | Battle end: end every psionic link (table `0x1CA968`, 0x14-byte records; kind 6 = mind control, its unit is knocked out) |
 | `0x9C37C` | After a squad gives up: send it to its centre (command 0x29 via `0x9C868`, then moves) |
-| `0x3D9E4` | Unit settings and orders handler; sets the order grace countdown +0x28A |
+| `0x21008` | Takes a free entry of the command queue (`0x11F118`, 0x16 bytes x 145; +4 command, +5 unit) |
+| `0x3D9E4` | Command handler: reads the queue. Commands 1, 2, 5, 9 (move, attack a unit, waypoints, ...) start the pause +0x28A when `0x6A488` is true; 0x17 teleport (`0xABC5C`); 0x1B sets individual control +0x46C; 0x1E records an order's action and experience slot; 0x29 calls `0x60720` per unit |
+| `0x6A488` | Unit in contact: sees a live enemy, or has a target or threat |
 | `0x655D0` | Per-tick unit update; counts +0x28A down by game speed |
-| `0x667EC` | Per-unit behaviour routine; holds back reactions while +0x28A is non-zero |
-| `0x94E38` | AI teleporter use (command 0x17); real time only |
+| `0x667EC` | Per-unit behaviour routine; while +0x28A is non-zero (and always under individual control) skips the turning reactions `0x6EE20`, `0x6EF10` |
+| `0x6EF10` | Turn towards the unit in +0x256, unless the target in +0x28E is seen |
+| `0x94E38` | AI teleporter use (command 0x17); real time only; who may jump: gate `0x95284` on the squad action +0x41C |
+| `0x97024` | Record an order's action (+0x41A individual, +0x41C squad) and experience slot (command 0x1E) |
+| `0xABB00` | Player's teleport order: only with a full teleporter |
+| `0xABC5C` | Teleport (command 0x17): sets the teleporter's charge to 0 |
 | `0x90920` | Unit layer: which of the 12 unit actions a unit may take |
 
 Globals: `0x27A805` = `DEMO` command-line switch; `0x27985C` = graded experiences were written this
 battle (model rebuild gate); `0x1ED294` = `scenario.dat` (+0x38 battle kind, +0x60 building owner).
 The pre-release beta's TACP has its data at 0xD0000; most of its globals are these minus 0x10104
-(see `../battle-ai-beta-comparison.md`).
+(see `../battle-ai-beta-comparison.md`). Beta-only: `0x1E8D4` is the distance in half tiles that its
+teleport rules use (`0x9007C` AI, `0xA58B0` player's order, `0xA5A20` teleport).
 
 ## Hand-over to the city program
 
