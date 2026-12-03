@@ -2,6 +2,8 @@
 #include "framework/configfile.h"
 #include "framework/framework.h"
 #include "game/ui/boot.h"
+#include "game/ui/components/controlgenerator.h"
+#include "game/ui/general/transactioncontrol.h"
 #include "game/ui/tileview/cityview.h"
 #include "version.h"
 #include <SDL3/SDL_main.h>
@@ -22,6 +24,8 @@ int main(int argc, char *argv[])
 		fw->run(mksp<BootUp>());
 
 		UI::unload();
+		ControlGenerator::unload();
+		TransactionControl::releaseResources();
 	}
 
 	return 0;

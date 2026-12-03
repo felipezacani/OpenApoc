@@ -78,6 +78,9 @@ class ControlGenerator
 	static const UString LEFT_LIST_NAME;
 	static const UString RIGHT_LIST_NAME;
 
+	// Release the cached images and font; call before the framework (and its renderer) is destroyed
+	static void unload();
+
 	// Icon of vehicle
 	static sp<Control> createVehicleIcon(GameState &state, sp<Vehicle> vehicle);
 

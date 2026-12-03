@@ -29,6 +29,8 @@ const UString ControlGenerator::AGENT_ICON_NAME("ICON_A");
 const UString ControlGenerator::LEFT_LIST_NAME("LEFT");
 const UString ControlGenerator::RIGHT_LIST_NAME("RIGHT");
 
+void ControlGenerator::unload() { singleton = ControlGenerator(); }
+
 void ControlGenerator::init(GameState &state [[maybe_unused]])
 {
 	for (int i = 0; i < 3; i++)

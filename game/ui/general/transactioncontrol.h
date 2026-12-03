@@ -143,6 +143,9 @@ class TransactionControl : public Control
 	void setScrollbarValues();
 
   public:
+	// Release the cached images and font; call before the framework (and its renderer) is destroyed
+	static void releaseResources();
+
 	// Item id
 	UString itemId;
 	// Item type

@@ -36,6 +36,22 @@ sp<Image> TransactionControl::transactionShade;
 sp<BitmapFont> TransactionControl::labelFont;
 bool TransactionControl::resourcesInitialised = false;
 
+void TransactionControl::releaseResources()
+{
+	bgLeft.reset();
+	bgRight.reset();
+	purchaseBoxIcon.reset();
+	purchaseXComIcon.reset();
+	purchaseArrow.reset();
+	alienContainedDetain.reset();
+	alienContainedKill.reset();
+	scrollLeft.reset();
+	scrollRight.reset();
+	transactionShade.reset();
+	labelFont.reset();
+	resourcesInitialised = false;
+}
+
 void TransactionControl::initResources()
 {
 	bgLeft = fw().data->loadImage(format(
