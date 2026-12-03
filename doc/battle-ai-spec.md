@@ -475,8 +475,8 @@ fire at visible enemies, using the fire mode the unit layer sets (section 5).
 - d = 16 + 2 x the largest + the middle + the smallest of |dx|, |dy|, |dz| in tiles (`0x49B00`).
 - An enemy's item: (256000 / d / d) x 20 / (now - last seen + 20) x (n + 1) / (S + n + 1). Here n
   is the unit's body part count (5 for humanoids, 6 for some other bodies) and S is the sum, over
-  the unit's own body parts, of the victim-side weapon table entries for the two weapons last
-  seen in the enemy's hands, against the unit's own armour and target class. So the AI goes after
+  the unit's own body parts, of the attacker-side weapon table entries (`0x1CAE18`) for the two
+  weapons last seen in the enemy's hands, against the unit's own armour and target class. So the AI goes after
   near, recently seen enemies whose weapons do little to it.
 - A unit under individual control (section 5) halves the value of an item it would have to walk
   to.
@@ -556,6 +556,10 @@ Candidates, depending on the payload:
   a grenade is primed (with a fuse long enough to reach the point) and thrown at it (command 0x14),
   when the throw is possible (`0x7E3C0`, `0x803A0`); a cloaking field is switched on (command
   0x11). After throwing at an opening on its route the unit resumes its move (order state 1).
+- A carried clip (it often wins: with r = k, its value is 15k times the base): command 8 moves it
+  into the right hand, which in the game's inventory loads it into the gun held there. What
+  happens with a gun that is already full, and with a clip whose gun is not in that hand, is not
+  analysed (open question 5).
 - On the ground or on an unconscious unit: walk to it (command 1, order state 3) and pick it up
   when within 1 tile on the same level (command 8). The unit's previous move and settings are
   restored afterwards (`0x8E420`).
@@ -838,7 +842,10 @@ numerics, the row-1 measure and the give-up formula.
    blast evaluation simulates (`0x7BCA0`), the fuse chosen for a throw (`0x58CA0`), the proximity
    mine path search (`0x48350`), morale state 1, and the engine's automatic fire target choice
    (`0x614C0` and the per-tick fire routine), which decides whom an AI unit shoots when the item
-   layer has not named a target.
+   layer has not named a target; and the act routine's handling of a chosen carried clip
+   (`0x8D130`, slot test on item +3). With the values of this section a unit carrying a spare
+   clip for its gun nearly always picks that clip, so it rarely throws a grenade; whether the
+   original behaves so is worth checking in play (aliens carrying spare ammunition and grenades).
 6. Resolved in the third pass (section 8). Open: the psi path checks `0x63100` and `0x73780`.
 7. Panic and berserk are the morale states of section 8 (`0xB15B0`..`0xB1C70`); the details of
    their moves and of what triggers them are not analysed.

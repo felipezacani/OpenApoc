@@ -60,7 +60,9 @@ A and B can run in parallel. A, B, C and D are enough to start Phase 2.
 Status (2026-12-02, branch `feat/og-battle-ai`): steps 1..9 and 11 done in
 `game/state/battle/ai/brainmodel.*` and `battleaioriginal.*`, checked by `tests/test_battle_ai.cpp`
 (the rebuild matches `brain_rebuild.py`; real-time and turn-based raids with civilians run, every
-side decides, orders are graded and the model is rebuilt). Step 10 waits for Phase 1 F and I. The
+side decides, orders are graded and the model is rebuilt). Step 10 is done too (2026-12-03): the
+item and psionic layers of spec section 8 replace OpenApoc's attack and psi AI, which keeps only
+the brainsucker's and popper's attacks; panic and berserk are still OpenApoc's. The
 approximations are listed in [README.md](README.md) under "Battle AI". Differences from the steps
 below: the factory files are read from the CD at run time (no extraction), and the experience
 file is kept in the game state as text.

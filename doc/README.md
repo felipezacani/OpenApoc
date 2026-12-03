@@ -188,10 +188,45 @@ learned model read from `BRAIN0.DAT` / rebuilt from experiences, enemy memory, e
 danger map, danger-weighted routes, the squad layer (11 actions) and the unit layer (12 actions),
 grading and learning across the campaign. What still differs:
 
-- **Attacks, psionics and morale** are still OpenApoc's (`UnitAIVanilla::getAttackDecision`,
-  `UnitAILowMorale`): the original's attack and psionic layers are not reverse engineered yet
-  (spec open questions 5..7). OpenApoc's movement AI (patrols, cover, fallback, pursuit, retreat)
-  is removed.
+- **Item and psionic layers** (spec section 8) are implemented in `BattleAIOriginal::itemStep`
+  and `psiStep`; OpenApoc's attack AI is reduced to the brainsucker's and popper's own attacks,
+  and its weapon and gadget handling in `UnitAIVanilla::routine` is removed. AI sides fire
+  automatically on their own turn-based turn too (`UnitAIDefault`), as the original's units do.
+  Differences:
+  - The pass values one unit per tick (not up to 100 items per tick); the speed factor (new speed
+    / old speed for the item's weight) is left out; the space in use counts the equipment
+    screen size of everything carried but armour, against the original's 38.
+  - Which kinds use items is a list of OpenApoc agent types (spec section 8, "Who takes part").
+  - Payload classes come from the damage type: smoke (smoke effect), gas (gas or fire block type),
+    explosive (physical with a depletion rate); the quality factor uses OpenApoc's damage-type
+    weapon table (see "Weapon tables" below).
+  - Blast evaluation: the damage at a unit is damage - depletion x the largest axis distance in
+    tiles (the original simulates the explosion, `0x7BCA0`, open); gas and fire skip a unit whose
+    damage modifier gives 0 or less for it (armour is not looked at); enemies count only while
+    the organisation sees them.
+  - Best targets left out: the opening on the unit's route, the proximity mine on an enemy's
+    path, and the boomeroid's open block below. Smoke is aimed one blast radius from the unit
+    towards the nearest seen enemy; a proximity charge at a random tile of the block of the
+    unit's order target.
+  - Aiming error is 100 - OpenApoc's accuracy (as for the unit layer). Up to three ammo kinds are
+    taken in the order of the weapon's ammo list.
+  - A carried clip, when chosen, is loaded into a gun in hand that takes it and holds fewer
+    rounds, else nothing happens (spec open question 5). So a unit with a spare clip rarely throws
+    grenades.
+  - Acting: an item goes into the right hand (the left when only it is free) with OpenApoc's
+    `ensureItemInSlot`; hands are not swapped separately (command 7). Grenades are primed as
+    OpenApoc's AI did before (impact, or boomeroid), not with a fuse for the distance. Taking an
+    item from the ground or a squad member is instant once within 1 tile on the same level (TUs
+    for a pick-up in turn-based); the unit then resumes its order. Primed or falling items on the
+    ground are not considered. Attacking an enemy's holder uses `canAttackUnit` /
+    `startAttacking`.
+  - Teleporter: the walking time is OpenApoc's travel time to the order's target, without the
+    recharge time taken off.
+  - Psionics: chance is `getPsiChanceForEquipment` (OpenApoc's formula and checks), energy is the
+    agent's psi energy; the cost and upkeep figures are the original's table.
+- **Morale**: panic and berserk are still OpenApoc's `UnitAILowMorale`, not the original's moves
+  (spec section 8, "Morale state"). OpenApoc's movement AI (patrols, cover, fallback, pursuit,
+  retreat) is removed.
 - **Per-battle AI state is not saved**: loading a battle in progress starts the AI with an empty
   memory and no running orders. What it has learned (experiences, weapon tables) is saved.
 - **Weapon tables** are keyed by damage type instead of the original's 44 weapon types (OpenApoc's
@@ -220,8 +255,8 @@ grading and learning across the campaign. What still differs:
   hits made and hits taken (spec says "very likely"); morale for the give-up chance is the agent's
   morale stat.
 - **Who takes part**: units count as active when alive, conscious, not retreated and with normal
-  morale (panicking or berserk units are left to OpenApoc's low-morale AI). The original's +0x7C
-  exclusion is not identified (spec open question 1). The AI runs for every side but the player's
+  morale (panicking or berserk units are left to OpenApoc's low-morale AI, as +0x7C keeps them out
+  of the original's AI). The AI runs for every side but the player's
   (in hotseat only for civilians), like OpenApoc's AI before it.
 - **Squads**: only the squad number is used; the original's second squad number (+0x412, swapped
   evaluations, "change squad" commands) is not implemented (spec open question 4). Lone units
