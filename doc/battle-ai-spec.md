@@ -4,10 +4,11 @@ Clean-room behaviour notes, written from analysis of the original executables. T
 original code, decompiler output or disassembly; the raw analysis artifacts stay in the private
 reverse-engineering workspace and must not be copied into OpenApoc.
 
-Status: second pass, 2026-12-02. The architecture, the data files, the decision cycle, the model
+Status: third pass, 2026-12-03. The architecture, the data files, the decision cycle, the model
 maths (down to the numerics), every model input, all 23 actions, the settings, the enemy memory,
-the danger map and the outcome grading are established. The attack and psionic layers, morale and
-a few details remain; see "Open questions" and [battle-ai-plan.md](battle-ai-plan.md).
+the danger map and the outcome grading are established. The item and psionic layers and the
+morale states are described from the third pass; a few details remain, see "Open questions" and
+[battle-ai-plan.md](battle-ai-plan.md).
 
 ## Source
 
@@ -438,16 +439,166 @@ is updated from the attacker's point of view, the second from the victim's (they
 only the side whose turn it is updates in turn-based play). The tables feed the danger map, the
 model inputs and the attack layer.
 
-## 8. Attack and psionic layers (partly analysed)
+## 8. Item and psionic layers
 
-- **Attack layer** (`0x89230`, the largest AI routine): per organisation, one unit per tick, for
-  units with the byte at +0x2B8 set. It ranks targets and weapons using the weapon tables, and
-  also deals with items lying on the map. Not analysed in detail (open question 10).
-- **Psionic layer** (`0x91C90` with `0x91ED0`): one unit per tick; decides whether to start a
-  psionic attack and which kind and target (attack types tried in random order, cost against the
-  unit's psi energy). Not analysed in detail.
-- `0x874F0` / `0x88F20`, which also run every tick, are not AI: they process running psionic links
-  (panic, control and so on).
+### Who takes part
+
+- Units whose kind can use items: anthropods, skeletoids, humans and androids (unit +0x2B8, set
+  at unit creation by kind; eggs, brainsuckers, multiworms, hyperworms, chrysalises, spitters,
+  poppers, megaspawns, psimorphs, queenspawns and micronoids are left out).
+- The usual AI conditions: alive, conscious, normal morale (+0x7C is the morale state, see below),
+  controlled by the side the AI plays.
+
+### Item layer (TACP `0x89230`)
+
+It runs per organisation, one unit at a time, checking up to 100 items per tick. For the unit, it
+values every item it could do something with. Each item keeps the unit that values it most (ties
+broken at random). Once every unit of the organisation has been through, each unit takes the
+item with its highest value among those it won, and the units then act in random order
+(`0x8D130`). The layer then moves to the next organisation.
+
+So it covers far more than attacks: weapon choice and reloading, grenades and launchers, gadgets,
+picking items up, and **choosing which enemy to attack**. An enemy's item can only be had by
+shooting the enemy who holds it. An AI unit's ordinary gunfire is otherwise the game's automatic
+fire at visible enemies, using the fire mode the unit layer sets (section 5).
+
+**Items considered** (item table `0xEA2BE`, 750 x 0x30 bytes):
+
+| Item | Condition | Base value |
+|---|---|---|
+| Carried by the unit | always | 1000 |
+| On the ground | seen by the organisation | 256000 / d² |
+| Carried by an unconscious unit | the carrier is seen (or is of the organisation) | 256000 / d² |
+| In the hand of an enemy | hostile, last seen at some time, item in a hand slot | see below |
+| Carried by a conscious unit of the organisation | not at the unit's own tile (passing items between squad members) | 256000 / d², or 1000 for a gun or clip of a member in line of sight |
+
+- d = 16 + 2 x the largest + the middle + the smallest of |dx|, |dy|, |dz| in tiles (`0x49B00`).
+- An enemy's item: (256000 / d / d) x 20 / (now - last seen + 20) x (n + 1) / (S + n + 1). Here n
+  is the unit's body part count (5 for humanoids, 6 for some other bodies) and S is the sum, over
+  the unit's own body parts, of the victim-side weapon table entries for the two weapons last
+  seen in the enemy's hands, against the unit's own armour and target class. So the AI goes after
+  near, recently seen enemies whose weapons do little to it.
+- A unit under individual control (section 5) halves the value of an item it would have to walk
+  to.
+- Items the unit does not carry are worth less when they do not fit or slow it down. Free space
+  F = 38 - the space in use, item size Z = width x height: the value is multiplied by
+  (F² - Z²) / (F² + Z²) and is 0 when Z > F. The value is also scaled by new speed / old speed
+  when the item's weight would change the unit's speed.
+
+**By item class** (item types `0x2B2852`, the equipment table; weapons `0x2B2612`, general items
+`0x2B2E70`, payloads `0x2B1EF4`):
+
+- **Quality factor** of a payload p (ammo, grenade or built-in): f = max(0, 20 x (mean of the
+  victim-side weapon table row of p over all 390 armour and target classes) - 950); the value
+  is multiplied by f / 50. A row averaging 50 (the factory default) gives 1; 47.5 or less gives
+  0.
+- **Gun, loaded** (weapon with a clip or built-in ammo): for each of its up to three ammo kinds
+  p:
+  - range: with no current target (unit +0x258), the value is multiplied by range / 120 when the
+    range is under 120. With a target at distance D (x and y x 24, z x 40), it is multiplied by
+    range / D when D exceeds the range, then by 2 / (D x aiming error / 24000 + 1) (`0x63C90`,
+    computed as if p were loaded);
+  - ammo: with r the rounds of p in the unit's clips, R the rounds of a full clip and L the rounds
+    loaded, a carried gun is worth (2L + r + R) / (r + R) more when p is the loaded ammo; a gun not
+    carried, (2r + 1) / (r + 1) (+1). If no other gun of the unit uses p, the value is multiplied
+    by (4r' + 5R) / (r' + 2R), with r' = r + 2L when p is loaded;
+  - explosive p (depletion rate > 0): the value is changed by the best target t for p (below):
+    x (3t + 1000) / (t + 1000) when t >= 0, x 1000 / (1000 - t) when t < 0, -1 when there is none;
+  - x quality factor of p.
+  The gun's value is the best kind's. Its clip to load is that kind's fullest clip, unless that
+  is the ammo already loaded and the clip holds no more rounds than the gun.
+- **Gun, empty**: 0.
+- **Grenade** (weapon with a built-in payload and nothing loaded): 0 if already primed. With n
+  other grenades of the same payload carried, x (n + 1) / (n + 2) when carried, / (n + 2)
+  otherwise. Then the best target t: when found and t > 0, x 24t / (t + 1000), and the unit will
+  throw; otherwise x 128P / (P + 2000), P = damage³ / depletion² (the grenade's raw power).
+  Then x quality factor.
+- **Clip** (general item with a payload): only if one of the unit's guns takes it. With r rounds
+  of that ammo already carried and k the clip's rounds: carried, x 15r / (r - k + 1) (+1);
+  otherwise x 15 (k + r) / (r + 1). Explosive ammo: the best target changes the value as for
+  guns. Then x quality factor.
+- **Gadgets** (general items by type):
+
+| Type | Value | Use |
+|---|---|---|
+| 1 Motion scanner, 12 Medikit | x 16, only for a player-controlled organisation's unit picking one up when it has none | (not used by the computer) |
+| 5 Mind shield, 8 Disruptor shield | x 12; not picked up when one is carried | held in a hand |
+| 10 Cloaking field | x 12; not picked up when one is carried | held and switched on |
+| 6 Mind bender | x 24, then x V / (V + 500) with V the psionic layer's best option (below); 0 without an option when one is carried | held; the psionic layer uses it |
+| 9 Teleporter | when the unit can move: x 24 (Q + 100) / 200 to pick up (Q = % of the organisation's units carrying one); carried: x 24 T / (T + 200) x Q / 100, with T the walking time to its destination left after the teleporter recharges (x 2 under individual control) | held |
+| other (probes, analysers, trackers, detectors, force fields) | x 16k / (k + 2), only to pick up | (loot) |
+
+**Best target for an explosive payload** (`0x8AE20`, range = payload range / 24 tiles in each
+axis). The value of a point is the blast evaluation (`0x7D910`): for every unit within 11 tiles
+across and 7 up or down that the explosion reaches, minus relation x damage there (relation +100
+allies, -100 enemies, -45 in between, 0 neutral; table `0x1D3428`, using the controlling
+organisation of a mind-controlled unit). Gas and fire count only on units they can harm (the
+damage modifier of the unit and its armour, `0x49EC0`); explosive and psionic blast always count.
+Candidates, depending on the payload:
+
+| Payload | Target | Value |
+|---|---|---|
+| Smoke | between the unit and the nearest seen enemy in line of sight, one blast radius from the unit, when the unit moves away from it or its squad withdraws (action 8) | blast + 10000 |
+| Gas, fire, stun gas | the unit's current target; the nearest enemy group centre in line of sight | blast |
+| Explosive, timed or impact | as above, plus: the centres of up to four blocks linked to the unit's block that are in line of sight | blast + 4 x block priority for the side |
+| | the opening into the farthest block on the unit's route it can reach in a straight line (only while moving on an order) | blast + n x 300 x (2b + 1000) / (b + 1000), n = blocks skipped |
+| | the most powerful explosive item lying in sight that its organisation did not drop (to set it off) | blast + its power |
+| Explosive, proximity | on the path of the nearest seen enemy the unit is moving away from | blast + 20000 / (path / 2 + 1) |
+| | a random point in the unit's target block | blast, or 50000 when that is 0 |
+| Explosive, boomeroid | the unit's current target; the open block below with the highest priority for the side | blast + 4 x priority |
+
+**Acting on the chosen item** (`0x8D130`, `0x8DDA0`):
+
+- Carried, not in a hand: moved into a hand (command 8); when both hands are full, the hand item
+  goes where the new one was. A gun's clip is loaded (command 8 to the gun).
+- Carried in the second hand while the first is free or holds less: hands swapped (command 7).
+- In a hand: a launcher with explosive ammo fires at its best target point (commands 0x11, 0xC);
+  a grenade is primed (with a fuse long enough to reach the point) and thrown at it (command 0x14),
+  when the throw is possible (`0x7E3C0`, `0x803A0`); a cloaking field is switched on (command
+  0x11). After throwing at an opening on its route the unit resumes its move (order state 1).
+- On the ground or on an unconscious unit: walk to it (command 1, order state 3) and pick it up
+  when within 1 tile on the same level (command 8). The unit's previous move and settings are
+  restored afterwards (`0x8E420`).
+- In an enemy's hand: attack that enemy (command 6) if it is hostile.
+- Carried by a squad member: walk to it and take it (commands 1 and 0x14).
+- A unit already busy with an order state above 3, or carrying out a command it cannot interrupt
+  (throwing, firing), is skipped.
+
+### Psionic layer (TACP `0x91C90`, `0x91ED0`)
+
+One unit per tick, cycling through all units. A unit that holds a mind bender in a hand switches
+it on (command 0x11) and then picks its best psionic option:
+
+- Attacks tried, in random order: **control** (cost 32), **stun** (16) and **panic** (10)
+  (table `0x1C6F20`: probe 8 and the friendly links are never chosen by the AI).
+- Targets: every alive, conscious unit with normal morale that is hostile and currently seen by
+  the organisation.
+- Base: with E the unit's psi energy (+0x75), c the attack cost and u its upkeep, value =
+  (E - c) x 1000 / E x chance / 100 x (E - u) / E, where chance is the game's success chance
+  (`0x87C60`: attack = psi attack x 40 / cost, chance = 100 x attack x (100 - defence) /
+  (attack x (100 - defence) + 100 x defence), needing line of sight or a target within 1200 units
+  and the psi path checks). The link the unit already runs scores 1000 before upkeep.
+- Control: x 4 (A + B) / (A + B + 400), where A and B sum the target's weapons in the
+  victim-side and attacker-side weapon tables against the target's own and the unit's armour:
+  dangerous, well-armed enemies are worth controlling.
+- Stun: x 2S / (S + 200), S = the target's weapons against the unit (attacker-side table).
+- Panic: x 100 / (S + 200): weakly armed enemies are panicked.
+- When the best option differs from the link the unit runs, the old link is ended and the new
+  attack started (command 0x15).
+
+### Morale state (unit +0x7C)
+
++0x7C is the morale state that keeps a unit out of every AI layer. These are the game's morale
+routines, not the AI's; the settings from before are saved on entering a state and restored by
+`0xB1C70` (state 0, normal).
+
+- 2, panic (`0xB1860`): takes up to 10 enemies the organisation sees, then steps from the unit's
+  block to the linked block with the largest sum of distances from those enemies, and on from
+  there while that keeps improving; the unit runs to the last block reached.
+- 3, berserk (`0xB16A0`): behaviour aggressive, fire mode auto; with no current target the unit
+  runs to a random tile up to 10 tiles away across and 1 level up or down.
+- 4, frozen (`0xB15B0`): behaviour safe, no fire; the unit stays.
+- 1 (`0xB1B70`): not analysed.
 
 ## 9. Civilians
 
@@ -535,7 +686,8 @@ where the use is unambiguous, otherwise marked.
 | +0x45 | Body kind for armour classes (0 humanoid with armour items, 1, 2 other) |
 | +0x62 | Max health (compared with the remembered damage +0x3F6 for "known alive") |
 | +0x64 | Health |
-| +0x7C | Excluded from the AI when set (unknown which units) |
+| +0x75 | Psi energy |
+| +0x7C | Morale state: 0 normal, 2 panic, 3 berserk, 4 frozen (section 8); the AI skips units not at 0 |
 | +0x80 | Stun damage (conscious while below health) |
 | +0x100 | Speed (4..9 in the factory data; 0: cannot move; travel time `0x90990`) |
 | +0xF8 | Current movement value (copied into the enemy memory as the movement figure) |
@@ -544,7 +696,8 @@ where the use is unambiguous, otherwise marked.
 | +0xAA, +0xAC, +0xAE | Position x, y, z |
 | +0xD8..+0xDC | Start position (unit action 112) |
 | +0x222, +0x224, +0x226, +0x22A | Behaviour, movement, fire mode, kneel (section 5) |
-| +0x2B8 | Takes part in the attack layer |
+| +0x258 | Current target unit (-1 none) |
+| +0x2B8 | Can use items (set by unit kind, section 8) |
 | +0x2C0 | Current line-of-sight block |
 | +0x2C2 + 4 x org | Time last seen by that organisation (-1 never) |
 | +0x332 + 2 x org | Block where last seen |
@@ -562,7 +715,8 @@ where the use is unambiguous, otherwise marked.
 | +0x436 | Up to 20 experience slots of enemy orders that target this unit |
 | +0x45E..+0x46A | Squad data copied when joining a squad |
 | +0x46C | Individual control (unit layer): set when hit or on seeing an enemy, cleared by squad moves |
-| +0x475 | Order state |
+| +0x475 | Order state (1 resume a move after a throw, 2 fixed routine, 3 fetching an item) |
+| +0x478 | Inventory space in use (38 free at most) |
 
 ## 13. Model inputs
 
@@ -616,7 +770,7 @@ TACP, GOG build, with the v1.0 twin found by `compare_semantics.py`.
 | `0xB20B0` | `0xB3B28` | Battle end: experience trim, model rebuild, `BRAIN.DAT` write |
 | `0x93C70` | `0x95490` | Squad layer |
 | `0x8E770` | `0x8FD58` | Unit layer |
-| `0x89230` | `0x8A524` | Attack layer |
+| `0x89230` | `0x8A524` | Item layer |
 | `0x91C90` | `0x9341C` | Psionic layer |
 | `0x9B140` | `0x9CC14` | Danger map |
 | `0x9CAC0` | `0x9E5BC` | Enemy groups |
@@ -652,6 +806,12 @@ TACP, GOG build, with the v1.0 twin found by `compare_semantics.py`.
 | `0xA06D0`, `0xA0850` | | Probit, matrix inversion |
 | `0xA2500`, `0xA1AE0`, `0xA1F60` | | Formation, routed and spread group moves (commands 0x18, 0x19, 0x1A) |
 | `0xA7490` | | Agent panel buttons (settings tooltips) |
+| `0x8AE20` | | Best target point for an explosive payload |
+| `0x7D910` | | Blast evaluation at a point |
+| `0x8D130`, `0x8DDA0`, `0x8E420` | | Act on the chosen item; use the item in hand; resume the previous move |
+| `0x8BE80`, `0x8C110`, `0x8C480`, `0x8C690`, `0x8CC90`, `0x8CE70` | | Target points: opening on the route, smoke cover, explosive item, proximity mine on a path, mine in a block, boomeroid block |
+| `0x91ED0`, `0x87C60` | | Psionic option; psionic success chance |
+| `0xB15B0`, `0xB16A0`, `0xB1860`, `0xB1B70`, `0xB1C70` | | Morale states 4, 3, 2, 1, 0 |
 | `0x9C600` | | Give a squad its behaviour settings (command 0x1D) and a group move (0x18 / 0x19 / 0x1A via `0xA1610` / `0xA1760` / `0xA18B0`) |
 
 UFO2P, GOG build: `0xA61E0` new game copies, `0xA5F40` save, `0xA6040` load. Strings: TACP
@@ -668,17 +828,20 @@ Resolved in the second pass: the inputs of every net, actions 9, 10 and 11, the 
 commands, the settings, the unit kinds, individual control, the enemy memory writers, the
 numerics, the row-1 measure and the give-up formula.
 
-1. Who sets unit +0x7C (excluded from the AI) and +0x2B8 (attack layer).
+1. Resolved in the third pass: +0x7C is the morale state and +0x2B8 the item use flag (section 8).
 2. Why the user's `BRAIN.DAT` was unchanged after a battle that added 5 experiences: identify the
    two flags tested at battle end (`0x27A805`, `0x1B7BAC` is multiplayer).
 3. Which battles use the short stage list (`scenario.dat` +0x38 and +0x60 both 1).
 4. How the second squad number (+0x412) is chosen (`0x9C350`, `0x9A890`), and whether v1.0's extra
    squad-swap calls change behaviour.
-5. The attack layer (`0x89230`, `0x8AE20`, `0x8D130`): target choice, weapon choice, firing mode,
-   throwing, picking up items; and whether it also runs X-COM agents' own fire.
-6. The psionic layer (`0x91C90`, `0x91ED0`).
-7. Panic and berserk: not found in these routines; OpenApoc's `UnitAILowMorale` has no known
-   source. Find the original's morale behaviour.
+5. Resolved in the third pass (section 8). Still open there: the exact explosion spread the
+   blast evaluation simulates (`0x7BCA0`), the fuse chosen for a throw (`0x58CA0`), the proximity
+   mine path search (`0x48350`), morale state 1, and the engine's automatic fire target choice
+   (`0x614C0` and the per-tick fire routine), which decides whom an AI unit shoots when the item
+   layer has not named a target.
+6. Resolved in the third pass (section 8). Open: the psi path checks `0x63100` and `0x73780`.
+7. Panic and berserk are the morale states of section 8 (`0xB15B0`..`0xB1C70`); the details of
+   their moves and of what triggers them are not analysed.
 8. Real-time pacing: how the game-speed factor (`0xE6C24`) scales the per-tick work and the
    give-up chance.
 9. The fire-mode order of +0x226 rests on the order in which the panel routine tests the values
