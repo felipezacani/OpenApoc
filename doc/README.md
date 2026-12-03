@@ -197,6 +197,10 @@ grading and learning across the campaign. What still differs:
     / old speed for the item's weight) is left out; the space in use counts the equipment
     screen size of everything carried but armour, against the original's 38.
   - Which kinds use items is a list of OpenApoc agent types (spec section 8, "Who takes part").
+  - Units whose agent type has no inventory (civilians; OpenApoc gives them no equipment
+    slots) never use items. The original counts every human, civilians included; whether its
+    civilians pick items up was not checked. Before this (fixed 2026-12-03) a civilian in the
+    first mission walked to an item and failed to put it in a hand, which raised an error dialog.
   - Payload classes come from the damage type: smoke (smoke effect), gas (gas or fire block type),
     explosive (physical with a depletion rate); the quality factor uses OpenApoc's damage-type
     weapon table (see "Weapon tables" below).
@@ -219,8 +223,9 @@ grading and learning across the campaign. What still differs:
     `ensureItemInSlot`; hands are not swapped separately (command 7). Grenades are primed as
     OpenApoc's AI did before (impact, or boomeroid), not with a fuse for the distance. Taking an
     item from the ground or a squad member is instant once within 1 tile on the same level (TUs
-    for a pick-up in turn-based); the unit then resumes its order. Primed or falling items on the
-    ground are not considered. Attacking an enemy's holder uses `canAttackUnit` /
+    for a pick-up in turn-based), into a free hand the item fits, else the first place it fits
+    (nothing is taken when there is none); the unit then resumes its order. Primed or falling
+    items on the ground are not considered. Attacking an enemy's holder uses `canAttackUnit` /
     `startAttacking`.
   - Teleporter: the walking time is OpenApoc's travel time to the order's target, without the
     recharge time taken off.
