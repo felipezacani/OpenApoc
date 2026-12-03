@@ -333,6 +333,9 @@ grading and learning across the campaign. What still differs:
   clip rectangle grown by one pixel, corners 5 pixels in).
 - **Fixed (2026-12-03).** Camera follow: the original starts in the mode that centres on the
   selected vehicle; OpenApoc's follow started off. It now starts on.
+- **Fixed (2026-12-03).** A followed vehicle shook by a pixel in some directions, because OpenApoc
+  drew city objects at fractional screen positions. They are now drawn in whole pixels, as in the
+  original.
 - Still different: the camera mode is not saved, and target brackets are drawn for every selected
   vehicle's target. See the spec's section 3.
 

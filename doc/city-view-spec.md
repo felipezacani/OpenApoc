@@ -135,6 +135,11 @@ mode the camera follows it as soon as it is moving.
   the sprite), with the original's corner offsets and clamping.
 - Camera follow. OpenApoc's follow (`CityView::followVehicle`, the "camera mode" checkbox) started
   off; it now starts on, like the original's mode 1.
+- Followed vehicle shaking. The original keeps screen positions in whole pixels, so a centred
+  vehicle stays on the same pixel. OpenApoc drew city objects at fractional screen positions, so
+  the followed vehicle hopped a pixel back and forth against the map and its brackets, in the
+  directions where it moves a fraction of a pixel per frame. City objects, the vehicle sprite and
+  the view offset (`TileView::getScreenOffset`, now floored) are now in whole pixels.
 
 **Still different:**
 
