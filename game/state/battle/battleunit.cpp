@@ -1803,9 +1803,29 @@ bool BattleUnit::applyDamage(GameState &state, int power, StateRef<DamageType> d
 			fireDebuffTicksAccumulated = 0;
 		}
 	}
+	damage = damageType->dealDamage(damage, damageModifier);
+
+	// Smoke, fire and stun damage does not damage armor.
+	// Worn armor loses damage x 3 / its armor value on every hit, whether or not the hit gets
+	// through, so sustained fire wears it down (the original's damage routine)
+	if (damageType->dealsArmorDamage() && armor && armorValue > 0)
+	{
+		const int armorDamage = damage * 3 / armorValue;
+		if (armorDamage < armorValue)
+		{
+			armor->armor -= armorDamage;
+		}
+		else
+		{
+			agent->removeEquipment(state, armor);
+		}
+	}
+
 	// Smoke ignores armor value but does not ignore damage modifier
-	damage = damageType->dealDamage(damage, damageModifier) -
-	         (damageType->ignoresArmorValue() ? 0 : armorValue);
+	if (!damageType->ignoresArmorValue())
+	{
+		damage -= armorValue;
+	}
 
 	if (this->owner == state.getPlayer())
 	{
@@ -1826,19 +1846,6 @@ bool BattleUnit::applyDamage(GameState &state, int power, StateRef<DamageType> d
 	{
 		state.current_battle->originalAI->unitHit(state, *this, attacker, damageType, bodyPart,
 		                                          damage, power);
-	}
-
-	// Smoke, fire and stun damage does not damage armor
-	if (damageType->dealsArmorDamage() && armor)
-	{
-		// Armor damage
-		int armorDamage = damage / 10 + 1;
-		armor->armor -= armorDamage;
-		// Armor destroyed
-		if (armor->armor <= 0)
-		{
-			agent->removeEquipment(state, armor);
-		}
 	}
 
 	// Apply damage according to type

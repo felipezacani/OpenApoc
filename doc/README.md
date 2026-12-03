@@ -15,6 +15,7 @@ workspace.
 | [first-infestation-spec.md](first-infestation-spec.md) | The alien campaign in the city and its battles: the building seeded at new game (the first mission), UFO stock and incursions, infiltration targets and deposits, hourly growth and movement, detection, organisation takeover, battle set-up (who takes part, map size, deployment), what happens after a battle, known bases, and every use of difficulty. Starts with a one-page summary of the rules |
 | [combat-experience-spec.md](combat-experience-spec.md) | How agents gain stats from combat |
 | [battle-ai-spec.md](battle-ai-spec.md) | The battle AI of aliens, humans and civilians: a learning model (`BRAIN`, `EXPERIEN`, `WEAPEXP` files kept per save), squad and unit decision layers, outcome grading, enemy memory and danger map. First pass; starts with a summary |
+| [damage-spec.md](damage-spec.md) | How a hit damages a battle unit: the damage roll, shields, worn and natural armour (armour wears on every hit), and how OpenApoc differs |
 
 ## Plans
 
@@ -308,6 +309,15 @@ grading and learning across the campaign. What still differs:
   differ (number of decisions, item actions, units moved). The AI's own containers are ordered by
   id, so the cause is elsewhere in the battle code (not investigated); it makes a given fight hard
   to replay exactly.
+
+### Damage (see damage-spec.md)
+
+- **Fixed (2026-12-03).** Worn armour now wears on every hit (`damage x 3 / armour value`), not
+  only on hits that get through. Before, a soldier in full Megapol armour could not be hurt by the
+  Megapol laser sniper gun or the M4000, so a brainsucked soldier left the first mission
+  unwinnable.
+- Still different: the unit's own damage modifier after armour, natural armour wear, shield
+  collapse, the max health / 3 cap. See the spec's "Comparison with OpenApoc".
 
 ### Combat experience (see combat-experience-spec.md)
 

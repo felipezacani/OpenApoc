@@ -78,3 +78,12 @@ Full list with v1.0 twins in `../battle-ai-spec.md` ("Addresses"); unit fields i
 | `0x30A758` / `0x30A848` | | Squad list of the current organisation / count |
 | `0x1D3428` | u8[28][28] | Organisation relations used for hostility |
 
+### Damage (GOG, 2026-12-03)
+
+See `../damage-spec.md`.
+
+| Address | v1.0 | Meaning |
+|---|---|---|
+| `0x5F130` | `0x5F72C` | A projectile hits a unit: damage roll (50..150%), then the damage routine and the AI tallies |
+| `0x5F240` | `0x5F860` | Damage routine: shield, worn or natural armour (wears on every hit), caps, health |
+| `0xEA2BE` + n x 0x30, +0x0E | | Item record's current armour value |
