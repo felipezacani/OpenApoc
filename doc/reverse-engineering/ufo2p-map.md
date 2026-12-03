@@ -51,6 +51,12 @@ Table at `0x160FD8`, 80 slots. Code addresses fields both as `[reg + offset]` an
 | +0x15C | u16 | mission type: 0 none/escort, 1 per-gate building (code 5), 2 attack a known X-COM base (code 8), 3 infiltrate (code 7), 4 (`0x70A2C`), 5 (code 10, `0x70E6C`) |
 | +0x166 | u8 | mission profile code (from the wave table) |
 | +0x16A | u8 | mission finished flag (likely) |
+| +0x36 / +0x3A / +0x3E | i32 / i32 / i16 | sprite draw position in city screen pixels x / y, and the height subtracted from y (city-view-spec) |
+| +0x46 / +0x48 | u16 | horizontal / vertical edge margin for camera mode 2 (what sets them not checked) |
+| +0x4A / +0x4C | i16 | sprite width / height, used for the bracket rectangle when the frame header is not usable |
+| +0xCF / +0xD0 | u8 / i16 | when +0xCF is 1, +0xD0 is the index of a vehicle this one targets (gets target brackets); likely "attacking a vehicle" |
+| +0x10A | i16 | -1 when out in the city (likely the building it is in otherwise) |
+| +0x114 / +0x116 / +0x118 | i16 | position used by the camera: screen x = a - b, screen y = (a + b) / 2 - c |
 
 ### Organisation
 
@@ -97,6 +103,13 @@ Table at `0x160FD8`, 80 slots. Code addresses fields both as `[reg + offset]` an
 | `0xF3D74` | ptr | detection cursor: next building record to examine (0 = start of table) |
 | `0xE0C5C` | i32 pairs, stride 8 | score by category (index 2 = alien incidents); `0x983DC` adds to one |
 | `0xD5064` | u16 | unknown; when set, the per-minute cooldown countdown runs 5 times |
+| `0xD504C` | u16 | city camera mode: 0 off, 1 centre on the selected vehicle (built-in); saved in the city save. The button toggles 0/1. Mode 2 (edge scrolling) exists in code but its only setter is in an unreachable switch of the input routine (GOG `0x4A690`, second switch selector ESI is always 0) |
+| `0xD5054` | i32 | city panel tab/mode: 2 = owned vehicles, 7 = hostile vehicles (others not checked) |
+| `0x182AD4` / `0x183A56` / `0x183A40` | ptr[] / u16 / u16 | selected owned vehicles (record pointers) / count / index of the primary one |
+| `0x182BD8` / `0x183A60` / `0x183A4A` | ptr[] / u16 / u16 | same for selected hostile vehicles |
+| `0x182CDC` / `0x182CE0` | i32 | city view scroll position in screen pixels (x / y) |
+| `0xD4CD6` / `0xD4CD8` / `0xD4CDA` / `0xD4CDC` | i16 | current clip rectangle left / top / right / bottom (also the bracket rectangle) |
+| `0x182DAC` / `0x182D98` | ptr | loaded `vs_icon.pck` / `.tab`; `0x182DA8` / `0x182D94` are `icon_m.pck` / `.tab` |
 
 ## Data tables
 
@@ -177,6 +190,12 @@ Table at `0x160FD8`, 80 slots. Code addresses fields both as `[reg + offset]` an
 | `0x10380` | Hourly organisation vehicle purchases |
 | `0x7A474` | Daily agent pool changes |
 | `0x6BDAC` | Recount base statistics |
+| `0x14060` | Load the city UI sprite sets (`cityovr`, `icon_m`, `vs_icon`, ...) into globals (GOG `0x14210`) |
+| `0x10908` | City main loop; each frame it runs the camera follow for the selected vehicle by camera mode (GOG `0x10940`) |
+| `0x30C7C` | Draw the isometric city's depth-sorted object list: each vehicle's sprite, then the tiles in front of it (GOG `0x38590`), then its selection brackets, so brackets are never hidden by scenery (GOG `0x311F0`) |
+| `0x32690` | Draw four selection-bracket corners around the rectangle in `0xD4CD6`..`0xD4CDC`; AL picks the colour (GOG `0x32C40`) |
+| `0x46C1C` | Camera mode 1: centre the view on the selected vehicle (GOG `0x469C0`) |
+| `0x4754C` | Camera mode 2: move the view when the selected vehicle nears an edge (GOG `0x47340`); unreachable in play, see `0xD504C` |
 
 ## Save file (city), first fields
 
@@ -248,6 +267,12 @@ differ. Matched with `tools/compare_semantics.py` (README, recipe 10):
 | `0xB71B4` | `0xB8000` |
 | `0xB21A8` | `0xB2E80` |
 | `0x5D288` | `0x5CDC0` |
+| `0x10908` | `0x10940` |
+| `0x30C7C` | `0x311F0` |
+| `0x32690` | `0x32C40` |
+| `0x46C1C` | `0x469C0` |
+| `0x4754C` | `0x47340` |
+| `0x14060` | `0x14210` |
 
 ### Found in the GOG build only (2026-12-02)
 

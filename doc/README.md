@@ -16,6 +16,7 @@ workspace.
 | [combat-experience-spec.md](combat-experience-spec.md) | How agents gain stats from combat |
 | [battle-ai-spec.md](battle-ai-spec.md) | The battle AI of aliens, humans and civilians: a learning model (`BRAIN`, `EXPERIEN`, `WEAPEXP` files kept per save), squad and unit decision layers, outcome grading, enemy memory and danger map. First pass; starts with a summary |
 | [damage-spec.md](damage-spec.md) | How a hit damages a battle unit: the damage roll, shields, worn and natural armour (armour wears on every hit), and how OpenApoc differs |
+| [city-view-spec.md](city-view-spec.md) | City view: the size and placement of the vehicle selection brackets, and the camera mode that follows the selected vehicle |
 
 ## Plans
 
@@ -324,6 +325,16 @@ grading and learning across the campaign. What still differs:
   unwinnable.
 - Still different: the unit's own damage modifier after armour, natural armour wear, shield
   collapse, the max health / 3 cap. See the spec's "Comparison with OpenApoc".
+
+### City view (see city-view-spec.md)
+
+- **Fixed (2026-12-03).** Vehicle selection brackets: OpenApoc sized them from the vehicle's voxel
+  size, much bigger than the vehicle. They now hug the drawn sprite, as in the original (its PCK
+  clip rectangle grown by one pixel, corners 5 pixels in).
+- **Fixed (2026-12-03).** Camera follow: the original starts in the mode that centres on the
+  selected vehicle; OpenApoc's follow started off. It now starts on.
+- Still different: the camera mode is not saved, and target brackets are drawn for every selected
+  vehicle's target. See the spec's section 3.
 
 ### Combat experience (see combat-experience-spec.md)
 
