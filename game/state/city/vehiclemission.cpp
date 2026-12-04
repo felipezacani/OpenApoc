@@ -11,6 +11,7 @@
 #include "game/state/city/city.h"
 #include "game/state/city/scenery.h"
 #include "game/state/city/vehicle.h"
+#include "game/state/city/vehicleai.h"
 #include "game/state/gameevent.h"
 #include "game/state/gamestate.h"
 #include "game/state/rules/agenttype.h"
@@ -1111,6 +1112,9 @@ bool VehicleMission::getNextDestination(GameState &state, Vehicle &v, Vec3<float
 		}
 		case MissionType::AttackVehicle:
 		{
+			// The original's movement goal for a vehicle order or a chase (vehicle-ai-spec.md
+			// section 5): the target's tile. Flyers keep their distance on the way
+			// (VehicleAI); road vehicles stop at the profile's keep distance and face the target.
 			auto vTile = v.tileObject;
 			auto targetTile = this->targetVehicle->tileObject;
 
@@ -1118,28 +1122,9 @@ bool VehicleMission::getNextDestination(GameState &state, Vehicle &v, Vec3<float
 			{
 				if (v.type->isGround())
 				{
-					float distancePreference = 5 * VELOCITY_SCALE_CITY.x;
-					if (this->type == MissionType::AttackVehicle && v.getFiringRange())
-					{
-						distancePreference = v.getFiringRange();
-
-						switch (v.attackMode)
-						{
-							case Vehicle::AttackMode::Aggressive:
-								distancePreference /= 4;
-								break;
-							case Vehicle::AttackMode::Standard:
-								distancePreference /= 3;
-								break;
-							case Vehicle::AttackMode::Defensive:
-								distancePreference /= 2;
-								break;
-							case Vehicle::AttackMode::Evasive:
-								distancePreference /= 1.5f;
-								break;
-						}
-					}
-					if (vTile->getDistanceTo(targetTile) < distancePreference)
+					const int keep =
+					    std::max(1, v.getAIProfile(state).keepDistanceFrom(*targetVehicle->type));
+					if (VehicleAI::boxDistance(v, *targetVehicle) <= keep)
 					{
 						// target is in range, we're done with pathing and start maneuvering
 						if (!currentPlannedPath.empty())
@@ -1161,7 +1146,6 @@ bool VehicleMission::getNextDestination(GameState &state, Vehicle &v, Vec3<float
 							angleToTarget = (float)angleToTargetInt * (float)M_PI / 4.0f;
 							if (destFacing != angleToTarget && v.ticksToTurn > 0)
 							{
-								LogWarning("Vehicle {0} facing target", v.name);
 								destFacing = angleToTarget;
 								return true;
 							}
@@ -1178,98 +1162,7 @@ bool VehicleMission::getNextDestination(GameState &state, Vehicle &v, Vec3<float
 				}
 				else
 				{
-					auto &map = vTile->map;
-					FlyingVehicleTileHelper tileHelper(map, v);
-
-					float distancePreference = 5 * VELOCITY_SCALE_CITY.x;
-					if (this->type == MissionType::AttackVehicle && v.getFiringRange())
-					{
-						distancePreference = v.getFiringRange();
-
-						switch (v.attackMode)
-						{
-							case Vehicle::AttackMode::Aggressive:
-								distancePreference /= 4;
-								break;
-							case Vehicle::AttackMode::Standard:
-								distancePreference /= 3;
-								break;
-							case Vehicle::AttackMode::Defensive:
-								distancePreference /= 2;
-								break;
-							case Vehicle::AttackMode::Evasive:
-								distancePreference /= 1.5f;
-								break;
-						}
-					}
-
-					// Have LOS if first thing we hit is target vehicle or not scenery
-					bool haveLOS = true;
-					auto hitObject =
-					    vTile->map.findCollision(v.position, targetTile->getVoxelCentrePosition(),
-					                             sceneryVehicleSet, vTile, true);
-					if (hitObject)
-					{
-						if (hitObject.obj->getType() == TileObject::Type::Vehicle)
-						{
-							auto vehicle =
-							    std::static_pointer_cast<TileObjectVehicle>(hitObject.obj);
-							if (vehicle != targetTile)
-							{
-								haveLOS = false;
-							}
-						}
-						else if (hitObject.obj->getType() == TileObject::Type::Scenery)
-						{
-							haveLOS = false;
-						}
-					}
-
-					if (haveLOS && vTile->getDistanceTo(targetTile) < distancePreference)
-					{
-						// target is in range, we're done with pathing and start maneuvering
-						if (!currentPlannedPath.empty())
-						{
-							currentPlannedPath.clear();
-						}
-						// FIXME: Use vehicle engagement rules here, for now just face target
-						// with 33%
-						// chance
-						if (randBoundsExclusive(state.rng, 0, 100) < 33)
-						{
-							Vec2<float> targetFacingVector = {
-							    targetVehicle->position.x - v.position.x,
-							    targetVehicle->position.y - v.position.y};
-							if (targetFacingVector.x != 0 || targetFacingVector.y != 0)
-							{
-								targetFacingVector = glm::normalize(targetFacingVector);
-								float a1 = acosf(-targetFacingVector.y);
-								float a2 = asinf(targetFacingVector.x);
-								float angleToTarget = a2 >= 0 ? a1 : 2.0f * (float)M_PI - a1;
-								// Bring angle to one of directional alignments
-								int angleToTargetInt = angleToTarget / (float)M_PI * 4.0f + 0.5f;
-								angleToTarget = (float)angleToTargetInt * (float)M_PI / 4.0f;
-								if (destFacing != angleToTarget && v.ticksToTurn > 0)
-								{
-									LogWarning("Vehicle {0} facing target", v.name);
-									destFacing = angleToTarget;
-									return true;
-								}
-							}
-						}
-						auto newPosition =
-						    tileHelper.findSidestep(state, vTile, targetTile, distancePreference);
-						if (newPosition != vTile->getPosition())
-						{
-							destPos = newPosition;
-							return true;
-						}
-						return false;
-					}
-					else
-					{
-						setFollowPath(state, v);
-					}
+					setFollowPath(state, v);
 					if (!currentPlannedPath.empty())
 					{
 						currentPlannedPath.pop_front();
@@ -1547,6 +1440,11 @@ bool VehicleMission::isFinishedInternal(GameState &state, Vehicle &v)
 				return true;
 			}
 			if (!attackCrashed && (t->crashed || t->sliding || t->falling))
+			{
+				return true;
+			}
+			// The AI's chase ends when the target changes or the chase rule no longer holds
+			if (aiChase && (v.aiTarget != t || !VehicleAI::shouldChase(state, v)))
 			{
 				return true;
 			}
@@ -2815,15 +2713,28 @@ void VehicleMission::setFollowPath(GameState &state, Vehicle &v)
 		}
 		else // isFlying
 		{
-			// If we're not aiming for target's location (adjusted by our preference)
-			// or we're not at planned location and with empty path
-			if (v.getPreferredPosition(targetTile->getOwningTile()->position) !=
-			        this->targetLocation ||
-			    (v.tileObject->getOwningTile()->position != targetLocation &&
-			     currentPlannedPath.empty()))
+			// The target's tile, one higher when it is above the ground (vehicle-ai-spec.md
+			// section 5); on its tile already, a point up to 2 tiles away
+			auto goal = targetTile->getOwningTile()->position;
+			if (goal.z > 0)
 			{
-				// adjust the path if target moved or planned path didn't bring us to target
-				targetLocation = v.getPreferredPosition(targetTile->getOwningTile()->position);
+				goal.z = std::min(goal.z + 1, v.city->size.z - 1);
+			}
+			const auto own = v.tileObject->getOwningTile()->position;
+			const bool targetMoved =
+			    Vec2<int>{goal.x, goal.y} != Vec2<int>{chaseGoal.x, chaseGoal.y} ||
+			    goal.z != chaseGoal.z;
+			if (targetMoved || (own != targetLocation && currentPlannedPath.empty()))
+			{
+				chaseGoal = goal;
+				if (Vec2<int>{own.x, own.y} == Vec2<int>{goal.x, goal.y})
+				{
+					goal.x = clamp(goal.x + 2 - randBoundsInclusive(state.rng, 0, 4), 0,
+					               v.city->size.x - 1);
+					goal.y = clamp(goal.y + 2 - randBoundsInclusive(state.rng, 0, 4), 0,
+					               v.city->size.y - 1);
+				}
+				targetLocation = goal;
 				setPathTo(state, v, this->targetLocation, getDefaultIterationCount(v), false);
 			}
 		}

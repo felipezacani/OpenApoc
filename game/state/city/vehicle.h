@@ -190,6 +190,10 @@ class Vehicle : public StateObject<Vehicle>,
 	std::map<int, unsigned> firedAtByType;
 	// Damage to the health since the last decision
 	int damageSinceDecision = 0;
+	// The speed the AI wants (spec 5), in the type's speed units; 0 = top speed
+	int wantedSpeed = 0;
+	// The speed the mover uses: the wanted speed, 1 to top speed
+	float getMoveSpeed() const;
 
 	enum class Altitude
 	{

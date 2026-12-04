@@ -456,6 +456,7 @@
     <member>lastAttacker</member>
     <member>firedAtByType</member>
     <member>damageSinceDecision</member>
+    <member>wantedSpeed</member>
     <member>altitude</member>
     <member>missions</member>
     <member>equipment</member>
@@ -517,6 +518,8 @@
     <member>currentPlannedPath</member>
     <member>subvert</member>
     <member>attackCrashed</member>
+    <member>aiChase</member>
+    <member>chaseGoal</member>
     <member>cancelled</member>
   </object>
   <object>

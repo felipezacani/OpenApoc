@@ -157,6 +157,15 @@ Progress:
   auto-attack are gone; the idle turn and the escort manoeuvre follow `aiTarget`. Not done: the
   group mode's shared target (OpenApoc has no group mode with a leader). Test: scenarios and a
   short headless fight in `tests/test_vehicle_ai.cpp`.
+- Step 5 done: speed control sets `Vehicle::wantedSpeed`, which the movers use at each tile step
+  (no acceleration model: the speed changes at the next tile). A chase is an `AttackVehicle`
+  mission with `aiChase`, put above the standing order by `VehicleAI::updateChase` and finished
+  when the target changes or the chase rule fails. `AttackVehicle` flies to the target's tile
+  (one higher when the target is above the ground, a point up to 2 tiles off when on it); the
+  weapon-range divisors are gone. Road vehicles stop at the profile's keep distance and face the
+  target (the original routes them to it; they have no keep-distance re-plan). Left for later
+  steps: the giving-up goals (step 11) and the escort's "nearest of the escorted type" (OpenApoc's
+  escorts follow their wave's primaries, as before).
 
 Steps 1-4 are the core; after them every vehicle picks targets like the original. Steps 5-7 make
 it fly like the original, 8-11 fight and give up like it, 12-13 change the city's response.

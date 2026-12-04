@@ -300,6 +300,11 @@ class VehicleMission
 	bool subvert = false;
 	// AttackVehicle
 	bool attackCrashed = false;
+	// AttackVehicle: the vehicle AI's chase of its target, put above the standing order and dropped
+	// when the chase ends (VehicleAI::updateChase)
+	bool aiChase = false;
+	// AttackVehicle: the target tile the current path was planned for
+	Vec3<int> chaseGoal = {-1, -1, -1};
 
 	bool cancelled = false;
 

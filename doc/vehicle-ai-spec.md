@@ -203,8 +203,9 @@ range, +0x18 point defence); engines `0x129E90` (6 bytes: power, top speed); gen
    subtract more).
 2. Out in the city: run the fire step (section 7). The vehicle the player is steering in the
    "manual" panel mode is skipped.
-3. Out in the city (or on a mission of type 3): every 18 ticks, staggered by record index, run the
-   decision step `0x586C0`:
+3. Out in the city, or anywhere when the owner (+0x12C) is organisation 3 (Megapol): every 18
+   ticks, staggered by record index, run the decision step `0x586C0`. So parked Megapol vehicles
+   decide (and scramble, section 4); other organisations' parked vehicles do not:
    1. Retreat check (section 8).
    2. Target choice `0x58930` (section 4), except for the vehicle the player steers.
    3. Movement goal `0x58EB0` (section 5), except for the steered vehicle and for vehicles that
@@ -249,7 +250,8 @@ timer counts down by the game-speed step (`0x5C440`).
    **Scramble**: an armed vehicle that is not X-COM's, is parked in a building and has a non-zero
    top speed, when it picks a target, is given that building as standing order and launched
    (`0x5FBD0`: only flying vehicles; it places the vehicle on the building's launch point, marks
-   it out of the building and does not touch the order). So parked organisation fighters take off
+   it out of the building and does not touch the order). Only parked Megapol vehicles run the
+   decision step (section 3), so Megapol's police take off
    by themselves when a hostile comes within their detection range, and fly back to the same
    building when the fight is over. A vehicle holding still out in the city (+0x107) starts moving
    again when it picks a target.
@@ -501,7 +503,7 @@ of the launch record. Profile 6 then hunts every hostile within 15 tiles and cha
 | Building mission fire | 50/101 chance to fire at the building when it also has a vehicle target | Fires at the building when ordered |
 | Point defence | Only allied missiles (a bug) | Hostile missiles |
 | Building defence | Up to 5 vehicles per type, profile 6 (hunt and chase within 15 tiles) | Every vehicle that can defend, patrol around home 5 times |
-| Scramble | Armed parked organisation vehicles take off when a hostile enters their detection range | Only when their building is attacked |
+| Scramble | Armed parked Megapol vehicles take off when a hostile enters their detection range | Only when their building is attacked |
 | Movement | Tile steps to the 26 neighbouring tiles, re-planned every half second | Continuous movement and paths |
 | Evasive routing | Jink: random choice among the 5 best next steps, speed 2/3 to full | Sidestep chance per projectile |
 | Accuracy | Spread x speed factor (0.75 / 0.85 / 1.15), x 7 vs cloaked, x module factor (inverted: 0 with no module) | Spread = weapon value minus the module bonus (modules combined /1, /2, /4), no speed factor, cloak adds a distance-based term |

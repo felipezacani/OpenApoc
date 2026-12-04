@@ -532,7 +532,7 @@ class FlyingVehicleMover : public VehicleMover
 					updateSprite = true;
 					ticksToMove -= ticksPerTile * turboTilesMoved;
 				}
-				float speed = vehicle.getSpeed();
+				float speed = vehicle.getMoveSpeed();
 				// New position goal acquired, set velocity and angles
 				if (vehicle.position != vehicle.goalPosition)
 				{
@@ -744,7 +744,7 @@ class GroundVehicleMover : public VehicleMover
 						ticksToMove -= ticksPerTile * turboTilesMoved;
 					}
 				}
-				float speed = vehicle.getSpeed();
+				float speed = vehicle.getMoveSpeed();
 				// New position goal acquired, set velocity and angles
 				if (vehicle.position != vehicle.goalPosition)
 				{
@@ -2090,9 +2090,8 @@ void Vehicle::update(GameState &state, unsigned int ticks)
 		stunTicksRemaining = 0;
 	}
 
-	// The original's decisions, out in the city or parked (parked fighters scramble); a vehicle
-	// under stasis does not decide (above)
-	if (tileObject || currentBuilding)
+	// The original's decisions; a vehicle under stasis does not decide (above)
+	if (VehicleAI::decides(state, *this))
 	{
 		VehicleAI::update(state, *this, ticks);
 	}
@@ -3258,6 +3257,16 @@ float Vehicle::getSpeed() const
 	auto et = getEquipmentTypes();
 	return this->type->getSpeed(et.begin(), et.end());
 }
+float Vehicle::getMoveSpeed() const
+{
+	const float top = getSpeed();
+	if (wantedSpeed <= 0 || top <= 0.0f)
+	{
+		return top;
+	}
+	return std::max(1.0f, std::min(top, static_cast<float>(wantedSpeed)));
+}
+
 float Vehicle::getAngularSpeed() const
 {
 	// FIXME: Proper turning speed

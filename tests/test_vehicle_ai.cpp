@@ -517,6 +517,111 @@ bool testFight(GameState &state)
 	return ok;
 }
 
+bool expectSpeed(GameState &state, Vehicle &v, int expected, const UString &what)
+{
+	VehicleAI::updateSpeed(state, v);
+	if (v.wantedSpeed != expected)
+	{
+		LogError("Speed, {0}: got {1}, expected {2}", what, v.wantedSpeed, expected);
+		return false;
+	}
+	return true;
+}
+
+// Speed control and chasing (spec section 5)
+bool testMovementGoalAndSpeed(GameState &state)
+{
+	auto city = state.cities["CITYMAP_HUMAN"];
+	clearCity(state);
+	auto player = state.getPlayer();
+	auto aliens = state.getAliens();
+	const float z = 8.5f;
+	auto at = [z](float x, float y) { return Vec3<float>{x + 0.5f, y + 0.5f, z}; };
+	auto place = [&](const UString &type, StateRef<Organisation> owner, Vec3<float> pos)
+	{ return city->placeVehicle(state, {&state, type}, owner, pos, 0.0f); };
+	bool ok = true;
+
+	auto xcom = place("VEHICLETYPE_HAWK_AIR_WARRIOR", player, at(30, 30));
+	auto ufo = place("VEHICLETYPE_ALIEN_PROBE", aliens, at(50, 30));
+	xcom->setAIProfile(state, VehicleAIProfile::STANDARD);
+	const int top = static_cast<int>(xcom->getSpeed());
+	ufo->wantedSpeed = 7;
+
+	ok &= expectSpeed(state, *xcom, top * 2 / 3, "no target: 2/3 cruise");
+	xcom->aiTarget = {&state, ufo};
+	// Standard keeps 8 tiles: margin 2
+	ok &= expectSpeed(state, *xcom, top, "beyond 1.5 x keep");
+	ufo->setPosition(at(41, 30));
+	ok &= expectSpeed(state, *xcom, 8, "between keep + 2 and 1.5 x keep: target's + 1");
+	ufo->setPosition(at(38, 30));
+	ok &= expectSpeed(state, *xcom, 7, "at the keep distance: target's");
+	ufo->setPosition(at(35, 30));
+	ok &= expectSpeed(state, *xcom, top, "closer than keep - 2");
+	xcom->aiTarget.clear();
+
+	// Chased by a vehicle we keep away from, with no target of our own: top speed
+	StateRef<Organisation> org = {&state, "ORG_MEGAPOL"};
+	auto fighter = place("VEHICLETYPE_POLICE_HOVERCAR", org, at(34, 30));
+	fighter->setAIProfile(state, VehicleAIProfile::ORGANISATION_FIGHTER);
+	fighter->aiTarget = {&state, xcom};
+	ok &= expectSpeed(state, *xcom, top, "chased");
+	fighter->aiTarget.clear();
+
+	// X-COM profiles never chase; organisation fighters do, on top of their standing order
+	player->current_relations[aliens] = -100;
+	org->current_relations[aliens] = -100;
+	VehicleAI::decide(state, *xcom);
+	for (auto &m : xcom->missions)
+	{
+		if (m.aiChase)
+		{
+			LogError("An X-COM craft chased on its own");
+			ok = false;
+		}
+	}
+	fighter->setMission(state, VehicleMission::gotoLocation(state, *fighter, {10, 10, 8}));
+	VehicleAI::decide(state, *fighter);
+	if (fighter->aiTarget != ufo || fighter->missions.size() != 2 ||
+	    !fighter->missions.front().aiChase || fighter->missions.front().targetVehicle != ufo)
+	{
+		LogError("The organisation fighter did not chase the UFO above its order");
+		ok = false;
+	}
+	// The chase ends with the target: the standing order is left
+	ufo->die(state, true);
+	state.cleanUpDeathNote();
+	VehicleAI::decide(state, *fighter);
+	fighter->popFinishedMissions(state);
+	if (fighter->missions.size() != 1 ||
+	    fighter->missions.front().type != VehicleMission::MissionType::GotoLocation)
+	{
+		LogError("The chase did not give way to the standing order");
+		ok = false;
+	}
+
+	// The chase closes in: a fighter 12 tiles from a UFO gets nearer within 5 seconds
+	auto ufo2 = place("VEHICLETYPE_ALIEN_PROBE", aliens, at(46, 30));
+	fighter->setPosition(at(34, 30));
+	fighter->clearMissions(state, true);
+	const int before = VehicleAI::boxDistance(*fighter, *ufo2);
+	int closest = before;
+	for (unsigned t = 0; t < TICKS_PER_SECOND * 5 && !ufo2->isDead() && !fighter->isDead(); t++)
+	{
+		state.update(1);
+		if (!ufo2->isDead() && !fighter->isDead())
+		{
+			closest = std::min(closest, VehicleAI::boxDistance(*fighter, *ufo2));
+		}
+	}
+	LogWarning("Chase: {0} tiles, closest {1}", before, closest);
+	if (!ufo2->isDead() && closest >= before)
+	{
+		LogError("The organisation fighter did not close in");
+		ok = false;
+	}
+	return ok;
+}
+
 // A save from before the profiles gets them, and the types' indices, from the game data
 bool testOldSaveBackfill(GameState &state)
 {
@@ -597,6 +702,7 @@ int main(int argc, char **argv)
 	ok &= testDecisionCycle(*state);
 	ok &= testTargetChoice(*state);
 	ok &= testFight(*state);
+	ok &= testMovementGoalAndSpeed(*state);
 	ok &= testOldSaveBackfill(*state);
 	if (!ok)
 	{

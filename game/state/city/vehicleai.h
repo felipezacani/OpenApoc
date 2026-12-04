@@ -28,9 +28,13 @@ class VehicleAI
 
 	// Every tick, for every vehicle in the current city: the memory timers
 	static void updateMemory(Vehicle &v, unsigned ticks);
-	// Every tick, for a vehicle out in the current city and not under stasis: the decision when its
-	// turn comes
+	// Every tick, for a vehicle that decides (below) and is not under stasis: the decision when
+	// its turn comes
 	static void update(GameState &state, Vehicle &v, unsigned ticks);
+	// Vehicles out in the city decide; so do the parked vehicles of Megapol, the original's
+	// organisation 3 (spec 3), which is how its fighters scramble
+	static bool decides(const GameState &state, const Vehicle &v);
+	static constexpr const char *SCRAMBLING_ORGANISATION = "ORG_MEGAPOL";
 	// The half-second decision step (spec 3)
 	static void decide(GameState &state, Vehicle &v);
 	// True when this update's ticks reach the vehicle's turn to decide
@@ -55,6 +59,15 @@ class VehicleAI
 	static int fineBoxDistance(const Vehicle &a, const Vehicle &b);
 	// Out in the city, not going down
 	static bool canBeTargeted(const Vehicle &v);
+
+	// Movement goal (spec 5): profiles that chase pursue their target on top of the standing order
+	static bool shouldChase(GameState &state, const Vehicle &v);
+	static void updateChase(GameState &state, Vehicle &v);
+	// Speed control (spec 5): match the target's speed around the keep distance, top speed when
+	// chased, 2/3 cruise without a target
+	static void updateSpeed(GameState &state, Vehicle &v);
+	// Box distance on tiles: max(|dx|, |dy|, |dz|)
+	static int boxDistance(const Vehicle &a, const Vehicle &b);
 
 	// A parked armed flyer of an organisation that picked a target takes off, ordered back to the
 	// same building (spec 4)
