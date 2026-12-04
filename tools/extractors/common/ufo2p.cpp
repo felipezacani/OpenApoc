@@ -60,6 +60,8 @@ UFO2P::UFO2P(std::string file_name)
 	    new DataChunk<VehicleData>(file, VEHICLE_DATA_OFFSET_START, VEHICLE_DATA_OFFSET_END));
 	this->vehicle_names.reset(
 	    new StrTab(file, VEHICLE_NAME_STRTAB_OFFSET_START, VEHICLE_NAME_STRTAB_OFFSET_END));
+	this->vehicle_ai_profiles.reset(new DataChunk<VehicleAIProfileData>(
+	    file, VEHICLE_AI_PROFILE_OFFSET_START, VEHICLE_AI_PROFILE_OFFSET_END));
 
 	this->organisation_names.reset(new StrTab(file, ORGANISATION_NAME_STRTAB_OFFSET_START,
 	                                          ORGANISATION_NAME_STRTAB_OFFSET_END));

@@ -57,6 +57,7 @@ set (GAMESTATE_SOURCE_FILES
 	rules/city/ufoincursion.cpp
 	rules/city/ufopaedia.cpp
 	rules/city/vammotype.cpp
+	rules/city/vehicleaiprofile.cpp
 	rules/city/vehicletype.cpp
 	rules/city/vequipmenttype.cpp
 
@@ -152,6 +153,7 @@ set (GAMESTATE_HEADER_FILES
 	rules/city/ufoincursion.h
 	rules/city/ufopaedia.h
 	rules/city/vammotype.h
+	rules/city/vehicleaiprofile.h
 	rules/city/vehicletype.h
 	rules/city/vequipmenttype.h
 

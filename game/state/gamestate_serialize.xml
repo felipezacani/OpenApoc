@@ -26,6 +26,7 @@
     <member type="Section">agent_equipment_layouts</member>
     <member type="Section">agent_generator</member>
     <member type="Section">organisation_raid_rules</member>
+    <member type="Section">vehicle_ai_profiles</member>
     <member>weekly_rating_rules</member>
     <member>agent_salary</member>
     <member>agent_fired_penalty</member>
@@ -1435,6 +1436,21 @@
     <member>hirableAgentTypes</member>
   </object>
   <object>
+    <name>VehicleAIProfile</name>
+    <member>looksForTargets</member>
+    <member>keepsDistance</member>
+    <member>keepDistance</member>
+    <member>mayFire</member>
+    <member>mayFireAt</member>
+    <member>chases</member>
+    <member>mayChase</member>
+    <member>evades</member>
+    <member>evadesFrom</member>
+    <member>detectionRange</member>
+    <member>missionType</member>
+    <member>retreatPercent</member>
+  </object>
+  <object>
     <name>VehicleType</name>
     <member>numCreated</member>
     <member>type</member>
@@ -1450,6 +1466,7 @@
     <member>passengers</member>
     <member>aggressiveness</member>
     <member>score</member>
+    <member>aiTypeIndex</member>
     <member>icon</member>
     <member>battle_map</member>
     <member>crew_downed</member>

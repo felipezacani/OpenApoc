@@ -62,6 +62,7 @@ set (DATAEXTRACTOR_HEADER_FILES
 	common/ufo2p.h
 	common/scenerytile.h
 	common/vehicle.h
+	common/vehicleaiprofile.h
 	common/research.h
 	common/bulletsprite.h
 	common/building.h

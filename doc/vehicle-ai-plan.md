@@ -130,6 +130,12 @@ step below. Step 12 needs the first one.
     rolls, sidesteps, distance divisors. (`updateCargo`'s "Aggressive vehicles do not ferry" is
     cargo handling, not combat AI, and is out of scope.)
 
+Progress:
+
+- Step 1 done: `VehicleAIProfile` (`game/state/rules/city/vehicleaiprofile.h`), extracted into
+  `GameState::vehicle_ai_profiles` with `VehicleType::aiTypeIndex`; older saves take both from
+  the game data on load. Test: `tests/test_vehicle_ai.cpp`.
+
 Steps 1-4 are the core; after them every vehicle picks targets like the original. Steps 5-7 make
 it fly like the original, 8-11 fight and give up like it, 12-13 change the city's response.
 

@@ -5,6 +5,7 @@
 #include "game/state/gameeventtypes.h"
 #include "game/state/gametime.h"
 #include "game/state/rules/city/organisationraid.h"
+#include "game/state/rules/city/vehicleaiprofile.h"
 #include "game/state/shared/agent.h"
 #include "game/state/stateobject.h"
 #include "library/sp.h"
@@ -148,6 +149,8 @@ class GameState : public std::enable_shared_from_this<GameState>
 	std::set<UString> agentsDeathNote;
 	AgentGenerator agent_generator;
 	OrganisationRaid organisation_raid_rules;
+	// The original's 15 city vehicle behaviour profiles, indexed by Vehicle::aiProfile
+	std::vector<VehicleAIProfile> vehicle_ai_profiles;
 
 	std::vector<std::pair<int, int>> weekly_rating_rules;
 	std::map<AgentType::Role, int> agent_salary;
@@ -238,6 +241,8 @@ class GameState : public std::enable_shared_from_this<GameState>
 	// game after startGame()
 	void initState();
 	// Stub until we have actual mods
+	// Older saves: fill in the vehicle AI profiles and the vehicle types' AI indices
+	void backfillVehicleAIRules();
 	void applyMods();
 
 	void setCurrentCity(StateRef<City> city);

@@ -277,6 +277,7 @@ void GameState::initState()
 		this->weekly_rating_rules = {{-1600, -4}, {-800, -5}, {-400, -10}, {0, -15},  {12800, 4},
 		                             {6400, 5},   {3200, 8},  {1600, 12},  {800, 16}, {400, 20}};
 	}
+	backfillVehicleAIRules();
 
 	if (newGame)
 	{
@@ -294,6 +295,37 @@ void GameState::initState()
 	validate();
 
 	skipTurboCalculations = config().getBool("OpenApoc.NewFeature.SkipTurboMovement");
+}
+
+void GameState::backfillVehicleAIRules()
+{
+	if (!this->vehicle_ai_profiles.empty())
+	{
+		return;
+	}
+	// A save from before the original's vehicle AI: take the profiles and the vehicle types'
+	// indices from the game data. (A type that still has no index, a mod's, gets the profiles'
+	// defaults: no distance, no fire, no chase, no evasion.)
+	LogWarning("Taking the vehicle AI profiles from the game data (older save)");
+	auto base = mksp<GameState>();
+	for (const auto &modString : split(Options::modList.get(), ":"))
+	{
+		auto modPath = Options::modPath.get() + "/" + modString;
+		auto modInfo = ModInfo::getInfo(modPath);
+		if (modInfo && modInfo->getStatePath() != "")
+		{
+			base->loadGame(modPath + "/" + modInfo->getStatePath());
+		}
+	}
+	this->vehicle_ai_profiles = base->vehicle_ai_profiles;
+	for (auto &t : this->vehicle_types)
+	{
+		auto it = base->vehicle_types.find(t.first);
+		if (t.second->aiTypeIndex < 0 && it != base->vehicle_types.end())
+		{
+			t.second->aiTypeIndex = it->second->aiTypeIndex;
+		}
+	}
 }
 
 void GameState::applyMods() {}

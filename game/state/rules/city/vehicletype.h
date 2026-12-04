@@ -319,6 +319,9 @@ class VehicleType : public StateObject<VehicleType>
 	int passengers = 0;
 	float aggressiveness = 0;
 	int score = 0;
+	// The original's vehicle type number, which indexes the per-type lists of the vehicle AI
+	// profiles (VehicleAIProfile); -1 for a type the original does not have
+	int aiTypeIndex = -1;
 	sp<Image> icon;
 
 	// Battle data

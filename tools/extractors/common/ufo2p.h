@@ -22,6 +22,7 @@
 #include "tools/extractors/common/strtab.h"
 #include "tools/extractors/common/ufopaedia.h"
 #include "tools/extractors/common/vehicle.h"
+#include "tools/extractors/common/vehicleaiprofile.h"
 #include "tools/extractors/common/vequipment.h"
 #include <algorithm>
 #include <memory>
@@ -47,6 +48,7 @@ class UFO2P
 	std::unique_ptr<StrTab> alien_building_names;
 
 	std::unique_ptr<DataChunk<VehicleData>> vehicle_data;
+	std::unique_ptr<DataChunk<VehicleAIProfileData>> vehicle_ai_profiles;
 
 	std::unique_ptr<DataChunk<OrganisationData>> organisation_data;
 	std::unique_ptr<DataChunk<OrgRaidLootData>> organisation_raid_loot_data;

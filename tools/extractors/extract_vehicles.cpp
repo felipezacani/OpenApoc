@@ -121,6 +121,43 @@ static void extract_equipment_layout(GameState &state, sp<VehicleType> vehicle, 
 	}
 }
 
+static std::vector<bool> extract_type_flags(const uint8_t flags[VEHICLE_AI_PROFILE_TYPE_COUNT])
+{
+	std::vector<bool> list;
+	for (int t = 0; t < VEHICLE_AI_PROFILE_TYPE_COUNT; t++)
+	{
+		list.push_back(flags[t] != 0);
+	}
+	return list;
+}
+
+// The original's 15 behaviour profiles (doc/vehicle-ai-spec.md section 1)
+static void extract_vehicle_ai_profiles(GameState &state, const UFO2P &data)
+{
+	state.vehicle_ai_profiles.clear();
+	for (unsigned p = 0; p < data.vehicle_ai_profiles->count(); p++)
+	{
+		const auto d = data.vehicle_ai_profiles->get(p);
+		VehicleAIProfile profile;
+		profile.looksForTargets = d.looks_for_targets != 0;
+		profile.keepsDistance = d.keeps_distance != 0;
+		for (int t = 0; t < VEHICLE_AI_PROFILE_TYPE_COUNT; t++)
+		{
+			profile.keepDistance.push_back(d.keep_distance[t]);
+		}
+		profile.mayFire = d.may_fire != 0;
+		profile.mayFireAt = extract_type_flags(d.may_fire_at);
+		profile.chases = d.chases != 0;
+		profile.mayChase = extract_type_flags(d.may_chase);
+		profile.evades = d.evades != 0;
+		profile.evadesFrom = extract_type_flags(d.evades_from);
+		profile.detectionRange = d.detection_range;
+		profile.missionType = d.mission_type;
+		profile.retreatPercent = d.retreat_percent;
+		state.vehicle_ai_profiles.push_back(profile);
+	}
+}
+
 void InitialGameStateExtractor::extractVehicles(GameState &state) const
 {
 	auto &data = this->ufo2p;
@@ -346,6 +383,8 @@ void InitialGameStateExtractor::extractVehicles(GameState &state) const
 		vehicle->passengers = v.passenger_capacity;
 		vehicle->aggressiveness = v.manufacturer == 0 ? 1000 : v.aggressiveness;
 		vehicle->score = v.score;
+		// The vehicle data is in the original's type order
+		vehicle->aiTypeIndex = static_cast<int>(i);
 
 		vehicle->provideFreightAgent = AgentFreight.find(id) != AgentFreight.end();
 		vehicle->provideFreightCargo = CargoFreight.find(id) != CargoFreight.end();
@@ -1051,6 +1090,8 @@ void InitialGameStateExtractor::extractVehicles(GameState &state) const
 				break;
 		}
 	}
+
+	extract_vehicle_ai_profiles(state, data);
 }
 
 } // namespace OpenApoc
