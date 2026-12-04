@@ -373,10 +373,12 @@ scoring, preferred distances taken from weapon range instead of per-mode tables 
 tiles), random sidesteps instead of re-planning around all threats, no speed matching, no retreat
 at 75 / 50 / 25 / 15% health, no emergency teleport, UFOs and organisation vehicles all on
 Standard, no scramble of parked fighters, different building defence, accuracy without the
-speed and cloak factors, cloak and stasis timings, and no Overspawn. Two original bugs to decide
-on (see [vehicle-ai-plan.md](vehicle-ai-plan.md)): its point defence only targets allied missiles
-(OpenApoc's targets hostile ones), and its targeting modules add scatter instead of removing it
-(no module means no scatter). Full table in the spec's "Comparison with OpenApoc".
+speed and cloak factors, cloak and stasis timings, and no Overspawn.
+
+Deliberate differences, kept on purpose (decision 2 in [vehicle-ai-plan.md](vehicle-ai-plan.md)):
+the original's point defence only targets allied missiles, OpenApoc's targets hostile ones; the
+original's targeting modules add scatter (no module means no scatter), OpenApoc's will reduce it
+as the equipment screen shows. Full table in the spec's "Comparison with OpenApoc".
 
 ### Combat experience (see combat-experience-spec.md)
 

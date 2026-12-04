@@ -20,25 +20,22 @@ when it gives up.
 No reverse engineering blocks the work. The spec's "Remaining unknowns" are details (Overspawn
 target filters, a point-defence clamp, one routine that clears the give-up flag).
 
-## Decisions needed before step 1
+## Decisions (agreed 2026-12-04)
 
-1. **Movement model.** The original moves in whole-tile steps to the 26 neighbouring tiles and
-   re-plans every half second (spec 3); OpenApoc moves continuously along paths.
-   **Recommended:** keep OpenApoc's mover and feed it the original's decisions: the movement goal
+1. **Movement model: keep OpenApoc's mover.** The original moves in whole-tile steps to the
+   26 neighbouring tiles and re-plans every half second (spec 3); OpenApoc moves continuously
+   along paths. OpenApoc's mover stays and is fed the original's decisions: the movement goal
    (spec 5), the keep-distance point (spec 6), the evasive next step (spec 6) and the wanted speed
-   (spec 5) become the mover's next waypoint and speed. Rewriting movement into tile steps would
-   touch every vehicle, the road network and the UI for little visible gain. If we go this way,
-   the spec rules that pick a "next step" are applied to the tile the mover is about to enter.
-2. **The original's two bugs** (spec 7). Per the ground rule below, choose for each whether to
-   copy it:
-   - Point defence picks only allied missiles, so it never protects against aliens.
-     **Recommended:** do not copy; pick the nearest guided missile fired by a hostile
-     organisation (relation <= -50), which is what OpenApoc does now.
-   - Targeting modules are inverted: no module means no scatter, every module adds scatter.
-     **Recommended:** do not copy; apply the bonus the way the equipment screen shows it:
-     spread x (100 - b) / 100, b combined as p1 + p2 / 2 + p3 / 3 + ... (spec 7, step 4).
-     Copying it would make unequipped craft hit everything they lead correctly.
-   Each choice not to copy is listed in [README.md](README.md) as a deliberate difference.
+   (spec 5) become the mover's next waypoint and speed. The spec rules that pick a "next step" are
+   applied to the tile the mover is about to enter. Rewriting movement into tile steps would touch
+   every vehicle, the road network and the UI for little visible gain.
+2. **The original's two bugs are not copied** (spec 7):
+   - Point defence picks the nearest guided missile fired by a hostile organisation
+     (relation <= -50), as OpenApoc does now, not only allied missiles.
+   - Targeting modules reduce scatter the way the equipment screen shows: spread x (100 - b) / 100,
+     with b combined as p1 + p2 / 2 + p3 / 3 + ... (step 10). Copying the bug would make
+     unequipped craft never miss a target that flies straight.
+   Both are listed in [README.md](README.md) as deliberate differences.
 
 ## Ground rules
 
@@ -115,7 +112,7 @@ step below. Step 12 needs the first one.
    building of its own with profile 0, or drops its order; an organisation vehicle that chases
    with no usable weapon switches to profile 0.
 10. **Accuracy, cloak, stasis** (spec 7): the spread model (speed factors 0.75 / 0.85 / 1.15,
-    x 7 against a cloaked target, the module factor per decision 2) in
+    x 7 against a cloaked target, the module factor as decided in decision 2) in
     `City::accuracyAlgorithmCity`; decloak for 18 ticks after firing (9 after point defence)
     instead of 1.5 s; stasis 36 ticks, reset not added, speed set to 0, no decisions or fire
     while it lasts.
@@ -127,8 +124,8 @@ step below. Step 12 needs the first one.
     launches up to 5 parked vehicles per type, split over its buildings, with profile 6.
     Replaces `Building::underAttack`'s "every vehicle patrols home 5 times". Organisation raids
     (`organisation.cpp`) get 10 legs.
-13. **Point defence** (spec 7) per decision 2: target choice at the decision cadence, lead by
-    half the flight time, its own coarser scatter.
+13. **Point defence** (spec 7), hostile missiles per decision 2: target choice at the decision
+    cadence, lead by half the flight time, its own coarser scatter.
 14. **Remove** the replaced code: closest-enemy targeting, idle turning towards enemies, dodge
     rolls, sidesteps, distance divisors. (`updateCargo`'s "Aggressive vehicles do not ferry" is
     cargo handling, not combat AI, and is out of scope.)
