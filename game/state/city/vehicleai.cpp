@@ -455,14 +455,123 @@ bool VehicleAI::keepDistanceStep(GameState &state, Vehicle &v, Vec3<float> &dest
 	{
 		return false;
 	}
-	// The mission's route is stale now; it plans a new one when the threats are gone
+	routeLeft(v);
+	LogDebug("Vehicle AI: {0} keeps its distance, heading for {1}", v.name, point);
+	return true;
+}
+
+void VehicleAI::routeLeft(Vehicle &v)
+{
+	// Missions that follow a planned route notice the next tile is not adjacent and plan again;
+	// the ones chasing a vehicle step along without checking, so their route goes
 	auto &m = v.missions.front();
-	if (!m.currentPlannedPath.empty())
+	if (m.type == VehicleMission::MissionType::AttackVehicle ||
+	    m.type == VehicleMission::MissionType::FollowVehicle)
 	{
 		m.currentPlannedPath.clear();
 	}
-	LogDebug("Vehicle AI: {0} keeps its distance, heading for {1}", v.name, point);
+}
+
+bool VehicleAI::evading(GameState &state, const Vehicle &v)
+{
+	const auto &profile = v.getAIProfile(state);
+	if (!profile.evades || !v.tileObject || v.health < v.type->crash_health || goingDown(v))
+	{
+		return false;
+	}
+	for (const auto &fired : v.firedAtByType)
+	{
+		if (fired.second > 0 && fired.first >= 0 &&
+		    fired.first < static_cast<int>(profile.evadesFrom.size()) &&
+		    profile.evadesFrom[fired.first])
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
+bool VehicleAI::evasiveStep(GameState &state, Vehicle &v, Vec3<int> goal, Vec3<float> &destPos)
+{
+	auto &map = *v.city->map;
+	const auto own = v.tileObject->getOwningTile()->position;
+	auto from = map.getTile(own);
+	const bool ground = v.type->isGround();
+	// The 26 neighbours the vehicle can enter, ranked by distance to the goal
+	std::vector<std::pair<float, Vec3<int>>> candidates;
+	for (int dx = -1; dx <= 1; dx++)
+	{
+		for (int dy = -1; dy <= 1; dy++)
+		{
+			for (int dz = -1; dz <= 1; dz++)
+			{
+				const Vec3<int> p = {own.x + dx, own.y + dy, own.z + dz};
+				if (p == own || !map.tileIsValid(p))
+				{
+					continue;
+				}
+				auto to = map.getTile(p);
+				const bool canEnter = ground
+				                          ? GroundVehicleTileHelper{map, v}.canEnterTile(from, to)
+				                          : FlyingVehicleTileHelper{map, v}.canEnterTile(from, to);
+				if (!canEnter)
+				{
+					continue;
+				}
+				const float d = ground ? GroundVehicleTileHelper::getDistanceStatic(p, goal)
+				                       : FlyingVehicleTileHelper::getDistanceStatic(p, goal);
+				candidates.emplace_back(d, p);
+			}
+		}
+	}
+	std::stable_sort(candidates.begin(), candidates.end(),
+	                 [](const auto &a, const auto &b) { return a.first < b.first; });
+	// random(5): 0 or 1 the best, 2-5 the second to fifth; a slot with no candidate gives no step
+	const int roll = randBoundsInclusive(state.rng, 0, 5);
+	const size_t pick = roll <= 1 ? 0 : static_cast<size_t>(roll - 1);
+	if (pick >= candidates.size())
+	{
+		return false;
+	}
+	const auto next = candidates[pick].second;
+	destPos = ground ? map.getTile(next)->getRestingPosition()
+	                 : Vec3<float>{next} + Vec3<float>{0.5f, 0.5f, 0.5f};
+	// 2/3 of top speed + random(top speed / 3), at most top speed
+	const int top = static_cast<int>(v.getSpeed());
+	v.wantedSpeed =
+	    std::max(1, std::min(top, top * 2 / 3 + randBoundsInclusive(state.rng, 0, top / 3)));
+	routeLeft(v);
 	return true;
+}
+
+bool VehicleAI::nextStep(GameState &state, Vehicle &v, Vec3<float> &destPos)
+{
+	bool stepped = keepDistanceStep(state, v, destPos);
+	if (!v.tileObject || v.missions.empty() || !keepsDistanceDuring(v.missions.front()) ||
+	    !evading(state, v))
+	{
+		return stepped;
+	}
+	// Evasion picks among the steps towards the goal (the keep-distance point if diverting)
+	Vec3<int> goal;
+	if (!v.keepDistancePath.empty())
+	{
+		goal = v.keepDistancePath.back();
+	}
+	else if (!movementGoal(v, goal))
+	{
+		return stepped;
+	}
+	if (goal == v.tileObject->getOwningTile()->position)
+	{
+		return stepped;
+	}
+	if (evasiveStep(state, v, goal, destPos))
+	{
+		LogDebug("Vehicle AI: {0} evades towards {1}", v.name, goal);
+		return true;
+	}
+	return stepped;
 }
 
 // Parked armed flyers of the organisations take off when they pick a target, ordered back to the

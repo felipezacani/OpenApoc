@@ -81,6 +81,15 @@ class VehicleAI
 	// The 8-point re-plan (spec 6, `0x38E10`): the point to head for, or false without threats
 	static bool keepDistancePoint(GameState &state, const Vehicle &v, Vec3<int> goal,
 	                              Vec3<int> &point);
+	// Evasion under fire (spec 6): fired at within 35 ticks by a type the profile evades
+	static bool evading(GameState &state, const Vehicle &v);
+	// The next step among the 5 best towards `goal` (random(5): 0-1 the best, 2-5 the second to
+	// fifth) and a speed between 2/3 and full; false when the roll finds no step
+	static bool evasiveStep(GameState &state, Vehicle &v, Vec3<int> goal, Vec3<float> &destPos);
+	// At each tile step: keeping distance, then evasion; true when it set `destPos`
+	static bool nextStep(GameState &state, Vehicle &v, Vec3<float> &destPos);
+	// After the AI took a step off the mission's route
+	static void routeLeft(Vehicle &v);
 	// The flying planner's conditions for skipping the re-plan (spec 6): going down, X-COM heading
 	// for a building or a dimension gate, weapons that do not bear on the engaged vehicle
 	static bool skipsKeepingDistance(GameState &state, const Vehicle &v);

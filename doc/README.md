@@ -378,11 +378,14 @@ original does (matching the target's around the keep distance, 2/3 of top speed 
 vehicles keep their distance from threats and from the target they attack by re-planning towards
 the best of 8 points 4-5 tiles away (road vehicles along the roads), with the original's
 exceptions (X-COM heading home or for a gate, weapons not yet bearing on the target) and damaged
-aliens fleeing from every hostile nearby. Taxis, transports, civilian cars and the Blazer bike act Evasive, the original's default for them.
+aliens fleeing from every hostile nearby. Under fire from a type their profile evades (every
+type but for Aggressive), moving vehicles jink among their 5 best next steps at 2/3 to full
+speed, as the original does; OpenApoc's per-projectile dodge rolls are gone. Taxis, transports,
+civilian cars and the Blazer bike act Evasive, the original's default for them.
 No group-mode shared target (OpenApoc has no group leader). Speed changes take effect at the next
 tile (no acceleration model). An attacking road vehicle that is not re-planning stops at the keep
-distance and faces its target (OpenApoc's). The main gaps: no evasion under fire (OpenApoc's per-projectile dodge rolls instead),
-no retreat at 75 / 50 / 25 / 15% health, no emergency
+distance and faces its target (OpenApoc's). The main gaps: no retreat at 75 / 50 / 25 / 15%
+health, no emergency
 teleport, different building defence, accuracy without the speed and cloak factors, cloak and
 stasis timings, and no Overspawn.
 

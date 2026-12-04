@@ -190,6 +190,17 @@ Progress:
   `getFirstFiringWeapon`). Damaged aliens count every hostile within tile distance 31. A
   Standard craft attacking a UFO now settles at about 9 tiles (2k + 4 = 20 tile-distance
   units).
+- Step 7 done: `VehicleAI::nextStep` (from `Vehicle::getNewGoal`) takes the keep-distance step,
+  then, while `evading` (above the crash threshold, fired at within 35 ticks by a type the
+  profile evades), `evasiveStep`: the enterable neighbours ranked by OpenApoc's path distance to
+  the goal (the keep-distance point when diverting), random(5) over the best five as `0x3F1B0`
+  does, and the wanted speed set to 2/3 of top + random(top / 3). When the roll lands on a slot
+  with no candidate the original makes no plan that time; OpenApoc takes the ordinary step
+  instead. Applied at every tile step (the original picks the steps of each up-to-7-step plan
+  this way), for flyers and road vehicles. The dodge rolls in `FlyingVehicleMover::updateIdle`
+  are gone. After an AI step off a route, only attack and follow missions drop their route;
+  route-following missions notice the gap and plan again (step 6 dropped every mission's route,
+  which left some without a goal).
 
 Steps 1-4 are the core; after them every vehicle picks targets like the original. Steps 5-7 make
 it fly like the original, 8-11 fight and give up like it, 12-13 change the city's response.

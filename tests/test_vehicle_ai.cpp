@@ -861,6 +861,73 @@ bool testKeepDistanceRules(GameState &state)
 	return ok;
 }
 
+// Evasion under fire (spec section 6)
+bool testEvasion(GameState &state)
+{
+	auto city = state.cities["CITYMAP_HUMAN"];
+	clearCity(state);
+	auto player = state.getPlayer();
+	auto aliens = state.getAliens();
+	auto at = [](float x, float y) { return Vec3<float>{x + 0.5f, y + 0.5f, 8.5f}; };
+	auto xcom = city->placeVehicle(state, {&state, "VEHICLETYPE_HAWK_AIR_WARRIOR"}, player,
+	                               at(30, 30), 0.0f);
+	const int probe = state.vehicle_types["VEHICLETYPE_ALIEN_PROBE"]->aiTypeIndex;
+	bool ok = true;
+
+	xcom->setAIProfile(state, VehicleAIProfile::STANDARD);
+	if (VehicleAI::evading(state, *xcom))
+	{
+		LogError("Evasion: evading without being fired at");
+		ok = false;
+	}
+	xcom->firedAtByType[probe] = VehicleAI::FIRED_AT_MEMORY;
+	if (!VehicleAI::evading(state, *xcom))
+	{
+		LogError("Evasion: Standard did not evade a UFO's fire");
+		ok = false;
+	}
+	xcom->setAIProfile(state, VehicleAIProfile::AGGRESSIVE);
+	if (VehicleAI::evading(state, *xcom))
+	{
+		LogError("Evasion: Aggressive evaded");
+		ok = false;
+	}
+	xcom->setAIProfile(state, VehicleAIProfile::STANDARD);
+
+	// The picks: the best step 2 times in 6, the second to fifth once each
+	std::map<Vec3<int>, int> picks;
+	const int top = static_cast<int>(xcom->getSpeed());
+	const int rolls = 1200;
+	int noStep = 0;
+	for (int i = 0; i < rolls; i++)
+	{
+		Vec3<float> dest;
+		if (!VehicleAI::evasiveStep(state, *xcom, {60, 30, 8}, dest))
+		{
+			noStep++;
+			continue;
+		}
+		picks[Vec3<int>{dest}]++;
+		if (xcom->wantedSpeed < top * 2 / 3 || xcom->wantedSpeed > top)
+		{
+			LogError("Evasion: speed {0} outside {1}..{2}", xcom->wantedSpeed, top * 2 / 3, top);
+			ok = false;
+			break;
+		}
+	}
+	const int best = picks[Vec3<int>{31, 30, 8}];
+	LogWarning("Evasion: {0} different steps, best {1} of {2}, no step {3}", picks.size(), best,
+	           rolls, noStep);
+	if (noStep != 0 || picks.size() != 5 || best < rolls / 3 - 80 || best > rolls / 3 + 80)
+	{
+		LogError("Evasion: picks do not follow random(5) over the 5 best steps");
+		ok = false;
+	}
+	xcom->die(state, true);
+	state.cleanUpDeathNote();
+	return ok;
+}
+
 // Turbo ignores fights between organisations that involve neither X-COM nor the aliens
 bool testTurbo(GameState &state)
 {
@@ -984,6 +1051,7 @@ int main(int argc, char **argv)
 	ok &= testMovementGoalAndSpeed(*state);
 	ok &= testKeepDistance(*state);
 	ok &= testKeepDistanceRules(*state);
+	ok &= testEvasion(*state);
 	ok &= testTurbo(*state);
 	ok &= testOldSaveBackfill(*state);
 	if (!ok)
