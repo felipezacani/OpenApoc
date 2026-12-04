@@ -3739,6 +3739,64 @@ void Vehicle::removeEquipment(sp<VEquipment> object)
 	}
 }
 
+void Vehicle::setAIProfile(GameState &state, int profile)
+{
+	if (profile < 0 || profile >= static_cast<int>(state.vehicle_ai_profiles.size()))
+	{
+		LogError("Vehicle {0}: no AI profile {1}", name, profile);
+		return;
+	}
+	aiProfile = profile;
+	retreatThreshold = state.vehicle_ai_profiles[profile].retreatPercent * type->health / 100;
+	switch (profile)
+	{
+		case VehicleAIProfile::EVASIVE:
+			attackMode = AttackMode::Evasive;
+			break;
+		case VehicleAIProfile::DEFENSIVE:
+			attackMode = AttackMode::Defensive;
+			break;
+		case VehicleAIProfile::STANDARD:
+			attackMode = AttackMode::Standard;
+			break;
+		case VehicleAIProfile::AGGRESSIVE:
+			attackMode = AttackMode::Aggressive;
+			break;
+		default:
+			break;
+	}
+}
+
+void Vehicle::setAttackMode(GameState &state, AttackMode mode)
+{
+	switch (mode)
+	{
+		case AttackMode::Evasive:
+			setAIProfile(state, VehicleAIProfile::EVASIVE);
+			break;
+		case AttackMode::Defensive:
+			setAIProfile(state, VehicleAIProfile::DEFENSIVE);
+			break;
+		case AttackMode::Standard:
+			setAIProfile(state, VehicleAIProfile::STANDARD);
+			break;
+		case AttackMode::Aggressive:
+			setAIProfile(state, VehicleAIProfile::AGGRESSIVE);
+			break;
+	}
+}
+
+const VehicleAIProfile &Vehicle::getAIProfile(const GameState &state) const
+{
+	if (aiProfile < 0 || aiProfile >= static_cast<int>(state.vehicle_ai_profiles.size()))
+	{
+		// No profile: does nothing on its own
+		static const VehicleAIProfile none;
+		return none;
+	}
+	return state.vehicle_ai_profiles[aiProfile];
+}
+
 Vec3<int> Vehicle::getPreferredPosition(Vec3<int> position) const
 {
 	if (!type->isGround())

@@ -855,6 +855,7 @@ sp<Vehicle> City::createVehicle(GameState &state, StateRef<VehicleType> type,
 	v->health = type->health;
 	v->strategyImages = state.city_common_image_list->strategyImages;
 	v->owner = owner;
+	v->setAIProfile(state, VehicleAIProfile::defaultFor(*type));
 	v->setupMover();
 
 	// Vehicle::equipDefaultEquipment uses the state reference from itself, so make sure the

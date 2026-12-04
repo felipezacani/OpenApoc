@@ -241,8 +241,10 @@ class GameState : public std::enable_shared_from_this<GameState>
 	// game after startGame()
 	void initState();
 	// Stub until we have actual mods
-	// Older saves: fill in the vehicle AI profiles and the vehicle types' AI indices
+	// Older saves: fill in the vehicle AI profiles, the vehicle types' AI indices and every
+	// vehicle's profile
 	void backfillVehicleAIRules();
+	void backfillVehicleAIProfileTable();
 	void applyMods();
 
 	void setCurrentCity(StateRef<City> city);

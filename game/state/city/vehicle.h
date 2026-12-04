@@ -70,6 +70,7 @@ class VehicleMission;
 class Building;
 class GameState;
 class ResearchTopic;
+class VehicleAIProfile;
 class TileObjectProjectile;
 class VEquipment;
 class VEquipmentType;
@@ -166,7 +167,19 @@ class Vehicle : public StateObject<Vehicle>,
 		Defensive,
 		Evasive
 	};
+	// The UI's view of the behaviour profile: X-COM's attack modes are profiles 0-3. Set through
+	// setAIProfile.
 	AttackMode attackMode = AttackMode::Standard;
+
+	// The original's behaviour profile (GameState::vehicle_ai_profiles), -1 = not set (older save)
+	int aiProfile = -1;
+	// Gives up below this health: the profile's retreat percent of the type's full health
+	int retreatThreshold = 0;
+	// Sets the profile and what follows from it: the retreat threshold and the attack mode
+	void setAIProfile(GameState &state, int profile);
+	// Sets profile 0-3 from an attack mode
+	void setAttackMode(GameState &state, AttackMode mode);
+	const VehicleAIProfile &getAIProfile(const GameState &state) const;
 
 	enum class Altitude
 	{

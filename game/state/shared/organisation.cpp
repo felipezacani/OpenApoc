@@ -302,6 +302,11 @@ void Organisation::purchase(GameState &state, const StateRef<Building> &buyer,
 	{
 		auto v = building->city->placeVehicle(state, vehicleType, buyer->owner, building);
 		v->homeBuilding = buyer;
+		// The organisations' fighters (doc/vehicle-ai-spec.md section 1)
+		if (buyer->owner != state.getPlayer())
+		{
+			v->setAIProfile(state, VehicleAIProfile::ORGANISATION_FIGHTER);
+		}
 		v->setMission(state, VehicleMission::gotoBuilding(state, *v));
 	}
 	LogWarning("PURCHASE: {0} bought {1}x{2} at {3} to {4} ", buyer->owner.id, count,
@@ -747,6 +752,8 @@ void Organisation::updateVehicleAgentPark(GameState &state)
 
 			auto v = building->city->placeVehicle(state, entry.first, {&state, id}, building);
 			v->homeBuilding = {&state, building};
+			// The organisations' purchases, at new game too (doc/vehicle-ai-spec.md section 1)
+			v->setAIProfile(state, VehicleAIProfile::ORGANISATION_FIGHTER);
 
 			countVehicles++;
 		}

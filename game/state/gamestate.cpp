@@ -299,10 +299,57 @@ void GameState::initState()
 
 void GameState::backfillVehicleAIRules()
 {
-	if (!this->vehicle_ai_profiles.empty())
+	if (this->vehicle_ai_profiles.empty())
 	{
-		return;
+		backfillVehicleAIProfileTable();
 	}
+	// Vehicles from a save before the profiles
+	for (auto &pair : this->vehicles)
+	{
+		auto &v = *pair.second;
+		if (v.aiProfile >= 0)
+		{
+			continue;
+		}
+		if (v.owner == this->getPlayer())
+		{
+			v.setAttackMode(*this, v.attackMode);
+		}
+		else if (v.owner == this->getAliens())
+		{
+			int profile = VehicleAIProfile::ORGANISATION_FIGHTER;
+			for (const auto &m : v.missions)
+			{
+				if (m.type == VehicleMission::MissionType::AttackBuilding)
+				{
+					profile = VehicleAIProfile::UFO_BUILDING_ATTACK;
+				}
+				else if (m.type == VehicleMission::MissionType::InfiltrateSubvert)
+				{
+					profile = m.subvert ? VehicleAIProfile::UFO_BASE_ATTACK
+					                    : VehicleAIProfile::UFO_INFILTRATION;
+				}
+				else if (m.type == VehicleMission::MissionType::FollowVehicle)
+				{
+					profile = VehicleAIProfile::UFO_ESCORT;
+				}
+			}
+			v.setAIProfile(*this, profile);
+		}
+		else
+		{
+			// Organisations' vehicles are their purchases, except the taxis, transports and cars
+			// that start Evasive
+			const int profile = VehicleAIProfile::defaultFor(*v.type);
+			v.setAIProfile(*this, profile == VehicleAIProfile::EVASIVE
+			                          ? profile
+			                          : VehicleAIProfile::ORGANISATION_FIGHTER);
+		}
+	}
+}
+
+void GameState::backfillVehicleAIProfileTable()
+{
 	// A save from before the original's vehicle AI: take the profiles and the vehicle types'
 	// indices from the game data. (A type that still has no index, a mod's, gets the profiles'
 	// defaults: no distance, no fire, no chase, no evasion.)
@@ -949,18 +996,22 @@ void GameState::invasion()
 			invader->equipDefaultEquipment(*this);
 			invader->city = invadedCity;
 			invader->setMission(*this, VehicleMission::arriveFromDimensionGate(*this, *invader));
+			// Each UFO gets the profile of its wave's mission (doc/vehicle-ai-spec.md section 1)
 			switch (missionType)
 			{
 				case UFOIncursion::PrimaryMission::Attack:
+					invader->setAIProfile(*this, VehicleAIProfile::UFO_BUILDING_ATTACK);
 					invader->addMission(*this, VehicleMission::attackBuilding(*this, *invader),
 					                    true);
 					break;
 				case UFOIncursion::PrimaryMission::Infiltration:
+					invader->setAIProfile(*this, VehicleAIProfile::UFO_INFILTRATION);
 					invader->addMission(
 					    *this, VehicleMission::infiltrateOrSubvertBuilding(*this, *invader, false),
 					    true);
 					break;
 				case UFOIncursion::PrimaryMission::Subversion:
+					invader->setAIProfile(*this, VehicleAIProfile::UFO_BASE_ATTACK);
 					invader->addMission(
 					    *this, VehicleMission::infiltrateOrSubvertBuilding(*this, *invader, true),
 					    true);
@@ -968,6 +1019,7 @@ void GameState::invasion()
 				case UFOIncursion::PrimaryMission::Overspawn:
 					LogWarning("Implement Overspawn, just attacking for now");
 					// FIXME: Implement Overspawn, just attacking for now
+					invader->setAIProfile(*this, VehicleAIProfile::UFO_OVERSPAWN);
 					invader->addMission(*this, VehicleMission::attackBuilding(*this, *invader),
 					                    true);
 					break;
@@ -985,6 +1037,7 @@ void GameState::invasion()
 			invader->enterDimensionGate(*this);
 			invader->city = invadedCity;
 			invader->setMission(*this, VehicleMission::arriveFromDimensionGate(*this, *invader));
+			invader->setAIProfile(*this, VehicleAIProfile::UFO_ESCORT);
 			// This creates a copy of escorted list in randomised order
 			auto escortedCopy = escorted;
 			std::list<StateRef<Vehicle>> escortedRandomized;
@@ -1008,6 +1061,7 @@ void GameState::invasion()
 			invader->enterDimensionGate(*this);
 			invader->city = invadedCity;
 			invader->setMission(*this, VehicleMission::arriveFromDimensionGate(*this, *invader));
+			invader->setAIProfile(*this, VehicleAIProfile::UFO_BUILDING_ATTACK);
 			invader->addMission(*this, VehicleMission::attackBuilding(*this, *invader), true);
 		}
 	}
@@ -1520,7 +1574,9 @@ void GameState::updateUfoGrowth()
 			    static_cast<float>(randBoundsExclusive(rng, 20, 120)),
 			    static_cast<float>(alienCity->size.z - 1),
 			};
-			alienCity->placeVehicle(*this, vt, alienOrg, pos, 0.0f);
+			auto v = alienCity->placeVehicle(*this, vt, alienOrg, pos, 0.0f);
+			// The alien dimension's defenders (doc/vehicle-ai-spec.md section 1)
+			v->setAIProfile(*this, VehicleAIProfile::ORGANISATION_FIGHTER);
 		}
 	}
 }

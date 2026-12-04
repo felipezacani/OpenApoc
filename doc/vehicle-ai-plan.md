@@ -135,6 +135,13 @@ Progress:
 - Step 1 done: `VehicleAIProfile` (`game/state/rules/city/vehicleaiprofile.h`), extracted into
   `GameState::vehicle_ai_profiles` with `VehicleType::aiTypeIndex`; older saves take both from
   the game data on load. Test: `tests/test_vehicle_ai.cpp`.
+- Step 2 done: `Vehicle::aiProfile` and `retreatThreshold`, set by `Vehicle::setAIProfile` (the
+  attack-mode buttons and the arena go through `setAttackMode`; the arena also takes
+  `ai_profile`). Organisations' starting fleets get 6 as well: the original's new-game setup runs
+  the same purchase routine (spec section 1). OpenApoc's incursion "attack list" UFOs get 5.
+  The original's mission type is not stored: OpenApoc's incursion missions already stand for it,
+  and later steps read it from the profile. Older saves: X-COM from the saved attack mode, UFOs
+  from their mission, organisations 6 (Evasive types keep 0).
 
 Steps 1-4 are the core; after them every vehicle picks targets like the original. Steps 5-7 make
 it fly like the original, 8-11 fight and give up like it, 12-13 change the city's response.

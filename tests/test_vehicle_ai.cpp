@@ -2,9 +2,12 @@
 #include "framework/configfile.h"
 #include "framework/framework.h"
 #include "framework/logger.h"
+#include "game/state/city/building.h"
+#include "game/state/city/vehicle.h"
 #include "game/state/gamestate.h"
 #include "game/state/rules/city/vehicleaiprofile.h"
 #include "game/state/rules/city/vehicletype.h"
+#include "game/state/shared/organisation.h"
 #include <iostream>
 #include <map>
 #include <set>
@@ -187,6 +190,81 @@ bool testTypeIndices(const GameState &state)
 	return ok;
 }
 
+// Every vehicle of a new game has a profile and the retreat threshold that goes with it (spec
+// section 1)
+bool testVehicleProfiles(GameState &state)
+{
+	bool ok = true;
+	int player = 0, organisation = 0, aliens = 0;
+	for (auto &pair : state.vehicles)
+	{
+		auto &v = *pair.second;
+		int expected;
+		if (v.owner == state.getPlayer())
+		{
+			expected = VehicleAIProfile::defaultFor(*v.type);
+			player++;
+		}
+		else if (v.owner == state.getAliens())
+		{
+			expected = VehicleAIProfile::ORGANISATION_FIGHTER;
+			aliens++;
+		}
+		else if (v.homeBuilding)
+		{
+			// Bought by the organisation
+			expected = VehicleAIProfile::ORGANISATION_FIGHTER;
+			organisation++;
+		}
+		else
+		{
+			expected = VehicleAIProfile::defaultFor(*v.type);
+		}
+		const int threshold =
+		    state.vehicle_ai_profiles[expected].retreatPercent * v.type->health / 100;
+		if (v.aiProfile != expected || v.retreatThreshold != threshold)
+		{
+			LogError("Vehicle {0} ({1}): profile {2} threshold {3}, expected {4} and {5}", v.name,
+			         v.owner.id, v.aiProfile, v.retreatThreshold, expected, threshold);
+			ok = false;
+		}
+	}
+	if (player == 0 || organisation == 0)
+	{
+		LogError("The new game has {0} X-COM and {1} organisation vehicles", player, organisation);
+		ok = false;
+	}
+	LogWarning("Profiles checked: {0} X-COM, {1} organisation, {2} alien vehicles", player,
+	           organisation, aliens);
+
+	// The attack-mode buttons set profiles 0-3
+	auto &v = *state.vehicles.begin()->second;
+	const std::vector<std::pair<Vehicle::AttackMode, int>> modes = {
+	    {Vehicle::AttackMode::Evasive, 0},
+	    {Vehicle::AttackMode::Defensive, 1},
+	    {Vehicle::AttackMode::Standard, 2},
+	    {Vehicle::AttackMode::Aggressive, 3}};
+	for (const auto &m : modes)
+	{
+		v.setAttackMode(state, m.first);
+		if (v.aiProfile != m.second || v.attackMode != m.first ||
+		    v.retreatThreshold !=
+		        state.vehicle_ai_profiles[m.second].retreatPercent * v.type->health / 100)
+		{
+			LogError("Attack mode {0} did not set profile {0}", m.second);
+			ok = false;
+		}
+	}
+	// A profile outside 0-3 leaves the attack mode alone
+	v.setAIProfile(state, VehicleAIProfile::ORGANISATION_FIGHTER);
+	if (v.aiProfile != 6 || v.attackMode != Vehicle::AttackMode::Aggressive)
+	{
+		LogError("Profile 6 changed the attack mode");
+		ok = false;
+	}
+	return ok;
+}
+
 // A save from before the profiles gets them, and the types' indices, from the game data
 bool testOldSaveBackfill(GameState &state)
 {
@@ -198,12 +276,28 @@ bool testOldSaveBackfill(GameState &state)
 		t.second->aiTypeIndex = -1;
 	}
 	state.vehicle_ai_profiles.clear();
+	// An X-COM vehicle keeps its saved attack mode
+	StateRef<Vehicle> xcom;
+	for (auto &v : state.vehicles)
+	{
+		if (v.second->owner == state.getPlayer())
+		{
+			xcom = {&state, v.first};
+		}
+		v.second->aiProfile = -1;
+	}
+	xcom->attackMode = Vehicle::AttackMode::Defensive;
 	state.backfillVehicleAIRules();
 	bool ok = state.vehicle_ai_profiles.size() == profiles.size();
 	for (const auto &t : state.vehicle_types)
 	{
 		ok &= t.second->aiTypeIndex == indices[t.first];
 	}
+	for (const auto &v : state.vehicles)
+	{
+		ok &= v.second->aiProfile >= 0;
+	}
+	ok &= xcom->aiProfile == VehicleAIProfile::DEFENSIVE;
 	if (!ok)
 	{
 		LogError("An older save did not get the vehicle AI profiles back");
@@ -242,12 +336,18 @@ int main(int argc, char **argv)
 	bool ok = true;
 	ok &= testProfiles(*state);
 	ok &= testTypeIndices(*state);
+
+	state->startGame();
+	state->initState();
+	state->fillPlayerStartingProperty();
+	state->fillOrgStartingProperty();
+	ok &= testVehicleProfiles(*state);
 	ok &= testOldSaveBackfill(*state);
 	if (!ok)
 	{
 		LogError("test_vehicle_ai FAILED");
 		return EXIT_FAILURE;
 	}
-	LogInfo("test_vehicle_ai passed");
+	LogWarning("test_vehicle_ai passed");
 	return EXIT_SUCCESS;
 }

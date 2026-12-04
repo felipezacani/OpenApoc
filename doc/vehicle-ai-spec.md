@@ -132,7 +132,10 @@ Who sets the profile:
 - Vehicle creation (`0x5D210`) sets 0 for the types listed in the table above and 2 for all
   others, then the retreat threshold and mission type from it.
 - The hourly organisation purchases (`0x10390`) and the building defence launch (`0x5C520`) set 6;
-  so does the alien-dimension defender spawn (`0x6DE50`).
+  so does the alien-dimension defender spawn (`0x6DE50`). The new-game setup (`0xBA360`, which also
+  computes the buildings' structure values with `0x14FC0`) calls the same purchase routine, so the
+  organisations' starting fleets begin with profile 6 too; X-COM's starting craft are made by
+  `0x15620` through the creation routine (type default).
 - A launching UFO gets its wave slot's code (`0x6DAA0`). In the 45 waves, slots use codes 7
   (28 slots), 11 (25, all of them escorts of another slot), 5 (18), 8 (17) and 10 (5).
 - Set to 0 (Evasive) when an organisation vehicle runs out of ammunition in every weapon (section 7)

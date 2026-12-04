@@ -626,10 +626,24 @@ bool addVehicles(GameState &state, City &city, const JsonValue *side, const UStr
 			error = format("{0} has no engine, so it cannot move or be given orders", typeId);
 			return false;
 		}
-		if (!readAltitude(entry, v->altitude, error) ||
-		    !readAttackMode(entry, v->attackMode, error))
+		Vehicle::AttackMode mode;
+		if (!readAltitude(entry, v->altitude, error) || !readAttackMode(entry, mode, error))
 		{
 			return false;
+		}
+		v->setAttackMode(state, mode);
+		// Any of the original's behaviour profiles, in place of the attack mode
+		auto profile = member(&entry, "ai_profile");
+		if (profile)
+		{
+			const int count = static_cast<int>(state.vehicle_ai_profiles.size());
+			if (!profile->isNumber() || profile->number < 0 || profile->number >= count)
+			{
+				error = format("\"ai_profile\" of {0} must be a number from 0 to {1}", typeId,
+				               count - 1);
+				return false;
+			}
+			v->setAIProfile(state, static_cast<int>(profile->number));
 		}
 
 		// Spread along the west or east edge

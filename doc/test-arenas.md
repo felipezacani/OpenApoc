@@ -70,6 +70,7 @@ starting the arena.
 | vehicle `equipment` | vehicle equipment ids (`VEQUIPMENTTYPE_...`); replaces the type's default list. It must include an engine for types that have an engine slot | type's default |
 | vehicle `altitude` | `low`, `standard`, `high` or `highest` (flying vehicles) | `standard` |
 | vehicle `attack_mode` | `aggressive`, `standard`, `defensive` or `evasive` | `aggressive` |
+| vehicle `ai_profile` | one of the original's 15 behaviour profiles, 0-14 ([vehicle-ai-spec.md](vehicle-ai-spec.md) section 1), in place of `attack_mode`: 0-3 are the attack modes, 5 / 7 / 8 / 10 / 11 the UFO waves, 6 organisation fighters | from `attack_mode` |
 
 Ids are those of the game data: `data/` after extraction holds `gamestate` with
 `agent_types.xml`, `agent_equipment.xml`, `vehicle_types.xml` and `vehicle_equipment.xml`

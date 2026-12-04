@@ -16,6 +16,23 @@ template <typename T> T lookup(const std::vector<T> &list, const VehicleType &ty
 }
 } // namespace
 
+int VehicleAIProfile::defaultFor(const VehicleType &type)
+{
+	// Airtaxi, Airtrans, Autotaxi, Autotrans, Civilian Car and Blazer Turbo Bike start Evasive
+	switch (type.aiTypeIndex)
+	{
+		case 11:
+		case 14:
+		case 25:
+		case 26:
+		case 28:
+		case 31:
+			return EVASIVE;
+		default:
+			return STANDARD;
+	}
+}
+
 int VehicleAIProfile::keepDistanceFrom(const VehicleType &type) const
 {
 	return lookup(keepDistance, type);

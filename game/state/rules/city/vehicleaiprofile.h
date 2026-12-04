@@ -17,6 +17,21 @@ class VehicleAIProfile
   public:
 	static constexpr int TYPE_COUNT = 34;
 
+	// Profiles the original assigns (spec section 1); 4, 9, 12, 13 and 14 are never used
+	static constexpr int EVASIVE = 0;
+	static constexpr int DEFENSIVE = 1;
+	static constexpr int STANDARD = 2;
+	static constexpr int AGGRESSIVE = 3;
+	static constexpr int UFO_BUILDING_ATTACK = 5;
+	static constexpr int ORGANISATION_FIGHTER = 6;
+	static constexpr int UFO_INFILTRATION = 7;
+	static constexpr int UFO_BASE_ATTACK = 8;
+	static constexpr int UFO_OVERSPAWN = 10;
+	static constexpr int UFO_ESCORT = 11;
+
+	// The profile a new vehicle of this type starts with
+	static int defaultFor(const VehicleType &type);
+
 	// Scores every hostile within the detection range; otherwise only answers the last attacker
 	bool looksForTargets = false;
 	// Keeps the per-type distance below from its target and other threats
