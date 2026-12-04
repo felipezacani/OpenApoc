@@ -142,6 +142,13 @@ Progress:
   The original's mission type is not stored: OpenApoc's incursion missions already stand for it,
   and later steps read it from the profile. Older saves: X-COM from the saved attack mode, UFOs
   from their mission, organisations 6 (Evasive types keep 0).
+- Step 3 done: `game/state/city/vehicleai.{h,cpp}` holds the decision layer. `VehicleAI::decide`
+  runs every 18 original ticks per vehicle, staggered by a hash of its name, at any game speed;
+  `fromOriginalTicks` is the one tick conversion. Memory on `Vehicle`: `lastAttacker`,
+  `firedAtByType` (35 original ticks, keyed by the type's AI index) and `damageSinceDecision`.
+  Shield recharge already matched spec 9 (1 point a second per generator) and stays.
+  The fire step still runs every tick in `Vehicle::update`. "Holding still" is left for the step
+  that reads it.
 
 Steps 1-4 are the core; after them every vehicle picks targets like the original. Steps 5-7 make
 it fly like the original, 8-11 fight and give up like it, 12-13 change the city's response.

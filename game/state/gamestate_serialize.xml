@@ -452,6 +452,9 @@
     <member>attackMode</member>
     <member>aiProfile</member>
     <member>retreatThreshold</member>
+    <member>lastAttacker</member>
+    <member>firedAtByType</member>
+    <member>damageSinceDecision</member>
     <member>altitude</member>
     <member>missions</member>
     <member>equipment</member>

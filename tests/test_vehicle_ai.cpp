@@ -4,6 +4,7 @@
 #include "framework/logger.h"
 #include "game/state/city/building.h"
 #include "game/state/city/vehicle.h"
+#include "game/state/city/vehicleai.h"
 #include "game/state/gamestate.h"
 #include "game/state/rules/city/vehicleaiprofile.h"
 #include "game/state/rules/city/vehicletype.h"
@@ -265,6 +266,83 @@ bool testVehicleProfiles(GameState &state)
 	return ok;
 }
 
+// Decisions come every 18 original ticks whatever the update step, staggered (spec section 3);
+// the "fired at" memory lasts 35 original ticks
+bool testDecisionCycle(GameState &state)
+{
+	bool ok = true;
+	std::set<uint64_t> firstDecision;
+	int checked = 0;
+	for (auto &pair : state.vehicles)
+	{
+		if (checked++ == 40)
+		{
+			break;
+		}
+		const auto &v = *pair.second;
+		for (unsigned step : {1u, 4u, 16u, 72u})
+		{
+			GameTime time = state.gameTime;
+			int decisions = 0;
+			uint64_t first = 0;
+			for (unsigned t = 0; t < VehicleAI::DECISION_INTERVAL * 10; t += step)
+			{
+				if (VehicleAI::decisionDue(state, v, step))
+				{
+					if (decisions++ == 0)
+					{
+						first = state.gameTime.getTicks();
+					}
+				}
+				state.gameTime.addTicks(step);
+			}
+			state.gameTime = time;
+			if (decisions != 10)
+			{
+				LogError("{0} decided {1} times in 10 intervals at step {2}", v.name, decisions,
+				         step);
+				ok = false;
+			}
+			if (step == 1)
+			{
+				firstDecision.insert(first % VehicleAI::DECISION_INTERVAL);
+			}
+		}
+	}
+	if (firstDecision.size() < 8)
+	{
+		LogError("Decisions are not staggered: {0} different slots", firstDecision.size());
+		ok = false;
+	}
+
+	auto it = state.vehicles.begin();
+	auto &target = *it->second;
+	auto &attacker = *(++it)->second;
+	VehicleAI::recordShot(state, target, attacker);
+	const int typeIndex = attacker.type->aiTypeIndex;
+	if (target.lastAttacker != StateRef<Vehicle>(&state, it->first) ||
+	    !VehicleAI::firedAtByType(target, typeIndex))
+	{
+		LogError("A shot was not remembered");
+		ok = false;
+	}
+	VehicleAI::updateMemory(target, fromOriginalTicks(34));
+	ok &= VehicleAI::firedAtByType(target, typeIndex);
+	VehicleAI::updateMemory(target, fromOriginalTicks(1));
+	if (VehicleAI::firedAtByType(target, typeIndex))
+	{
+		LogError("The fired-at memory outlasted 35 original ticks");
+		ok = false;
+	}
+	VehicleAI::forget(state, it->first);
+	if (target.lastAttacker)
+	{
+		LogError("A removed vehicle is still remembered as attacker");
+		ok = false;
+	}
+	return ok;
+}
+
 // A save from before the profiles gets them, and the types' indices, from the game data
 bool testOldSaveBackfill(GameState &state)
 {
@@ -342,6 +420,7 @@ int main(int argc, char **argv)
 	state->fillPlayerStartingProperty();
 	state->fillOrgStartingProperty();
 	ok &= testVehicleProfiles(*state);
+	ok &= testDecisionCycle(*state);
 	ok &= testOldSaveBackfill(*state);
 	if (!ok)
 	{

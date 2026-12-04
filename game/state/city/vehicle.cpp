@@ -12,6 +12,7 @@
 #include "game/state/city/building.h"
 #include "game/state/city/city.h"
 #include "game/state/city/scenery.h"
+#include "game/state/city/vehicleai.h"
 #include "game/state/city/vehiclemission.h"
 #include "game/state/city/vequipment.h"
 #include "game/state/gameevent.h"
@@ -1877,6 +1878,7 @@ void Vehicle::die(GameState &state, bool silent, StateRef<Vehicle> attacker)
 		}
 	}
 	// Clear targets
+	VehicleAI::forget(state, id);
 	for (auto &v : state.vehicles)
 	{
 		for (auto &m : v.second->missions)
@@ -2075,6 +2077,8 @@ void Vehicle::update(GameState &state, unsigned int ticks)
 	bool turbo = ticks > TICKS_PER_SECOND;
 	bool IsIdle;
 
+	VehicleAI::updateMemory(*this, ticks);
+
 	if (stunTicksRemaining >= ticks)
 	{
 		stunTicksRemaining -= ticks;
@@ -2084,6 +2088,12 @@ void Vehicle::update(GameState &state, unsigned int ticks)
 	{
 		ticks -= stunTicksRemaining;
 		stunTicksRemaining = 0;
+	}
+
+	// The original's decisions; a vehicle under stasis does not decide (above)
+	if (tileObject)
+	{
+		VehicleAI::update(state, *this, ticks);
 	}
 
 	if (cloakTicksAccumulated < CLOAK_TICKS_REQUIRED_VEHICLE)
@@ -2576,6 +2586,7 @@ bool Vehicle::applyDamage(GameState &state, int damage, float armour, bool &soun
 		{
 			bool wasBelowCrashThreshold = health <= type->crash_health;
 			this->health -= damage;
+			VehicleAI::recordDamage(*this, damage);
 			if (this->health <= 0)
 			{
 				die(state, false, attacker);
@@ -2868,6 +2879,7 @@ bool Vehicle::attackTarget(GameState &state, sp<TileObjectVehicle> enemyTile)
 		// Let the enemy dodge us
 		auto enemyVehicle = enemyTile->getVehicle();
 		enemyVehicle->ticksAutoActionAvailable = 0;
+		VehicleAI::recordShot(state, *enemyVehicle, *this);
 
 		// Fire
 		eq->fire(state, target, {&state, enemyVehicle});

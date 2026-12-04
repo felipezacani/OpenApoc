@@ -181,6 +181,14 @@ class Vehicle : public StateObject<Vehicle>,
 	void setAttackMode(GameState &state, AttackMode mode);
 	const VehicleAIProfile &getAIProfile(const GameState &state) const;
 
+	// What the AI remembers between decisions (VehicleAI, doc/vehicle-ai-spec.md sections 2-3)
+	// The last vehicle that fired at this one
+	StateRef<Vehicle> lastAttacker;
+	// Per type of vehicle that fired at this one (VehicleType::aiTypeIndex), ticks the memory lasts
+	std::map<int, unsigned> firedAtByType;
+	// Damage to the health since the last decision
+	int damageSinceDecision = 0;
+
 	enum class Altitude
 	{
 		Highest = 12,
