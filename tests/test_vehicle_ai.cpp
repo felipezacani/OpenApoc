@@ -12,6 +12,7 @@
 #include "game/state/city/vequipment.h"
 #include "game/state/gamestate.h"
 #include "game/state/rules/city/scenerytiletype.h"
+#include "game/state/rules/city/ufoincursion.h"
 #include "game/state/rules/city/vehicleaiprofile.h"
 #include "game/state/rules/city/vehicletype.h"
 #include "game/state/rules/city/vequipmenttype.h"
@@ -1152,6 +1153,236 @@ bool testAmmunition(GameState &state)
 	return ok;
 }
 
+// Retreat, legs and the emergency teleport (spec section 8)
+bool testRetreat(GameState &state)
+{
+	auto city = state.cities["CITYMAP_HUMAN"];
+	clearCity(state);
+	auto at = [](float x, float y) { return Vec3<float>{x + 0.5f, y + 0.5f, 8.5f}; };
+	StateRef<Organisation> megapol = {&state, "ORG_MEGAPOL"};
+	bool ok = true;
+	auto has = [](const sp<Vehicle> &v, VehicleMission::MissionType type)
+	{
+		for (auto &m : v->missions)
+		{
+			if (m.type == type)
+			{
+				return true;
+			}
+		}
+		return false;
+	};
+	auto names = [](const sp<Vehicle> &v)
+	{
+		UString all;
+		for (auto &m : v->missions)
+		{
+			all += m.getName() + "; ";
+		}
+		return all;
+	};
+
+	// The wave table reached the incursions: A1 is wave 20, legs 12 and retreat 30 / 10 / 40
+	auto a1 = state.ufo_incursions["UFO_INCURSION_A1"];
+	if (a1->legs != std::vector<int>{12, 12, 12} ||
+	    a1->retreatPercent != std::vector<int>{30, 10, 40})
+	{
+		LogError("Retreat: incursion A1 has the wrong slot data");
+		ok = false;
+	}
+	for (auto &inc : state.ufo_incursions)
+	{
+		const size_t slots = inc.second->primaryList.size() + inc.second->escortList.size() +
+		                     inc.second->attackList.size();
+		if (inc.second->legs.size() != slots || inc.second->retreatPercent.size() != slots)
+		{
+			LogError("Retreat: incursion {0} has {1} slots but {2} legs", inc.first, slots,
+			         inc.second->legs.size());
+			ok = false;
+		}
+	}
+
+	// X-COM below its threshold: gives up and is ordered home
+	auto xcom = city->placeVehicle(state, {&state, "VEHICLETYPE_HAWK_AIR_WARRIOR"},
+	                               state.getPlayer(), at(30, 30), 0.0f);
+	for (auto &b : city->buildings)
+	{
+		if (b->owner == state.getPlayer() && !b->landingPadLocations.empty())
+		{
+			xcom->homeBuilding = b;
+			break;
+		}
+	}
+	xcom->setAIProfile(state, VehicleAIProfile::STANDARD);
+	xcom->setMission(state, VehicleMission::gotoLocation(state, *xcom, {60, 60, 8}));
+	xcom->health = std::max(xcom->type->crash_health, xcom->retreatThreshold - 1);
+	VehicleAI::decide(state, *xcom);
+	if (!xcom->givingUp || !has(xcom, VehicleMission::MissionType::GotoBuilding) ||
+	    xcom->wantedSpeed != static_cast<int>(xcom->getSpeed()))
+	{
+		LogError("Retreat: X-COM below its threshold did not head home at top speed: {0}",
+		         names(xcom));
+		ok = false;
+	}
+	// Under the crash threshold it does not give up
+	xcom->givingUp = false;
+	xcom->health = xcom->type->crash_health - 1;
+	VehicleAI::retreatCheck(state, *xcom);
+	if (xcom->givingUp)
+	{
+		LogError("Retreat: a vehicle going down gave up");
+		ok = false;
+	}
+
+	// An organisation fights on at top speed
+	auto police = city->placeVehicle(state, {&state, "VEHICLETYPE_POLICE_HOVERCAR"}, megapol,
+	                                 at(40, 30), 0.0f);
+	police->setAIProfile(state, VehicleAIProfile::ORGANISATION_FIGHTER);
+	police->setMission(state, VehicleMission::gotoLocation(state, *police, {60, 60, 8}));
+	police->health = std::max(police->type->crash_health, police->retreatThreshold - 1);
+	VehicleAI::decide(state, *police);
+	if (!police->givingUp || has(police, VehicleMission::MissionType::GotoBuilding) ||
+	    police->wantedSpeed != static_cast<int>(police->getSpeed()))
+	{
+		LogError("Retreat: an organisation that gave up changed its order or speed");
+		ok = false;
+	}
+
+	// An alien that gives up heads for a gate
+	auto ufo = city->placeVehicle(state, {&state, "VEHICLETYPE_ALIEN_BOMBER"}, state.getAliens(),
+	                              at(50, 50), 0.0f);
+	ufo->setAIProfile(state, VehicleAIProfile::UFO_BUILDING_ATTACK);
+	ufo->setMission(state, VehicleMission::gotoLocation(state, *ufo, {60, 60, 8}));
+	ufo->givingUp = true;
+	VehicleAI::decide(state, *ufo);
+	if (!has(ufo, VehicleMission::MissionType::GotoPortal))
+	{
+		LogError("Retreat: an alien giving up did not head for a gate: {0}", names(ufo));
+		ok = false;
+	}
+
+	// Legs: attack UFOs count arrivals and give up at zero; escorts and infiltrators do not
+	ufo->givingUp = false;
+	ufo->legs = 2;
+	VehicleAI::arrived(state, *ufo);
+	const bool afterOne = ufo->givingUp;
+	VehicleAI::arrived(state, *ufo);
+	if (afterOne || !ufo->givingUp || ufo->legs != 0)
+	{
+		LogError("Retreat: an attack UFO with 2 legs did not give up on its second arrival");
+		ok = false;
+	}
+	for (int profile : {VehicleAIProfile::UFO_ESCORT, VehicleAIProfile::UFO_INFILTRATION,
+	                    VehicleAIProfile::UFO_BASE_ATTACK, VehicleAIProfile::UFO_OVERSPAWN})
+	{
+		ufo->setAIProfile(state, profile);
+		ufo->legs = 1;
+		ufo->givingUp = false;
+		VehicleAI::arrived(state, *ufo);
+		if (ufo->legs != 1 || ufo->givingUp)
+		{
+			LogError("Retreat: profile {0} counted a leg", profile);
+			ok = false;
+		}
+	}
+	// An organisation raider whose legs run out goes home as Evasive
+	police->givingUp = false;
+	police->setAIProfile(state, VehicleAIProfile::UFO_BUILDING_ATTACK);
+	police->legs = 1;
+	VehicleAI::arrived(state, *police);
+	VehicleAI::decide(state, *police);
+	if (!has(police, VehicleMission::MissionType::GotoBuilding) ||
+	    police->aiProfile != VehicleAIProfile::EVASIVE || police->legs != 255)
+	{
+		LogError("Retreat: a raider out of legs did not go home: {0}", names(police));
+		ok = false;
+	}
+	// The next point of a building attack lies 0-4 tiles outside the footprint
+	const auto &target = **city->buildings.begin();
+	for (int i = 0; i < 200; i++)
+	{
+		Vec2<int> p;
+		if (!VehicleAI::buildingWaypoint(state, target, p))
+		{
+			continue;
+		}
+		const auto &b = target.bounds;
+		const bool inX =
+		    (p.x <= b.p0.x && p.x >= b.p0.x - 4) || (p.x >= b.p1.x - 1 && p.x <= b.p1.x + 3);
+		const bool inY =
+		    (p.y <= b.p0.y && p.y >= b.p0.y - 4) || (p.y >= b.p1.y - 1 && p.y <= b.p1.y + 3);
+		if (!inX || !inY)
+		{
+			LogError("Retreat: building point {0} outside the band around {1}", p, b);
+			ok = false;
+			break;
+		}
+	}
+
+	// Emergency teleport: more than 15% of the health lost since the last decision
+	xcom->health = xcom->type->health;
+	xcom->givingUp = false;
+	StateRef<VEquipmentType> teleporter;
+	for (auto &e : state.vehicle_equipment)
+	{
+		if (e.second->teleporting)
+		{
+			teleporter = {&state, e.first};
+			break;
+		}
+	}
+	xcom->equipment.remove_if([](const sp<VEquipment> &eq)
+	                          { return eq->type->type == EquipmentSlotType::VehicleGeneral; });
+	xcom->damageSinceDecision = xcom->health * 15 / 100 + 1;
+	if (VehicleAI::emergencyTeleport(state, *xcom))
+	{
+		LogError("Retreat: a vehicle without a teleporter teleported");
+		ok = false;
+	}
+	if (!teleporter)
+	{
+		LogError("Retreat: no teleporter in the data");
+		ok = false;
+	}
+	else
+	{
+		xcom->addEquipment(state, teleporter);
+		xcom->damageSinceDecision = xcom->health * 15 / 100;
+		if (VehicleAI::emergencyTeleport(state, *xcom))
+		{
+			LogError("Retreat: teleported at exactly 15%");
+			ok = false;
+		}
+		int moved = 0;
+		for (int i = 0; i < 20; i++)
+		{
+			const Vec3<int> before = xcom->position;
+			xcom->damageSinceDecision = xcom->health * 15 / 100 + 1;
+			if (VehicleAI::emergencyTeleport(state, *xcom))
+			{
+				const Vec3<int> after = xcom->position;
+				if (std::abs(after.x - before.x) > 25 || std::abs(after.y - before.y) > 25 ||
+				    after.z < 1 || after.z > 9)
+				{
+					LogError("Retreat: teleported from {0} to {1}", before, after);
+					ok = false;
+				}
+				moved++;
+			}
+		}
+		if (moved == 0)
+		{
+			LogError("Retreat: the emergency teleport never found a spot");
+			ok = false;
+		}
+	}
+	xcom->die(state, true);
+	police->die(state, true);
+	ufo->die(state, true);
+	state.cleanUpDeathNote();
+	return ok;
+}
+
 // Accuracy (spec section 7, decision 2)
 bool testAccuracy(GameState &state)
 {
@@ -1346,6 +1577,7 @@ int main(int argc, char **argv)
 	ok &= testFiring(*state);
 	ok &= testAmmunition(*state);
 	ok &= testAccuracy(*state);
+	ok &= testRetreat(*state);
 	ok &= testTurbo(*state);
 	ok &= testOldSaveBackfill(*state);
 	if (!ok)

@@ -984,6 +984,22 @@ void GameState::invasion()
 		return;
 	}
 
+	// Each slot of the wave gives its UFOs their legs and retreat percent (doc/vehicle-ai-spec.md
+	// section 8, `0x6DC18`), applied after the profile
+	unsigned slot = 0;
+	auto applySlot = [&currentIncursion](const sp<Vehicle> &invader, unsigned slot)
+	{
+		if (slot < currentIncursion->legs.size())
+		{
+			invader->legs = currentIncursion->legs[slot];
+		}
+		if (slot < currentIncursion->retreatPercent.size())
+		{
+			invader->retreatThreshold =
+			    invader->health * currentIncursion->retreatPercent[slot] / 100;
+		}
+		invader->givingUp = false;
+	};
 	std::set<StateRef<Vehicle>> escorted;
 	for (auto &v : currentIncursion->primaryList)
 	{
@@ -1025,7 +1041,9 @@ void GameState::invasion()
 					break;
 			}
 			escorted.emplace(this, invader);
+			applySlot(invader, slot);
 		}
+		slot++;
 	}
 	for (auto &v : currentIncursion->escortList)
 	{
@@ -1049,7 +1067,9 @@ void GameState::invasion()
 			}
 			invader->addMission(
 			    *this, VehicleMission::followVehicle(*this, *invader, escortedRandomized), true);
+			applySlot(invader, slot);
 		}
+		slot++;
 	}
 	for (auto &v : currentIncursion->attackList)
 	{
@@ -1063,7 +1083,9 @@ void GameState::invasion()
 			invader->setMission(*this, VehicleMission::arriveFromDimensionGate(*this, *invader));
 			invader->setAIProfile(*this, VehicleAIProfile::UFO_BUILDING_ATTACK);
 			invader->addMission(*this, VehicleMission::attackBuilding(*this, *invader), true);
+			applySlot(invader, slot);
 		}
+		slot++;
 	}
 }
 

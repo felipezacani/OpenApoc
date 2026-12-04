@@ -17,6 +17,14 @@
           <second>1</second>
         </entry>
       </escortList>
+      <legs>
+        <entry>1</entry>
+        <entry>4</entry>
+      </legs>
+      <retreatPercent>
+        <entry>10</entry>
+        <entry>40</entry>
+      </retreatPercent>
       <priority>20</priority>
     </value>
   </entry>
@@ -36,6 +44,14 @@
           <second>2</second>
         </entry>
       </escortList>
+      <legs>
+        <entry>3</entry>
+        <entry>4</entry>
+      </legs>
+      <retreatPercent>
+        <entry>20</entry>
+        <entry>20</entry>
+      </retreatPercent>
       <priority>19</priority>
     </value>
   </entry>
@@ -53,6 +69,14 @@
           <second>2</second>
         </entry>
       </primaryList>
+      <legs>
+        <entry>1</entry>
+        <entry>5</entry>
+      </legs>
+      <retreatPercent>
+        <entry>30</entry>
+        <entry>40</entry>
+      </retreatPercent>
       <priority>18</priority>
     </value>
   </entry>
@@ -72,6 +96,14 @@
           <second>2</second>
         </entry>
       </escortList>
+      <legs>
+        <entry>1</entry>
+        <entry>5</entry>
+      </legs>
+      <retreatPercent>
+        <entry>30</entry>
+        <entry>10</entry>
+      </retreatPercent>
       <priority>17</priority>
     </value>
   </entry>
@@ -91,6 +123,14 @@
           <second>2</second>
         </entry>
       </escortList>
+      <legs>
+        <entry>2</entry>
+        <entry>5</entry>
+      </legs>
+      <retreatPercent>
+        <entry>40</entry>
+        <entry>30</entry>
+      </retreatPercent>
       <priority>16</priority>
     </value>
   </entry>
@@ -114,6 +154,16 @@
           <second>2</second>
         </entry>
       </escortList>
+      <legs>
+        <entry>3</entry>
+        <entry>3</entry>
+        <entry>5</entry>
+      </legs>
+      <retreatPercent>
+        <entry>30</entry>
+        <entry>30</entry>
+        <entry>40</entry>
+      </retreatPercent>
       <priority>15</priority>
     </value>
   </entry>
@@ -133,6 +183,14 @@
           <second>2</second>
         </entry>
       </escortList>
+      <legs>
+        <entry>2</entry>
+        <entry>3</entry>
+      </legs>
+      <retreatPercent>
+        <entry>30</entry>
+        <entry>20</entry>
+      </retreatPercent>
       <priority>14</priority>
     </value>
   </entry>
@@ -150,6 +208,14 @@
           <second>2</second>
         </entry>
       </primaryList>
+      <legs>
+        <entry>2</entry>
+        <entry>5</entry>
+      </legs>
+      <retreatPercent>
+        <entry>20</entry>
+        <entry>20</entry>
+      </retreatPercent>
       <priority>13</priority>
     </value>
   </entry>
@@ -173,6 +239,16 @@
           <second>3</second>
         </entry>
       </escortList>
+      <legs>
+        <entry>1</entry>
+        <entry>3</entry>
+        <entry>5</entry>
+      </legs>
+      <retreatPercent>
+        <entry>30</entry>
+        <entry>20</entry>
+        <entry>10</entry>
+      </retreatPercent>
       <priority>12</priority>
     </value>
   </entry>
@@ -192,6 +268,14 @@
           <second>3</second>
         </entry>
       </escortList>
+      <legs>
+        <entry>2</entry>
+        <entry>5</entry>
+      </legs>
+      <retreatPercent>
+        <entry>30</entry>
+        <entry>20</entry>
+      </retreatPercent>
       <priority>11</priority>
     </value>
   </entry>
@@ -209,6 +293,14 @@
           <second>2</second>
         </entry>
       </primaryList>
+      <legs>
+        <entry>2</entry>
+        <entry>3</entry>
+      </legs>
+      <retreatPercent>
+        <entry>30</entry>
+        <entry>30</entry>
+      </retreatPercent>
       <priority>10</priority>
     </value>
   </entry>
@@ -232,6 +324,16 @@
           <second>3</second>
         </entry>
       </escortList>
+      <legs>
+        <entry>1</entry>
+        <entry>1</entry>
+        <entry>5</entry>
+      </legs>
+      <retreatPercent>
+        <entry>20</entry>
+        <entry>30</entry>
+        <entry>40</entry>
+      </retreatPercent>
       <priority>9</priority>
     </value>
   </entry>
@@ -251,6 +353,14 @@
           <second>2</second>
         </entry>
       </escortList>
+      <legs>
+        <entry>1</entry>
+        <entry>5</entry>
+      </legs>
+      <retreatPercent>
+        <entry>30</entry>
+        <entry>20</entry>
+      </retreatPercent>
       <priority>8</priority>
     </value>
   </entry>
@@ -270,6 +380,14 @@
           <second>3</second>
         </entry>
       </escortList>
+      <legs>
+        <entry>1</entry>
+        <entry>5</entry>
+      </legs>
+      <retreatPercent>
+        <entry>30</entry>
+        <entry>20</entry>
+      </retreatPercent>
       <priority>7</priority>
     </value>
   </entry>
@@ -295,6 +413,16 @@
           <second>2</second>
         </entry>
       </attackList>
+      <legs>
+        <entry>1</entry>
+        <entry>5</entry>
+        <entry>6</entry>
+      </legs>
+      <retreatPercent>
+        <entry>30</entry>
+        <entry>20</entry>
+        <entry>30</entry>
+      </retreatPercent>
       <priority>6</priority>
     </value>
   </entry>
@@ -318,6 +446,16 @@
           <second>2</second>
         </entry>
       </escortList>
+      <legs>
+        <entry>3</entry>
+        <entry>2</entry>
+        <entry>5</entry>
+      </legs>
+      <retreatPercent>
+        <entry>20</entry>
+        <entry>20</entry>
+        <entry>10</entry>
+      </retreatPercent>
       <priority>5</priority>
     </value>
   </entry>
@@ -343,6 +481,16 @@
           <second>1</second>
         </entry>
       </attackList>
+      <legs>
+        <entry>2</entry>
+        <entry>5</entry>
+        <entry>5</entry>
+      </legs>
+      <retreatPercent>
+        <entry>30</entry>
+        <entry>20</entry>
+        <entry>30</entry>
+      </retreatPercent>
       <priority>4</priority>
     </value>
   </entry>
@@ -362,6 +510,14 @@
           <second>2</second>
         </entry>
       </escortList>
+      <legs>
+        <entry>1</entry>
+        <entry>5</entry>
+      </legs>
+      <retreatPercent>
+        <entry>20</entry>
+        <entry>20</entry>
+      </retreatPercent>
       <priority>3</priority>
     </value>
   </entry>
@@ -375,6 +531,12 @@
           <second>1</second>
         </entry>
       </primaryList>
+      <legs>
+        <entry>1</entry>
+      </legs>
+      <retreatPercent>
+        <entry>30</entry>
+      </retreatPercent>
       <priority>2</priority>
     </value>
   </entry>
@@ -398,6 +560,16 @@
           <second>2</second>
         </entry>
       </escortList>
+      <legs>
+        <entry>1</entry>
+        <entry>1</entry>
+        <entry>5</entry>
+      </legs>
+      <retreatPercent>
+        <entry>20</entry>
+        <entry>30</entry>
+        <entry>20</entry>
+      </retreatPercent>
       <priority>1</priority>
     </value>
   </entry>
@@ -421,6 +593,16 @@
           <second>2</second>
         </entry>
       </primaryList>
+      <legs>
+        <entry>12</entry>
+        <entry>12</entry>
+        <entry>12</entry>
+      </legs>
+      <retreatPercent>
+        <entry>30</entry>
+        <entry>10</entry>
+        <entry>40</entry>
+      </retreatPercent>
       <priority>1</priority>
     </value>
   </entry>
@@ -438,6 +620,14 @@
           <second>2</second>
         </entry>
       </primaryList>
+      <legs>
+        <entry>12</entry>
+        <entry>12</entry>
+      </legs>
+      <retreatPercent>
+        <entry>20</entry>
+        <entry>30</entry>
+      </retreatPercent>
       <priority>2</priority>
     </value>
   </entry>
@@ -455,6 +645,14 @@
           <second>2</second>
         </entry>
       </primaryList>
+      <legs>
+        <entry>12</entry>
+        <entry>12</entry>
+      </legs>
+      <retreatPercent>
+        <entry>30</entry>
+        <entry>20</entry>
+      </retreatPercent>
       <priority>3</priority>
     </value>
   </entry>
@@ -474,6 +672,14 @@
           <second>2</second>
         </entry>
       </escortList>
+      <legs>
+        <entry>11</entry>
+        <entry>5</entry>
+      </legs>
+      <retreatPercent>
+        <entry>40</entry>
+        <entry>30</entry>
+      </retreatPercent>
       <priority>4</priority>
     </value>
   </entry>
@@ -491,6 +697,14 @@
           <second>2</second>
         </entry>
       </primaryList>
+      <legs>
+        <entry>11</entry>
+        <entry>11</entry>
+      </legs>
+      <retreatPercent>
+        <entry>20</entry>
+        <entry>30</entry>
+      </retreatPercent>
       <priority>5</priority>
     </value>
   </entry>
@@ -510,6 +724,14 @@
           <second>3</second>
         </entry>
       </escortList>
+      <legs>
+        <entry>10</entry>
+        <entry>5</entry>
+      </legs>
+      <retreatPercent>
+        <entry>40</entry>
+        <entry>20</entry>
+      </retreatPercent>
       <priority>6</priority>
     </value>
   </entry>
@@ -529,6 +751,14 @@
           <second>2</second>
         </entry>
       </escortList>
+      <legs>
+        <entry>10</entry>
+        <entry>5</entry>
+      </legs>
+      <retreatPercent>
+        <entry>20</entry>
+        <entry>30</entry>
+      </retreatPercent>
       <priority>7</priority>
     </value>
   </entry>
@@ -542,6 +772,12 @@
           <second>3</second>
         </entry>
       </primaryList>
+      <legs>
+        <entry>9</entry>
+      </legs>
+      <retreatPercent>
+        <entry>30</entry>
+      </retreatPercent>
       <priority>8</priority>
     </value>
   </entry>
@@ -561,6 +797,14 @@
           <second>2</second>
         </entry>
       </escortList>
+      <legs>
+        <entry>9</entry>
+        <entry>5</entry>
+      </legs>
+      <retreatPercent>
+        <entry>30</entry>
+        <entry>40</entry>
+      </retreatPercent>
       <priority>9</priority>
     </value>
   </entry>
@@ -574,6 +818,12 @@
           <second>2</second>
         </entry>
       </primaryList>
+      <legs>
+        <entry>9</entry>
+      </legs>
+      <retreatPercent>
+        <entry>40</entry>
+      </retreatPercent>
       <priority>10</priority>
     </value>
   </entry>
@@ -595,6 +845,14 @@
           <second>1</second>
         </entry>
       </escortList>
+      <legs>
+        <entry>4</entry>
+        <entry>5</entry>
+      </legs>
+      <retreatPercent>
+        <entry>30</entry>
+        <entry>20</entry>
+      </retreatPercent>
       <priority>1</priority>
     </value>
   </entry>
@@ -614,6 +872,14 @@
           <second>1</second>
         </entry>
       </escortList>
+      <legs>
+        <entry>4</entry>
+        <entry>5</entry>
+      </legs>
+      <retreatPercent>
+        <entry>40</entry>
+        <entry>20</entry>
+      </retreatPercent>
       <priority>2</priority>
     </value>
   </entry>
@@ -631,6 +897,14 @@
           <second>2</second>
         </entry>
       </primaryList>
+      <legs>
+        <entry>4</entry>
+        <entry>4</entry>
+      </legs>
+      <retreatPercent>
+        <entry>30</entry>
+        <entry>30</entry>
+      </retreatPercent>
       <priority>3</priority>
     </value>
   </entry>
@@ -648,6 +922,14 @@
           <second>1</second>
         </entry>
       </primaryList>
+      <legs>
+        <entry>4</entry>
+        <entry>4</entry>
+      </legs>
+      <retreatPercent>
+        <entry>40</entry>
+        <entry>30</entry>
+      </retreatPercent>
       <priority>4</priority>
     </value>
   </entry>
@@ -669,6 +951,16 @@
           <second>3</second>
         </entry>
       </primaryList>
+      <legs>
+        <entry>4</entry>
+        <entry>4</entry>
+        <entry>4</entry>
+      </legs>
+      <retreatPercent>
+        <entry>30</entry>
+        <entry>30</entry>
+        <entry>40</entry>
+      </retreatPercent>
       <priority>5</priority>
     </value>
   </entry>
@@ -686,6 +978,14 @@
           <second>2</second>
         </entry>
       </primaryList>
+      <legs>
+        <entry>4</entry>
+        <entry>4</entry>
+      </legs>
+      <retreatPercent>
+        <entry>40</entry>
+        <entry>40</entry>
+      </retreatPercent>
       <priority>6</priority>
     </value>
   </entry>
@@ -703,6 +1003,14 @@
           <second>3</second>
         </entry>
       </primaryList>
+      <legs>
+        <entry>4</entry>
+        <entry>4</entry>
+      </legs>
+      <retreatPercent>
+        <entry>40</entry>
+        <entry>30</entry>
+      </retreatPercent>
       <priority>7</priority>
     </value>
   </entry>
@@ -720,6 +1028,14 @@
           <second>3</second>
         </entry>
       </primaryList>
+      <legs>
+        <entry>4</entry>
+        <entry>4</entry>
+      </legs>
+      <retreatPercent>
+        <entry>30</entry>
+        <entry>40</entry>
+      </retreatPercent>
       <priority>8</priority>
     </value>
   </entry>
@@ -733,6 +1049,12 @@
           <second>4</second>
         </entry>
       </primaryList>
+      <legs>
+        <entry>4</entry>
+      </legs>
+      <retreatPercent>
+        <entry>40</entry>
+      </retreatPercent>
       <priority>9</priority>
     </value>
   </entry>
@@ -746,6 +1068,12 @@
           <second>3</second>
         </entry>
       </primaryList>
+      <legs>
+        <entry>4</entry>
+      </legs>
+      <retreatPercent>
+        <entry>40</entry>
+      </retreatPercent>
       <priority>10</priority>
     </value>
   </entry>
@@ -767,6 +1095,14 @@
           <second>2</second>
         </entry>
       </escortList>
+      <legs>
+        <entry>5</entry>
+        <entry>5</entry>
+      </legs>
+      <retreatPercent>
+        <entry>20</entry>
+        <entry>30</entry>
+      </retreatPercent>
       <priority>1</priority>
     </value>
   </entry>
@@ -786,6 +1122,14 @@
           <second>1</second>
         </entry>
       </escortList>
+      <legs>
+        <entry>5</entry>
+        <entry>5</entry>
+      </legs>
+      <retreatPercent>
+        <entry>30</entry>
+        <entry>30</entry>
+      </retreatPercent>
       <priority>2</priority>
     </value>
   </entry>
@@ -811,6 +1155,16 @@
           <second>3</second>
         </entry>
       </escortList>
+      <legs>
+        <entry>5</entry>
+        <entry>5</entry>
+        <entry>5</entry>
+      </legs>
+      <retreatPercent>
+        <entry>30</entry>
+        <entry>40</entry>
+        <entry>50</entry>
+      </retreatPercent>
       <priority>3</priority>
     </value>
   </entry>
@@ -830,6 +1184,14 @@
           <second>2</second>
         </entry>
       </escortList>
+      <legs>
+        <entry>5</entry>
+        <entry>5</entry>
+      </legs>
+      <retreatPercent>
+        <entry>30</entry>
+        <entry>30</entry>
+      </retreatPercent>
       <priority>4</priority>
     </value>
   </entry>
@@ -843,6 +1205,12 @@
           <second>1</second>
         </entry>
       </primaryList>
+      <legs>
+        <entry>5</entry>
+      </legs>
+      <retreatPercent>
+        <entry>30</entry>
+      </retreatPercent>
       <priority>5</priority>
     </value>
   </entry>

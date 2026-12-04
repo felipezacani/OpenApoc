@@ -455,6 +455,8 @@
     <member>aiTarget</member>
     <member>lastAttacker</member>
     <member>firedAtByType</member>
+    <member>givingUp</member>
+    <member>legs</member>
     <member>damageSinceDecision</member>
     <member>wantedSpeed</member>
     <member>keepDistancePath</member>
@@ -1143,6 +1145,8 @@
     <member>primaryList</member>
     <member>escortList</member>
     <member>attackList</member>
+    <member>legs</member>
+    <member>retreatPercent</member>
     <member>priority</member>
   </object>
   <object>

@@ -131,7 +131,7 @@ Table at `0x160FD8`, 80 slots. Code addresses fields both as `[reg + offset]` an
 | `0xF396C` | i16[10] | UFO stock cap per type |
 | `0xF3980` | i16[16][10] | UFO production per week (week index clamped to 0..15) |
 | `0xF3AC0` | u16[20][10] | incursion category per week and column |
-| `0xDC758` | 45 x 42 bytes | incursion waves: i16 types[3] (-1 = unused), counts[3], mission codes[3], escort-of slot[3] (-1 = none), then per-slot parameters not decoded |
+| `0xDC758` | 45 x 42 bytes | incursion waves: i16 types[3] (-1 = unused), counts[3], mission codes[3], escort-of slot[3] (-1 = none), u8 flight area[3] (vehicle +0x170), u8 legs[3] (+0x171), i16 waypoint radius[3] (+0x16E), i16 retreat percent[3] (`../vehicle-ai-spec.md` section 8) |
 | `0x12D8BE` | 15 x 0x94 | behaviour profiles (`../vehicle-ai-spec.md` section 1); +0x90 i16 = vehicle mission type (at `0x12D94E` for profile 0), +0x92 retreat percent; file offset `0x18EF62` in v1.0 (what the extractor reads), `0x18FD62` in GOG |
 | `0x1285E8` | 34 x 0x7E | vehicle types (OpenApoc's `VehicleData`; the extractor's file offset 0x189C8C in v1.0) |
 | `0x129B3C` / `0x129E90` / `0x129ED2` | 0x22 / 6 / 0x12 | vehicle weapons / engines / general equipment |

@@ -1048,8 +1048,17 @@ bool VehicleMission::getNextDestination(GameState &state, Vehicle &v, Vec3<float
 		case MissionType::Crash:
 		case MissionType::Land:
 		case MissionType::Patrol:
+		{
+			return advanceAlongPath(state, v, destPos, destFacing, turboTiles);
+		}
 		case MissionType::AttackBuilding:
 		{
+			// The end of the route is an arrival: a leg counts down (vehicle-ai-spec.md section 8)
+			// and the mission restarts towards the next point around the building
+			if (currentPlannedPath.size() <= 1 && !v.type->isGround() && v.tileObject)
+			{
+				VehicleAI::arrived(state, v);
+			}
 			return advanceAlongPath(state, v, destPos, destFacing, turboTiles);
 		}
 		case MissionType::FollowVehicle:
@@ -1211,6 +1220,8 @@ void VehicleMission::update(GameState &state, Vehicle &v, unsigned int ticks, bo
 						state.totalScore.incursions += incursionScore;
 					}
 
+					// Crossing a gate ends giving up (`0x6F137`)
+					v.givingUp = false;
 					for (auto &city : state.cities)
 					{
 						if (city.second != v.city.getSp())
@@ -1863,11 +1874,26 @@ void VehicleMission::start(GameState &state, Vehicle &v)
 
 			if (this->currentPlannedPath.empty())
 			{
-				std::uniform_int_distribution<int> xPos(targetBuilding->bounds.p0.x - 5,
-				                                        targetBuilding->bounds.p1.x + 5);
-				std::uniform_int_distribution<int> yPos(targetBuilding->bounds.p0.y - 5,
-				                                        targetBuilding->bounds.p1.y + 5);
-				setPathTo(state, v, v.getPreferredPosition(xPos(state.rng), yPos(state.rng)),
+				// Flyers take the original's next point around the building (`0x3B670`); road
+				// vehicles keep OpenApoc's
+				Vec2<int> point;
+				if (!v.type->isGround())
+				{
+					if (!VehicleAI::buildingWaypoint(state, *targetBuilding, point))
+					{
+						cancelled = true;
+						return;
+					}
+				}
+				else
+				{
+					std::uniform_int_distribution<int> xPos(targetBuilding->bounds.p0.x - 5,
+					                                        targetBuilding->bounds.p1.x + 5);
+					std::uniform_int_distribution<int> yPos(targetBuilding->bounds.p0.y - 5,
+					                                        targetBuilding->bounds.p1.y + 5);
+					point = {xPos(state.rng), yPos(state.rng)};
+				}
+				setPathTo(state, v, v.getPreferredPosition(point.x, point.y),
 				          getDefaultIterationCount(v));
 			}
 

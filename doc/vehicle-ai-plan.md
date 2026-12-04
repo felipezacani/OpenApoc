@@ -233,6 +233,23 @@ Progress:
   a new hit starts it again (was the data's 288 OpenApoc ticks, added up). Not done: the
   original also sets the vehicle's speed to 0, which needs the acceleration model OpenApoc's
   mover lacks; the vehicle resumes at its wanted speed.
+- Step 11 done: `VehicleAI::retreatCheck` (every decision: give up below the threshold and above
+  the crash threshold; X-COM in the human city ordered home with `VehicleEscaping`, which
+  OpenApoc had but never sent), `giveUpGoal` (aliens to the nearest gate, before chasing;
+  organisations out of legs home as Evasive through `sendHome`, shared with running dry),
+  `arrived` (legs, from `AttackBuilding`'s route end; flyers only, as the original), the
+  original's next point around the building (`buildingWaypoint`, `0x3B670`) for flying building
+  attacks, and `emergencyTeleport` (no charge needed, as the original). Giving up forces top
+  speed and is cleared by gate crossing and by an alien going down. The wave table's per-slot
+  legs and retreat percents are in `data/common_patch/gamestate/ufo_incursions.xml`
+  (`UFOIncursion::legs` / `retreatPercent`; OpenApoc's incursions map one to one onto the 45
+  waves, I1-I20, A1-A10, S1-S10, O1-O5, S8's two slots swapped). Approximations: legs exhausted
+  by an organisation act at the next decision (≤ half a second later) instead of at the arrival;
+  an escort is recognised by profile 11 rather than by the escort-of slot; the next point around
+  the building takes OpenApoc's preferred altitude instead of keeping the height, and the
+  original's `random(3) + 1` speed until the next decision is not copied; the teleport needs the whole footprint inside the map; the `0xF3C78` late-game
+  override (20 legs) is not modelled, OpenApoc has no such flag; the default flight `0x3BA20`
+  (radius and area per slot) is documented but OpenApoc's patrol is kept.
 
 Steps 1-4 are the core; after them every vehicle picks targets like the original. Steps 5-7 make
 it fly like the original, 8-11 fight and give up like it, 12-13 change the city's response.

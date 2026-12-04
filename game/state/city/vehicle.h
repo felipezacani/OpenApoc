@@ -191,6 +191,12 @@ class Vehicle : public StateObject<Vehicle>,
 	std::map<int, unsigned> firedAtByType;
 	// Damage to the health since the last decision
 	int damageSinceDecision = 0;
+	// Giving up (spec 8): set below the retreat threshold or when the legs run out; aliens head for
+	// a gate, X-COM goes home, organisations fight on at top speed
+	bool givingUp = false;
+	// Arrivals left before giving up (spec 8): UFOs from their wave slot, organisation raids 10;
+	// 255 = not counting in practice
+	int legs = 255;
 	// The speed the AI wants (spec 5), in the type's speed units; 0 = top speed
 	int wantedSpeed = 0;
 	// Keeping distance (spec 6): the steps planned towards the point the re-plan chose (the

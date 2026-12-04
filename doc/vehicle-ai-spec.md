@@ -177,6 +177,8 @@ Fields this spec relies on, in addition to those already in the map:
 | +0x168 | i16 | Retreat threshold (health) |
 | +0x16A | u8 | Giving up: retreating, or mission finished |
 | +0x16C | i16 | Escort: vehicle type to accompany, -1 = none |
+| +0x16E | i16 | Default-flight waypoint radius in tiles (wave slot; section 8) |
+| +0x170 | u8 | Default-flight area: 0 map edge, 1 ring, 2 centre (wave slot; section 8) |
 | +0x171 | u8 | Legs left: arrivals before giving up (UFOs: from the wave slot; organisation raids: 10; section 8) |
 | +0x174 | u8 | City it is in (0 human, 1 alien dimension) |
 | +0x176 | u16 | Weight (type weight plus equipment) |
@@ -467,25 +469,64 @@ error box is E = k x (distance) / 200 (at least 1), and the aim moves by up to +
 ## 8. Retreat and emergency teleport (`0x586C0`)
 
 - When health falls below the retreat threshold (+0x168) while still at or above the crash
-  threshold, the vehicle is marked as giving up (+0x16A).
-- An X-COM vehicle that gives up in the human city, out of buildings, whose home base exists,
-  and that is not already ordered to its home building, reports "returning to base" (message 6)
-  and is ordered home (`0x51250`).
+  threshold, the vehicle is marked as giving up (+0x16A). The check runs at every decision, not
+  once.
+- An X-COM vehicle that gives up in the human city gets top speed at once; out of buildings and
+  with its home base existing, it is ordered home (`0x51250`) at every decision, with the
+  "returning to base" report (message 6) only when its order was not already its home building
+  (`0x58731`-`0x587FA`). So while its health stays below the threshold in the human city, any
+  other order the player gives is replaced within half a second.
 - An alien vehicle that gives up heads for the nearest gate (section 5).
 - For other organisations the flag only raises the wanted speed to top speed (section 5): they
-  keep their order and fight on at full speed. The flag is cleared when the vehicle crosses into
-  the other city through a gate (`0x6EEF0`, which also orders X-COM vehicles home) and by
-  `0x409C0` (reached from the movement and damage routines; see "Remaining unknowns").
+  keep their order and fight on at full speed.
+- Giving up forces top speed over every other speed rule (`0x59A46`), for as long as the flag
+  stays set. The flag is written back to 0 only by vehicle creation (`0x5D84D`), by crossing into
+  the other city through a gate (`0x6F137` in `0x6EEF0`, which also orders X-COM vehicles home), by
+  an alien going down (`0x58EFD`) and by `0x409C0`. So an X-COM craft that gave up and was
+  repaired keeps flying at top speed until it next crosses a gate.
+- `0x409C0` is where a vehicle going down is sent: it searches outward from the vehicle in a
+  square spiral (sides up to 200 tiles) for a column with a road tile (scenery type 1, or type 2
+  below it) and takes it as a location order, clearing the flag. It is called by the damage
+  routine `0x57A80` (`0x57FDF`) when a hit takes the health under the crash threshold, and by the
+  movement routine (`0x3A4DE`) when such a vehicle finds its next tile blocked by a stopped vehicle
+  standing on its order's location. So it is the crash-landing destination, not part of retreat;
+  OpenApoc's Crash mission picks its own landing spot.
 - **Legs** (+0x171, `0x3AC90`): in the human city, each time a vehicle reaches the end of a route
   it counts one leg down when it is an alien vehicle, or an organisation vehicle on mission type 1
   (a raid on a building, which starts with 10 legs), and not an escort, and not on mission type 2,
   3 or 5. At zero, an alien vehicle gives up (gate); an organisation vehicle is ordered to a
   building of its own with profile 0 (Evasive), or drops its order and mission when it owns none.
-  UFOs take their leg count from the wave slot.
+  The count is a byte: counting down from 0 wraps to 255. Only `0x3AC90`, the flying arrival,
+  counts legs; road vehicles never do. After the count, a vehicle on mission type 1 or 4 takes its
+  next point around its target building (`0x3B670`): up to 10 tries of r = `random(9)` per axis,
+  x0 - r when r < 5 else x1 + r - 5 (so 0 to 4 tiles outside the footprint, on its edge included),
+  same for y, kept when inside the map; the height stays; the wanted speed is set to
+  `random(3) + 1` until the next decision. No target building or no point found: an alien gives up,
+  others drop their order; the mission type becomes 0.
+- **Wave slots** (`0x6DA88`, table `0xDC758`, 45 waves of 42 bytes): i16 types[3] (-1 unused),
+  i16 counts[3], i16 mission codes[3], i16 escort-of slot[3] (-1 none), u8 area[3] (+0x170),
+  u8 legs[3] (+0x171), i16 waypoint radius[3] (+0x16E), i16 retreat percent[3]. A launching UFO
+  gets the slot's legs, and its retreat threshold becomes its health x the slot's percent / 100,
+  replacing the profile's. When the UFO's mission type is 4, or once the global `0xF3C78` is set
+  (after winning an alien-dimension building mission of building function 7), it instead gets 20
+  legs, radius 50, area 2, no escort, and keeps the profile's threshold. Leg counts: code 7
+  (infiltration) slots 1-3, code 5 (attack) 9-12 in the attack waves and 5-6 as the attack slot of
+  infiltration waves, code 8 (base attack) 4, code 10 (Overspawn) 5, code 11 (escort) 5 (4 for
+  the probes of the first two waves). Retreat percents run from 10 to 50.
+- **Default flight** (`0x3BA20`, for vehicles with no order, such as escorts with nobody left and
+  UFOs on mission type 0): the next point is the position +- the radius (+0x16E) in x and y, up to
+  10 tries, accepted by the area (+0x170): 0 keeps to the edge of the map (outside 10..90), 1 to a
+  ring (inside 10..90, outside 25..75), 2 to the centre (25..75); after 10 failed tries a random
+  point in that area. In the alien city any point from -10 to 99.
 - **Heavy damage**: if the damage taken since the last decision (+0x162) is more than 15% of the
-  current health, the vehicle is above its crash threshold and it has a working teleporter
-  (`0x5EA00`), it teleports (`0x3C620`): up to 10 tries of a spot `random(50) - 25` tiles away in x
-  and y, at height `random(8) + 1`, inside the map and with its whole footprint free.
+  current health (damage > health x 15 / 100, after the damage), the vehicle is above its crash
+  threshold and it has a working teleporter (`0x5EA00`: the best teleporter fitted whose slot
+  damage +0x214 is below the item's limit, so one not destroyed; there is no charge), it teleports
+  (`0x3C620`): up to 10 tries of a spot `random(50) - 25` tiles away in x and y, at height
+  `random(8) + 1`, accepted when x and y lie within -10..110 and no tile of the footprint holds
+  scenery (`0x5C910`) or another vehicle (`0x5E3C0`). It then stands still on that tile with its
+  facing reset and its route restarted; the order is kept. Runs only out of buildings, after the
+  point-defence target choice and before the damage counter is reset.
 
 ## 9. Shields
 
@@ -578,11 +619,9 @@ These do not change any rule above:
 
 - Which building functions carry the flag at +0x11 that `0x70AD0` skips for the Overspawn, the
   part values `0x70B70` sums, and the free-spot search `0x711A0`.
-- `0x409C0`, the other routine that clears the give-up flag (it ends in `0x4DEF0`, the routine
-  that sets a building order).
 - The exact clamping in the point-defence scatter `0x58400` for very short distances.
 - The emergency teleport `0x3C620` has no confident v1.0 twin (it has no data references to
-  match on).
+  match on); the GOG routine itself is read in full (section 8).
 
 ## Addresses
 

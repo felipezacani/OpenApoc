@@ -389,12 +389,19 @@ home to one of their buildings as Evasive, and chasers with no usable weapon tur
 gets the "weapon out of ammo" message. Aim follows the original's spread: worse at speed, better
 stopped, seven times worse at a cloaked target, with targeting modules combined as
 p1 + p2 / 2 + p3 / 3; the cloak returns half a second after firing; stasis lasts one second
-and does not add up. Taxis, transports,
+and does not add up. Below the profile's retreat health (75 / 50 / 25 / 15% for X-COM's
+Evasive / Defensive / Standard / Aggressive, the wave slot's 10-50% for UFOs) a vehicle gives up
+and flies at top speed from then on: X-COM craft in the human city are sent home with "returning
+to base as damaged" (again at every decision while the health stays low), UFOs head for the
+nearest gate, organisations fight on. Attack UFOs circle their target building 0-4 tiles outside
+it and leave after the wave slot's number of passes (9-12 in attack waves). A vehicle with a
+teleporter that loses more than 15% of its health in half a second jumps up to 25 tiles away.
+Taxis, transports,
 civilian cars and the Blazer bike act Evasive, the original's default for them.
 No group-mode shared target (OpenApoc has no group leader). Speed changes take effect at the next
 tile (no acceleration model). An attacking road vehicle that is not re-planning stops at the keep
-distance and faces its target (OpenApoc's). The main gaps: no retreat at 75 / 50 / 25 / 15%
-health, no emergency teleport, different building defence, and no Overspawn.
+distance and faces its target (OpenApoc's). The main gaps: different building defence, no point defence, and no
+Overspawn.
 
 OpenApoc-only: turbo (the 5-minute speed) is still blocked by any fight or shot that involves
 X-COM or the aliens, but not by fights between organisations, which the original's AI makes

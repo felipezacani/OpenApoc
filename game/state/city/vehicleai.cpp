@@ -1,12 +1,16 @@
 #include "game/state/city/vehicleai.h"
+#include "framework/framework.h"
 #include "framework/logger.h"
+#include "framework/sound.h"
 #include "game/state/city/agentmission.h"
 #include "game/state/city/building.h"
 #include "game/state/city/city.h"
 #include "game/state/city/vehicle.h"
 #include "game/state/city/vehiclemission.h"
 #include "game/state/city/vequipment.h"
+#include "game/state/gameevent.h"
 #include "game/state/gamestate.h"
+#include "game/state/rules/city/citycommonsamplelist.h"
 #include "game/state/rules/city/vehicletype.h"
 #include "game/state/rules/city/vequipmenttype.h"
 #include "game/state/shared/agent.h"
@@ -23,6 +27,9 @@ namespace OpenApoc
 
 namespace
 {
+// The original's city 0; give-up and legs only apply there
+const UString HUMAN_CITY = "CITYMAP_HUMAN";
+
 // The original staggers the decisions by vehicle record; OpenApoc spreads them by name over the
 // 18 original ticks of the interval
 unsigned decisionPhase(const Vehicle &v)
@@ -706,6 +713,12 @@ void VehicleAI::weaponRanDry(GameState &state, Vehicle &v)
 	{
 		return;
 	}
+	LogDebug("Vehicle AI: {0} ran dry", v.name);
+	sendHome(state, v);
+}
+
+bool VehicleAI::sendHome(GameState &state, Vehicle &v)
+{
 	// A random building of its own (`0x92460`), if the vehicle can get into it
 	std::vector<StateRef<Building>> own;
 	bool hasAny = false;
@@ -725,18 +738,203 @@ void VehicleAI::weaponRanDry(GameState &state, Vehicle &v)
 	}
 	if (!hasAny)
 	{
-		LogDebug("Vehicle AI: {0} ran dry with no building, drops its orders", v.name);
+		LogDebug("Vehicle AI: {0} has no building, drops its orders", v.name);
 		v.clearMissions(state);
-		return;
+		return false;
 	}
 	if (own.empty())
 	{
-		return;
+		return false;
 	}
 	auto home = pickRandom(state.rng, own);
-	LogDebug("Vehicle AI: {0} ran dry, goes to {1}", v.name, home.id);
+	LogDebug("Vehicle AI: {0} goes home to {1}", v.name, home.id);
 	v.setMission(state, VehicleMission::gotoBuilding(state, v, home));
 	v.setAIProfile(state, VehicleAIProfile::EVASIVE);
+	return true;
+}
+
+void VehicleAI::retreatCheck(GameState &state, Vehicle &v)
+{
+	if (v.health >= v.retreatThreshold || v.health < v.type->crash_health)
+	{
+		return;
+	}
+	if (!v.givingUp)
+	{
+		LogDebug("Vehicle AI: {0} gives up at health {1} (threshold {2})", v.name, v.health,
+		         v.retreatThreshold);
+	}
+	v.givingUp = true;
+	// X-COM, in the human city, out of buildings, with a home: ordered home every decision, with
+	// the message when it was not already going there (`0x58731`-`0x587FA`)
+	if (v.owner != state.getPlayer() || v.city.id != HUMAN_CITY || v.currentBuilding ||
+	    !v.tileObject || !v.homeBuilding)
+	{
+		return;
+	}
+	bool goingHome = false;
+	for (auto &m : v.missions)
+	{
+		goingHome = goingHome || (m.type == VehicleMission::MissionType::GotoBuilding &&
+		                          m.targetBuilding == v.homeBuilding);
+	}
+	if (goingHome)
+	{
+		return;
+	}
+	fw().pushEvent(
+	    new GameVehicleEvent(GameEventType::VehicleEscaping, {&state, v.shared_from_this()}));
+	v.setMission(state, VehicleMission::gotoBuilding(state, v, v.homeBuilding));
+}
+
+bool VehicleAI::giveUpGoal(GameState &state, Vehicle &v)
+{
+	if (isOrganisation(state, v) && v.legs == 0)
+	{
+		// The legs ran out on a raid (`0x3B06x`): home, or no orders when it owns no building
+		v.legs = 255;
+		LogDebug("Vehicle AI: {0} ran out of legs", v.name);
+		sendHome(state, v);
+		return false;
+	}
+	if (v.owner != state.getAliens() || !v.givingUp)
+	{
+		return false;
+	}
+	if (goingDown(v))
+	{
+		// An alien going down stops giving up (`0x58EFD`)
+		v.givingUp = false;
+		return false;
+	}
+	if (v.city.id != HUMAN_CITY || !v.tileObject)
+	{
+		return false;
+	}
+	bool toGate = false;
+	for (auto &m : v.missions)
+	{
+		toGate = toGate || m.type == VehicleMission::MissionType::GotoPortal;
+	}
+	if (!toGate)
+	{
+		LogDebug("Vehicle AI: {0} gives up and heads for a gate", v.name);
+		v.setMission(state, VehicleMission::gotoPortal(state, v));
+	}
+	return true;
+}
+
+void VehicleAI::arrived(GameState &state, Vehicle &v)
+{
+	if (v.city.id != HUMAN_CITY)
+	{
+		return;
+	}
+	const int missionType = v.getAIProfile(state).missionType;
+	if (missionType == 2 || missionType == 3 || missionType == 5 ||
+	    v.aiProfile == VehicleAIProfile::UFO_ESCORT)
+	{
+		return;
+	}
+	const bool alien = v.owner == state.getAliens();
+	if (!alien && (missionType != 1 || v.owner == state.getPlayer()))
+	{
+		return;
+	}
+	// A byte in the original: counting down from 0 wraps to 255
+	v.legs = (v.legs + 255) % 256;
+	LogDebug("Vehicle AI: {0} arrived, {1} legs left", v.name, v.legs);
+	if (v.legs == 0 && alien)
+	{
+		v.givingUp = true;
+	}
+}
+
+bool VehicleAI::buildingWaypoint(GameState &state, const Building &building, Vec2<int> &point)
+{
+	const auto &b = building.bounds;
+	const auto size = building.city->size;
+	for (int attempt = 0; attempt < 10; attempt++)
+	{
+		// random(9): 0-4 below the low edge, 5-9 at or above the high edge (the footprint's last
+		// tile is p1 - 1 in OpenApoc, x1 in the original)
+		const int rx = randBoundsInclusive(state.rng, 0, 9);
+		const int ry = randBoundsInclusive(state.rng, 0, 9);
+		const int x = rx < 5 ? b.p0.x - rx : b.p1.x - 1 + rx - 5;
+		const int y = ry < 5 ? b.p0.y - ry : b.p1.y - 1 + ry - 5;
+		if (x >= 0 && x < size.x && y >= 0 && y < size.y)
+		{
+			point = {x, y};
+			return true;
+		}
+	}
+	return false;
+}
+
+bool VehicleAI::emergencyTeleport(GameState &state, Vehicle &v)
+{
+	if (v.damageSinceDecision <= 0 || v.damageSinceDecision <= v.health * 15 / 100 ||
+	    v.health < v.type->crash_health || !v.hasTeleporter() || !v.tileObject || v.currentBuilding)
+	{
+		return false;
+	}
+	auto &map = *v.city->map;
+	const auto size = v.type->size.at(v.type->getVoxelMapFacing(v.facing));
+	const Vec3<int> from = v.position;
+	for (int attempt = 0; attempt < 10; attempt++)
+	{
+		const Vec3<int> to = {from.x + randBoundsInclusive(state.rng, 0, 50) - 25,
+		                      from.y + randBoundsInclusive(state.rng, 0, 50) - 25,
+		                      randBoundsInclusive(state.rng, 0, 8) + 1};
+		bool free = true;
+		for (int x = to.x; free && x < to.x + size.x; x++)
+		{
+			for (int y = to.y; free && y < to.y + size.y; y++)
+			{
+				for (int z = to.z; free && z < to.z + size.z; z++)
+				{
+					if (!map.tileIsValid({x, y, z}))
+					{
+						free = false;
+						break;
+					}
+					auto tile = map.getTile(x, y, z);
+					for (auto &o : tile->ownedObjects)
+					{
+						if (o->getType() == TileObject::Type::Scenery ||
+						    (o->getType() == TileObject::Type::Vehicle && o != v.tileObject))
+						{
+							free = false;
+							break;
+						}
+					}
+				}
+			}
+		}
+		if (!free)
+		{
+			continue;
+		}
+		LogDebug("Vehicle AI: {0} lost {1} of {2} health and teleports from {3} to {4}", v.name,
+		         v.damageSinceDecision, v.health, from, to);
+		v.ticksToTurn = 0;
+		v.angularVelocity = 0.0f;
+		v.setPosition((Vec3<float>)to + Vec3<float>{0.5f, 0.5f, 0.5f});
+		v.goalPosition = v.position;
+		v.velocity = {0.0f, 0.0f, 0.0f};
+		v.keepDistancePath.clear();
+		for (auto &m : v.missions)
+		{
+			m.currentPlannedPath.clear();
+		}
+		v.updateSprite(state);
+		if (state.city_common_sample_list->teleport)
+		{
+			fw().soundBackend->playSample(state.city_common_sample_list->teleport, v.getPosition());
+		}
+		return true;
+	}
+	return false;
 }
 
 bool VehicleAI::buildingAimPoint(GameState &state, const Building &building, Vec3<int> &part)
@@ -1026,13 +1224,23 @@ void VehicleAI::updateSpeed(GameState &state, Vehicle &v)
 			break;
 		}
 	}
+	// Giving up overrides the rest (`0x59A46`)
+	if (v.givingUp)
+	{
+		speed = top;
+	}
 	v.wantedSpeed = std::max(1, std::min(top, speed));
 }
 
 void VehicleAI::decide(GameState &state, Vehicle &v)
 {
+	retreatCheck(state, v);
 	chooseTarget(state, v);
-	updateChase(state, v);
+	if (!giveUpGoal(state, v))
+	{
+		updateChase(state, v);
+	}
+	emergencyTeleport(state, v);
 	v.damageSinceDecision = 0;
 	updateSpeed(state, v);
 	LogDebug("Vehicle AI: {0} profile {1} health {2} target {3} speed {4}/{5}", v.name, v.aiProfile,

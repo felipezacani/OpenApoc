@@ -140,6 +140,26 @@ class VehicleAI
 	static void weaponRanDry(GameState &state, Vehicle &v);
 	static constexpr const char *STASIS_BOMB_LAUNCHER = "VEQUIPMENTTYPE_STASIS_BOMB_LAUNCHER";
 
+	// Retreat (spec 8): below the retreat threshold and above the crash threshold the vehicle gives
+	// up; X-COM craft in the human city are ordered home with a "returning to base" message
+	static void retreatCheck(GameState &state, Vehicle &v);
+	// The give-up goal (spec 5 rule 1, spec 8): aliens giving up head for the nearest gate (true:
+	// that is the movement goal); organisations whose legs ran out go home (Evasive)
+	static bool giveUpGoal(GameState &state, Vehicle &v);
+	// A flyer reached the end of its route (`0x3AC90`): counts a leg for aliens and organisation
+	// raiders, not for escorts or mission types 2, 3, 5; an alien gives up at zero
+	static void arrived(GameState &state, Vehicle &v);
+	// The next point of a building attack (`0x3B670`): 0-4 tiles outside the building's footprint
+	// on each axis, inside the map
+	static bool buildingWaypoint(GameState &state, const Building &building, Vec2<int> &point);
+	// Emergency teleport (spec 8): more than 15% of the health lost since the last decision, above
+	// the crash threshold, with a teleporter: up to 10 tries of a free spot +-25 tiles away at
+	// height 1-9
+	static bool emergencyTeleport(GameState &state, Vehicle &v);
+	// An organisation vehicle goes to a random building of its own it can enter, with profile 0
+	// (`0x92460`); with no building at all it drops its orders. False when it found none to enter.
+	static bool sendHome(GameState &state, Vehicle &v);
+
 	// A parked armed flyer of an organisation that picked a target takes off, ordered back to the
 	// same building (spec 4)
 	static void scramble(GameState &state, Vehicle &v);
