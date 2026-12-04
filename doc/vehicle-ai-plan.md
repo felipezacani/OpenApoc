@@ -149,6 +149,14 @@ Progress:
   Shield recharge already matched spec 9 (1 point a second per generator) and stays.
   The fire step still runs every tick in `Vehicle::update`. "Holding still" is left for the step
   that reads it.
+- Step 4 done: `VehicleAI::chooseTarget` sets `Vehicle::aiTarget` each decision (ordered
+  vehicle, scored hostiles within the detection range, or the last attacker), with the
+  Transtellar taxi exception and the scramble (take off, standing order: the same building).
+  Decisions also run for parked vehicles, which the scramble needs. The fire step shoots at
+  `aiTarget` when the profile may fire and fires at its type; `findClosestEnemy` and the patrol
+  auto-attack are gone; the idle turn and the escort manoeuvre follow `aiTarget`. Not done: the
+  group mode's shared target (OpenApoc has no group mode with a leader). Test: scenarios and a
+  short headless fight in `tests/test_vehicle_ai.cpp`.
 
 Steps 1-4 are the core; after them every vehicle picks targets like the original. Steps 5-7 make
 it fly like the original, 8-11 fight and give up like it, 12-13 change the city's response.

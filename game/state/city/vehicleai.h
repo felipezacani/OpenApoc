@@ -8,6 +8,8 @@ namespace OpenApoc
 
 class GameState;
 class Vehicle;
+class Organisation;
+template <typename T> class StateRef;
 
 // The vehicle AI spec counts the original's ticks (36 a second); OpenApoc runs TICKS_MULTIPLIER
 // times as many. Every original tick count goes through this.
@@ -33,6 +35,30 @@ class VehicleAI
 	static void decide(GameState &state, Vehicle &v);
 	// True when this update's ticks reach the vehicle's turn to decide
 	static bool decisionDue(const GameState &state, const Vehicle &v, unsigned ticks);
+
+	// Target choice (spec 4): the ordered vehicle, the best-scored hostile in range or the last
+	// attacker; parked organisation fighters that pick one take off
+	static void chooseTarget(GameState &state, Vehicle &v);
+	// The score target choice gives `candidate` (spec 4)
+	static int targetScore(const Vehicle &v, const Vehicle &candidate);
+	// The vehicle of a standing "vehicle" order (attack or follow), if any
+	static StateRef<Vehicle> orderedVehicle(const Vehicle &v);
+
+	// The original's relation tests (spec 7): hostile <= -50, allied >= 75, of `ours` towards
+	// `theirs`
+	static bool hostile(const StateRef<Organisation> &ours, const StateRef<Organisation> &theirs);
+	static bool allied(const StateRef<Organisation> &ours, const StateRef<Organisation> &theirs);
+	// The original's distances in tiles (spec "Source"): tile distance 2 x max + min of the
+	// horizontal steps, so n tiles straight is 2n
+	static int tileDistance(const Vehicle &a, const Vehicle &b);
+	// Box distance on the fine positions: 1/32 tile horizontally, 1/16 vertically
+	static int fineBoxDistance(const Vehicle &a, const Vehicle &b);
+	// Out in the city, not going down
+	static bool canBeTargeted(const Vehicle &v);
+
+	// A parked armed flyer of an organisation that picked a target takes off, ordered back to the
+	// same building (spec 4)
+	static void scramble(GameState &state, Vehicle &v);
 
 	// A weapon of `attacker` was fired at `target`: the target remembers it (spec 7)
 	static void recordShot(GameState &state, Vehicle &target, Vehicle &attacker);

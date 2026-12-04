@@ -3,11 +3,14 @@
 #include "framework/framework.h"
 #include "framework/logger.h"
 #include "game/state/city/building.h"
+#include "game/state/city/city.h"
 #include "game/state/city/vehicle.h"
 #include "game/state/city/vehicleai.h"
+#include "game/state/city/vehiclemission.h"
 #include "game/state/gamestate.h"
 #include "game/state/rules/city/vehicleaiprofile.h"
 #include "game/state/rules/city/vehicletype.h"
+#include "game/state/shared/agent.h"
 #include "game/state/shared/organisation.h"
 #include <iostream>
 #include <map>
@@ -343,6 +346,177 @@ bool testDecisionCycle(GameState &state)
 	return ok;
 }
 
+// Nothing out in the city but what a test places
+void clearCity(GameState &state)
+{
+	for (auto &v : state.vehicles)
+	{
+		if (v.second->tileObject && !v.second->isDead())
+		{
+			v.second->die(state, true);
+		}
+	}
+	state.cleanUpDeathNote();
+}
+
+bool expectTarget(GameState &state, Vehicle &v, const sp<Vehicle> &expected, const UString &what)
+{
+	VehicleAI::chooseTarget(state, v);
+	const bool ok = expected ? v.aiTarget == expected : !v.aiTarget;
+	if (!ok)
+	{
+		LogError("Target choice, {0}: got {1}, expected {2}", what,
+		         v.aiTarget ? v.aiTarget->name : UString("none"),
+		         expected ? expected->name : UString("none"));
+	}
+	return ok;
+}
+
+// Target choice (spec section 4)
+bool testTargetChoice(GameState &state)
+{
+	auto city = state.cities["CITYMAP_HUMAN"];
+	state.current_city = {&state, "CITYMAP_HUMAN"};
+	clearCity(state);
+	auto player = state.getPlayer();
+	auto aliens = state.getAliens();
+	player->current_relations[aliens] = -100;
+	aliens->current_relations[player] = -100;
+
+	const float z = 8.5f;
+	auto at = [z](float x, float y) { return Vec3<float>{x + 0.5f, y + 0.5f, z}; };
+	auto place = [&](const UString &type, StateRef<Organisation> owner, Vec3<float> pos)
+	{ return city->placeVehicle(state, {&state, type}, owner, pos, 0.0f); };
+	auto xcom = place("VEHICLETYPE_HAWK_AIR_WARRIOR", player, at(60, 60));
+	auto near = place("VEHICLETYPE_ALIEN_PROBE", aliens, at(65, 60));
+	auto far = place("VEHICLETYPE_ALIEN_PROBE", aliens, at(70, 60));
+	bool ok = true;
+
+	// Standard looks 15 tiles: the nearer one, unless the farther one is targeting us (+200,
+	// 6.25 tiles' worth)
+	xcom->setAIProfile(state, VehicleAIProfile::STANDARD);
+	ok &= expectTarget(state, *xcom, near, "nearest");
+	far->aiTarget = {&state, xcom};
+	ok &= expectTarget(state, *xcom, far, "targeting us");
+	far->aiTarget.clear();
+
+	// Range: tile distance <= 2 x 15, so 15 tiles straight, 10 diagonally
+	near->setPosition(at(75, 60));
+	far->setPosition(at(76, 60));
+	ok &= expectTarget(state, *xcom, near, "15 tiles straight");
+	near->setPosition(at(70, 70));
+	far->setPosition(at(71, 71));
+	ok &= expectTarget(state, *xcom, near, "10 tiles diagonally");
+	near->setPosition(at(76, 61));
+	ok &= expectTarget(state, *xcom, nullptr, "out of range");
+
+	// Evasive does not look (range 5): only its last attacker, within range
+	near->setPosition(at(64, 60));
+	xcom->setAIProfile(state, VehicleAIProfile::EVASIVE);
+	ok &= expectTarget(state, *xcom, nullptr, "Evasive, not fired at");
+	VehicleAI::recordShot(state, *xcom, *near);
+	ok &= expectTarget(state, *xcom, near, "Evasive answers its attacker");
+	near->setPosition(at(66, 60));
+	ok &= expectTarget(state, *xcom, nullptr, "attacker out of range");
+	xcom->lastAttacker.clear();
+
+	// Ordered vehicle: Defensive only takes it when hostile, Standard always
+	StateRef<Organisation> neutralOrg = {&state, "ORG_MEGAPOL"};
+	player->current_relations[neutralOrg] = 0;
+	auto police = place("VEHICLETYPE_POLICE_HOVERCAR", neutralOrg, at(62, 62));
+	xcom->setAIProfile(state, VehicleAIProfile::DEFENSIVE);
+	xcom->setMission(state, VehicleMission::attackVehicle(state, *xcom, {&state, police}));
+	ok &= expectTarget(state, *xcom, near, "Defensive ordered at a neutral");
+	xcom->setAIProfile(state, VehicleAIProfile::STANDARD);
+	ok &= expectTarget(state, *xcom, police, "Standard ordered at a neutral");
+	xcom->clearMissions(state, true);
+	police->die(state, true);
+
+	// A Transtellar taxi carrying X-COM agents is spared while Transtellar is not hostile
+	near->die(state, true);
+	far->die(state, true);
+	StateRef<Organisation> transtellar = {&state, "ORG_TRANSTELLAR"};
+	player->current_relations[transtellar] = -100;
+	transtellar->current_relations[player] = 0;
+	auto taxi = place("VEHICLETYPE_AIRTAXI", transtellar, at(63, 60));
+	StateRef<Agent> agent;
+	for (auto &a : state.agents)
+	{
+		if (a.second->owner == player)
+		{
+			agent = {&state, a.first};
+			break;
+		}
+	}
+	taxi->currentAgents.insert(agent);
+	ok &= expectTarget(state, *xcom, nullptr, "taxi with X-COM agents");
+	taxi->currentAgents.clear();
+	ok &= expectTarget(state, *xcom, taxi, "empty taxi");
+	taxi->die(state, true);
+
+	// A parked organisation fighter takes off when a hostile comes within its range
+	StateRef<Building> base;
+	for (auto &b : city->buildings)
+	{
+		if (b->owner == neutralOrg && !b->landingPadLocations.empty())
+		{
+			base = b;
+			break;
+		}
+	}
+	auto fighter =
+	    city->placeVehicle(state, {&state, "VEHICLETYPE_POLICE_HOVERCAR"}, neutralOrg, base);
+	fighter->setAIProfile(state, VehicleAIProfile::ORGANISATION_FIGHTER);
+	neutralOrg->current_relations[aliens] = -100;
+	auto pad = *base->landingPadLocations.begin();
+	auto ufo = place("VEHICLETYPE_ALIEN_PROBE", aliens, Vec3<float>{pad.x + 5.5f, pad.y + 0.5f, z});
+	ok &= expectTarget(state, *fighter, ufo, "parked fighter");
+	if (fighter->missions.empty() ||
+	    fighter->missions.front().type != VehicleMission::MissionType::TakeOff)
+	{
+		LogError("The parked fighter did not take off");
+		ok = false;
+	}
+	return ok;
+}
+
+// With no orders, a Standard X-COM craft fires at a UFO that comes within its detection range,
+// and a UFO on the building-attack profile, which does not look, shoots back
+bool testFight(GameState &state)
+{
+	auto city = state.cities["CITYMAP_HUMAN"];
+	auto player = state.getPlayer();
+	auto aliens = state.getAliens();
+	clearCity(state);
+	auto xcom = city->placeVehicle(state, {&state, "VEHICLETYPE_HAWK_AIR_WARRIOR"}, player,
+	                               Vec3<float>{40.5f, 40.5f, 8.5f}, 0.0f);
+	auto ufo = city->placeVehicle(state, {&state, "VEHICLETYPE_ALIEN_PROBE"}, aliens,
+	                              Vec3<float>{45.5f, 40.5f, 8.5f}, 0.0f);
+	xcom->setAIProfile(state, VehicleAIProfile::STANDARD);
+	ufo->setAIProfile(state, VehicleAIProfile::UFO_BUILDING_ATTACK);
+	const int xcomHealth = xcom->health + xcom->shield, ufoHealth = ufo->health + ufo->shield;
+	bool ufoFired = false;
+	for (unsigned t = 0; t < TICKS_PER_SECOND * 10 && !ufo->isDead() && !xcom->isDead(); t++)
+	{
+		state.update(1);
+		ufoFired |= ufo->aiTarget == xcom;
+	}
+	LogWarning("Fight: X-COM {0} -> {1}, UFO {2} -> {3}", xcomHealth, xcom->health + xcom->shield,
+	           ufoHealth, ufo->isDead() ? 0 : ufo->health + ufo->shield);
+	bool ok = true;
+	if (!ufo->isDead() && ufo->health + ufo->shield >= ufoHealth)
+	{
+		LogError("The X-COM craft did not hit the UFO without orders");
+		ok = false;
+	}
+	if (!ufoFired)
+	{
+		LogError("The UFO never targeted its attacker");
+		ok = false;
+	}
+	return ok;
+}
+
 // A save from before the profiles gets them, and the types' indices, from the game data
 bool testOldSaveBackfill(GameState &state)
 {
@@ -421,6 +595,8 @@ int main(int argc, char **argv)
 	state->fillOrgStartingProperty();
 	ok &= testVehicleProfiles(*state);
 	ok &= testDecisionCycle(*state);
+	ok &= testTargetChoice(*state);
+	ok &= testFight(*state);
 	ok &= testOldSaveBackfill(*state);
 	if (!ok)
 	{

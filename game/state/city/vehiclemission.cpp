@@ -1324,24 +1324,9 @@ void VehicleMission::update(GameState &state, Vehicle &v, unsigned int ticks, bo
 	finished = finished || isFinishedInternal(state, v);
 	switch (this->type)
 	{
-		// Pick attack target
+		// Targets are the vehicle AI's (VehicleAI::chooseTarget)
 		case MissionType::Patrol:
 		{
-			if (finished)
-			{
-				return;
-			}
-			float range = v.getFiringRange();
-			if (v.tileObject && range > 0)
-			{
-				auto enemy = v.findClosestEnemy(state, v.tileObject);
-				if (enemy && v.tileObject->getDistanceTo(enemy) < range)
-				{
-					StateRef<Vehicle> vehicleRef(&state, enemy->getVehicle());
-					currentPlannedPath.clear();
-					v.addMission(state, VehicleMission::attackVehicle(state, v, vehicleRef));
-				}
-			}
 			return;
 		}
 		// Port out or path to portal
@@ -2790,13 +2775,10 @@ void VehicleMission::setFollowPath(GameState &state, Vehicle &v)
 			else if (currentPlannedPath.empty())
 			{
 				float range = v.getFiringRange();
-				if (range > 0.0f)
+				if (range > 0.0f && v.aiTarget && v.aiTarget->tileObject &&
+				    v.aiTarget->tileObject->getDistanceTo(v.position) < range)
 				{
-					auto enemy = v.findClosestEnemy(state, v.tileObject);
-					if (enemy && enemy->getDistanceTo(v.position) < range)
-					{
-						needRePath = true;
-					}
+					needRePath = true;
 				}
 			}
 			// Pick a random point around target

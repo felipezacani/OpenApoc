@@ -369,15 +369,16 @@ grading and learning that carries over between battles and games. What still dif
 
 In progress ([vehicle-ai-plan.md](vehicle-ai-plan.md) "Progress"). Every vehicle now carries one
 of the original's 15 behaviour profiles, set as the original sets it (attack-mode buttons, type
-default, organisation purchases, UFO waves), but the decisions still follow OpenApoc's four attack
-modes and closest-target rule. Only the attack mode is read so far, so taxis, transports, civilian
-cars and the Blazer bike now act Evasive (the original's default for them); UFOs and organisation
-vehicles still act Standard. The main gaps: no detection range and no target
-scoring, preferred distances taken from weapon range instead of per-mode tables (20 / 12 / 8 / 4
-tiles), random sidesteps instead of re-planning around all threats, no speed matching, no retreat
-at 75 / 50 / 25 / 15% health, no emergency teleport, no scramble of parked fighters, different
-building defence, accuracy without the speed and cloak factors, cloak and stasis timings, and no
-Overspawn.
+default, organisation purchases, UFO waves), and picks its target the original's way every half
+second: the ordered vehicle, the best-scored hostile within the profile's detection range, or only
+its last attacker; parked organisation fighters scramble. Movement still follows OpenApoc's
+missions and attack modes (taxis, transports, civilian cars and the Blazer bike now act Evasive,
+the original's default for them). No group-mode shared target (OpenApoc has no group leader).
+The main gaps: no chasing by profile, preferred distances taken from weapon range instead of
+per-mode tables (20 / 12 / 8 / 4 tiles), random sidesteps instead of re-planning around all
+threats, no speed matching, no retreat at 75 / 50 / 25 / 15% health, no emergency teleport,
+different building defence, accuracy without the speed and cloak factors, cloak and stasis
+timings, and no Overspawn.
 
 Deliberate differences, kept on purpose (decision 2 in [vehicle-ai-plan.md](vehicle-ai-plan.md)):
 the original's point defence only targets allied missiles, OpenApoc's targets hostile ones; the

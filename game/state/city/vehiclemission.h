@@ -167,6 +167,9 @@ class VehicleTargetHelper
 
 class VehicleMission
 {
+	// Launches parked fighters (VehicleAI scramble)
+	friend class VehicleAI;
+
   private:
 	// INTERNAL: Not to be used directly (Only works when in building)
 	static VehicleMission takeOff(Vehicle &v);

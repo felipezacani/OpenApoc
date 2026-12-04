@@ -452,6 +452,7 @@
     <member>attackMode</member>
     <member>aiProfile</member>
     <member>retreatThreshold</member>
+    <member>aiTarget</member>
     <member>lastAttacker</member>
     <member>firedAtByType</member>
     <member>damageSinceDecision</member>

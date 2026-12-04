@@ -2090,8 +2090,9 @@ void Vehicle::update(GameState &state, unsigned int ticks)
 		stunTicksRemaining = 0;
 	}
 
-	// The original's decisions; a vehicle under stasis does not decide (above)
-	if (tileObject)
+	// The original's decisions, out in the city or parked (parked fighters scramble); a vehicle
+	// under stasis does not decide (above)
+	if (tileObject || currentBuilding)
 	{
 		VehicleAI::update(state, *this, ticks);
 	}
@@ -2172,8 +2173,7 @@ void Vehicle::update(GameState &state, unsigned int ticks)
 				if (equipment->type->type != EquipmentSlotType::VehicleWeapon)
 					continue;
 				equipment->update(ticks);
-				if (!crashed && !falling && this->attackMode != Vehicle::AttackMode::Evasive &&
-				    equipment->canFire())
+				if (!crashed && !falling && getAIProfile(state).mayFire && equipment->canFire())
 				{
 					has_active_weapon = true;
 					if (arc.x < equipment->type->firing_arc_1)
@@ -2205,65 +2205,41 @@ void Vehicle::update(GameState &state, unsigned int ticks)
 					// Fire at building (if ordered to)
 					if (!fireAtBuilding(state, arc))
 					{
-						// If we don't fire at buildings then try to fire at enemy (if ordered to)
-						auto firingRange = getFiringRange();
-						sp<TileObjectVehicle> enemy;
-						if (!missions.empty() &&
-						    missions.front().type == VehicleMission::MissionType::AttackVehicle &&
-						    tileObject->getDistanceTo(missions.front().targetVehicle->tileObject) <=
-						        firingRange)
+						// Fire at the target the AI chose, if the profile fires at its type
+						auto &target = this->aiTarget;
+						if (target && target->tileObject &&
+						    getAIProfile(state).firesAt(*target->type))
 						{
-							enemy = missions.front().targetVehicle->tileObject;
-							if (enemy)
-							{
-								attackTarget(state, enemy);
-							}
+							// Won't fire if out of range
+							attackTarget(state, target->tileObject);
 						}
-						else
+						// Turn to face the target (if not already rotating for some reason)
+						if (IsIdle && this->angularVelocity == 0.0f && target && target->tileObject)
 						{
-							// No orders. Must think ourselves. Find what we can fire at.
-							enemy = findClosestEnemy(state, tileObject, arc);
-							if (enemy)
+							// Determine target position.
+							const Vec3<float> enemypos = target->tileObject->getPosition();
+							const Vec2<float> facing2d = facingToXY(this->facing);
+							const Vec2<float> target2d = glm::normalize(
+							    Vec2<float>{enemypos.x - position.x, enemypos.y - position.y});
+							const float angleXY = glm::angle(facing2d, target2d);
+							// Check if target is in our firing arc.
+							if (angleXY > (float)arc.x * (float)M_PI / 8.0f)
 							{
-								// Try to attack. Attack won't happen if enemy is out of range.
-								attackTarget(state, enemy);
-							}
-							// Search for closest target to face towards (if not already rotating
-							// for some reason)
-							if (IsIdle && this->angularVelocity == 0.0f)
-							{
-								// If not moving anywhere then search for closest target around.
-								enemy = findClosestEnemy(state, tileObject, {8, 8});
-								if (enemy)
+								this->goalFacing = xyToFacing(target2d);
+								float d = facingDistance(this->goalFacing, this->facing);
+								// TODO: Should this nudge CCW/CW for animation purposes?
+								if (d > 0.0f)
 								{
-									// Determine target position.
-									const Vec3<float> enemypos = enemy->getPosition();
-									const Vec2<float> facing2d = facingToXY(this->facing);
-									const Vec2<float> target2d = glm::normalize(Vec2<float>{
-									    enemypos.x - position.x, enemypos.y - position.y});
-									const float angleXY = glm::angle(facing2d, target2d);
-									// Check if target is in our firing arc.
-									if (angleXY > (float)arc.x * (float)M_PI / 8.0f)
-									{
-										this->goalFacing = xyToFacing(target2d);
-										float d = facingDistance(this->goalFacing, this->facing);
-										// TODO: Should this nudge CCW/CW for animation purposes?
-										if (d > 0.0f)
-										{
-											// Rotate CW towards goal
-											this->angularVelocity =
-											    std::min(this->getAngularSpeed(), d);
-										}
-										else
-										{
-											// Rotate CCW towards goal
-											this->angularVelocity =
-											    std::max(-this->getAngularSpeed(), d);
-										}
-										this->ticksToTurn = floorf(d / this->angularVelocity);
-										this->updateSprite(state);
-									}
+									// Rotate CW towards goal
+									this->angularVelocity = std::min(this->getAngularSpeed(), d);
 								}
+								else
+								{
+									// Rotate CCW towards goal
+									this->angularVelocity = std::max(-this->getAngularSpeed(), d);
+								}
+								this->ticksToTurn = floorf(d / this->angularVelocity);
+								this->updateSprite(state);
 							}
 						}
 					}
@@ -2673,74 +2649,6 @@ bool Vehicle::handleCollision(GameState &state, Collision &c, bool &soundHandled
 		                   soundHandled, projectile->firerVehicle);
 	}
 	return false;
-}
-
-sp<TileObjectVehicle> Vehicle::findClosestEnemy(GameState &state, sp<TileObjectVehicle> vehicleTile,
-                                                Vec2<int> arc)
-{
-	// Find the closest enemy within the firing arc
-	float closestEnemyRange = std::numeric_limits<float>::max();
-	sp<TileObjectVehicle> closestEnemy;
-	for (auto &pair : state.vehicles)
-	{
-		auto otherVehicle = pair.second;
-		if (otherVehicle.get() == this)
-		{
-			/* Can't fire at yourself */
-			continue;
-		}
-		if (otherVehicle->crashed || otherVehicle->falling || otherVehicle->sliding)
-		{
-			// Can't auto-fire at crashed vehicles
-			continue;
-		}
-		if (otherVehicle->type->aggressiveness == 0 && this->owner == state.getPlayer())
-		{
-			// No auto-acquiring of non-aggressive vehicles
-			continue;
-		}
-		if (otherVehicle->city != this->city)
-		{
-			/* Can't fire on things a world away */
-			continue;
-		}
-		if (this->owner->isRelatedTo(otherVehicle->owner) != Organisation::Relation::Hostile)
-		{
-			/* Not hostile, skip */
-			continue;
-		}
-		auto otherVehicleTile = otherVehicle->tileObject;
-		if (!otherVehicleTile)
-		{
-			/* Not in the map, ignore */
-			continue;
-		}
-		// Check firing arc
-		if (type->type != VehicleType::Type::UFO && (arc.x < 8 || arc.y < 8))
-		{
-			auto facing = type->directionToVector(direction);
-			auto vecToTarget = otherVehicleTile->getPosition() - position;
-			float angleXY = glm::angle(glm::normalize(Vec2<float>{facing.x, facing.y}),
-			                           glm::normalize(Vec2<float>{vecToTarget.x, vecToTarget.y}));
-			float vecToTargetXY =
-			    sqrtf(vecToTarget.x * vecToTarget.x + vecToTarget.y * vecToTarget.y);
-			float angleZ = glm::angle(Vec2<float>{1.0f, 0.0f},
-			                          glm::normalize(Vec2<float>{vecToTargetXY, vecToTarget.z}));
-			if (angleXY > (float)arc.x * (float)M_PI / 8.0f ||
-			    angleZ > (float)arc.y * (float)M_PI / 8.0f)
-			{
-				continue;
-			}
-		}
-		// Finally add closest
-		float distance = vehicleTile->getDistanceTo(otherVehicleTile);
-		if (distance < closestEnemyRange)
-		{
-			closestEnemyRange = distance;
-			closestEnemy = otherVehicleTile;
-		}
-	}
-	return closestEnemy;
 }
 
 sp<TileObjectProjectile> Vehicle::findClosestHostileMissile(GameState &state,

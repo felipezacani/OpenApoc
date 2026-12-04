@@ -182,6 +182,8 @@ class Vehicle : public StateObject<Vehicle>,
 	const VehicleAIProfile &getAIProfile(const GameState &state) const;
 
 	// What the AI remembers between decisions (VehicleAI, doc/vehicle-ai-spec.md sections 2-3)
+	// The vehicle it fires at, chosen every decision
+	StateRef<Vehicle> aiTarget;
 	// The last vehicle that fired at this one
 	StateRef<Vehicle> lastAttacker;
 	// Per type of vehicle that fired at this one (VehicleType::aiTypeIndex), ticks the memory lasts
@@ -313,8 +315,6 @@ class Vehicle : public StateObject<Vehicle>,
 	bool applyDamage(GameState &state, int damage, float armour, bool &soundHandled,
 	                 StateRef<Vehicle> attacker = nullptr);
 	bool handleCollision(GameState &state, Collision &c, bool &soundHandled);
-	sp<TileObjectVehicle> findClosestEnemy(GameState &state, sp<TileObjectVehicle> vehicleTile,
-	                                       Vec2<int> arc = {8, 8});
 	sp<TileObjectProjectile> findClosestHostileMissile(GameState &state,
 	                                                   sp<TileObjectVehicle> vehicleTile,
 	                                                   Vec2<int> arc = {8, 8});
