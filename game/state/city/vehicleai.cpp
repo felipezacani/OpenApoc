@@ -10,6 +10,7 @@
 #include "game/state/rules/city/vehicletype.h"
 #include "game/state/rules/city/vequipmenttype.h"
 #include "game/state/shared/agent.h"
+#include "game/state/shared/doodad.h"
 #include "game/state/shared/organisation.h"
 #include "game/state/tilemap/tilemap.h"
 #include "game/state/tilemap/tileobject_vehicle.h"
@@ -147,6 +148,7 @@ bool VehicleAI::keepDistancePoint(GameState &state, const Vehicle &v, Vec3<int> 
 	}
 	const auto &profile = v.getAIProfile(state);
 	const auto ordered = orderedVehicle(v);
+	const bool fleeing = damagedAlien(state, v);
 
 	// The threats: (vehicle, tile, keep distance)
 	struct Threat
@@ -159,13 +161,13 @@ bool VehicleAI::keepDistancePoint(GameState &state, const Vehicle &v, Vec3<int> 
 	int nearest = std::numeric_limits<int>::max();
 	if (!profile.looksForTargets)
 	{
-		// Only the target, closer than its keep distance + 2 in tile distance
+		// Only the target, closer than its keep distance + 2 in tile distance (15 when fleeing)
 		const auto &t = v.aiTarget;
 		if (t && t->tileObject && t->city == v.city && !t->falling)
 		{
 			const int keep = profile.keepDistanceFrom(*t->type);
 			const int d = tileDistance(v, *t);
-			if (keep > 0 && d < keep + 2)
+			if ((keep > 0 || fleeing) && (d < keep + 2 || (fleeing && d < 15)))
 			{
 				threats.push_back({&*t, tileOf(*t), keep});
 				nearest = d;
@@ -189,7 +191,7 @@ bool VehicleAI::keepDistancePoint(GameState &state, const Vehicle &v, Vec3<int> 
 			}
 			const int keep = profile.keepDistanceFrom(*o.type);
 			const int d = tileDistance(v, o);
-			if (keep > 0 && d <= keep * 2 + 4)
+			if ((keep > 0 || fleeing) && (d <= keep * 2 + 4 || (fleeing && d < 31)))
 			{
 				threats.push_back({&o, tileOf(o), keep});
 				nearest = std::min(nearest, d);
@@ -269,37 +271,197 @@ bool VehicleAI::movementGoal(const Vehicle &v, Vec3<int> &goal)
 	return true;
 }
 
+bool VehicleAI::damagedAlien(GameState &state, const Vehicle &v)
+{
+	return v.owner == state.getAliens() && v.damageSinceDecision * 10 > v.health;
+}
+
+StateRef<Vehicle> VehicleAI::engagedVehicle(GameState &state, const Vehicle &v)
+{
+	auto outInCity = [&v](const StateRef<Vehicle> &o)
+	{ return o && o->tileObject && o->city == v.city; };
+	const auto ordered = orderedVehicle(v);
+	if (outInCity(ordered))
+	{
+		return ordered;
+	}
+	const auto &profile = v.getAIProfile(state);
+	if (profile.chases && outInCity(v.aiTarget) && profile.chasesType(*v.aiTarget->type))
+	{
+		return v.aiTarget;
+	}
+	return {};
+}
+
+bool VehicleAI::skipsKeepingDistance(GameState &state, const Vehicle &v)
+{
+	// Going down
+	if (v.health < v.type->crash_health)
+	{
+		return true;
+	}
+	// X-COM heading for a building or a dimension gate
+	if (v.owner == state.getPlayer())
+	{
+		for (const auto &m : v.missions)
+		{
+			if (m.type == VehicleMission::MissionType::GotoBuilding ||
+			    m.type == VehicleMission::MissionType::GotoPortal)
+			{
+				return true;
+			}
+			if (m.type == VehicleMission::MissionType::GotoLocation)
+			{
+				for (const auto &p : v.city->portals)
+				{
+					const Vec3<int> gate = p->position;
+					if (gate == m.targetLocation)
+					{
+						return true;
+					}
+				}
+			}
+		}
+	}
+	// Weapons that do not bear on the engaged vehicle: keep flying at it until one does (the
+	// aliens' weapons always bear)
+	if (v.owner == state.getAliens())
+	{
+		return false;
+	}
+	const auto engaged = engagedVehicle(state, v);
+	if (!engaged)
+	{
+		return false;
+	}
+	bool armed = false;
+	for (const auto &eq : v.equipment)
+	{
+		if (eq->type->type != EquipmentSlotType::VehicleWeapon ||
+		    (eq->ammo <= 0 && eq->type->max_ammo > 0))
+		{
+			continue;
+		}
+		armed = true;
+		if (v.inFiringArc(*eq->type, engaged->position))
+		{
+			return false;
+		}
+	}
+	return armed;
+}
+
+namespace
+{
+// Plans the steps towards `point` (the original plans up to 7) from the vehicle's tile, the
+// vehicle's own tile first; empty when it cannot move
+std::list<Vec3<int>> planTowards(GameState &state, Vehicle &v, Vec3<int> point)
+{
+	const auto own = v.tileObject->getOwningTile()->position;
+	std::list<Vec3<int>> path;
+	if (v.type->isGround())
+	{
+		// Along the roads, to the road tile nearest the point
+		auto result = VehicleTargetHelper::adjustTargetToClosest(
+		    state, v, point, VehicleTargetHelper::VehicleAvoidance::Ignore, false);
+		if (!result.foundSuitableTarget || point == own)
+		{
+			return {};
+		}
+		path = v.city->findShortestPath(own, point, GroundVehicleTileHelper{*v.city->map, v});
+	}
+	else
+	{
+		path =
+		    v.city->map->findShortestPath(own, point, 50, FlyingVehicleTileHelper{*v.city->map, v});
+	}
+	if (path.size() < 2 || path.front() != own)
+	{
+		return {};
+	}
+	while (path.size() > 8)
+	{
+		path.pop_back();
+	}
+	return path;
+}
+
+// Takes the next step of the planned path into `destPos`; false when it is used up or blocked
+bool stepAlong(Vehicle &v, Vec3<float> &destPos)
+{
+	auto &path = v.keepDistancePath;
+	const auto own = v.tileObject->getOwningTile()->position;
+	while (!path.empty() && path.front() == own)
+	{
+		path.pop_front();
+	}
+	if (path.empty())
+	{
+		return false;
+	}
+	const auto next = path.front();
+	auto &map = *v.city->map;
+	auto from = map.getTile(own);
+	auto to = map.getTile(next);
+	const bool adjacent = std::abs(own.x - next.x) <= 1 && std::abs(own.y - next.y) <= 1 &&
+	                      std::abs(own.z - next.z) <= 1;
+	const bool canEnter =
+	    adjacent && (v.type->isGround() ? GroundVehicleTileHelper{map, v}.canEnterTile(from, to)
+	                                    : FlyingVehicleTileHelper{map, v}.canEnterTile(from, to));
+	if (!canEnter)
+	{
+		path.clear();
+		return false;
+	}
+	destPos = v.type->isGround() ? to->getRestingPosition()
+	                             : Vec3<float>{next} + Vec3<float>{0.5f, 0.5f, 0.5f};
+	return true;
+}
+} // namespace
+
 bool VehicleAI::keepDistanceStep(GameState &state, Vehicle &v, Vec3<float> &destPos)
 {
-	if (v.type->isGround() || !v.tileObject || goingDown(v) || v.missions.empty() ||
-	    !keepsDistanceDuring(v.missions.front()) || !v.getAIProfile(state).keepsDistance)
+	const bool ground = v.type->isGround();
+	if (!v.tileObject || goingDown(v) || v.missions.empty() ||
+	    !keepsDistanceDuring(v.missions.front()) || !v.getAIProfile(state).keepsDistance ||
+	    (!ground && skipsKeepingDistance(state, v)))
+	{
+		v.keepDistancePath.clear();
+		v.stepsSinceReplan = 0;
+		return false;
+	}
+	// The original re-plans at the end of its planned steps, every 7 steps along a route and,
+	// for a flyer, at once when a threat comes within its keep distance (spec 6)
+	const bool threat = !ground && threatNear(state, v);
+	if (!v.keepDistancePath.empty() && !threat && stepAlong(v, destPos))
+	{
+		return true;
+	}
+	const bool diverting = !v.keepDistancePath.empty();
+	v.keepDistancePath.clear();
+	if (!diverting && !threat && ++v.stepsSinceReplan < 7)
 	{
 		return false;
 	}
+	v.stepsSinceReplan = 0;
 	Vec3<int> goal;
 	Vec3<int> point;
-	if (!movementGoal(v, goal) || !threatNear(state, v) ||
-	    !keepDistancePoint(state, v, goal, point))
+	if (!movementGoal(v, goal) || !keepDistancePoint(state, v, goal, point))
 	{
 		return false;
 	}
-	// Route towards the point (the original plans up to 7 steps) and take the first step
-	const auto own = v.tileObject->getOwningTile()->position;
-	auto path =
-	    v.city->map->findShortestPath(own, point, 50, FlyingVehicleTileHelper{*v.city->map, v});
-	if (path.size() < 2)
+	v.keepDistancePath = planTowards(state, v, point);
+	if (!stepAlong(v, destPos))
 	{
 		return false;
 	}
-	const auto next = *++path.begin();
-	destPos = Vec3<float>{next} + Vec3<float>{0.5f, 0.5f, 0.5f};
 	// The mission's route is stale now; it plans a new one when the threats are gone
 	auto &m = v.missions.front();
 	if (!m.currentPlannedPath.empty())
 	{
 		m.currentPlannedPath.clear();
 	}
-	LogDebug("Vehicle AI: {0} keeps its distance, heading for {1} via {2}", v.name, point, next);
+	LogDebug("Vehicle AI: {0} keeps its distance, heading for {1}", v.name, point);
 	return true;
 }
 

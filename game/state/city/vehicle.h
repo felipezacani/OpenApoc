@@ -192,6 +192,12 @@ class Vehicle : public StateObject<Vehicle>,
 	int damageSinceDecision = 0;
 	// The speed the AI wants (spec 5), in the type's speed units; 0 = top speed
 	int wantedSpeed = 0;
+	// Keeping distance (spec 6): the steps planned towards the point the re-plan chose (the
+	// original plans up to 7), and the steps taken on the mission's route since the last re-plan
+	std::list<Vec3<int>> keepDistancePath;
+	int stepsSinceReplan = 0;
+	// Whether a weapon of this type, fitted here, points at `target` (its firing arcs)
+	bool inFiringArc(const VEquipmentType &weapon, Vec3<float> target) const;
 	// The speed the mover uses: the wanted speed, 1 to top speed
 	float getMoveSpeed() const;
 

@@ -2,16 +2,22 @@
 #include "framework/configfile.h"
 #include "framework/framework.h"
 #include "framework/logger.h"
+#include "game/state/city/base.h"
 #include "game/state/city/building.h"
 #include "game/state/city/city.h"
+#include "game/state/city/scenery.h"
 #include "game/state/city/vehicle.h"
 #include "game/state/city/vehicleai.h"
 #include "game/state/city/vehiclemission.h"
+#include "game/state/city/vequipment.h"
 #include "game/state/gamestate.h"
+#include "game/state/rules/city/scenerytiletype.h"
 #include "game/state/rules/city/vehicleaiprofile.h"
 #include "game/state/rules/city/vehicletype.h"
+#include "game/state/rules/city/vequipmenttype.h"
 #include "game/state/shared/agent.h"
 #include "game/state/shared/organisation.h"
+#include "game/state/tilemap/tilemap.h"
 #include "game/state/tilemap/tileobject_vehicle.h"
 #include <iostream>
 #include <limits>
@@ -706,6 +712,155 @@ bool testKeepDistance(GameState &state)
 	return ok;
 }
 
+// The re-plan's gate, the damaged-alien flag and road vehicles (spec 6)
+bool testKeepDistanceRules(GameState &state)
+{
+	auto city = state.cities["CITYMAP_HUMAN"];
+	clearCity(state);
+	auto player = state.getPlayer();
+	auto aliens = state.getAliens();
+	player->current_relations[aliens] = -100;
+	aliens->current_relations[player] = -100;
+	const float z = 8.5f;
+	auto at = [z](float x, float y) { return Vec3<float>{x + 0.5f, y + 0.5f, z}; };
+	auto place = [&](const UString &type, StateRef<Organisation> owner, Vec3<float> pos)
+	{ return city->placeVehicle(state, {&state, type}, owner, pos, 0.0f); };
+	bool ok = true;
+
+	// A damaged alien flees from every hostile within tile distance 31
+	auto ufo = place("VEHICLETYPE_ALIEN_PROBE", aliens, at(30, 30));
+	ufo->setAIProfile(state, VehicleAIProfile::UFO_ESCORT); // looks, keeps 3 tiles
+	ufo->setMission(state, VehicleMission::gotoLocation(state, *ufo, {60, 30, 8}));
+	auto xcom = place("VEHICLETYPE_HAWK_AIR_WARRIOR", player, at(40, 30));
+	xcom->setMission(state, VehicleMission::snooze(state, *xcom, TICKS_PER_HOUR));
+	Vec3<int> point;
+	if (VehicleAI::keepDistancePoint(state, *ufo, {60, 30, 8}, point))
+	{
+		LogError("Keep distance: an undamaged escort fled from a craft 10 tiles away");
+		ok = false;
+	}
+	ufo->damageSinceDecision = ufo->health / 10 + 1;
+	if (!VehicleAI::damagedAlien(state, *ufo) ||
+	    !VehicleAI::keepDistancePoint(state, *ufo, {60, 30, 8}, point))
+	{
+		LogError("Keep distance: a damaged alien did not flee");
+		ok = false;
+	}
+	ufo->damageSinceDecision = 0;
+
+	// X-COM's weapons that do not bear on its ordered target: no keeping distance until they do
+	std::map<UString, Vec2<int>> arcs;
+	for (auto &eq : xcom->equipment)
+	{
+		if (eq->type->type == EquipmentSlotType::VehicleWeapon)
+		{
+			auto &t = *state.vehicle_equipment[eq->type.id];
+			arcs[eq->type.id] = {t.firing_arc_1, t.firing_arc_2};
+			t.firing_arc_1 = 2;
+			t.firing_arc_2 = 2;
+		}
+	}
+	xcom->setMission(state, VehicleMission::attackVehicle(state, *xcom, {&state, ufo}));
+	xcom->direction = VehicleType::Direction::E; // facing away from the UFO, west of it
+	if (!VehicleAI::skipsKeepingDistance(state, *xcom))
+	{
+		LogError("Keep distance: kept with no weapon bearing on the target");
+		ok = false;
+	}
+	xcom->direction = VehicleType::Direction::W;
+	if (VehicleAI::skipsKeepingDistance(state, *xcom))
+	{
+		LogError("Keep distance: skipped with the weapons bearing on the target");
+		ok = false;
+	}
+	for (auto &a : arcs)
+	{
+		state.vehicle_equipment[a.first]->firing_arc_1 = a.second.x;
+		state.vehicle_equipment[a.first]->firing_arc_2 = a.second.y;
+	}
+	if (arcs.empty())
+	{
+		LogError("Keep distance: the Hawk has no weapon");
+		ok = false;
+	}
+	// X-COM heading home does not keep distance
+	xcom->setMission(state, VehicleMission::gotoBuilding(
+	                            state, *xcom, state.player_bases.begin()->second->building));
+	if (!VehicleAI::skipsKeepingDistance(state, *xcom))
+	{
+		LogError("Keep distance: X-COM kept distance on its way home");
+		ok = false;
+	}
+	ufo->die(state, true);
+	xcom->die(state, true);
+	state.cleanUpDeathNote();
+
+	// A road vehicle keeps distance along the roads
+	StateRef<Organisation> megapol = {&state, "ORG_MEGAPOL"};
+	StateRef<Organisation> psyke = {&state, "ORG_PSYKE"};
+	megapol->current_relations[psyke] = -100;
+	Tile *road = nullptr;
+	for (int x = 20; x < 80 && !road; x++)
+	{
+		for (int y = 20; y < 80 && !road; y++)
+		{
+			auto t = city->map->getTile(x, y, 2);
+			if (t->presentScenery &&
+			    t->presentScenery->type->tile_type == SceneryTileType::TileType::Road)
+			{
+				road = t;
+			}
+		}
+	}
+	Tile *farRoad = nullptr;
+	for (int x = 20; x < 100 && road && !farRoad; x++)
+	{
+		for (int y = 20; y < 100 && !farRoad; y++)
+		{
+			auto t = city->map->getTile(x, y, 2);
+			if (std::abs(x - road->position.x) + std::abs(y - road->position.y) >= 15 &&
+			    t->presentScenery &&
+			    t->presentScenery->type->tile_type == SceneryTileType::TileType::Road)
+			{
+				farRoad = t;
+			}
+		}
+	}
+	if (!road || !farRoad)
+	{
+		LogError("Keep distance: no roads found");
+		return false;
+	}
+	auto car = city->placeVehicle(state, {&state, "VEHICLETYPE_POLICE_CAR"}, megapol,
+	                              road->getRestingPosition(), 0.0f);
+	car->setAIProfile(state, VehicleAIProfile::ORGANISATION_FIGHTER);
+	car->setMission(state, VehicleMission::gotoLocation(state, *car, farRoad->position));
+	auto gang = place("VEHICLETYPE_POLICE_HOVERCAR", psyke,
+	                  Vec3<float>{road->position} + Vec3<float>{2.5f, 0.5f, 1.5f});
+	gang->setMission(state, VehicleMission::snooze(state, *gang, TICKS_PER_HOUR));
+	car->stepsSinceReplan = 6;
+	Vec3<float> dest;
+	const bool stepped = VehicleAI::keepDistanceStep(state, *car, dest);
+	bool onRoads = !car->keepDistancePath.empty();
+	for (auto &p : car->keepDistancePath)
+	{
+		auto t = city->map->getTile(p);
+		onRoads = onRoads && t->presentScenery &&
+		          t->presentScenery->type->tile_type == SceneryTileType::TileType::Road;
+	}
+	LogWarning("Keep distance: road car at {0} stepped {1}, {2} planned steps", road->position,
+	           stepped, car->keepDistancePath.size());
+	if (!stepped || !onRoads)
+	{
+		LogError("Keep distance: the police car did not divert along the roads");
+		ok = false;
+	}
+	car->die(state, true);
+	gang->die(state, true);
+	state.cleanUpDeathNote();
+	return ok;
+}
+
 // Turbo ignores fights between organisations that involve neither X-COM nor the aliens
 bool testTurbo(GameState &state)
 {
@@ -828,6 +983,7 @@ int main(int argc, char **argv)
 	ok &= testFight(*state);
 	ok &= testMovementGoalAndSpeed(*state);
 	ok &= testKeepDistance(*state);
+	ok &= testKeepDistanceRules(*state);
 	ok &= testTurbo(*state);
 	ok &= testOldSaveBackfill(*state);
 	if (!ok)

@@ -70,16 +70,25 @@ class VehicleAI
 	// Box distance on tiles: max(|dx|, |dy|, |dz|)
 	static int boxDistance(const Vehicle &a, const Vehicle &b);
 
-	// Keeping distance (spec 6), at each tile step of a flyer: when a threat is within its keep
-	// distance, the next step heads for the best of 8 points 4-5 tiles away (the threats far off,
-	// an ordered target at its keep distance, the movement goal near, little turning). True when
-	// it set `destPos`; the mission re-plans its route afterwards.
+	// Keeping distance (spec 6), at each tile step: at the original's re-plan moments (end of the
+	// up to 7 planned steps, every 7 steps of a route, a threat within the keep distance of a
+	// flyer) the vehicle heads for the best of 8 points 4-5 tiles away (the threats far off, an
+	// ordered target at its keep distance, the movement goal near, little turning), by air or
+	// along the roads. True when it set `destPos`; the mission re-plans its route afterwards.
 	static bool keepDistanceStep(GameState &state, Vehicle &v, Vec3<float> &destPos);
 	// Threat check (spec 6, `0x39680`): a vehicle to keep away from is within its keep distance
 	static bool threatNear(GameState &state, const Vehicle &v);
 	// The 8-point re-plan (spec 6, `0x38E10`): the point to head for, or false without threats
 	static bool keepDistancePoint(GameState &state, const Vehicle &v, Vec3<int> goal,
 	                              Vec3<int> &point);
+	// The flying planner's conditions for skipping the re-plan (spec 6): going down, X-COM heading
+	// for a building or a dimension gate, weapons that do not bear on the engaged vehicle
+	static bool skipsKeepingDistance(GameState &state, const Vehicle &v);
+	// The ordered vehicle, else the target when the profile chases it (`0x59AA0`)
+	static StateRef<Vehicle> engagedVehicle(GameState &state, const Vehicle &v);
+	// An alien vehicle that took more than 10% of its health since its last decision flees from
+	// every hostile (spec 6)
+	static bool damagedAlien(GameState &state, const Vehicle &v);
 	// Where the vehicle's current mission is taking it
 	static bool movementGoal(const Vehicle &v, Vec3<int> &goal);
 

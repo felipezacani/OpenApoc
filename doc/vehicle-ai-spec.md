@@ -303,6 +303,25 @@ non-zero keep distance k for its type within fine box distance k x 32 (k tiles) 
 the others only the current target, out in the city and not falling, within k tiles. A threat
 makes the route planner re-plan.
 
+**When the re-plan runs**: the route planners call it every time they plan, not only after the
+threat check: the flying planner (`0x3C930`) at the end of its planned path (up to 7 steps), when
+the next tile is blocked and when the threat check fires; the road planner (`0x3F770`) whenever
+it plans. The road planner calls it for every profile that keeps distance and routes along the
+roads to the point it returns. The flying planner calls it only when all of these hold
+(`0x3D4F4`-`0x3D5B4`):
+
+- the vehicle is not X-COM's with a "go to building" order, nor X-COM's with a location order on
+  one of the city's dimension gates (`0x41E80`, which compares the movement goal with the 10 gate
+  positions of the per-city table at `0x1439E0`, stride 0x2D4; the same table `0x5CEB0` reads);
+- its health is not below its type's crash threshold;
+- it is the aliens', or it has no engaged vehicle, or one of its weapons can fire at it: the
+  engaged vehicle (`0x59AA0`) is the ordered vehicle of a vehicle order, else the target when the
+  profile chases its type; `0x3DE60` then checks each weapon with ammunition (or an unlimited
+  type) with the firing-arc test `0x5B900` (aliens always pass it). With weapons but none
+  bearing, the craft skips keeping distance and keeps flying at the target, which turns it
+  until a weapon bears;
+- its profile keeps distance.
+
 **Re-plan around threats** (`0x38E10`, used by the flying route planner `0x3C930`):
 
 0. Nothing happens when the vehicle is already on its movement goal. A vehicle order first moves
@@ -323,11 +342,16 @@ makes the route planner re-plan.
    next step.
 
 The effect: a craft keeps its ordered target at its preferred distance, stays away from other
-threats and stays near its course. Road vehicles do not use this.
+threats and stays near its course. Road vehicles use it too, through the road planner.
 
-The routine also takes a flag (unknown source) that widens the threats to every hostile vehicle
-within tile distance 31 (15 for profiles that do not look), whatever its keep distance. OpenApoc
-leaves it out.
+**Damaged aliens flee wider**: the routine sets a flag on entry when the vehicle is the aliens'
+(owner 1) and the damage since the last decision (+0x162) is more than 10% of its current health
+(+0x12E). With it, every hostile vehicle counts whatever its keep distance: within tile distance
+31 for profiles that look (instead of 2k + 4; still armed, out in the city, not going down, and
+when holding still only if its type fired at us), and the target within tile distance 15 for the
+others (instead of k + 2). (Ghidra shows the flag as an uninitialised local; the disassembly
+sets it at `0x38E63` and tests the same stack slot, `[esp+0x20]`, in the loops, since `0x5CE00`
+pops its own arguments.)
 
 **Evasion under fire**: when the vehicle is above its crash threshold, its profile's evade flag
 (+0x6A) is set and a vehicle of a type the profile evades (+0x6B) fired at it within the last

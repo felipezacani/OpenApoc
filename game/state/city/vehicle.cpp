@@ -2835,6 +2835,31 @@ bool Vehicle::attackTarget(GameState &state, Vec3<float> target)
 	return false;
 }
 
+bool Vehicle::inFiringArc(const VEquipmentType &weapon, Vec3<float> target) const
+{
+	if (weapon.firing_arc_1 >= 8 && weapon.firing_arc_2 >= 8)
+	{
+		return true;
+	}
+	Vec2<int> arc = {weapon.firing_arc_1, weapon.firing_arc_2};
+	auto facing = type->directionToVector(direction);
+	auto vecToTarget = target - position;
+	if (vecToTarget.x == 0.0f && vecToTarget.y == 0.0f)
+	{
+		return true;
+	}
+	float angleXY = glm::angle(glm::normalize(Vec2<float>{facing.x, facing.y}),
+	                           glm::normalize(Vec2<float>{vecToTarget.x, vecToTarget.y}));
+	float vecToTargetXY = sqrtf(vecToTarget.x * vecToTarget.x + vecToTarget.y * vecToTarget.y);
+	float angleZ = glm::angle(
+	    Vec2<float>{1.0f, banking == VehicleType::Banking::Ascending
+	                          ? 0.5f
+	                          : (banking == VehicleType::Banking::Descending ? -0.5f : 0.0f)},
+	    glm::normalize(Vec2<float>{vecToTargetXY, vecToTarget.z}));
+	return angleXY <= (float)arc.x * (float)M_PI / 8.0f &&
+	       angleZ <= (float)arc.y * (float)M_PI / 8.0f;
+}
+
 sp<VEquipment> Vehicle::getFirstFiringWeapon(GameState &state [[maybe_unused]], Vec3<float> &target,
                                              bool checkLOF, Vec3<float> targetVelocity,
                                              sp<TileObjectVehicle> enemyTile, bool pd)
@@ -2871,24 +2896,9 @@ sp<VEquipment> Vehicle::getFirstFiringWeapon(GameState &state [[maybe_unused]], 
 			continue;
 		}
 		// Check firing arc
-		if (type->type != VehicleType::Type::UFO &&
-		    (eq->type->firing_arc_1 < 8 || eq->type->firing_arc_2 < 8))
+		if (type->type != VehicleType::Type::UFO)
 		{
-			Vec2<int> arc = {eq->type->firing_arc_1, eq->type->firing_arc_2};
-			auto facing = type->directionToVector(direction);
-			auto vecToTarget = target - position;
-			float angleXY = glm::angle(glm::normalize(Vec2<float>{facing.x, facing.y}),
-			                           glm::normalize(Vec2<float>{vecToTarget.x, vecToTarget.y}));
-			float vecToTargetXY =
-			    sqrtf(vecToTarget.x * vecToTarget.x + vecToTarget.y * vecToTarget.y);
-			float angleZ = glm::angle(
-			    Vec2<float>{1.0f,
-			                banking == VehicleType::Banking::Ascending
-			                    ? 0.5f
-			                    : (banking == VehicleType::Banking::Descending ? -0.5f : 0.0f)},
-			    glm::normalize(Vec2<float>{vecToTargetXY, vecToTarget.z}));
-			if (angleXY > (float)arc.x * (float)M_PI / 8.0f ||
-			    angleZ > (float)arc.y * (float)M_PI / 8.0f)
+			if (!inFiringArc(*eq->type, target))
 			{
 				if (eq->type->guided)
 				{
@@ -3109,6 +3119,9 @@ Vehicle::addMission(GameState &state, VehicleMission mission, bool toBack)
 
 bool Vehicle::setMission(GameState &state, VehicleMission mission)
 {
+	// A new order is planned afresh
+	keepDistancePath.clear();
+	stepsSinceReplan = 0;
 	if (!hasEngine())
 	{
 		if (owner == state.getPlayer())

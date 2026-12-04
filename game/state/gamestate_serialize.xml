@@ -457,6 +457,8 @@
     <member>firedAtByType</member>
     <member>damageSinceDecision</member>
     <member>wantedSpeed</member>
+    <member>keepDistancePath</member>
+    <member>stepsSinceReplan</member>
     <member>altitude</member>
     <member>missions</member>
     <member>equipment</member>

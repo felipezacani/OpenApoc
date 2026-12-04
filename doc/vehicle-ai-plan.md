@@ -178,8 +178,18 @@ Progress:
   are gone. "Holding still" is a vehicle with no missions. `findSidestep` is gone. A Standard
   craft ordered to attack a UFO now holds at about 6 tiles instead of flying onto it. Re-reading
   `0x38E10` corrected the spec: the candidate points take the goal's height, and profiles that
-  do not look count their target within k + 2 tile-distance units. Left out: the routine's
-  widening flag (source unknown, spec 6).
+  do not look count their target within k + 2 tile-distance units.
+  Then corrected after tracing the routine's callers (spec 6 "When the re-plan runs" and
+  "Damaged aliens flee wider"): the vehicle follows up to 7 planned steps towards the point
+  (`Vehicle::keepDistancePath`) and re-plans at their end, every 7 steps along the mission's
+  route (`stepsSinceReplan`, standing in for the original's re-plan at the end of each 7-step
+  path) and, for flyers, at once when a threat is within the keep distance. Road vehicles keep
+  distance too, routed along the roads. Flyers skip it when going down, when X-COM's and heading
+  for a building or a dimension gate, and when not the aliens' and no weapon with ammunition
+  bears on the engaged vehicle (`Vehicle::inFiringArc`, the arc test taken out of
+  `getFirstFiringWeapon`). Damaged aliens count every hostile within tile distance 31. A
+  Standard craft attacking a UFO now settles at about 9 tiles (2k + 4 = 20 tile-distance
+  units).
 
 Steps 1-4 are the core; after them every vehicle picks targets like the original. Steps 5-7 make
 it fly like the original, 8-11 fight and give up like it, 12-13 change the city's response.
