@@ -199,8 +199,9 @@ range, +0x18 point defence); engines `0x129E90` (6 bytes: power, top speed); gen
 
 `0x573A0`, every tick, for every vehicle in the current city:
 
-1. Count down the weapon reload timers (by 1 per tick at normal speed; faster game speeds
-   subtract more).
+1. Count down the weapon reload timers (`0x57790`): by 1 every other tick at game speed 1, by 1,
+   2 or 3 per update at speeds 2, 4 and 6 (which run 2, 4 and 6 ticks an update), so one step
+   every 2 ticks at every speed. OpenApoc's extractor doubles the fire delay for this.
 2. Out in the city: run the fire step (section 7). The vehicle the player is steering in the
    "manual" panel mode is skipped.
 3. Out in the city, or anywhere when the owner (+0x12C) is organisation 3 (Megapol): every 18

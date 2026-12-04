@@ -201,6 +201,19 @@ Progress:
   are gone. After an AI step off a route, only attack and follow missions drop their route;
   route-following missions notice the gap and plan again (step 6 dropped every mission's route,
   which left some without a goal).
+- Step 8 done: `VehicleAI::fire` replaces `Vehicle::fireAtBuilding` and the single "first weapon
+  that can fire" shot: every weapon that can fire decides (`weaponAim`): on an `AttackBuilding`
+  mission, the building when there is no target vehicle or `random(100) < 50`, never with the
+  Stasis Bomb Launcher; otherwise the AI target when the profile fires at its type or it is the
+  Overspawn (type index 33). `Vehicle::attackBuilding` aims at `buildingAimPoint` (a random
+  column from height 1 up, twice, then every column from the top) with a line-of-fire check in
+  which the building's own parts do not block. Firing arcs exempt the aliens' vehicles (was:
+  UFO types), and guided weapons outside their arc no longer fire straight ahead: no weapon
+  fires outside its arc. Reload: `fromOriginalTicks(2 x (d / 2 + random(d)))` with d the data's
+  fire delay, because the original counts reloads down once per two ticks (spec 3, corrected);
+  the average is OpenApoc's old fixed reload. Left as OpenApoc's: the target lead (OpenApoc's
+  collision-based lead instead of t x speed / 4), point defence (step 13), the UFO's new target
+  building when one is destroyed (step 12), dry weapons (step 9).
 
 Steps 1-4 are the core; after them every vehicle picks targets like the original. Steps 5-7 make
 it fly like the original, 8-11 fight and give up like it, 12-13 change the city's response.

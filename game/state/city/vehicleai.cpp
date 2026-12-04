@@ -574,6 +574,98 @@ bool VehicleAI::nextStep(GameState &state, Vehicle &v, Vec3<float> &destPos)
 	return stepped;
 }
 
+namespace
+{
+StateRef<Building> buildingOfMission(const Vehicle &v)
+{
+	if (!v.missions.empty() &&
+	    v.missions.front().type == VehicleMission::MissionType::AttackBuilding)
+	{
+		return v.missions.front().targetBuilding;
+	}
+	return {};
+}
+} // namespace
+
+VehicleAI::Aim VehicleAI::weaponAim(GameState &state, const Vehicle &v, const VEquipment &weapon)
+{
+	const auto &target = v.aiTarget;
+	const bool targetOut = target && target->tileObject && target->city == v.city;
+	if (buildingOfMission(v) && (!targetOut || randBoundsInclusive(state.rng, 0, 100) < 50))
+	{
+		return weapon.type.id == STASIS_BOMB_LAUNCHER ? Aim::None : Aim::Building;
+	}
+	if (targetOut && (v.getAIProfile(state).firesAt(*target->type) ||
+	                  target->type->aiTypeIndex == OVERSPAWN_TYPE_INDEX))
+	{
+		return Aim::Vehicle;
+	}
+	return Aim::None;
+}
+
+void VehicleAI::fire(GameState &state, Vehicle &v)
+{
+	auto weapons = v.equipment;
+	for (auto &eq : weapons)
+	{
+		if (eq->type->type != EquipmentSlotType::VehicleWeapon || eq->type->point_defence ||
+		    !eq->canFire())
+		{
+			continue;
+		}
+		switch (weaponAim(state, v, *eq))
+		{
+			case Aim::Building:
+				v.attackBuilding(state, buildingOfMission(v), eq);
+				break;
+			case Aim::Vehicle:
+				v.attackTarget(state, v.aiTarget->tileObject, eq);
+				break;
+			case Aim::None:
+				break;
+		}
+	}
+}
+
+bool VehicleAI::buildingAimPoint(GameState &state, const Building &building, Vec3<int> &part)
+{
+	const auto &parts = building.buildingParts;
+	if (parts.empty())
+	{
+		return false;
+	}
+	const auto &b = building.bounds;
+	const int height = building.city->size.z;
+	for (int attempt = 0; attempt < 2; attempt++)
+	{
+		const int x = randBoundsExclusive(state.rng, b.p0.x, std::max(b.p0.x + 1, b.p1.x));
+		const int y = randBoundsExclusive(state.rng, b.p0.y, std::max(b.p0.y + 1, b.p1.y));
+		for (int z = 1; z < height; z++)
+		{
+			if (parts.find({x, y, z}) != parts.end())
+			{
+				part = {x, y, z};
+				return true;
+			}
+		}
+	}
+	for (int x = b.p0.x; x < b.p1.x; x++)
+	{
+		for (int y = b.p0.y; y < b.p1.y; y++)
+		{
+			for (int z = height - 1; z >= 0; z--)
+			{
+				if (parts.find({x, y, z}) != parts.end())
+				{
+					part = {x, y, z};
+					return true;
+				}
+			}
+		}
+	}
+	return false;
+}
+
 // Parked armed flyers of the organisations take off when they pick a target, ordered back to the
 // same building (spec 4)
 void VehicleAI::scramble(GameState &state, Vehicle &v)

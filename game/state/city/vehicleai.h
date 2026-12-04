@@ -10,6 +10,8 @@ namespace OpenApoc
 class GameState;
 class Vehicle;
 class Organisation;
+class VEquipment;
+class Building;
 template <typename T> class StateRef;
 
 // The vehicle AI spec counts the original's ticks (36 a second); OpenApoc runs TICKS_MULTIPLIER
@@ -100,6 +102,24 @@ class VehicleAI
 	static bool damagedAlien(GameState &state, const Vehicle &v);
 	// Where the vehicle's current mission is taking it
 	static bool movementGoal(const Vehicle &v, Vec3<int> &goal);
+
+	// Firing (spec 7), each weapon that can fire: on a building mission, at the building when
+	// there is no target vehicle or in 51 of 101 cases (never the Stasis Bomb Launcher);
+	// otherwise at the target if the profile fires at its type (always at the Overspawn)
+	static void fire(GameState &state, Vehicle &v);
+	enum class Aim
+	{
+		None,
+		Building,
+		Vehicle
+	};
+	// What one weapon fires at this time (the roll included)
+	static Aim weaponAim(GameState &state, const Vehicle &v, const VEquipment &weapon);
+	// A random solid part of the building (spec 7): a random column scanned upwards from height
+	// 1, twice, then every column from the top
+	static bool buildingAimPoint(GameState &state, const Building &building, Vec3<int> &part);
+	static constexpr int OVERSPAWN_TYPE_INDEX = 33;
+	static constexpr const char *STASIS_BOMB_LAUNCHER = "VEQUIPMENTTYPE_STASIS_BOMB_LAUNCHER";
 
 	// A parked armed flyer of an organisation that picked a target takes off, ordered back to the
 	// same building (spec 4)

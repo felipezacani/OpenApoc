@@ -30,6 +30,7 @@
 #include "game/state/tilemap/collision.h"
 #include "game/state/tilemap/tilemap.h"
 #include "game/state/tilemap/tileobject_projectile.h"
+#include "game/state/tilemap/tileobject_scenery.h"
 #include "game/state/tilemap/tileobject_shadow.h"
 #include "game/state/tilemap/tileobject_vehicle.h"
 #include "library/sp.h"
@@ -1997,17 +1998,11 @@ void Vehicle::update(GameState &state, unsigned int ticks)
 				// Try firing point defense weapons
 				else if (!has_active_pd || !fireWeaponsPointDefense(state, arcPD))
 				{
-					// Fire at building (if ordered to)
-					if (!fireAtBuilding(state, arc))
+					// Each weapon at the building of a building mission or at the AI's target
+					// (spec 7)
+					VehicleAI::fire(state, *this);
 					{
-						// Fire at the target the AI chose, if the profile fires at its type
 						auto &target = this->aiTarget;
-						if (target && target->tileObject &&
-						    getAIProfile(state).firesAt(*target->type))
-						{
-							// Won't fire if out of range
-							attackTarget(state, target->tileObject);
-						}
 						// Turn to face the target (if not already rotating for some reason)
 						if (IsIdle && this->angularVelocity == 0.0f && target && target->tileObject)
 						{
@@ -2507,72 +2502,17 @@ bool Vehicle::fireWeaponsPointDefense(GameState &state, Vec2<int> arc)
 	return false;
 }
 
-bool Vehicle::fireAtBuilding(
-    GameState &state,
-    Vec2<int> arc [[maybe_unused]]) // TODO: this function must return target only, not fire
-{
-	auto firingRange = getFiringRange();
-
-	// Attack buildings
-	if (!missions.empty() && missions.front().type == VehicleMission::MissionType::AttackBuilding)
-	{
-		auto target = missions.front().targetBuilding;
-		if (!target->buildingParts.empty())
-		{
-			bool inRange = target->bounds.within(Vec2<int>{position.x, position.y});
-			if (!inRange)
-			{
-				auto targetVector =
-				    Vec3<float>{std::min(std::abs(position.x - target->bounds.p0.x),
-				                         std::abs(position.x - target->bounds.p1.x)),
-				                std::min(std::abs(position.y - target->bounds.p0.y),
-				                         std::abs(position.x - target->bounds.p1.y)),
-				                0};
-				inRange = tileObject->getDistanceTo(position + targetVector) <= firingRange;
-			}
-			// Look for a tile in front of us so that we can hit it easily
-			auto forwardPos = position;
-			if (velocity.x != 0 || velocity.y != 0)
-			{
-				forwardPos += glm::normalize(Vec3<float>{velocity.x, velocity.y, 0.0f}) * 4.0f;
-			}
-			if (inRange)
-			{
-				float closestDistance = FLT_MAX;
-				Vec3<float> closestPart;
-				for (auto &p : target->buildingParts)
-				{
-					auto distance = glm::length((Vec3<float>)p - forwardPos);
-					if (distance < closestDistance)
-					{
-						closestDistance = distance;
-						closestPart = p;
-					}
-				}
-				closestPart += Vec3<float>{0.5f, 0.5f, 0.5f};
-				// Expecting to have a part ready
-				if (tileObject->getDistanceTo(closestPart) <= firingRange)
-				{
-					attackTarget(state, closestPart);
-				}
-			}
-		}
-		return true;
-	}
-	return false;
-}
-
 void Vehicle::fireWeaponsManual(GameState &state, Vec2<int> arc [[maybe_unused]])
 {
 	attackTarget(state, manualFirePosition);
 }
 
-bool Vehicle::attackTarget(GameState &state, sp<TileObjectVehicle> enemyTile)
+bool Vehicle::attackTarget(GameState &state, sp<TileObjectVehicle> enemyTile, sp<VEquipment> only)
 {
 	auto target = enemyTile->getVoxelCentrePosition();
 	auto targetVelocity = enemyTile->getVehicle()->velocity;
 	bool checkLOF = true;
-	auto eq = getFirstFiringWeapon(state, target, checkLOF, targetVelocity, enemyTile);
+	auto eq = getFirstFiringWeapon(state, target, checkLOF, targetVelocity, enemyTile, false, only);
 
 	if (eq)
 	{
@@ -2611,6 +2551,30 @@ bool Vehicle::attackTarget(GameState &state, sp<TileObjectProjectile> projectile
 	}
 
 	return false;
+}
+
+bool Vehicle::attackBuilding(GameState &state, StateRef<Building> building, sp<VEquipment> weapon)
+{
+	if (!building || building->buildingParts.empty())
+	{
+		return false;
+	}
+	Vec3<int> part;
+	if (!VehicleAI::buildingAimPoint(state, *building, part))
+	{
+		return false;
+	}
+	Vec3<float> target = Vec3<float>{part} + Vec3<float>{0.5f, 0.5f, 0.5f};
+	auto initialTarget = target;
+	auto eq = getFirstFiringWeapon(state, target, true, {0.0f, 0.0f, 0.0f}, nullptr, false, weapon,
+	                               building);
+	if (!eq)
+	{
+		return false;
+	}
+	cloakTicksAccumulated = 0;
+	eq->fire(state, target, initialTarget, nullptr, true);
+	return true;
 }
 
 bool Vehicle::attackTarget(GameState &state, Vec3<float> target)
@@ -2656,9 +2620,10 @@ bool Vehicle::inFiringArc(const VEquipmentType &weapon, Vec3<float> target) cons
 	       angleZ <= (float)arc.y * (float)M_PI / 8.0f;
 }
 
-sp<VEquipment> Vehicle::getFirstFiringWeapon(GameState &state [[maybe_unused]], Vec3<float> &target,
-                                             bool checkLOF, Vec3<float> targetVelocity,
-                                             sp<TileObjectVehicle> enemyTile, bool pd)
+sp<VEquipment> Vehicle::getFirstFiringWeapon(GameState &state, Vec3<float> &target, bool checkLOF,
+                                             Vec3<float> targetVelocity,
+                                             sp<TileObjectVehicle> enemyTile, bool pd,
+                                             sp<VEquipment> only, StateRef<Building> targetBuilding)
 {
 	static const std::set<TileObject::Type> sceneryVehicleSet = {TileObject::Type::Scenery,
 	                                                             TileObject::Type::Vehicle};
@@ -2667,12 +2632,15 @@ sp<VEquipment> Vehicle::getFirstFiringWeapon(GameState &state [[maybe_unused]], 
 
 	auto firePosition = getMuzzleLocation();
 	auto distanceVoxels = this->tileObject->getDistanceTo(target);
-	bool outsideArc = false;
 
 	for (auto &eq : this->equipment)
 	{
 		// Not a weapon
 		if (eq->type->type != EquipmentSlotType::VehicleWeapon)
+		{
+			continue;
+		}
+		if (only && eq != only)
 		{
 			continue;
 		}
@@ -2691,20 +2659,11 @@ sp<VEquipment> Vehicle::getFirstFiringWeapon(GameState &state [[maybe_unused]], 
 		{
 			continue;
 		}
-		// Check firing arc
-		if (type->type != VehicleType::Type::UFO)
+		// Check firing arc; the aliens fire in every direction, everyone else's weapons (guided
+		// ones too) only inside their arcs (spec 7)
+		if (owner != state.getAliens() && !inFiringArc(*eq->type, target))
 		{
-			if (!inFiringArc(*eq->type, target))
-			{
-				if (eq->type->guided)
-				{
-					outsideArc = true;
-				}
-				else
-				{
-					continue;
-				}
-			}
+			continue;
 		}
 		firingWeapon = eq;
 		break;
@@ -2755,7 +2714,11 @@ sp<VEquipment> Vehicle::getFirstFiringWeapon(GameState &state [[maybe_unused]], 
 			}
 			else if (hitObject.obj->getType() == TileObject::Type::Scenery)
 			{
-				hitSomethingBad = true;
+				// Firing at a building, its own parts are fair game
+				auto scenery =
+				    std::static_pointer_cast<TileObjectScenery>(hitObject.obj)->getOwner();
+				hitSomethingBad =
+				    !targetBuilding || !scenery || scenery->building != targetBuilding;
 			}
 		}
 		if (hitSomethingBad)
@@ -2771,16 +2734,6 @@ sp<VEquipment> Vehicle::getFirstFiringWeapon(GameState &state [[maybe_unused]], 
 	if (hitSomethingBad)
 	{
 		return nullptr;
-	}
-
-	// Fire guided weapons that are outside their firing arc in front of us
-	if (outsideArc)
-	{
-		auto facing = type->directionToVector(direction);
-		facing.z += banking == VehicleType::Banking::Ascending
-		                ? 0.5f
-		                : (banking == VehicleType::Banking::Descending ? -0.5f : 0.0f);
-		target = position + facing * 5.0f;
 	}
 
 	return firingWeapon;

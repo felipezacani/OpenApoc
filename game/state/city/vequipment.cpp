@@ -6,6 +6,7 @@
 #include "game/state/city/base.h"
 #include "game/state/city/city.h"
 #include "game/state/city/vehicle.h"
+#include "game/state/city/vehicleai.h"
 #include "game/state/gameevent.h"
 #include "game/state/gamestate.h"
 #include "game/state/rules/city/citycommonimagelist.h"
@@ -67,7 +68,15 @@ bool VEquipment::fire(GameState &state, Vec3<float> targetPosition, Vec3<float> 
 		LogWarning("Trying to fire weapon with no ammo");
 		return false;
 	}
-	this->reloadTime = type->fire_delay;
+	// The original reloads in fire delay / 2 + random(fire delay) steps, counted down every other
+	// tick (vehicle-ai-spec.md section 7); fire_delay holds the delay in OpenApoc ticks, x 2
+	{
+		const int steps = type->fire_delay / (2 * TICKS_MULTIPLIER);
+		this->reloadTime =
+		    steps > 0
+		        ? fromOriginalTicks(2 * (steps / 2 + randBoundsInclusive(state.rng, 0, steps)))
+		        : type->fire_delay;
+	}
 	this->weaponState = WeaponState::Reloading;
 
 	number_of_shots = std::min(this->type->burst, this->ammo);

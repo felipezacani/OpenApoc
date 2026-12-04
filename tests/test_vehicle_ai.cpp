@@ -928,6 +928,166 @@ bool testEvasion(GameState &state)
 	return ok;
 }
 
+// Firing (spec section 7)
+bool testFiring(GameState &state)
+{
+	auto city = state.cities["CITYMAP_HUMAN"];
+	clearCity(state);
+	auto player = state.getPlayer();
+	auto aliens = state.getAliens();
+	player->current_relations[aliens] = -100;
+	aliens->current_relations[player] = -100;
+	auto at = [](float x, float y) { return Vec3<float>{x + 0.5f, y + 0.5f, 8.5f}; };
+	auto place = [&](const UString &type, StateRef<Organisation> owner, Vec3<float> pos)
+	{ return city->placeVehicle(state, {&state, type}, owner, pos, 0.0f); };
+	bool ok = true;
+
+	StateRef<Building> building;
+	for (auto &b : city->buildings)
+	{
+		if (b->buildingParts.size() > 20)
+		{
+			building = b;
+			break;
+		}
+	}
+	auto ufo = place("VEHICLETYPE_ALIEN_PROBE", aliens, at(30, 30));
+	auto xcom = place("VEHICLETYPE_HAWK_AIR_WARRIOR", player, at(33, 30));
+	ufo->setAIProfile(state, VehicleAIProfile::UFO_BUILDING_ATTACK);
+	ufo->setMission(state, VehicleMission::attackBuilding(state, *ufo, building));
+	sp<VEquipment> weapon;
+	for (auto &eq : ufo->equipment)
+	{
+		if (eq->type->type == EquipmentSlotType::VehicleWeapon)
+		{
+			weapon = eq;
+		}
+	}
+	if (!building || !weapon || ufo->missions.empty() ||
+	    ufo->missions.front().type != VehicleMission::MissionType::AttackBuilding)
+	{
+		LogError("Firing: no building attack set up");
+		return false;
+	}
+
+	// A building mission with no target vehicle always fires at the building
+	ufo->aiTarget.clear();
+	for (int i = 0; i < 100; i++)
+	{
+		if (VehicleAI::weaponAim(state, *ufo, *weapon) != VehicleAI::Aim::Building)
+		{
+			LogError("Firing: a building mission without a target did not fire at the building");
+			ok = false;
+			break;
+		}
+	}
+	// With a target vehicle, the building in 51 of 101 cases
+	ufo->aiTarget = {&state, xcom};
+	int atBuilding = 0, atVehicle = 0;
+	const int rolls = 2020;
+	for (int i = 0; i < rolls; i++)
+	{
+		const auto aim = VehicleAI::weaponAim(state, *ufo, *weapon);
+		atBuilding += aim == VehicleAI::Aim::Building;
+		atVehicle += aim == VehicleAI::Aim::Vehicle;
+	}
+	LogWarning("Firing: building {0}, vehicle {1} of {2}", atBuilding, atVehicle, rolls);
+	if (atBuilding + atVehicle != rolls || atBuilding < 920 || atBuilding > 1120)
+	{
+		LogError("Firing: the building / vehicle split is not 51 / 50");
+		ok = false;
+	}
+	// The Stasis Bomb Launcher never fires at a building
+	VEquipment stasis;
+	stasis.type = {&state, VehicleAI::STASIS_BOMB_LAUNCHER};
+	ufo->aiTarget.clear();
+	if (VehicleAI::weaponAim(state, *ufo, stasis) != VehicleAI::Aim::None)
+	{
+		LogError("Firing: the Stasis Bomb Launcher fired at a building");
+		ok = false;
+	}
+	// The aim point is always a solid part of the building
+	for (int i = 0; i < 200; i++)
+	{
+		Vec3<int> part;
+		if (!VehicleAI::buildingAimPoint(state, *building, part) ||
+		    building->buildingParts.find(part) == building->buildingParts.end())
+		{
+			LogError("Firing: aimed at {0}, not a part of {1}", part, building.id);
+			ok = false;
+			break;
+		}
+	}
+
+	// Firing arcs: the aliens fire in every direction, X-COM only inside the arcs
+	std::map<UString, Vec2<int>> arcs;
+	for (auto v : {ufo, xcom})
+	{
+		for (auto &eq : v->equipment)
+		{
+			if (eq->type->type == EquipmentSlotType::VehicleWeapon && !arcs.count(eq->type.id))
+			{
+				auto &t = *state.vehicle_equipment[eq->type.id];
+				arcs[eq->type.id] = {t.firing_arc_1, t.firing_arc_2};
+				t.firing_arc_1 = 1;
+				t.firing_arc_2 = 1;
+			}
+		}
+	}
+	ufo->direction = VehicleType::Direction::W;  // the Hawk is east of it
+	xcom->direction = VehicleType::Direction::E; // the UFO is west of it
+	Vec3<float> behind = xcom->position;
+	const bool alienFires = static_cast<bool>(ufo->getFirstFiringWeapon(state, behind));
+	behind = ufo->position;
+	const bool xcomFires = static_cast<bool>(xcom->getFirstFiringWeapon(state, behind));
+	for (auto &a : arcs)
+	{
+		state.vehicle_equipment[a.first]->firing_arc_1 = a.second.x;
+		state.vehicle_equipment[a.first]->firing_arc_2 = a.second.y;
+	}
+	if (!alienFires || xcomFires)
+	{
+		LogError("Firing: arcs, alien fires behind {0}, X-COM fires behind {1}", alienFires,
+		         xcomFires);
+		ok = false;
+	}
+
+	// Reload: fire delay / 2 + random(fire delay) steps of two original ticks
+	sp<VEquipment> gun;
+	for (auto &eq : xcom->equipment)
+	{
+		if (eq->type->type == EquipmentSlotType::VehicleWeapon && !gun)
+		{
+			gun = eq;
+		}
+	}
+	const int steps = gun->type->fire_delay / (2 * TICKS_MULTIPLIER);
+	const int low = static_cast<int>(fromOriginalTicks(2 * (steps / 2)));
+	const int high = static_cast<int>(fromOriginalTicks(2 * (steps / 2 + steps)));
+	int minReload = std::numeric_limits<int>::max(), maxReload = 0;
+	for (int i = 0; i < 100; i++)
+	{
+		gun->weaponState = VEquipment::WeaponState::Ready;
+		gun->reloadTime = 0;
+		gun->ammo = std::max(gun->ammo, 10);
+		gun->fire(state, at(34, 30), at(34, 30), nullptr, true);
+		minReload = std::min(minReload, gun->reloadTime);
+		maxReload = std::max(maxReload, gun->reloadTime);
+	}
+	city->projectiles.clear();
+	LogWarning("Firing: reload {0}..{1} ticks, expected within {2}..{3}", minReload, maxReload, low,
+	           high);
+	if (minReload < low || maxReload > high || minReload == maxReload)
+	{
+		LogError("Firing: reload outside the original's range or not random");
+		ok = false;
+	}
+	ufo->die(state, true);
+	xcom->die(state, true);
+	state.cleanUpDeathNote();
+	return ok;
+}
+
 // Turbo ignores fights between organisations that involve neither X-COM nor the aliens
 bool testTurbo(GameState &state)
 {
@@ -1052,6 +1212,7 @@ int main(int argc, char **argv)
 	ok &= testKeepDistance(*state);
 	ok &= testKeepDistanceRules(*state);
 	ok &= testEvasion(*state);
+	ok &= testFiring(*state);
 	ok &= testTurbo(*state);
 	ok &= testOldSaveBackfill(*state);
 	if (!ok)

@@ -330,15 +330,21 @@ class Vehicle : public StateObject<Vehicle>,
 	                                                   Vec2<int> arc = {8, 8});
 	bool fireWeaponsPointDefense(GameState &state, Vec2<int> arc = {8, 8});
 
-	bool fireAtBuilding(GameState &state, Vec2<int> arc = {8, 8});
 	void fireWeaponsManual(GameState &state, Vec2<int> arc = {8, 8});
-	bool attackTarget(GameState &state, sp<TileObjectVehicle> enemyTile);
+	// `only`: fire that weapon or none
+	bool attackTarget(GameState &state, sp<TileObjectVehicle> enemyTile,
+	                  sp<VEquipment> only = nullptr);
 	bool attackTarget(GameState &state, sp<TileObjectProjectile> enemyTile);
 	bool attackTarget(GameState &state, Vec3<float> target);
+	// The original's building fire (spec 7): `weapon` aims at a random solid part of `building`
+	bool attackBuilding(GameState &state, StateRef<Building> building, sp<VEquipment> weapon);
+	// `only`: consider that weapon alone; `targetBuilding`: its own parts do not block the line
 	sp<VEquipment> getFirstFiringWeapon(GameState &state, Vec3<float> &target,
 	                                    bool checkLOF = false,
 	                                    Vec3<float> targetVelocity = {0.0f, 0.0f, 0.0f},
-	                                    sp<TileObjectVehicle> enemyTile = nullptr, bool pd = false);
+	                                    sp<TileObjectVehicle> enemyTile = nullptr, bool pd = false,
+	                                    sp<VEquipment> only = nullptr,
+	                                    StateRef<Building> targetBuilding = {});
 	float getFiringRange() const;
 
 	Vec3<float> getMuzzleLocation() const;
