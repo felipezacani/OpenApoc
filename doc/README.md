@@ -367,7 +367,8 @@ grading and learning that carries over between battles and games. What still dif
 
 ### Vehicle AI (see vehicle-ai-spec.md)
 
-In progress ([vehicle-ai-plan.md](vehicle-ai-plan.md) "Progress"). Every vehicle now carries one
+Phase 2 of [vehicle-ai-plan.md](vehicle-ai-plan.md) is done (steps 1-14, see its "Progress");
+Phase 3 (Overspawn, tile-step movement, the default flight) is open. Every vehicle now carries one
 of the original's 15 behaviour profiles, set as the original sets it (attack-mode buttons, type
 default, organisation purchases, UFO waves), and picks its target the original's way every half
 second: the ordered vehicle, the best-scored hostile within the profile's detection range, or only

@@ -7,6 +7,9 @@ the specs in this directory.
 Written 2026-12-04, after the spec's open questions were closed (fork `master` @ `f23bb6be` plus
 the spec update).
 
+Status (2026-12-04): Phase 2 done, steps 1-14 on fork `master` (last: `a02ecdb2`). Next: Phase 3,
+not started.
+
 ## Where we stand
 
 The original drives every city vehicle, X-COM's included, from one set of routines steered by
