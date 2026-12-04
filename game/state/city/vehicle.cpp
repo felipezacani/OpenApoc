@@ -394,17 +394,6 @@ class GroundVehicleMover : public VehicleMover
 {
   public:
 	GroundVehicleMover(Vehicle &v) : VehicleMover(v) {}
-	// Vehicle is considered idle whenever it's at goal in its tile, even if it has missions to do
-	void updateIdle(GameState &state)
-	{
-		if (vehicle.ticksAutoActionAvailable > state.gameTime.getTicks())
-		{
-			return;
-		}
-		vehicle.ticksAutoActionAvailable = state.gameTime.getTicks() + TICKS_AUTO_ACTION_DELAY;
-
-		// Do ground vehicles even do anything when idle? Do they dodge?
-	}
 
 	void update(GameState &state, unsigned int ticks) override
 	{
@@ -516,10 +505,7 @@ class GroundVehicleMover : public VehicleMover
 				}
 				else
 				{
-					// Need to pop before checking idle
 					vehicle.popFinishedMissions(state);
-					// Vehicle is considered idle if at goal even if there's more missions to do
-					updateIdle(state);
 					int turboTiles = state.skipTurboCalculations ? ticksToMove / ticksPerTile : 0;
 					int turboTilesBefore = turboTiles;
 					// Get new goal from mission
@@ -1872,7 +1858,6 @@ void Vehicle::update(GameState &state, unsigned int ticks)
 	}
 
 	bool turbo = ticks > TICKS_PER_SECOND;
-	bool IsIdle;
 
 	VehicleAI::updateMemory(*this, ticks);
 
@@ -1910,8 +1895,7 @@ void Vehicle::update(GameState &state, unsigned int ticks)
 		teleportTicksAccumulated = 0;
 	}
 
-	IsIdle = this->missions.empty();
-	if (!IsIdle)
+	if (!this->missions.empty())
 	{
 		this->missions.front().update(state, *this, ticks);
 	}
@@ -1963,7 +1947,6 @@ void Vehicle::update(GameState &state, unsigned int ticks)
 			// An organisation's chaser with no weapon left to use turns Evasive (spec 7)
 			VehicleAI::checkUnarmedChaser(state, *this);
 			bool has_active_weapon = false;
-			Vec2<int> arc = {0, 0};
 			for (auto &equipment : this->equipment)
 			{
 				if (equipment->type->type != EquipmentSlotType::VehicleWeapon)
@@ -1972,12 +1955,6 @@ void Vehicle::update(GameState &state, unsigned int ticks)
 				if (!crashed && !falling && getAIProfile(state).mayFire && equipment->canFire())
 				{
 					has_active_weapon = true;
-					if (arc.x < equipment->type->firing_arc_1)
-					{
-						// FIXME: Are vertical firing arcs actually working in vanilla? I think
-						// not..
-						arc = {equipment->type->firing_arc_1, equipment->type->firing_arc_2};
-					}
 				}
 			}
 
@@ -1986,45 +1963,14 @@ void Vehicle::update(GameState &state, unsigned int ticks)
 				// First fire where told to manually
 				if (manualFire)
 				{
-					fireWeaponsManual(state, arc);
+					fireWeaponsManual(state);
 				}
 				else
 				{
 					// Each weapon at the building of a building mission or at the AI's target,
-					// point defence at the chosen missile (spec 7)
+					// point defence at the chosen missile (spec 7). No turning in place: a craft
+					// turns by flying (spec 6).
 					VehicleAI::fire(state, *this);
-					{
-						auto &target = this->aiTarget;
-						// Turn to face the target (if not already rotating for some reason)
-						if (IsIdle && this->angularVelocity == 0.0f && target && target->tileObject)
-						{
-							// Determine target position.
-							const Vec3<float> enemypos = target->tileObject->getPosition();
-							const Vec2<float> facing2d = facingToXY(this->facing);
-							const Vec2<float> target2d = glm::normalize(
-							    Vec2<float>{enemypos.x - position.x, enemypos.y - position.y});
-							const float angleXY = glm::angle(facing2d, target2d);
-							// Check if target is in our firing arc.
-							if (angleXY > (float)arc.x * (float)M_PI / 8.0f)
-							{
-								this->goalFacing = xyToFacing(target2d);
-								float d = facingDistance(this->goalFacing, this->facing);
-								// TODO: Should this nudge CCW/CW for animation purposes?
-								if (d > 0.0f)
-								{
-									// Rotate CW towards goal
-									this->angularVelocity = std::min(this->getAngularSpeed(), d);
-								}
-								else
-								{
-									// Rotate CCW towards goal
-									this->angularVelocity = std::max(-this->getAngularSpeed(), d);
-								}
-								this->ticksToTurn = floorf(d / this->angularVelocity);
-								this->updateSprite(state);
-							}
-						}
-					}
 				}
 			}
 		}
@@ -2437,10 +2383,7 @@ bool Vehicle::handleCollision(GameState &state, Collision &c, bool &soundHandled
 	return false;
 }
 
-void Vehicle::fireWeaponsManual(GameState &state, Vec2<int> arc [[maybe_unused]])
-{
-	attackTarget(state, manualFirePosition);
-}
+void Vehicle::fireWeaponsManual(GameState &state) { attackTarget(state, manualFirePosition); }
 
 bool Vehicle::attackTarget(GameState &state, sp<TileObjectVehicle> enemyTile, sp<VEquipment> only)
 {
@@ -2454,9 +2397,7 @@ bool Vehicle::attackTarget(GameState &state, sp<TileObjectVehicle> enemyTile, sp
 		// Cancel cloak
 		cloakTicksAccumulated = 0;
 
-		// Let the enemy dodge us
 		auto enemyVehicle = enemyTile->getVehicle();
-		enemyVehicle->ticksAutoActionAvailable = 0;
 		VehicleAI::recordShot(state, *enemyVehicle, *this);
 
 		// Fire

@@ -275,6 +275,15 @@ Progress:
   chooses again. Spec 7 now gives the scatter's distance estimate and short-range box in full.
   Approximation: the choice is the nearest by straight-line distance, the original's integer
   estimate `0x38A50` is not copied.
+- Step 14 done: the leftovers of OpenApoc's own combat AI are gone. The idle turn in place towards
+  the AI target (a vehicle with no mission turned until the target was inside its widest arc;
+  the original changes heading only by moving, spec 6), the ground mover's empty idle hook, and
+  the "let the enemy dodge us" reset of the target's idle timer on each shot (the dodge rolls it
+  woke went in step 7). Already gone in earlier steps: closest-enemy targeting and the patrol
+  auto-attack (4), the weapon-range divisors (5), the dodge rolls (7), the point-defence path
+  (13). Kept: road vehicles at their keep distance still face the target (`AttackVehicle`, step
+  5), and `VehicleAvoidance::Sidestep` is route planning around a tile taken by a vehicle, not
+  combat. Phase 2 is complete.
 
 Steps 1-4 are the core; after them every vehicle picks targets like the original. Steps 5-7 make
 it fly like the original, 8-11 fight and give up like it, 12-13 change the city's response.

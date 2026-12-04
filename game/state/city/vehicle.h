@@ -337,7 +337,7 @@ class Vehicle : public StateObject<Vehicle>,
 	                 StateRef<Vehicle> attacker = nullptr);
 	bool handleCollision(GameState &state, Collision &c, bool &soundHandled);
 
-	void fireWeaponsManual(GameState &state, Vec2<int> arc = {8, 8});
+	void fireWeaponsManual(GameState &state);
 	// `only`: fire that weapon or none
 	bool attackTarget(GameState &state, sp<TileObjectVehicle> enemyTile,
 	                  sp<VEquipment> only = nullptr);

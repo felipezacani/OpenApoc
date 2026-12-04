@@ -600,6 +600,10 @@ UnauthorizedVehicle; kinds 8 and 9 were not traced here.
 
 ## Comparison with OpenApoc (2026-12-04, fork master 676bb6a1)
 
+The OpenApoc column is OpenApoc before [vehicle-ai-plan.md](vehicle-ai-plan.md); its Phase 2
+(steps 1-14, done) replaces it with the original column, except the deliberate differences
+(decision 2) and the approximations its Progress lists.
+
 | Topic | Original | OpenApoc |
 |---|---|---|
 | Behaviour data | 15 profiles; every vehicle has one; UFOs by wave code, organisations 6, X-COM by button | One attack mode per vehicle (Aggressive / Standard / Defensive / Evasive), default Standard for every vehicle including UFOs and civilians |
