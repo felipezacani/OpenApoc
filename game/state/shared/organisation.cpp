@@ -6,6 +6,7 @@
 #include "game/state/city/city.h"
 #include "game/state/city/scenery.h"
 #include "game/state/city/vehicle.h"
+#include "game/state/city/vehicleai.h"
 #include "game/state/city/vehiclemission.h"
 #include "game/state/gameevent.h"
 #include "game/state/gamestate.h"
@@ -1104,76 +1105,9 @@ void Organisation::RaidMission::execute(GameState &state, StateRef<City> city,
 		break;
 		case OrganisationRaid::Type::UnauthorizedVehicle:
 		{
-			// Initialize the map
-			std::map<StateRef<VehicleType>, std::list<StateRef<Vehicle>>> availableVehicles;
-
-			// Search for available vehicles
-			for (auto &b : owner->buildings)
-			{
-				if (b->city != city)
-				{
-					continue;
-				}
-
-				for (auto &v : b->currentVehicles)
-				{
-					if (v->owner == owner)
-					{
-						auto mapIterator = availableVehicles.find(v->type);
-						if (mapIterator != availableVehicles.end())
-						{
-							mapIterator->second.emplace_back(v);
-						}
-						else
-						{
-							std::list<StateRef<Vehicle>> newList{{v}};
-							availableVehicles.emplace(v->type, std::move(newList));
-						}
-					}
-				}
-			}
-
-			StateRef<Vehicle> firstVehicleSent;
-
-			int requiredVehicleCount =
-			    (owner->buildings.size() + availableVehicles.size() - 1) / owner->buildings.size();
-
-			if (requiredVehicleCount > state.organisation_raid_rules.max_attack_vehicles)
-			{
-				requiredVehicleCount = state.organisation_raid_rules.max_attack_vehicles;
-			}
-
-			// Send vehicles on mission
-			for (auto &type : state.organisation_raid_rules.attack_vehicle_types)
-			{
-				auto it = availableVehicles.find(type);
-				if (it != availableVehicles.end())
-				{
-					while (!it->second.empty() && requiredVehicleCount > 0)
-					{
-						auto v = it->second.front();
-						it->second.pop_front();
-						if (!firstVehicleSent)
-						{
-							firstVehicleSent = v;
-						}
-
-						v->altitude = Vehicle::Altitude::High;
-						v->setMission(state, VehicleMission::attackBuilding(state, *v, target));
-						v->addMission(
-						    state, VehicleMission::snooze(state, *v, 10 * TICKS_PER_SECOND), true);
-						v->addMission(state,
-						              VehicleMission::gotoBuilding(state, *v, v->currentBuilding),
-						              true);
-
-						--requiredVehicleCount;
-					}
-				}
-
-				if (requiredVehicleCount <= 0)
-					break;
-			}
-
+			// The original's vehicle raid (doc/vehicle-ai-spec.md section 8): up to 2 armed
+			// flyers, each with 10 legs
+			auto firstVehicleSent = VehicleAI::raidBuilding(state, owner, target);
 			if (firstVehicleSent)
 			{
 				fw().pushEvent(

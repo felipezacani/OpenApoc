@@ -1287,7 +1287,7 @@ bool testRetreat(GameState &state)
 	}
 	// An organisation raider whose legs run out goes home as Evasive
 	police->givingUp = false;
-	police->setAIProfile(state, VehicleAIProfile::UFO_BUILDING_ATTACK);
+	police->setAIProfile(state, VehicleAIProfile::ORGANISATION_FIGHTER);
 	police->legs = 1;
 	VehicleAI::arrived(state, *police);
 	VehicleAI::decide(state, *police);
@@ -1379,6 +1379,181 @@ bool testRetreat(GameState &state)
 	xcom->die(state, true);
 	police->die(state, true);
 	ufo->die(state, true);
+	state.cleanUpDeathNote();
+	return ok;
+}
+
+// Building defence and raids (spec sections 10, 8)
+bool testBuildingDefence(GameState &state)
+{
+	auto city = state.cities["CITYMAP_HUMAN"];
+	clearCity(state);
+	bool ok = true;
+	StateRef<Organisation> aliens = state.getAliens();
+	// An organisation with a building that has a landing pad, other than Megapol (cap 10)
+	StateRef<Organisation> org;
+	StateRef<Building> home;
+	for (auto &b : city->buildings)
+	{
+		if (b->owner && b->owner != state.getPlayer() && b->owner != aliens &&
+		    b->owner.id != VehicleAI::SCRAMBLING_ORGANISATION && !b->landingPadLocations.empty())
+		{
+			org = b->owner;
+			home = b;
+			break;
+		}
+	}
+	int buildings = 0;
+	for (auto &b : org->buildings)
+	{
+		buildings += b->city == city ? 1 : 0;
+	}
+	// Give it a fleet of police hovercars on top of what it has
+	std::vector<sp<Vehicle>> added;
+	for (int i = 0; i < 3 * buildings + 1; i++)
+	{
+		auto v = city->placeVehicle(state, {&state, "VEHICLETYPE_POLICE_HOVERCAR"}, org, home);
+		v->setAIProfile(state, VehicleAIProfile::EVASIVE);
+		added.push_back(v);
+	}
+	auto parked = [&](const UString &type)
+	{
+		int n = 0;
+		for (auto &b : org->buildings)
+		{
+			for (auto &v : b->currentVehicles)
+			{
+				n += (b->city == city && v->owner == org && v->type.id == type &&
+				      v->missions.empty())
+				         ? 1
+				         : 0;
+			}
+		}
+		return n;
+	};
+	const int police = parked("VEHICLETYPE_POLICE_HOVERCAR");
+	const int expected = std::min(5, (police + buildings - 1) / buildings);
+
+	// Not hostile: nobody takes off
+	org->current_relations[aliens] = 0;
+	VehicleAI::defendBuilding(state, home, aliens);
+	auto launched = [&]()
+	{
+		int n = 0, total = 0;
+		for (auto &pair : state.vehicles)
+		{
+			auto &v = *pair.second;
+			if (v.owner != org || v.missions.empty())
+			{
+				continue;
+			}
+			total++;
+			if (v.type.id != "VEHICLETYPE_POLICE_HOVERCAR")
+			{
+				continue;
+			}
+			n++;
+			bool back = false;
+			for (auto &m : v.missions)
+			{
+				back = back || (m.type == VehicleMission::MissionType::GotoBuilding &&
+				                m.targetBuilding == home);
+			}
+			if (v.aiProfile != VehicleAIProfile::ORGANISATION_FIGHTER || !back)
+			{
+				LogError("Defence: {0} launched without profile 6 or the way back", v.name);
+				ok = false;
+			}
+		}
+		return std::make_pair(n, total);
+	};
+	if (launched().second != 0)
+	{
+		LogError("Defence: a building launched against a non-hostile");
+		ok = false;
+	}
+	org->current_relations[aliens] = -100;
+	VehicleAI::defendBuilding(state, home, aliens);
+	const auto got = launched();
+	LogWarning("Defence: {0} of {1} police hovercars launched over {2} buildings ({3} in all)",
+	           got.first, police, buildings, got.second);
+	if (got.second > 10 || (got.second < 10 && got.first != expected))
+	{
+		LogError("Defence: {0} police hovercars of {1} parked over {2} buildings launched "
+		         "({3} vehicles in all), expected {4}",
+		         got.first, police, buildings, got.second, expected);
+		ok = false;
+	}
+	// X-COM's buildings never launch
+	StateRef<Building> xcomBuilding;
+	for (auto &b : city->buildings)
+	{
+		if (b->owner == state.getPlayer())
+		{
+			xcomBuilding = b;
+			break;
+		}
+	}
+	if (xcomBuilding)
+	{
+		auto hawk = city->placeVehicle(state, {&state, "VEHICLETYPE_HAWK_AIR_WARRIOR"},
+		                               state.getPlayer(), xcomBuilding);
+		VehicleAI::defendBuilding(state, xcomBuilding, aliens);
+		if (!hawk->missions.empty())
+		{
+			LogError("Defence: an X-COM craft took off by itself");
+			ok = false;
+		}
+		hawk->die(state, true);
+	}
+
+	// A raid: two armed flyers with 10 legs, the organisation keeping at least one of the type
+	for (auto &pair : state.vehicles)
+	{
+		if (pair.second->owner == org)
+		{
+			pair.second->clearMissions(state, true);
+		}
+	}
+	StateRef<Building> target;
+	for (auto &b : city->buildings)
+	{
+		if (b->owner != org)
+		{
+			target = b;
+			break;
+		}
+	}
+	auto first = VehicleAI::raidBuilding(state, org, target);
+	int raiders = 0;
+	for (auto &pair : state.vehicles)
+	{
+		auto &v = *pair.second;
+		bool raiding = false;
+		for (auto &m : v.missions)
+		{
+			raiding = raiding || (m.type == VehicleMission::MissionType::AttackBuilding &&
+			                      m.targetBuilding == target);
+		}
+		if (v.owner == org && raiding)
+		{
+			raiders++;
+			if (v.legs != VehicleAI::RAID_LEGS || v.type->isGround() || v.type->aggressiveness <= 0)
+			{
+				LogError("Raid: {0} sent with {1} legs", v.name, v.legs);
+				ok = false;
+			}
+		}
+	}
+	if (!first || raiders != 2)
+	{
+		LogError("Raid: {0} raiders sent, expected 2", raiders);
+		ok = false;
+	}
+	for (auto &v : added)
+	{
+		v->die(state, true);
+	}
 	state.cleanUpDeathNote();
 	return ok;
 }
@@ -1578,6 +1753,7 @@ int main(int argc, char **argv)
 	ok &= testAmmunition(*state);
 	ok &= testAccuracy(*state);
 	ok &= testRetreat(*state);
+	ok &= testBuildingDefence(*state);
 	ok &= testTurbo(*state);
 	ok &= testOldSaveBackfill(*state);
 	if (!ok)

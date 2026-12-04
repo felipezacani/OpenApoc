@@ -832,15 +832,11 @@ void VehicleAI::arrived(GameState &state, Vehicle &v)
 	}
 	const int missionType = v.getAIProfile(state).missionType;
 	if (missionType == 2 || missionType == 3 || missionType == 5 ||
-	    v.aiProfile == VehicleAIProfile::UFO_ESCORT)
+	    v.aiProfile == VehicleAIProfile::UFO_ESCORT || v.owner == state.getPlayer())
 	{
 		return;
 	}
 	const bool alien = v.owner == state.getAliens();
-	if (!alien && (missionType != 1 || v.owner == state.getPlayer()))
-	{
-		return;
-	}
 	// A byte in the original: counting down from 0 wraps to 255
 	v.legs = (v.legs + 255) % 256;
 	LogDebug("Vehicle AI: {0} arrived, {1} legs left", v.name, v.legs);
@@ -978,6 +974,144 @@ bool VehicleAI::buildingAimPoint(GameState &state, const Building &building, Vec
 
 // Parked armed flyers of the organisations take off when they pick a target, ordered back to the
 // same building (spec 4)
+namespace
+{
+// The original's `0x5C6A0`: an organisation keeps at most 10 vehicles out in the city, Megapol
+// 20 (its 80 vehicle records, 20 of them kept for X-COM, have no OpenApoc counterpart). A parked
+// vehicle with orders counts: it is on its way out.
+bool mayLaunchMore(GameState &state, const StateRef<Organisation> &org, const StateRef<City> &city)
+{
+	int out = 0;
+	for (auto &pair : state.vehicles)
+	{
+		const auto &o = *pair.second;
+		if (o.owner == org && o.city == city && (o.tileObject || !o.missions.empty()))
+		{
+			out++;
+		}
+	}
+	return out < (org.id == VehicleAI::SCRAMBLING_ORGANISATION ? 20 : 10);
+}
+
+// The owner's parked vehicles of each type in this city, the original's per-type stock, in the
+// original's type order; those parked in `first` come first
+std::map<int, std::vector<StateRef<Vehicle>>> parkedStock(const StateRef<Organisation> &org,
+                                                          const StateRef<City> &city,
+                                                          const StateRef<Building> &first)
+{
+	std::map<int, std::vector<StateRef<Vehicle>>> stock;
+	auto add = [&](const StateRef<Building> &b)
+	{
+		for (auto &v : b->currentVehicles)
+		{
+			if (v->owner == org && v->missions.empty())
+			{
+				stock[v->type->aiTypeIndex].push_back(v);
+			}
+		}
+	};
+	if (first)
+	{
+		add(first);
+	}
+	for (auto &b : org->buildings)
+	{
+		if (b->city == city && b != first)
+		{
+			add(b);
+		}
+	}
+	return stock;
+}
+} // namespace
+
+void VehicleAI::defendBuilding(GameState &state, StateRef<Building> building,
+                               StateRef<Organisation> attacker)
+{
+	auto owner = building->owner;
+	if (!owner || !attacker || owner == state.getPlayer() || !hostile(owner, attacker))
+	{
+		return;
+	}
+	int buildings = 0;
+	for (auto &b : owner->buildings)
+	{
+		if (b->city == building->city)
+		{
+			buildings++;
+		}
+	}
+	if (buildings == 0)
+	{
+		return;
+	}
+	for (auto &entry : parkedStock(owner, building->city, building))
+	{
+		const int count = static_cast<int>(entry.second.size());
+		const int launches = std::min(5, (count + buildings - 1) / buildings);
+		for (int i = 0; i < launches; i++)
+		{
+			if (!mayLaunchMore(state, owner, building->city))
+			{
+				break;
+			}
+			auto &v = *entry.second[i];
+			// Only flyers take off; the original removes a road vehicle it made here at once
+			if (v.type->isGround() || v.getTopSpeed() <= 0)
+			{
+				continue;
+			}
+			Vec2<int> point;
+			if (!buildingWaypoint(state, *building, point))
+			{
+				continue;
+			}
+			LogDebug("Vehicle AI: {0} launches to defend {1} against {2}", v.name, building.id,
+			         attacker.id);
+			v.setAIProfile(state, VehicleAIProfile::ORGANISATION_FIGHTER);
+			v.setMission(state, VehicleMission::takeOff(v));
+			v.addMission(
+			    state,
+			    VehicleMission::gotoLocation(state, v, v.getPreferredPosition(point.x, point.y)),
+			    true);
+			v.addMission(state, VehicleMission::gotoBuilding(state, v, building), true);
+		}
+	}
+}
+
+StateRef<Vehicle> VehicleAI::raidBuilding(GameState &state, StateRef<Organisation> org,
+                                          StateRef<Building> target)
+{
+	StateRef<Vehicle> first;
+	auto stock = parkedStock(org, target->city, {});
+	for (int pass = 0; pass < 2; pass++)
+	{
+		for (auto &entry : stock)
+		{
+			auto &list = entry.second;
+			// Armed flyers (aggressiveness non-zero) the organisation has more than one of
+			if (list.size() <= 1 || list.front()->type->isGround() ||
+			    list.front()->type->aggressiveness <= 0)
+			{
+				continue;
+			}
+			auto v = list.back();
+			list.pop_back();
+			LogDebug("Vehicle AI: {0} raids {1}", v->name, target.id);
+			v->altitude = Vehicle::Altitude::High;
+			v->setMission(state, VehicleMission::attackBuilding(state, *v, target));
+			v->addMission(state, VehicleMission::gotoBuilding(state, *v, v->currentBuilding), true);
+			v->legs = RAID_LEGS;
+			if (!first)
+			{
+				first = v;
+			}
+			break;
+		}
+	}
+	return first;
+}
+
 void VehicleAI::scramble(GameState &state, Vehicle &v)
 {
 	if (v.tileObject || !v.currentBuilding || v.owner == state.getPlayer() || !v.canDefend() ||

@@ -396,12 +396,15 @@ to base as damaged" (again at every decision while the health stays low), UFOs h
 nearest gate, organisations fight on. Attack UFOs circle their target building 0-4 tiles outside
 it and leave after the wave slot's number of passes (9-12 in attack waves). A vehicle with a
 teleporter that loses more than 15% of its health in half a second jumps up to 25 tiles away.
+A building hit by a hostile launches its owner's parked flyers (per type, the stock divided over
+the owner's buildings, at most 5) as fighters that hunt within 15 tiles and then return; X-COM's
+bases never launch by themselves. Organisation vehicle raids send two armed flyers that circle
+the target ten times and go home.
 Taxis, transports,
 civilian cars and the Blazer bike act Evasive, the original's default for them.
 No group-mode shared target (OpenApoc has no group leader). Speed changes take effect at the next
 tile (no acceleration model). An attacking road vehicle that is not re-planning stops at the keep
-distance and faces its target (OpenApoc's). The main gaps: different building defence, no point defence, and no
-Overspawn.
+distance and faces its target (OpenApoc's). The main gaps: no point defence and no Overspawn.
 
 OpenApoc-only: turbo (the 5-minute speed) is still blocked by any fight or shot that involves
 X-COM or the aliens, but not by fights between organisations, which the original's AI makes

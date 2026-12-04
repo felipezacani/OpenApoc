@@ -6,6 +6,7 @@
 #include "game/state/city/city.h"
 #include "game/state/city/scenery.h"
 #include "game/state/city/vehicle.h"
+#include "game/state/city/vehicleai.h"
 #include "game/state/city/vehiclemission.h"
 #include "game/state/gameevent.h"
 #include "game/state/gamestate.h"
@@ -993,20 +994,10 @@ void Building::alienMovement(GameState &state)
 
 void Building::underAttack(GameState &state, StateRef<Organisation> attacker)
 {
+	// The owner's defence is the original's (doc/vehicle-ai-spec.md section 10)
+	VehicleAI::defendBuilding(state, {&state, shared_from_this()}, attacker);
 	if (owner->isRelatedTo(attacker) == Organisation::Relation::Hostile)
 	{
-		std::list<StateRef<Vehicle>> toLaunch;
-		for (auto &v : currentVehicles)
-		{
-			if (v->canDefend())
-			{
-				toLaunch.push_back(v);
-			}
-		}
-		for (auto &v : toLaunch)
-		{
-			v->setMission(state, VehicleMission::patrol(state, *v, true, 5));
-		}
 		if (timeOfLastAttackEvent + TICKS_ATTACK_EVENT_TIMEOUT < state.gameTime.getTicks())
 		{
 			timeOfLastAttackEvent = state.gameTime.getTicks();

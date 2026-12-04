@@ -146,8 +146,9 @@ class VehicleAI
 	// The give-up goal (spec 5 rule 1, spec 8): aliens giving up head for the nearest gate (true:
 	// that is the movement goal); organisations whose legs ran out go home (Evasive)
 	static bool giveUpGoal(GameState &state, Vehicle &v);
-	// A flyer reached the end of its route (`0x3AC90`): counts a leg for aliens and organisation
-	// raiders, not for escorts or mission types 2, 3, 5; an alien gives up at zero
+	// A flyer on a building mission (OpenApoc's AttackBuilding, the original's mission type 1)
+	// reached the end of its route (`0x3AC90`): counts a leg for aliens and organisation raiders,
+	// not for X-COM, escorts or profiles of mission type 2, 3, 5; an alien gives up at zero
 	static void arrived(GameState &state, Vehicle &v);
 	// The next point of a building attack (`0x3B670`): 0-4 tiles outside the building's footprint
 	// on each axis, inside the map
@@ -159,6 +160,18 @@ class VehicleAI
 	// An organisation vehicle goes to a random building of its own it can enter, with profile 0
 	// (`0x92460`); with no building at all it drops its orders. False when it found none to enter.
 	static bool sendHome(GameState &state, Vehicle &v);
+
+	// Building defence (spec 10, `0x5C520`): a building hit by a hostile launches, for each
+	// vehicle type its owner has parked, (count + buildings - 1) / buildings flyers, at most 5,
+	// with profile 6, out to a point around the building and back into it. Never for X-COM. An
+	// organisation keeps at most 10 vehicles out (Megapol 20).
+	static void defendBuilding(GameState &state, StateRef<Building> building,
+	                           StateRef<Organisation> attacker);
+	// An organisation's vehicle raid on a building (raid kind 6, `0x92EF5`): up to 2 armed flyers,
+	// of the first type it has more than one of parked, each with 10 legs. Returns the first sent.
+	static StateRef<Vehicle> raidBuilding(GameState &state, StateRef<Organisation> org,
+	                                      StateRef<Building> target);
+	static constexpr int RAID_LEGS = 10;
 
 	// A parked armed flyer of an organisation that picked a target takes off, ordered back to the
 	// same building (spec 4)

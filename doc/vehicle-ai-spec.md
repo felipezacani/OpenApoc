@@ -537,10 +537,29 @@ point, never past capacity.
 
 ## 10. Building defence (`0x5C520`)
 
-Called when a projectile hits a building (`0x54990`) whose owner is hostile to the firer. For each
-vehicle type the owner has parked, it launches (count + number of buildings - 1) / number of the
-owner's buildings vehicles, at most 5, each with profile 6 and the attacker remembered in +0x132
-of the launch record. Profile 6 then hunts every hostile within 15 tiles and chases it.
+Called when a projectile hits a building (`0x54990`, `0x5619B`) and from `0x41580` (`0x41A0A`),
+with the building, its owner and the attacker's organisation. Nothing happens when the owner is
+X-COM (organisation 0) or the hostility test `0x92270` fails. Organisations keep their parked
+vehicles as a stock count per type (`0x170EC0`, 0x44 bytes per organisation), not as vehicles in
+buildings. For each of the 34 types with stock, it launches (stock + number of the owner's
+buildings - 1) / number of buildings vehicles, at most 5. Before each launch `0x5C6A0` checks the
+80 vehicle records: at least 20 minus X-COM's vehicle count must be free, and the owner may have at
+most 10 vehicles (Megapol 20); when it fails, the type is skipped. Each launch creates the vehicle
+at the attacked building (`0x5D1B0` -> `0x5D210`) and takes one from the stock. A flyer gets
+profile 6 (`0x5DAA0`), the attacked building as its target building (+0x15A), mission type 0, a
+building order and a first point 0-4 tiles outside the building's footprint (`0x3B930`, the same
+draw as `0x3B670`), then its route (`0x4DEF0`). A road vehicle is removed again at once
+(`0x58040`). Every hit runs this again. Profile 6 then hunts every hostile within 15 tiles and
+chases it; with nothing to hunt the vehicle returns into the building.
+
+**Organisation vehicle raid** (raid kind 6 of `0x92550`, `0x92EF5`-`0x93067`): two passes; each
+takes the first of the 34 types that flies (type +0x02 = 1), has a non-zero aggressiveness (type
++0x42) and of which the raiding organisation has more than one in stock, creates it at a random
+building of the organisation (`0x92460`, `0x5D1B0`), with mission type 1, 10 legs, the raid's
+target as target building, no escort and its first point around the target (`0x3B670`; none ->
+removed). The profile is the stock's (6). Raid kinds 1, 2 and 3 are OpenApoc's Attack, Raid and
+Storm (relation -5, -15 and -25 towards the raider); kind 6 is what OpenApoc calls
+UnauthorizedVehicle; kinds 8 and 9 were not traced here.
 
 ## 11. Overspawn (vehicle type 33)
 
@@ -648,6 +667,8 @@ These do not change any rule above:
 | `0x772A0` | `0x77160` | Recompute vehicle stats (speed, acceleration, weapons, shield) |
 | `0x5BC00` | `0x5C100` | Shield recharge |
 | `0x5C520` | `0x5CA04` | Building defence launch |
+| `0x5C6A0` | | Vehicle record limit for an organisation launch |
+| `0x92EF5` | | Organisation vehicle raid (raid kind 6) |
 | `0x5EA00` | `0x5EDDC` | Best working teleporter |
 | `0x5E970` | `0x5ED5C` | Best working cloak (same form as `0x5EA00`, general +0xC) |
 | `0x3C620` | not matched | Emergency teleport |

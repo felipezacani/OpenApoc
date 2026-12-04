@@ -250,6 +250,19 @@ Progress:
   original's `random(3) + 1` speed until the next decision is not copied; the teleport needs the whole footprint inside the map; the `0xF3C78` late-game
   override (20 legs) is not modelled, OpenApoc has no such flag; the default flight `0x3BA20`
   (radius and area per slot) is documented but OpenApoc's patrol is kept.
+- Step 12 done: `VehicleAI::defendBuilding` replaces `Building::underAttack`'s "every vehicle that
+  can defend patrols home 5 times": never for X-COM; for each type the owner has parked in the
+  city, (count + buildings - 1) / buildings flyers, at most 5, with profile 6, out to a point
+  around the building and back into it; at most 10 of the owner's vehicles out (Megapol 20).
+  `VehicleAI::raidBuilding` replaces the UnauthorizedVehicle raid's selection (the data's
+  `attack_vehicle_types` and `max_attack_vehicles` are no longer read): up to 2 flyers with a
+  non-zero aggressiveness of the first type the organisation has more than one of, each with 10
+  legs, then home. Spec section 10 corrected: the launch sets the target building +0x15A, not an
+  attacker at +0x132. Approximations: the original's stock is a count, created at the attacked
+  building (defence) or a random own building (raid); OpenApoc's parked vehicles take off from
+  where they are parked, the attacked building's first. A launched vehicle still parked counts
+  towards the 10 / 20. The 80-record limit is not modelled. OpenApoc's extractor gives types of
+  manufacturer 0 an aggressiveness of 1000, which organisations do not own in practice.
 
 Steps 1-4 are the core; after them every vehicle picks targets like the original. Steps 5-7 make
 it fly like the original, 8-11 fight and give up like it, 12-13 change the city's response.
