@@ -214,6 +214,14 @@ Progress:
   the average is OpenApoc's old fixed reload. Left as OpenApoc's: the target lead (OpenApoc's
   collision-based lead instead of t x speed / 4), point defence (step 13), the UFO's new target
   building when one is destroyed (step 12), dry weapons (step 9).
+- Step 9 done: `VehicleAI::checkUnarmedChaser` at every fire step (an organisation vehicle whose
+  profile chases and that has no weapon with ammunition turns Evasive; unarmed purchases with
+  profile 6 do so on their first fire step, as in the original) and `weaponRanDry` after a
+  shot empties a weapon (every weapon dry: a random building of the owner's it can enter,
+  `0x92460` then the reachability check `0x4D9B0`, as a "go to building" order with Evasive;
+  no building at all: orders dropped). OpenApoc's "weapon out of ammo" notification, never
+  sent before, now goes out when an X-COM weapon runs dry. "Can enter" stands in for
+  `0x4D9B0`: a landing pad for flyers, a car entrance for road vehicles.
 
 Steps 1-4 are the core; after them every vehicle picks targets like the original. Steps 5-7 make
 it fly like the original, 8-11 fight and give up like it, 12-13 change the city's response.

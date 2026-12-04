@@ -119,6 +119,14 @@ class VehicleAI
 	// 1, twice, then every column from the top
 	static bool buildingAimPoint(GameState &state, const Building &building, Vec3<int> &part);
 	static constexpr int OVERSPAWN_TYPE_INDEX = 33;
+	// Ammunition (spec 7): a weapon with rounds left, or one that uses none
+	static bool hasAmmunition(const VEquipment &weapon);
+	// At each fire step: an organisation vehicle (not X-COM's or the aliens') whose profile chases
+	// and that has no weapon with ammunition switches to Evasive
+	static void checkUnarmedChaser(GameState &state, Vehicle &v);
+	// A shot emptied a weapon: an organisation vehicle with every weapon dry goes to a random
+	// building of its own with Evasive, or drops its orders when it has none
+	static void weaponRanDry(GameState &state, Vehicle &v);
 	static constexpr const char *STASIS_BOMB_LAUNCHER = "VEQUIPMENTTYPE_STASIS_BOMB_LAUNCHER";
 
 	// A parked armed flyer of an organisation that picked a target takes off, ordered back to the

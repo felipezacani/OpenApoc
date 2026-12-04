@@ -384,7 +384,9 @@ speed, as the original does; OpenApoc's per-projectile dodge rolls are gone. Eac
 own target as the original's do: building missions split their fire between the building (a
 random solid part) and the target vehicle, the Stasis Bomb Launcher never fires at buildings,
 only the aliens ignore firing arcs (guided weapons no longer fire outside theirs), and reloads
-vary between half and one and a half times the delay. Taxis, transports,
+vary between half and one and a half times the delay. Organisation vehicles that run dry go
+home to one of their buildings as Evasive, and chasers with no usable weapon turn Evasive; X-COM
+gets the "weapon out of ammo" message. Taxis, transports,
 civilian cars and the Blazer bike act Evasive, the original's default for them.
 No group-mode shared target (OpenApoc has no group leader). Speed changes take effect at the next
 tile (no acceleration model). An attacking road vehicle that is not re-planning stops at the keep

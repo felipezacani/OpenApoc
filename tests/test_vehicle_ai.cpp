@@ -1088,6 +1088,70 @@ bool testFiring(GameState &state)
 	return ok;
 }
 
+// Ammunition (spec section 7)
+bool testAmmunition(GameState &state)
+{
+	auto city = state.cities["CITYMAP_HUMAN"];
+	clearCity(state);
+	auto at = [](float x, float y) { return Vec3<float>{x + 0.5f, y + 0.5f, 8.5f}; };
+	StateRef<Organisation> megapol = {&state, "ORG_MEGAPOL"};
+	bool ok = true;
+	auto disarm = [](sp<Vehicle> v)
+	{
+		v->equipment.remove_if([](const sp<VEquipment> &eq)
+		                       { return eq->type->type == EquipmentSlotType::VehicleWeapon; });
+	};
+
+	// A chaser with weapons keeps its profile; without, an organisation's turns Evasive
+	auto police = city->placeVehicle(state, {&state, "VEHICLETYPE_POLICE_HOVERCAR"}, megapol,
+	                                 at(30, 30), 0.0f);
+	police->setAIProfile(state, VehicleAIProfile::ORGANISATION_FIGHTER);
+	VehicleAI::checkUnarmedChaser(state, *police);
+	if (police->aiProfile != VehicleAIProfile::ORGANISATION_FIGHTER)
+	{
+		LogError("Ammunition: an armed fighter turned Evasive");
+		ok = false;
+	}
+	disarm(police);
+	VehicleAI::checkUnarmedChaser(state, *police);
+	if (police->aiProfile != VehicleAIProfile::EVASIVE)
+	{
+		LogError("Ammunition: an unarmed fighter kept chasing");
+		ok = false;
+	}
+	// X-COM never switches by itself
+	auto xcom = city->placeVehicle(state, {&state, "VEHICLETYPE_HAWK_AIR_WARRIOR"},
+	                               state.getPlayer(), at(40, 30), 0.0f);
+	xcom->setAIProfile(state, VehicleAIProfile::ORGANISATION_FIGHTER);
+	disarm(xcom);
+	VehicleAI::checkUnarmedChaser(state, *xcom);
+	if (xcom->aiProfile != VehicleAIProfile::ORGANISATION_FIGHTER)
+	{
+		LogError("Ammunition: X-COM's profile changed by itself");
+		ok = false;
+	}
+
+	// Every weapon dry: home to one of its own buildings, Evasive
+	police->setAIProfile(state, VehicleAIProfile::ORGANISATION_FIGHTER);
+	police->setMission(state, VehicleMission::gotoLocation(state, *police, {60, 60, 8}));
+	VehicleAI::weaponRanDry(state, *police);
+	bool home = false;
+	for (auto &m : police->missions)
+	{
+		home = home || (m.type == VehicleMission::MissionType::GotoBuilding && m.targetBuilding &&
+		                m.targetBuilding->owner == megapol);
+	}
+	if (!home || police->aiProfile != VehicleAIProfile::EVASIVE)
+	{
+		LogError("Ammunition: a dry fighter did not head home as Evasive");
+		ok = false;
+	}
+	police->die(state, true);
+	xcom->die(state, true);
+	state.cleanUpDeathNote();
+	return ok;
+}
+
 // Turbo ignores fights between organisations that involve neither X-COM nor the aliens
 bool testTurbo(GameState &state)
 {
@@ -1213,6 +1277,7 @@ int main(int argc, char **argv)
 	ok &= testKeepDistanceRules(*state);
 	ok &= testEvasion(*state);
 	ok &= testFiring(*state);
+	ok &= testAmmunition(*state);
 	ok &= testTurbo(*state);
 	ok &= testOldSaveBackfill(*state);
 	if (!ok)

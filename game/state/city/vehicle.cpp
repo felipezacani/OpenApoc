@@ -1960,6 +1960,8 @@ void Vehicle::update(GameState &state, unsigned int ticks)
 		}
 		if (attemptFire)
 		{
+			// An organisation's chaser with no weapon left to use turns Evasive (spec 7)
+			VehicleAI::checkUnarmedChaser(state, *this);
 			bool has_active_weapon = false;
 			bool has_active_pd = false;
 			Vec2<int> arc = {0, 0};

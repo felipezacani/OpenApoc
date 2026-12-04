@@ -96,6 +96,11 @@ bool VEquipment::fire(GameState &state, Vec3<float> targetPosition, Vec3<float> 
 				number_of_shots = this->ammo;
 			}
 			this->ammo -= number_of_shots;
+			// The original reports an X-COM weapon that runs dry (vehicle-ai-spec.md section 7)
+			if (this->ammo <= 0 && this->owner->owner == state.getPlayer())
+			{
+				fw().pushEvent(new GameVehicleEvent(GameEventType::VehicleNoAmmo, this->owner));
+			}
 		}
 	}
 

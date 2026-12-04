@@ -613,18 +613,103 @@ void VehicleAI::fire(GameState &state, Vehicle &v)
 		{
 			continue;
 		}
+		bool fired = false;
 		switch (weaponAim(state, v, *eq))
 		{
 			case Aim::Building:
-				v.attackBuilding(state, buildingOfMission(v), eq);
+				fired = v.attackBuilding(state, buildingOfMission(v), eq);
 				break;
 			case Aim::Vehicle:
-				v.attackTarget(state, v.aiTarget->tileObject, eq);
+				fired = v.attackTarget(state, v.aiTarget->tileObject, eq);
 				break;
 			case Aim::None:
 				break;
 		}
+		if (fired && !hasAmmunition(*eq))
+		{
+			weaponRanDry(state, v);
+		}
 	}
+}
+
+bool VehicleAI::hasAmmunition(const VEquipment &weapon)
+{
+	return weapon.ammo > 0 || weapon.type->max_ammo <= 0;
+}
+
+namespace
+{
+bool isOrganisation(GameState &state, const Vehicle &v)
+{
+	return v.owner != state.getPlayer() && v.owner != state.getAliens();
+}
+
+bool anyAmmunition(const Vehicle &v)
+{
+	for (const auto &eq : v.equipment)
+	{
+		if (eq->type->type == EquipmentSlotType::VehicleWeapon && VehicleAI::hasAmmunition(*eq))
+		{
+			return true;
+		}
+	}
+	return false;
+}
+} // namespace
+
+void VehicleAI::checkUnarmedChaser(GameState &state, Vehicle &v)
+{
+	if (v.crashed || v.falling || v.sliding || v.health < v.type->crash_health ||
+	    !isOrganisation(state, v))
+	{
+		return;
+	}
+	const auto &profile = v.getAIProfile(state);
+	if (!profile.mayFire || !profile.chases || anyAmmunition(v))
+	{
+		return;
+	}
+	LogDebug("Vehicle AI: {0} has no weapon to chase with, turns Evasive", v.name);
+	v.setAIProfile(state, VehicleAIProfile::EVASIVE);
+}
+
+void VehicleAI::weaponRanDry(GameState &state, Vehicle &v)
+{
+	if (!isOrganisation(state, v) || anyAmmunition(v))
+	{
+		return;
+	}
+	// A random building of its own (`0x92460`), if the vehicle can get into it
+	std::vector<StateRef<Building>> own;
+	bool hasAny = false;
+	for (auto &b : v.city->buildings)
+	{
+		if (b->owner != v.owner)
+		{
+			continue;
+		}
+		hasAny = true;
+		const bool canEnter =
+		    v.type->isGround() ? b->carEntranceLocation.x != -1 : !b->landingPadLocations.empty();
+		if (canEnter)
+		{
+			own.push_back(b);
+		}
+	}
+	if (!hasAny)
+	{
+		LogDebug("Vehicle AI: {0} ran dry with no building, drops its orders", v.name);
+		v.clearMissions(state);
+		return;
+	}
+	if (own.empty())
+	{
+		return;
+	}
+	auto home = pickRandom(state.rng, own);
+	LogDebug("Vehicle AI: {0} ran dry, goes to {1}", v.name, home.id);
+	v.setMission(state, VehicleMission::gotoBuilding(state, v, home));
+	v.setAIProfile(state, VehicleAIProfile::EVASIVE);
 }
 
 bool VehicleAI::buildingAimPoint(GameState &state, const Building &building, Vec3<int> &part)
