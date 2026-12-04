@@ -450,7 +450,10 @@ value of its intact parts is below a tenth of the building's original value) the
 and picks a new target building (`0x70AD0`); otherwise a UFO that is not on mission type 4 picks a
 new one in 25 of 101 cases (`random(100) < 25`). Other owners keep firing.
 
-**Point-defence target** (`0x59530`): among the 50 projectiles in flight, the nearest guided one
+**Point-defence target** (`0x59530`): only for a vehicle with a point-defence weapon (weapon
+data flag `0x129B54`). The choice is stored in +0x164 (-1 for none) and made again at each
+decision. Among the 50 projectiles in flight, the nearest guided one (projectile flag `0x129B48`;
+distance from `0x38A50`, an integer estimate of the straight-line distance on the fine positions)
 whose firer still exists and whose firer's owner has relation >= 75 towards our owner (the test
 `0x922B0` is relation[firer's owner][our owner] >= 75; the thresholds -50 and 75 are fixed data at
 `0x1277E4` / `0x1277E5`, never written). Aliens and X-COM are set to -100 towards each other
@@ -461,10 +464,27 @@ Same in v1.0 (`0x91DE4`).
 
 **Fire at a projectile** (`0x5B2C0`): the chosen missile must be within the weapon's range; the
 aim leads it by (distance / projectile speed) / 2 steps of its current motion; line of fire and
-arc as above; then a coarser scatter (`0x58400`): with s from the accuracy steps above and
-r = `random(100)`, k = r + 10 - s if r < s (at least 0), otherwise r + 50 - s, at least 1; the
-error box is E = k x (distance) / 200 (at least 1), and the aim moves by up to +-E/2 in x and y and
-+-E/4 in height. Reload and ammunition as for vehicles; cloak drops for 9 ticks.
+arc as above; then a coarser scatter (`0x58400`) instead of the normal one. Its spread s comes
+from the accuracy steps above with no target (`0x5BDA0` with target -1: no cloak factor). On fine
+units, with dx, dy, dz the absolute differences from the firer to the aim point:
+
+1. Distance estimate: h = (dx + dy) / 2 when dx / 2 > dy, else (dx / 2 + 2dy) / 2 (asymmetric as
+   written: a distance along x comes out about halved); then D = (2h + dz) / 2 when h > dz, else
+   (h + 2dz) / 2.
+2. r = `random(100)`; k = r + 10 - s, at least 0, when r < s; otherwise k = r + 50 - s; a k of 0
+   becomes 1. E = k x D / 200, at least 1.
+3. Horizontal boxes ex = ey = E, except along the larger of dx and dy (x when dx > dy, else y):
+   when E / 2 >= that difference, that box becomes 2 x difference - 1, so a close shot stays on
+   its side.
+4. x += `random(ex)` - ex / 2, y += `random(ey)` - ey / 2; with ez = E / 2 (at least 1),
+   z += `random(ez / 2)` - ez / 4.
+
+So a low roll (r < s, about s in 101 shots) is fairly close, the rest scatter by up to half of
+(50..150 - s) % of the estimated distance / 2 horizontally. Reload and ammunition as for vehicles;
+cloak drops for 9 ticks.
+
+OpenApoc (step 13): decision 2 takes hostile firers (<= -50) instead of allied ones; only
+projectiles OpenApoc can hit (guided ones, which carry a voxel map) are candidates.
 
 ## 8. Retreat and emergency teleport (`0x586C0`)
 
@@ -638,7 +658,6 @@ These do not change any rule above:
 
 - Which building functions carry the flag at +0x11 that `0x70AD0` skips for the Overspawn, the
   part values `0x70B70` sums, and the free-spot search `0x711A0`.
-- The exact clamping in the point-defence scatter `0x58400` for very short distances.
 - The emergency teleport `0x3C620` has no confident v1.0 twin (it has no data references to
   match on); the GOG routine itself is read in full (section 8).
 

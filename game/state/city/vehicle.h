@@ -73,6 +73,7 @@ class GameState;
 class ResearchTopic;
 class VehicleAIProfile;
 class TileObjectProjectile;
+class Projectile;
 class VEquipment;
 class VEquipmentType;
 class VAmmoType;
@@ -203,6 +204,9 @@ class Vehicle : public StateObject<Vehicle>,
 	// original plans up to 7), and the steps taken on the mission's route since the last re-plan
 	std::list<Vec3<int>> keepDistancePath;
 	int stepsSinceReplan = 0;
+	// Point defence (spec 7): the missile chosen at the last decision. Not saved: the next decision
+	// chooses again.
+	std::weak_ptr<Projectile> pointDefenceTarget;
 	// Whether a weapon of this type, fitted here, points at `target` (its firing arcs)
 	bool inFiringArc(const VEquipmentType &weapon, Vec3<float> target) const;
 	// The speed the mover uses: the wanted speed, 1 to top speed
@@ -332,16 +336,11 @@ class Vehicle : public StateObject<Vehicle>,
 	bool applyDamage(GameState &state, int damage, float armour, bool &soundHandled,
 	                 StateRef<Vehicle> attacker = nullptr);
 	bool handleCollision(GameState &state, Collision &c, bool &soundHandled);
-	sp<TileObjectProjectile> findClosestHostileMissile(GameState &state,
-	                                                   sp<TileObjectVehicle> vehicleTile,
-	                                                   Vec2<int> arc = {8, 8});
-	bool fireWeaponsPointDefense(GameState &state, Vec2<int> arc = {8, 8});
 
 	void fireWeaponsManual(GameState &state, Vec2<int> arc = {8, 8});
 	// `only`: fire that weapon or none
 	bool attackTarget(GameState &state, sp<TileObjectVehicle> enemyTile,
 	                  sp<VEquipment> only = nullptr);
-	bool attackTarget(GameState &state, sp<TileObjectProjectile> enemyTile);
 	bool attackTarget(GameState &state, Vec3<float> target);
 	// The original's building fire (spec 7): `weapon` aims at a random solid part of `building`
 	bool attackBuilding(GameState &state, StateRef<Building> building, sp<VEquipment> weapon);

@@ -16,6 +16,7 @@
 #include "game/state/shared/agent.h"
 #include "game/state/shared/doodad.h"
 #include "game/state/shared/organisation.h"
+#include "game/state/shared/projectile.h"
 #include "game/state/tilemap/tilemap.h"
 #include "game/state/tilemap/tileobject_vehicle.h"
 #include <cmath>
@@ -616,13 +617,12 @@ void VehicleAI::fire(GameState &state, Vehicle &v)
 	auto weapons = v.equipment;
 	for (auto &eq : weapons)
 	{
-		if (eq->type->type != EquipmentSlotType::VehicleWeapon || eq->type->point_defence ||
-		    !eq->canFire())
+		if (eq->type->type != EquipmentSlotType::VehicleWeapon || !eq->canFire())
 		{
 			continue;
 		}
 		bool fired = false;
-		switch (weaponAim(state, v, *eq))
+		switch (eq->type->point_defence ? Aim::None : weaponAim(state, v, *eq))
 		{
 			case Aim::Building:
 				fired = v.attackBuilding(state, buildingOfMission(v), eq);
@@ -631,6 +631,7 @@ void VehicleAI::fire(GameState &state, Vehicle &v)
 				fired = v.attackTarget(state, v.aiTarget->tileObject, eq);
 				break;
 			case Aim::None:
+				fired = eq->type->point_defence && firePointDefence(state, v, eq);
 				break;
 		}
 		if (fired && !hasAmmunition(*eq))
@@ -638,6 +639,111 @@ void VehicleAI::fire(GameState &state, Vehicle &v)
 			weaponRanDry(state, v);
 		}
 	}
+}
+
+void VehicleAI::choosePointDefenceTarget(GameState &state, Vehicle &v)
+{
+	v.pointDefenceTarget.reset();
+	bool hasPointDefence = false;
+	for (auto &eq : v.equipment)
+	{
+		hasPointDefence = hasPointDefence || (eq->type->type == EquipmentSlotType::VehicleWeapon &&
+		                                      eq->type->point_defence);
+	}
+	if (!hasPointDefence || !v.tileObject)
+	{
+		return;
+	}
+	float nearest = std::numeric_limits<float>::max();
+	for (auto &p : v.city->projectiles)
+	{
+		// Guided, its firer still there and hostile; OpenApoc can only hit one with a voxel map
+		if (p->type != Projectile::Type::Missile || !p->voxelMapLof || !p->firerVehicle ||
+		    p->firerVehicle->isDead() || p->firerVehicle == v.shared_from_this() ||
+		    !hostile(v.owner, p->firerVehicle->owner))
+		{
+			continue;
+		}
+		const float d = glm::length(p->position - v.position);
+		if (d < nearest)
+		{
+			nearest = d;
+			v.pointDefenceTarget = p;
+		}
+	}
+}
+
+bool VehicleAI::firePointDefence(GameState &state, Vehicle &v, const sp<VEquipment> &weapon)
+{
+	auto missile = v.pointDefenceTarget.lock();
+	if (!missile || !missile->tileObject || !v.tileObject)
+	{
+		return false;
+	}
+	// Half the flight time ahead along the missile's current motion, in scaled units per tick
+	const Vec3<float> muzzle = v.getMuzzleLocation();
+	const float speed = weapon->type->speed * PROJECTILE_VELOCITY_MULTIPLIER / (float)TICK_SCALE;
+	Vec3<float> aim = missile->position;
+	if (speed > 0.0f)
+	{
+		const float ticks = glm::length((aim - muzzle) * VELOCITY_SCALE_CITY) / speed;
+		aim += missile->velocity / (float)TICK_SCALE / VELOCITY_SCALE_CITY * (ticks / 2.0f);
+	}
+	auto eq = v.getFirstFiringWeapon(state, aim, true, {0.0f, 0.0f, 0.0f}, nullptr, true, weapon);
+	if (!eq)
+	{
+		return false;
+	}
+	LogDebug("Vehicle AI: {0} fires point defence at a missile of {1}", v.name,
+	         missile->firerVehicle->name);
+	// Point defence drops the cloak for half as long (spec 7)
+	if (v.hasCloak())
+	{
+		v.cloakTicksAccumulated = CLOAK_TICKS_REQUIRED_VEHICLE - DECLOAK_TICKS_POINT_DEFENCE;
+	}
+	eq->fire(state, aim, aim);
+	return true;
+}
+
+void VehicleAI::pointDefenceScatter(GameState &state, int spread, Vec3<float> from,
+                                    Vec3<float> &target)
+{
+	const int dx = std::abs(static_cast<int>(target.x) - static_cast<int>(from.x));
+	const int dy = std::abs(static_cast<int>(target.y) - static_cast<int>(from.y));
+	const int dz = std::abs(static_cast<int>(target.z) - static_cast<int>(from.z));
+	// The original's distance estimate, as it is: an x-dominant distance comes out about halved
+	const int horizontal = dx / 2 > dy ? (dx + dy) / 2 : (dx / 2 + 2 * dy) / 2;
+	const int distance = horizontal > dz ? (2 * horizontal + dz) / 2 : (horizontal + 2 * dz) / 2;
+	const int r = randBoundsInclusive(state.rng, 0, 100);
+	int k = r < spread ? std::max(0, r + 10 - spread) : r + 50 - spread;
+	if (k == 0)
+	{
+		k = 1;
+	}
+	int e = k * distance / 200;
+	if (e == 0)
+	{
+		e = 1;
+	}
+	// Up close the box along the main horizontal axis shrinks so the shot stays in front
+	int ex = e, ey = e;
+	if (dx > dy)
+	{
+		if (e / 2 >= dx)
+		{
+			ex = 2 * dx - 1;
+		}
+	}
+	else if (e / 2 >= dy)
+	{
+		ey = 2 * dy - 1;
+	}
+	ex = std::max(0, ex);
+	ey = std::max(0, ey);
+	target.x += randBoundsInclusive(state.rng, 0, ex) - ex / 2;
+	target.y += randBoundsInclusive(state.rng, 0, ey) - ey / 2;
+	const int ez = std::max(1, e / 2);
+	target.z += randBoundsInclusive(state.rng, 0, ez / 2) - ez / 4;
 }
 
 int VehicleAI::spread(const Vehicle &firer, const VEquipmentType &weapon, bool targetCloaked)
@@ -1374,6 +1480,7 @@ void VehicleAI::decide(GameState &state, Vehicle &v)
 	{
 		updateChase(state, v);
 	}
+	choosePointDefenceTarget(state, v);
 	emergencyTeleport(state, v);
 	v.damageSinceDecision = 0;
 	updateSpeed(state, v);

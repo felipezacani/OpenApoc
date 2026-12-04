@@ -18,6 +18,7 @@
 #include "game/state/rules/city/vequipmenttype.h"
 #include "game/state/shared/agent.h"
 #include "game/state/shared/organisation.h"
+#include "game/state/shared/projectile.h"
 #include "game/state/tilemap/tilemap.h"
 #include "game/state/tilemap/tileobject_vehicle.h"
 #include <iostream>
@@ -1625,6 +1626,158 @@ bool testAccuracy(GameState &state)
 	return ok;
 }
 
+// Point defence (spec section 7)
+bool testPointDefence(GameState &state)
+{
+	auto city = state.cities["CITYMAP_HUMAN"];
+	clearCity(state);
+	auto player = state.getPlayer();
+	auto aliens = state.getAliens();
+	player->current_relations[aliens] = -100;
+	aliens->current_relations[player] = -100;
+	bool ok = true;
+	StateRef<VEquipmentType> pdType, missileType;
+	for (auto &e : state.vehicle_equipment)
+	{
+		if (e.second->type != EquipmentSlotType::VehicleWeapon)
+		{
+			continue;
+		}
+		if (e.second->point_defence && !pdType)
+		{
+			pdType = {&state, e.first};
+		}
+		if (e.second->guided && !e.second->point_defence && e.second->turn_rate > 0 && !missileType)
+		{
+			missileType = {&state, e.first};
+		}
+	}
+	if (!pdType || !missileType)
+	{
+		LogError("Point defence: no point-defence or guided weapon type in the data");
+		return false;
+	}
+	auto place = [&](const UString &type, StateRef<Organisation> owner, float x)
+	{ return city->placeVehicle(state, {&state, type}, owner, {x + 0.5f, 30.5f, 8.5f}, 0.0f); };
+	auto defender = place("VEHICLETYPE_HAWK_AIR_WARRIOR", player, 30);
+	auto friendly = place("VEHICLETYPE_HAWK_AIR_WARRIOR", player, 26);
+	auto ufo = place("VEHICLETYPE_ALIEN_PROBE", aliens, 38);
+	auto weaponOf = [&](const sp<Vehicle> &v)
+	{
+		for (auto &eq : v->equipment)
+		{
+			if (eq->type->type == EquipmentSlotType::VehicleWeapon)
+			{
+				return eq;
+			}
+		}
+		return sp<VEquipment>();
+	};
+	auto pd = weaponOf(defender);
+	pd->type = pdType;
+	pd->ammo = std::max(pd->ammo, pdType->max_ammo);
+	// A missile from each, both heading past the defender
+	auto launch = [&](const sp<Vehicle> &firer, Vec3<float> towards)
+	{
+		auto eq = weaponOf(firer);
+		eq->type = missileType;
+		eq->ammo = std::max(eq->ammo, 10);
+		eq->weaponState = VEquipment::WeaponState::Ready;
+		eq->reloadTime = 0;
+		const auto before = city->projectiles.size();
+		eq->fire(state, towards, towards, nullptr, true);
+		sp<Projectile> fired;
+		for (auto &proj : city->projectiles)
+		{
+			if (proj->firerVehicle == firer)
+			{
+				fired = proj;
+			}
+		}
+		if (city->projectiles.size() != before + 1 || !fired)
+		{
+			LogError("Point defence: {0} could not launch a missile", firer->name);
+			ok = false;
+		}
+		return fired;
+	};
+	auto own = launch(friendly, {40.5f, 34.5f, 8.5f});
+	auto enemy = launch(ufo, {20.5f, 34.5f, 8.5f});
+	if (!own || !enemy)
+	{
+		return false;
+	}
+	// The friendly missile is the nearer one, but only a hostile firer's counts (decision 2)
+	own->position = defender->position + Vec3<float>{0.0f, 1.0f, 0.0f};
+	enemy->position = defender->position + Vec3<float>{3.0f, 1.0f, 0.0f};
+	VehicleAI::choosePointDefenceTarget(state, *defender);
+	if (defender->pointDefenceTarget.lock() != enemy)
+	{
+		LogError("Point defence: did not choose the hostile missile");
+		ok = false;
+	}
+	// The firer must still exist
+	ufo->health = 0;
+	VehicleAI::choosePointDefenceTarget(state, *defender);
+	if (defender->pointDefenceTarget.lock())
+	{
+		LogError("Point defence: chose a missile whose firer is dead");
+		ok = false;
+	}
+	ufo->health = ufo->getMaxHealth();
+	// Fire: one more projectile, from the defender
+	VehicleAI::choosePointDefenceTarget(state, *defender);
+	defender->direction = VehicleType::Direction::E;
+	pd->weaponState = VEquipment::WeaponState::Ready;
+	pd->reloadTime = 0;
+	if (!VehicleAI::firePointDefence(state, *defender, pd))
+	{
+		LogError("Point defence: did not fire at the missile");
+		ok = false;
+	}
+	bool fromDefender = false;
+	for (auto &proj : city->projectiles)
+	{
+		fromDefender = fromDefender || proj->firerVehicle == defender;
+	}
+	if (!fromDefender)
+	{
+		LogError("Point defence: no shot from the defender");
+		ok = false;
+	}
+
+	// The coarse scatter: k = r + 10 - s (at least 1) when r < s, else r + 50 - s; E = k x
+	// distance / 200; x and y within E / 2, height within E / 8
+	const Vec3<float> from{0.0f, 0.0f, 0.0f}, to{640.0f, 320.0f, 0.0f};
+	const int distance = ((640 + 320) / 2 * 2) / 2; // the original's estimate: 480
+	const int spread = 30;
+	const int widest = (100 + 50 - spread) * distance / 200;
+	float maxX = 0.0f, maxZ = 0.0f;
+	int tight = 0;
+	for (int i = 0; i < 4000; i++)
+	{
+		Vec3<float> aim = to;
+		VehicleAI::pointDefenceScatter(state, spread, from, aim);
+		maxX = std::max({maxX, std::abs(aim.x - to.x), std::abs(aim.y - to.y)});
+		maxZ = std::max(maxZ, std::abs(aim.z - to.z));
+		tight += std::abs(aim.x - to.x) <= (spread + 10) * distance / 400;
+	}
+	LogWarning("Point defence scatter: up to {0} across, {1} high, {2} of 4000 tight", maxX, maxZ,
+	           tight);
+	if (maxX > widest / 2 + 1 || maxZ > widest / 8 + 1 || maxX < widest / 4 || tight == 0)
+	{
+		LogError("Point defence: scatter outside the original's box");
+		ok = false;
+	}
+	city->projectiles.clear();
+	for (auto v : {defender, friendly, ufo})
+	{
+		v->die(state, true);
+	}
+	state.cleanUpDeathNote();
+	return ok;
+}
+
 // Turbo ignores fights between organisations that involve neither X-COM nor the aliens
 bool testTurbo(GameState &state)
 {
@@ -1752,6 +1905,7 @@ int main(int argc, char **argv)
 	ok &= testFiring(*state);
 	ok &= testAmmunition(*state);
 	ok &= testAccuracy(*state);
+	ok &= testPointDefence(*state);
 	ok &= testRetreat(*state);
 	ok &= testBuildingDefence(*state);
 	ok &= testTurbo(*state);

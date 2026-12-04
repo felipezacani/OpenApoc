@@ -120,9 +120,18 @@ bool VEquipment::fire(GameState &state, Vec3<float> targetPosition, Vec3<float> 
 
 	for (int shot_number = 0; shot_number < number_of_shots; shot_number++)
 	{
-		City::accuracyAlgorithmCity(
-		    state, fromScaled, toScaled,
-		    VehicleAI::spread(*owner, *type, targetVehicle && targetVehicle->isCloaked()));
+		if (type->point_defence)
+		{
+			// Point defence has its own, coarser scatter (vehicle-ai-spec.md section 7)
+			VehicleAI::pointDefenceScatter(state, VehicleAI::spread(*owner, *type, false),
+			                               fromScaled, toScaled);
+		}
+		else
+		{
+			City::accuracyAlgorithmCity(
+			    state, fromScaled, toScaled,
+			    VehicleAI::spread(*owner, *type, targetVehicle && targetVehicle->isCloaked()));
+		}
 
 		Vec3<float> velocity = toScaled - fromScaled;
 		velocity = glm::normalize(velocity);

@@ -263,6 +263,18 @@ Progress:
   where they are parked, the attacked building's first. A launched vehicle still parked counts
   towards the 10 / 20. The 80-record limit is not modelled. OpenApoc's extractor gives types of
   manufacturer 0 an aggressiveness of 1000, which organisations do not own in practice.
+- Step 13 done: point defence follows spec 7. `VehicleAI::choosePointDefenceTarget` runs at each
+  decision (before the teleport) and keeps the nearest guided missile whose firer is alive and
+  hostile (decision 2); `VehicleAI::fire` sends point-defence weapons at it
+  (`VehicleAI::firePointDefence`: half the flight time ahead along the missile's motion, range,
+  line of fire and arc as usual, cloak off for 9 ticks) and counts their last round towards
+  "every weapon dry"; `VehicleAI::pointDefenceScatter` is `0x58400` on scaled city positions
+  (they are the original's fine units). Replaced: `Vehicle::findClosestHostileMissile`, which
+  checked arcs at every tick and fired point defence before, and instead of, every other weapon.
+  The choice is not saved (a weak reference to the missile); after a load the next decision
+  chooses again. Spec 7 now gives the scatter's distance estimate and short-range box in full.
+  Approximation: the choice is the nearest by straight-line distance, the original's integer
+  estimate `0x38A50` is not copied.
 
 Steps 1-4 are the core; after them every vehicle picks targets like the original. Steps 5-7 make
 it fly like the original, 8-11 fight and give up like it, 12-13 change the city's response.

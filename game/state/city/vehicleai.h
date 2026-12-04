@@ -1,6 +1,7 @@
 #pragma once
 
 #include "game/state/gametime.h"
+#include "library/sp.h"
 #include "library/strings.h"
 #include "library/vec.h"
 
@@ -130,6 +131,17 @@ class VehicleAI
 	// Cloak: off for 18 original ticks after firing, 9 after point defence (spec 7)
 	static constexpr unsigned DECLOAK_TICKS = fromOriginalTicks(18);
 	static constexpr unsigned DECLOAK_TICKS_POINT_DEFENCE = fromOriginalTicks(9);
+	// Point defence (spec 7, `0x59530`), at each decision out in the city: the nearest guided
+	// missile in flight whose firer still exists and is hostile (decision 2: the original's test
+	// picks allied firers, so its point defence never fires at an enemy)
+	static void choosePointDefenceTarget(GameState &state, Vehicle &v);
+	// A point-defence weapon fires at that missile (`0x5B2C0`): aim half the flight time ahead
+	// along the missile's motion; range, line of fire and arc as for other weapons
+	static bool firePointDefence(GameState &state, Vehicle &v, const sp<VEquipment> &weapon);
+	// The coarse scatter of point defence (`0x58400`), on scaled city positions (the original's
+	// fine units: 1/32 tile horizontally, 1/16 vertically)
+	static void pointDefenceScatter(GameState &state, int spread, Vec3<float> from,
+	                                Vec3<float> &target);
 	// Ammunition (spec 7): a weapon with rounds left, or one that uses none
 	static bool hasAmmunition(const VEquipment &weapon);
 	// At each fire step: an organisation vehicle (not X-COM's or the aliens') whose profile chases

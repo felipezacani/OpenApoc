@@ -404,7 +404,9 @@ Taxis, transports,
 civilian cars and the Blazer bike act Evasive, the original's default for them.
 No group-mode shared target (OpenApoc has no group leader). Speed changes take effect at the next
 tile (no acceleration model). An attacking road vehicle that is not re-planning stops at the keep
-distance and faces its target (OpenApoc's). The main gaps: no point defence and no Overspawn.
+distance and faces its target (OpenApoc's). Point defence picks the
+nearest hostile guided missile at each decision and fires half its flight time ahead, with the
+original's coarse scatter. The main gap: no Overspawn.
 
 OpenApoc-only: turbo (the 5-minute speed) is still blocked by any fight or shot that involves
 X-COM or the aliens, but not by fights between organisations, which the original's AI makes

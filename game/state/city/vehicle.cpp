@@ -1963,9 +1963,7 @@ void Vehicle::update(GameState &state, unsigned int ticks)
 			// An organisation's chaser with no weapon left to use turns Evasive (spec 7)
 			VehicleAI::checkUnarmedChaser(state, *this);
 			bool has_active_weapon = false;
-			bool has_active_pd = false;
 			Vec2<int> arc = {0, 0};
-			Vec2<int> arcPD = {0, 0};
 			for (auto &equipment : this->equipment)
 			{
 				if (equipment->type->type != EquipmentSlotType::VehicleWeapon)
@@ -1980,13 +1978,6 @@ void Vehicle::update(GameState &state, unsigned int ticks)
 						// not..
 						arc = {equipment->type->firing_arc_1, equipment->type->firing_arc_2};
 					}
-					has_active_pd = equipment->type->point_defence;
-					if (has_active_pd && arcPD.x < equipment->type->firing_arc_1)
-					{
-						// FIXME: Are vertical firing arcs actually working in vanilla? I think
-						// not..
-						arcPD = {equipment->type->firing_arc_1, equipment->type->firing_arc_2};
-					}
 				}
 			}
 
@@ -1997,11 +1988,10 @@ void Vehicle::update(GameState &state, unsigned int ticks)
 				{
 					fireWeaponsManual(state, arc);
 				}
-				// Try firing point defense weapons
-				else if (!has_active_pd || !fireWeaponsPointDefense(state, arcPD))
+				else
 				{
-					// Each weapon at the building of a building mission or at the AI's target
-					// (spec 7)
+					// Each weapon at the building of a building mission or at the AI's target,
+					// point defence at the chosen missile (spec 7)
 					VehicleAI::fire(state, *this);
 					{
 						auto &target = this->aiTarget;
@@ -2447,67 +2437,6 @@ bool Vehicle::handleCollision(GameState &state, Collision &c, bool &soundHandled
 	return false;
 }
 
-sp<TileObjectProjectile> Vehicle::findClosestHostileMissile(GameState &state,
-                                                            sp<TileObjectVehicle> vehicleTile,
-                                                            Vec2<int> arc)
-{
-	// Find the closest missile within the firing arc
-	float closestEnemyRange = std::numeric_limits<float>::max();
-	sp<TileObjectProjectile> closestEnemy;
-	for (auto &projectile : state.current_city->projectiles)
-	{
-		// Can't shoot down projectiles w/o voxelMap
-		if (!projectile->voxelMapLof)
-		{
-			continue;
-		}
-#ifndef DEBUG_ALLOW_PROJECTILE_ON_PROJECTILE_FRIENDLY_FIRE
-		// Can't fire at friendly projectiles
-		if (projectile->firerVehicle->owner == owner ||
-		    owner->isRelatedTo(projectile->firerVehicle->owner) != Organisation::Relation::Hostile)
-		{
-			continue;
-		}
-#endif // ! DEBUG_ALLOW_PROJECTILE_ON_PROJECTILE_FRIENDLY_FIRE
-       // Check firing arc
-		if (type->type != VehicleType::Type::UFO && (arc.x < 8 || arc.y < 8))
-		{
-			auto facing = type->directionToVector(direction);
-			auto vecToTarget = projectile->getPosition() - position;
-			float angleXY = glm::angle(glm::normalize(Vec2<float>{facing.x, facing.y}),
-			                           glm::normalize(Vec2<float>{vecToTarget.x, vecToTarget.y}));
-			float vecToTargetXY =
-			    sqrtf(vecToTarget.x * vecToTarget.x + vecToTarget.y * vecToTarget.y);
-			float angleZ = glm::angle(Vec2<float>{1.0f, 0.0f},
-			                          glm::normalize(Vec2<float>{vecToTargetXY, vecToTarget.z}));
-			if (angleXY > (float)arc.x * (float)M_PI / 8.0f ||
-			    angleZ > (float)arc.y * (float)M_PI / 8.0f)
-			{
-				continue;
-			}
-		}
-		// Finally add closest
-		float distance = vehicleTile->getDistanceTo(projectile->position);
-		if (distance < closestEnemyRange)
-		{
-			closestEnemyRange = distance;
-			closestEnemy = projectile->tileObject;
-		}
-	}
-	return closestEnemy;
-}
-
-bool Vehicle::fireWeaponsPointDefense(GameState &state, Vec2<int> arc)
-{
-	// Find something to shoot at!
-	sp<TileObjectProjectile> missile = findClosestHostileMissile(state, tileObject, arc);
-	if (missile)
-	{
-		return attackTarget(state, missile);
-	}
-	return false;
-}
-
 void Vehicle::fireWeaponsManual(GameState &state, Vec2<int> arc [[maybe_unused]])
 {
 	attackTarget(state, manualFirePosition);
@@ -2532,28 +2461,6 @@ bool Vehicle::attackTarget(GameState &state, sp<TileObjectVehicle> enemyTile, sp
 
 		// Fire
 		eq->fire(state, target, {&state, enemyVehicle});
-		return true;
-	}
-
-	return false;
-}
-
-bool Vehicle::attackTarget(GameState &state, sp<TileObjectProjectile> projectileTile)
-{
-	auto target = projectileTile->getPosition();
-	auto initialTarget = target;
-	auto targetVelocity = projectileTile->getProjectile()->velocity;
-	bool checkLOF = true;
-	auto eq = getFirstFiringWeapon(state, target, checkLOF, targetVelocity, nullptr, true);
-
-	if (eq)
-	{
-		// Point defence drops the cloak for half as long (vehicle-ai-spec.md section 7)
-		cloakTicksAccumulated =
-		    CLOAK_TICKS_REQUIRED_VEHICLE - VehicleAI::DECLOAK_TICKS_POINT_DEFENCE;
-
-		// Fire
-		eq->fire(state, target, initialTarget);
 		return true;
 	}
 
