@@ -386,14 +386,15 @@ random solid part) and the target vehicle, the Stasis Bomb Launcher never fires 
 only the aliens ignore firing arcs (guided weapons no longer fire outside theirs), and reloads
 vary between half and one and a half times the delay. Organisation vehicles that run dry go
 home to one of their buildings as Evasive, and chasers with no usable weapon turn Evasive; X-COM
-gets the "weapon out of ammo" message. Taxis, transports,
+gets the "weapon out of ammo" message. Aim follows the original's spread: worse at speed, better
+stopped, seven times worse at a cloaked target, with targeting modules combined as
+p1 + p2 / 2 + p3 / 3; the cloak returns half a second after firing; stasis lasts one second
+and does not add up. Taxis, transports,
 civilian cars and the Blazer bike act Evasive, the original's default for them.
 No group-mode shared target (OpenApoc has no group leader). Speed changes take effect at the next
 tile (no acceleration model). An attacking road vehicle that is not re-planning stops at the keep
 distance and faces its target (OpenApoc's). The main gaps: no retreat at 75 / 50 / 25 / 15%
-health, no emergency
-teleport, different building defence, accuracy without the speed and cloak factors, cloak and
-stasis timings, and no Overspawn.
+health, no emergency teleport, different building defence, and no Overspawn.
 
 OpenApoc-only: turbo (the 5-minute speed) is still blocked by any fight or shot that involves
 X-COM or the aliens, but not by fights between organisations, which the original's AI makes

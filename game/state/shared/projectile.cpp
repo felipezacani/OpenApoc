@@ -117,11 +117,19 @@ void Projectile::update(GameState &state, unsigned int ticks)
 		// Cross product is 0 if we are moving straight on target
 		if (cross.x != 0.0f || cross.y != 0.0f || cross.z != 0.0f)
 		{
-			float maxAngleToTurn = (float)ticks * turnRate * PROJECTILE_TURN_PER_TICK;
+			// Homing on a cloaked vehicle, the turn is rate - random(rate x 7 / 4): from turning
+			// away by 3/4 of the rate to the full rate (vehicle-ai-spec.md section 7, `0x566B0`)
+			int rate = turnRate;
+			if (trackedVehicle && trackedVehicle->isCloaked())
+			{
+				rate -= randBoundsInclusive(state.rng, 0, turnRate * 7 / 4);
+			}
+			float maxAngleToTurn = (float)ticks * std::abs(rate) * PROJECTILE_TURN_PER_TICK;
 			// angle is always > 0, turning direction determined by cross product
 			float angleToTarget =
-			    clamp(glm::angle(glm::normalize(velocity), glm::normalize(targetVector)), 0.0f,
-			          maxAngleToTurn);
+			    rate < 0 ? -maxAngleToTurn
+			             : clamp(glm::angle(glm::normalize(velocity), glm::normalize(targetVector)),
+			                     0.0f, maxAngleToTurn);
 			glm::mat4 rotationMat(1);
 			rotationMat = glm::rotate(rotationMat, angleToTarget, cross);
 			velocity = glm::vec3(rotationMat * glm::vec4(velocity, 1.0));

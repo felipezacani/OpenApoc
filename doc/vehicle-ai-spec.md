@@ -431,7 +431,9 @@ Field. Firing at a vehicle, a building or a location sets it to -18 (decloaked f
 firing point defence to -9. It counts back up by the game-speed step and becomes 1 again on
 reaching 0 if the cloak still works. A cloaked vehicle is still chosen as a target as usual; it is
 only harder to hit (spread x 7) and guided missiles homing on it (`0x566B0`) turn by a random
-amount instead of their turn rate.
+amount instead of their turn rate: rate - random(rate x 7 / 4) at each step (`0x56723`-`0x56751`:
+when the target's +0x26E is above 0), so anywhere from turning away at 3/4 of the rate to the
+full rate.
 
 **Stasis**: when a Stasis Bomb (weapon index 14, damage 0) hits a vehicle (`0x54990`), the
 vehicle's stasis timer +0x26F is set to 36 (one second; a new hit resets it, it does not add) and

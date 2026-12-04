@@ -15,6 +15,7 @@
 #include "game/state/tilemap/tilemap.h"
 #include "game/state/tilemap/tileobject_vehicle.h"
 #include <cmath>
+#include <glm/glm.hpp>
 #include <limits>
 
 namespace OpenApoc
@@ -630,6 +631,32 @@ void VehicleAI::fire(GameState &state, Vehicle &v)
 			weaponRanDry(state, v);
 		}
 	}
+}
+
+int VehicleAI::spread(const Vehicle &firer, const VEquipmentType &weapon, bool targetCloaked)
+{
+	// OpenApoc stores 100 - the data's accuracy field, which is a spread
+	int s = 100 - weapon.accuracy;
+	const float top = firer.getSpeed();
+	const float speed = glm::length(firer.velocity);
+	if (speed <= 0.0f)
+	{
+		s = s * 75 / 100;
+	}
+	else if (top > 0.0f && speed * 5.0f < top * 3.0f)
+	{
+		s = s * 85 / 100;
+	}
+	else if (top > 0.0f && speed * 3.0f > top * 2.0f)
+	{
+		s = s * 115 / 100;
+	}
+	if (targetCloaked)
+	{
+		s *= 7;
+	}
+	const int bonus = std::min(100, std::max(0, firer.getAccuracy()));
+	return std::max(0, s * (100 - bonus) / 100);
 }
 
 bool VehicleAI::hasAmmunition(const VEquipment &weapon)

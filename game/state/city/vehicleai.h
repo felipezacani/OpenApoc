@@ -11,6 +11,7 @@ class GameState;
 class Vehicle;
 class Organisation;
 class VEquipment;
+class VEquipmentType;
 class Building;
 template <typename T> class StateRef;
 
@@ -119,6 +120,16 @@ class VehicleAI
 	// 1, twice, then every column from the top
 	static bool buildingAimPoint(GameState &state, const Building &building, Vec3<int> &part);
 	static constexpr int OVERSPAWN_TYPE_INDEX = 33;
+	// Accuracy (spec 7): the weapon's spread (the data's accuracy field), x 75 / 85 / 115 % for a
+	// stopped / slow / fast firer, x 7 at a cloaked target, then x (100 - b) / 100 for the
+	// targeting modules' bonus b (decision 2: the way the equipment screen shows, not the
+	// original's inverted factor)
+	static int spread(const Vehicle &firer, const VEquipmentType &weapon, bool targetCloaked);
+	// Stasis lasts 36 original ticks; a new hit starts it again (spec 7)
+	static constexpr unsigned STASIS_TICKS = fromOriginalTicks(36);
+	// Cloak: off for 18 original ticks after firing, 9 after point defence (spec 7)
+	static constexpr unsigned DECLOAK_TICKS = fromOriginalTicks(18);
+	static constexpr unsigned DECLOAK_TICKS_POINT_DEFENCE = fromOriginalTicks(9);
 	// Ammunition (spec 7): a weapon with rounds left, or one that uses none
 	static bool hasAmmunition(const VEquipment &weapon);
 	// At each fire step: an organisation vehicle (not X-COM's or the aliens') whose profile chases

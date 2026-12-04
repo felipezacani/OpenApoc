@@ -170,8 +170,10 @@ class City : public StateObject<City>, public std::enable_shared_from_this<City>
 	void groupMove(GameState &state, std::list<StateRef<Vehicle>> &selectedVehicles,
 	               Vec3<int> targetLocation, bool useTeleporter = false);
 
+	// Scatter (vehicle-ai-spec.md section 7, `0x5BED0`): each axis misses by about
+	// |target - firePosition| x spread / 1000; the spread comes from VehicleAI::spread
 	static void accuracyAlgorithmCity(GameState &state, Vec3<float> firePosition,
-	                                  Vec3<float> &target, int accuracy, bool cloaked);
+	                                  Vec3<float> &target, int spread);
 
 	// Following members are not serialized, but rather are set in initCity method
 	std::list<StateRef<Building>> spaceports;

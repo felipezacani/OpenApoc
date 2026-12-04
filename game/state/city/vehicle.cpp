@@ -2401,7 +2401,11 @@ bool Vehicle::handleCollision(GameState &state, Collision &c, bool &soundHandled
 	auto projectile = c.projectile.get();
 	if (projectile)
 	{
-		stunTicksRemaining += projectile->stunTicks;
+		// Stasis: a fixed second that a new hit starts again (vehicle-ai-spec.md section 7)
+		if (projectile->stunTicks > 0)
+		{
+			stunTicksRemaining = VehicleAI::STASIS_TICKS;
+		}
 		auto vehicleDir = glm::round(type->directionToVector(direction));
 		auto projectileDir = glm::normalize(projectile->velocity);
 		auto dir = vehicleDir + projectileDir;
@@ -2544,8 +2548,9 @@ bool Vehicle::attackTarget(GameState &state, sp<TileObjectProjectile> projectile
 
 	if (eq)
 	{
-		// Cancel cloak
-		cloakTicksAccumulated = 0;
+		// Point defence drops the cloak for half as long (vehicle-ai-spec.md section 7)
+		cloakTicksAccumulated =
+		    CLOAK_TICKS_REQUIRED_VEHICLE - VehicleAI::DECLOAK_TICKS_POINT_DEFENCE;
 
 		// Fire
 		eq->fire(state, target, initialTarget);

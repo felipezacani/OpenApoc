@@ -18,7 +18,8 @@ namespace OpenApoc
 // Smoke slightly over vehicle.
 static const Vec3<float> SMOKE_DOODAD_SHIFT{0.0f, 0.0f, 0.25f};
 
-static const unsigned CLOAK_TICKS_REQUIRED_VEHICLE = TICKS_PER_SECOND * 3 / 2;
+// The original's cloak comes back 18 of its ticks after firing (vehicle-ai-spec.md section 7)
+static const unsigned CLOAK_TICKS_REQUIRED_VEHICLE = 18 * TICKS_MULTIPLIER;
 static const unsigned TELEPORT_TICKS_REQUIRED_VEHICLE = TICKS_PER_SECOND * 30;
 static const unsigned TICKS_AUTO_ACTION_DELAY = TICKS_PER_SECOND / 4;
 static const unsigned TICKS_CARGO_TTL = 6 * TICKS_PER_HOUR;

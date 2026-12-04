@@ -1152,6 +1152,73 @@ bool testAmmunition(GameState &state)
 	return ok;
 }
 
+// Accuracy (spec section 7, decision 2)
+bool testAccuracy(GameState &state)
+{
+	auto city = state.cities["CITYMAP_HUMAN"];
+	clearCity(state);
+	auto xcom = city->placeVehicle(state, {&state, "VEHICLETYPE_HAWK_AIR_WARRIOR"},
+	                               state.getPlayer(), {30.5f, 30.5f, 8.5f}, 0.0f);
+	bool ok = true;
+	sp<VEquipment> gun;
+	for (auto &eq : xcom->equipment)
+	{
+		if (eq->type->type == EquipmentSlotType::VehicleWeapon && !gun)
+		{
+			gun = eq;
+		}
+	}
+	const int base = 100 - gun->type->accuracy;
+	const int bonus = xcom->getAccuracy();
+	const float top = xcom->getSpeed();
+	auto expect = [&](float speed, bool cloaked, int percent, const UString &what)
+	{
+		xcom->velocity = {speed, 0.0f, 0.0f};
+		int s = base * percent / 100;
+		if (cloaked)
+		{
+			s *= 7;
+		}
+		s = s * (100 - bonus) / 100;
+		const int got = VehicleAI::spread(*xcom, *gun->type, cloaked);
+		if (got != s)
+		{
+			LogError("Accuracy, {0}: spread {1}, expected {2}", what, got, s);
+			ok = false;
+		}
+	};
+	expect(0.0f, false, 75, "stopped");
+	expect(top * 0.5f, false, 85, "below 3/5 of top speed");
+	expect(top * 0.62f, false, 100, "between 3/5 and 2/3");
+	expect(top, false, 115, "top speed");
+	expect(0.0f, true, 75, "cloaked target");
+	xcom->velocity = {0.0f, 0.0f, 0.0f};
+
+	// Modules combine from the largest as p1 + p2 / 2 + p3 / 3
+	std::vector<sp<VEquipmentType>> modules;
+	for (int field : {80, 50, 70})
+	{
+		for (auto &e : state.vehicle_equipment)
+		{
+			if (e.second->type == EquipmentSlotType::VehicleGeneral &&
+			    e.second->accuracy_modifier == field)
+			{
+				modules.push_back(e.second);
+				break;
+			}
+		}
+	}
+	const int combined = xcom->type->getAccuracy(modules.begin(), modules.end());
+	if (modules.size() != 3 || combined != 50 + 30 / 2 + 20 / 3)
+	{
+		LogError("Accuracy: {0} modules combine to {1}, expected 71", modules.size(), combined);
+		ok = false;
+	}
+	xcom->die(state, true);
+	state.cleanUpDeathNote();
+	return ok;
+}
+
 // Turbo ignores fights between organisations that involve neither X-COM nor the aliens
 bool testTurbo(GameState &state)
 {
@@ -1278,6 +1345,7 @@ int main(int argc, char **argv)
 	ok &= testEvasion(*state);
 	ok &= testFiring(*state);
 	ok &= testAmmunition(*state);
+	ok &= testAccuracy(*state);
 	ok &= testTurbo(*state);
 	ok &= testOldSaveBackfill(*state);
 	if (!ok)

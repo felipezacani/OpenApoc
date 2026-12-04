@@ -142,12 +142,14 @@ class VehicleType : public StateObject<VehicleType>
 			++first;
 		}
 
+		// The original combines them from the largest as p1 + p2 / 2 + p3 / 3 + ...
+		// (vehicle-ai-spec.md section 7)
 		int moduleEfficiency = 1;
 		while (!accModifiers.empty())
 		{
 			accuracy += accModifiers.top() / moduleEfficiency;
 			accModifiers.pop();
-			moduleEfficiency *= 2;
+			moduleEfficiency++;
 		}
 		return accuracy;
 	}

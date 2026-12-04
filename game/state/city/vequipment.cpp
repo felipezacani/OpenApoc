@@ -120,9 +120,9 @@ bool VEquipment::fire(GameState &state, Vec3<float> targetPosition, Vec3<float> 
 
 	for (int shot_number = 0; shot_number < number_of_shots; shot_number++)
 	{
-		City::accuracyAlgorithmCity(state, fromScaled, toScaled,
-		                            type->accuracy + owner->getAccuracy(),
-		                            targetVehicle && targetVehicle->isCloaked());
+		City::accuracyAlgorithmCity(
+		    state, fromScaled, toScaled,
+		    VehicleAI::spread(*owner, *type, targetVehicle && targetVehicle->isCloaked()));
 
 		Vec3<float> velocity = toScaled - fromScaled;
 		velocity = glm::normalize(velocity);

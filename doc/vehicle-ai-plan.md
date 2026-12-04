@@ -222,6 +222,17 @@ Progress:
   no building at all: orders dropped). OpenApoc's "weapon out of ammo" notification, never
   sent before, now goes out when an X-COM weapon runs dry. "Can enter" stands in for
   `0x4D9B0`: a landing pad for flyers, a car entrance for road vehicles.
+- Step 10 done: `VehicleAI::spread` gives `City::accuracyAlgorithmCity` the spread (the data's
+  accuracy field x 75 / 85 / 100 / 115 % by the firer's speed, x 7 at a cloaked target, x
+  (100 - b) / 100 for the module bonus b, decision 2); the scatter routine already matched
+  `0x5BED0`. Modules now combine as p1 + p2 / 2 + p3 / 3 (`VehicleType::getAccuracy`, was
+  p1 + p2 / 2 + p3 / 4; the equipment screen shows the same value). The cloak returns 18
+  original ticks after firing (was 1.5 s) and 9 after point defence; missiles homing on a
+  cloaked vehicle turn by rate - random(rate x 7 / 4) (`0x566B0`, read from the disassembly:
+  from turning away at 3/4 of the rate to the full rate). Stasis lasts 36 original ticks and
+  a new hit starts it again (was the data's 288 OpenApoc ticks, added up). Not done: the
+  original also sets the vehicle's speed to 0, which needs the acceleration model OpenApoc's
+  mover lacks; the vehicle resumes at its wanted speed.
 
 Steps 1-4 are the core; after them every vehicle picks targets like the original. Steps 5-7 make
 it fly like the original, 8-11 fight and give up like it, 12-13 change the city's response.
