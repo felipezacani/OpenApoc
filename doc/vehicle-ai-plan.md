@@ -171,6 +171,15 @@ Progress:
   chasing gang vehicles kept turbo blocked for 2473 of the first 7200 seconds of a new game
   (before the new AI: 17), and `test_alien_lifecycle`, which waits on turbo, did not finish.
   Turbo now ignores organisation-only fights (user decision, 2026-12-04): 0 of 7200 blocked.
+- Step 6 done: `VehicleAI::keepDistanceStep` runs at each tile step of a flyer
+  (`Vehicle::getNewGoal`) during the missions that move it through the air. With a threat
+  within the keep distance it picks the best of the 8 points (`keepDistancePoint`), routes one
+  step towards it and drops the mission's route, which the mission plans again once the threats
+  are gone. "Holding still" is a vehicle with no missions. `findSidestep` is gone. A Standard
+  craft ordered to attack a UFO now holds at about 6 tiles instead of flying onto it. Re-reading
+  `0x38E10` corrected the spec: the candidate points take the goal's height, and profiles that
+  do not look count their target within k + 2 tile-distance units. Left out: the routine's
+  widening flag (source unknown, spec 6).
 
 Steps 1-4 are the core; after them every vehicle picks targets like the original. Steps 5-7 make
 it fly like the original, 8-11 fight and give up like it, 12-13 change the city's response.

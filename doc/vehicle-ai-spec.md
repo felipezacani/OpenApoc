@@ -298,18 +298,24 @@ Speed control (`0x596A0`) sets the wanted speed (+0x102) towards which accelerat
 ## 6. Keeping distance and evasion
 
 **Threat check** (`0x39680`, during movement for flying vehicles whose profile keeps distance):
-for profiles that look for targets, any hostile vehicle out in the city with a non-zero keep
-distance k for its type within fine distance k x 32 (k tiles) is a threat; for the others only
-the current target. A threat makes the route planner re-plan.
+for profiles that look for targets, any hostile vehicle out in the city, not going down, with a
+non-zero keep distance k for its type within fine box distance k x 32 (k tiles) is a threat; for
+the others only the current target, out in the city and not falling, within k tiles. A threat
+makes the route planner re-plan.
 
 **Re-plan around threats** (`0x38E10`, used by the flying route planner `0x3C930`):
 
-1. Threats are the hostile vehicles that carry a weapon, are not going down, have a keep
-   distance for their type, and are within tile distance 2k + 4 (k + 2 tiles). A landed or parked
-   vehicle only counts if one of its type fired at us in the last 35 ticks. Profiles that do not
-   look for targets consider only their target.
+0. Nothing happens when the vehicle is already on its movement goal. A vehicle order first moves
+   the goal to the ordered vehicle's tile (plus its fall when it is going down).
+1. Threats are the hostile vehicles out in the city that carry a weapon, are not going down, have
+   a keep distance for their type, and are within tile distance 2k + 4 (k + 2 tiles). A vehicle
+   holding still (+0x107) only counts if one of its type fired at us in the last 35 ticks.
+   Profiles that do not look for targets consider only their target, and only within tile
+   distance k + 2 (note: k + 2 in tile-distance units, about k / 2 + 1 tiles, unlike the 2k + 4
+   above).
 2. If there is any threat: let s = the nearest threat's tile distance, clamped to 4..5. Candidate
-   points are the 8 compass points s tiles away at the current height.
+   points are the 8 compass points s tiles away from the vehicle's x and y, at the movement
+   goal's height (not the vehicle's).
 3. Each candidate scores: the sum of its tile distances to all threats, but for the vehicle we
    have been ordered to attack the term is replaced by 2k + 4 when farther than that, else by
    d - 4 x (2k + 4 - d) (being too close costs four times over); minus its tile distance to our
@@ -318,6 +324,10 @@ the current target. A threat makes the route planner re-plan.
 
 The effect: a craft keeps its ordered target at its preferred distance, stays away from other
 threats and stays near its course. Road vehicles do not use this.
+
+The routine also takes a flag (unknown source) that widens the threats to every hostile vehicle
+within tile distance 31 (15 for profiles that do not look), whatever its keep distance. OpenApoc
+leaves it out.
 
 **Evasion under fire**: when the vehicle is above its crash threshold, its profile's evade flag
 (+0x6A) is set and a vehicle of a type the profile evades (+0x6B) fired at it within the last

@@ -374,12 +374,13 @@ second: the ordered vehicle, the best-scored hostile within the profile's detect
 its last attacker; parked Megapol vehicles scramble (only Megapol's parked vehicles decide, as in
 the original). Profiles that chase (organisation fighters, UFO escorts) pursue their target above
 their standing order; attack orders fly to the target's tile; each vehicle sets its speed as the
-original does (matching the target's around the keep distance, 2/3 of top speed with no target).
-Taxis, transports, civilian cars and the Blazer bike act Evasive, the original's default for them.
+original does (matching the target's around the keep distance, 2/3 of top speed with no target);
+flyers keep their distance from threats and from the target they attack by re-planning towards
+the best of 8 points 4-5 tiles away, as the original does. Taxis, transports, civilian cars and the Blazer bike act Evasive, the original's default for them.
 No group-mode shared target (OpenApoc has no group leader). Speed changes take effect at the next
 tile (no acceleration model). Road vehicles stop at the keep distance instead of re-planning
-around it. The main gaps: random sidesteps instead of the original's keep-distance re-planning
-(20 / 12 / 8 / 4 tiles) and evasion, no retreat at 75 / 50 / 25 / 15% health, no emergency
+around it. The main gaps: no evasion under fire (OpenApoc's per-projectile dodge rolls instead),
+no retreat at 75 / 50 / 25 / 15% health, no emergency
 teleport, different building defence, accuracy without the speed and cloak factors, cloak and
 stasis timings, and no Overspawn.
 

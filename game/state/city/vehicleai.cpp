@@ -2,6 +2,7 @@
 #include "framework/logger.h"
 #include "game/state/city/agentmission.h"
 #include "game/state/city/building.h"
+#include "game/state/city/city.h"
 #include "game/state/city/vehicle.h"
 #include "game/state/city/vehiclemission.h"
 #include "game/state/city/vequipment.h"
@@ -10,6 +11,8 @@
 #include "game/state/rules/city/vequipmenttype.h"
 #include "game/state/shared/agent.h"
 #include "game/state/shared/organisation.h"
+#include "game/state/tilemap/tilemap.h"
+#include "game/state/tilemap/tileobject_vehicle.h"
 #include <cmath>
 #include <limits>
 
@@ -54,7 +57,251 @@ bool sparedTaxi(GameState &state, const Vehicle &v, const Vehicle &candidate)
 	return false;
 }
 
+// The original's tile distance between tiles: 2 x max + min of the horizontal steps
+int tileSteps(Vec3<int> a, Vec3<int> b)
+{
+	const int dx = std::abs(a.x - b.x), dy = std::abs(a.y - b.y);
+	return 2 * std::max(dx, dy) + std::min(dx, dy);
+}
+
+bool goingDown(const Vehicle &v) { return v.crashed || v.falling || v.sliding; }
+
+// Compass direction 0-7 (0 north = -y, clockwise) of a horizontal offset, and of a facing
+int compassOf(float dx, float dy)
+{
+	float angle = std::atan2(dx, -dy);
+	if (angle < 0)
+	{
+		angle += 2.0f * static_cast<float>(M_PI);
+	}
+	return static_cast<int>(std::lround(angle / (static_cast<float>(M_PI) / 4.0f))) % 8;
+}
+
+int compassOfFacing(float facing)
+{
+	return static_cast<int>(std::lround(facing / (static_cast<float>(M_PI) / 4.0f))) % 8;
+}
+
+// The 8 compass offsets, in compass order
+const Vec2<int> COMPASS[8] = {{0, -1}, {1, -1}, {1, 0}, {1, 1}, {0, 1}, {-1, 1}, {-1, 0}, {-1, -1}};
+
+// Missions during which a flyer keeps its distance: the ones that move it through the air
+bool keepsDistanceDuring(const VehicleMission &m)
+{
+	switch (m.type)
+	{
+		case VehicleMission::MissionType::GotoLocation:
+		case VehicleMission::MissionType::FollowVehicle:
+		case VehicleMission::MissionType::AttackVehicle:
+		case VehicleMission::MissionType::AttackBuilding:
+		case VehicleMission::MissionType::Patrol:
+		case VehicleMission::MissionType::GotoPortal:
+		case VehicleMission::MissionType::InfiltrateSubvert:
+		case VehicleMission::MissionType::DepartToSpace:
+			return true;
+		default:
+			return false;
+	}
+}
+
 } // namespace
+
+bool VehicleAI::threatNear(GameState &state, const Vehicle &v)
+{
+	const auto &profile = v.getAIProfile(state);
+	if (!profile.looksForTargets)
+	{
+		// Only the target, within its keep distance
+		if (!v.aiTarget || !v.aiTarget->tileObject || v.aiTarget->city != v.city ||
+		    v.aiTarget->falling)
+		{
+			return false;
+		}
+		const int keep = profile.keepDistanceFrom(*v.aiTarget->type);
+		return keep > 0 && boxDistance(v, *v.aiTarget) < keep;
+	}
+	for (auto &pair : state.vehicles)
+	{
+		const auto &o = *pair.second;
+		if (&o == &v || !o.tileObject || o.city != v.city || goingDown(o) ||
+		    !hostile(v.owner, o.owner))
+		{
+			continue;
+		}
+		const int keep = profile.keepDistanceFrom(*o.type);
+		if (keep > 0 && fineBoxDistance(v, o) < keep * 32)
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
+bool VehicleAI::keepDistancePoint(GameState &state, const Vehicle &v, Vec3<int> goal,
+                                  Vec3<int> &point)
+{
+	const auto own = tileOf(v);
+	if (own == goal)
+	{
+		return false;
+	}
+	const auto &profile = v.getAIProfile(state);
+	const auto ordered = orderedVehicle(v);
+
+	// The threats: (vehicle, tile, keep distance)
+	struct Threat
+	{
+		const Vehicle *vehicle;
+		Vec3<int> tile;
+		int keep;
+	};
+	std::vector<Threat> threats;
+	int nearest = std::numeric_limits<int>::max();
+	if (!profile.looksForTargets)
+	{
+		// Only the target, closer than its keep distance + 2 in tile distance
+		const auto &t = v.aiTarget;
+		if (t && t->tileObject && t->city == v.city && !t->falling)
+		{
+			const int keep = profile.keepDistanceFrom(*t->type);
+			const int d = tileDistance(v, *t);
+			if (keep > 0 && d < keep + 2)
+			{
+				threats.push_back({&*t, tileOf(*t), keep});
+				nearest = d;
+			}
+		}
+	}
+	else
+	{
+		// Armed hostiles within k + 2 tiles; one holding still only when its type fired at us
+		for (auto &pair : state.vehicles)
+		{
+			const auto &o = *pair.second;
+			if (&o == &v || !o.tileObject || o.city != v.city || goingDown(o) ||
+			    !hostile(v.owner, o.owner) || !o.canDefend())
+			{
+				continue;
+			}
+			if (o.missions.empty() && !firedAtByType(v, o.type->aiTypeIndex))
+			{
+				continue;
+			}
+			const int keep = profile.keepDistanceFrom(*o.type);
+			const int d = tileDistance(v, o);
+			if (keep > 0 && d <= keep * 2 + 4)
+			{
+				threats.push_back({&o, tileOf(o), keep});
+				nearest = std::min(nearest, d);
+			}
+		}
+	}
+	if (threats.empty())
+	{
+		return false;
+	}
+
+	// The 8 compass points 4-5 tiles away, at the goal's height
+	const int step = clamp(nearest, 4, 5);
+	const int facing = compassOfFacing(v.facing);
+	const auto size = v.city->size;
+	bool found = false;
+	int bestScore = 0;
+	for (int dir = 0; dir < 8; dir++)
+	{
+		const Vec3<int> p = {own.x + COMPASS[dir].x * step, own.y + COMPASS[dir].y * step,
+		                     clamp(goal.z, 0, size.z - 1)};
+		if (p.x < 0 || p.y < 0 || p.x >= size.x || p.y >= size.y)
+		{
+			continue;
+		}
+		int score = 0;
+		for (const auto &t : threats)
+		{
+			const int d = tileSteps(p, t.tile);
+			if (ordered && t.vehicle == &*ordered)
+			{
+				// The ordered target is kept at 2k + 4; closer costs four times over
+				const int want = t.keep * 2 + 4;
+				score += d > want ? want : d - 4 * (want - d);
+			}
+			else
+			{
+				score += d;
+			}
+		}
+		int turn = std::abs(facing - dir);
+		if (turn > 4)
+		{
+			turn = 8 - turn;
+		}
+		score -= tileSteps(p, goal) + 2 * turn;
+		if (!found || score > bestScore)
+		{
+			found = true;
+			bestScore = score;
+			point = p;
+		}
+	}
+	return found;
+}
+
+bool VehicleAI::movementGoal(const Vehicle &v, Vec3<int> &goal)
+{
+	if (v.missions.empty())
+	{
+		return false;
+	}
+	const auto &m = v.missions.front();
+	if ((m.type == VehicleMission::MissionType::AttackVehicle ||
+	     m.type == VehicleMission::MissionType::FollowVehicle) &&
+	    m.targetVehicle && m.targetVehicle->tileObject)
+	{
+		goal = tileOf(*m.targetVehicle);
+		return true;
+	}
+	if (!m.currentPlannedPath.empty())
+	{
+		goal = m.currentPlannedPath.back();
+		return true;
+	}
+	goal = m.targetLocation;
+	return true;
+}
+
+bool VehicleAI::keepDistanceStep(GameState &state, Vehicle &v, Vec3<float> &destPos)
+{
+	if (v.type->isGround() || !v.tileObject || goingDown(v) || v.missions.empty() ||
+	    !keepsDistanceDuring(v.missions.front()) || !v.getAIProfile(state).keepsDistance)
+	{
+		return false;
+	}
+	Vec3<int> goal;
+	Vec3<int> point;
+	if (!movementGoal(v, goal) || !threatNear(state, v) ||
+	    !keepDistancePoint(state, v, goal, point))
+	{
+		return false;
+	}
+	// Route towards the point (the original plans up to 7 steps) and take the first step
+	const auto own = v.tileObject->getOwningTile()->position;
+	auto path =
+	    v.city->map->findShortestPath(own, point, 50, FlyingVehicleTileHelper{*v.city->map, v});
+	if (path.size() < 2)
+	{
+		return false;
+	}
+	const auto next = *++path.begin();
+	destPos = Vec3<float>{next} + Vec3<float>{0.5f, 0.5f, 0.5f};
+	// The mission's route is stale now; it plans a new one when the threats are gone
+	auto &m = v.missions.front();
+	if (!m.currentPlannedPath.empty())
+	{
+		m.currentPlannedPath.clear();
+	}
+	LogDebug("Vehicle AI: {0} keeps its distance, heading for {1} via {2}", v.name, point, next);
+	return true;
+}
 
 // Parked armed flyers of the organisations take off when they pick a target, ordered back to the
 // same building (spec 4)

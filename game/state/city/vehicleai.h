@@ -2,6 +2,7 @@
 
 #include "game/state/gametime.h"
 #include "library/strings.h"
+#include "library/vec.h"
 
 namespace OpenApoc
 {
@@ -68,6 +69,19 @@ class VehicleAI
 	static void updateSpeed(GameState &state, Vehicle &v);
 	// Box distance on tiles: max(|dx|, |dy|, |dz|)
 	static int boxDistance(const Vehicle &a, const Vehicle &b);
+
+	// Keeping distance (spec 6), at each tile step of a flyer: when a threat is within its keep
+	// distance, the next step heads for the best of 8 points 4-5 tiles away (the threats far off,
+	// an ordered target at its keep distance, the movement goal near, little turning). True when
+	// it set `destPos`; the mission re-plans its route afterwards.
+	static bool keepDistanceStep(GameState &state, Vehicle &v, Vec3<float> &destPos);
+	// Threat check (spec 6, `0x39680`): a vehicle to keep away from is within its keep distance
+	static bool threatNear(GameState &state, const Vehicle &v);
+	// The 8-point re-plan (spec 6, `0x38E10`): the point to head for, or false without threats
+	static bool keepDistancePoint(GameState &state, const Vehicle &v, Vec3<int> goal,
+	                              Vec3<int> &point);
+	// Where the vehicle's current mission is taking it
+	static bool movementGoal(const Vehicle &v, Vec3<int> &goal);
 
 	// A parked armed flyer of an organisation that picked a target takes off, ordered back to the
 	// same building (spec 4)

@@ -12,7 +12,9 @@
 #include "game/state/rules/city/vehicletype.h"
 #include "game/state/shared/agent.h"
 #include "game/state/shared/organisation.h"
+#include "game/state/tilemap/tileobject_vehicle.h"
 #include <iostream>
+#include <limits>
 #include <map>
 #include <set>
 
@@ -622,6 +624,88 @@ bool testMovementGoalAndSpeed(GameState &state)
 	return ok;
 }
 
+int steps(Vec3<int> a, Vec3<int> b)
+{
+	const int dx = std::abs(a.x - b.x), dy = std::abs(a.y - b.y);
+	return 2 * std::max(dx, dy) + std::min(dx, dy);
+}
+
+Vec3<int> tileOf(const Vehicle &v) { return v.tileObject->getOwningTile()->position; }
+
+// Keeping distance (spec section 6)
+bool testKeepDistance(GameState &state)
+{
+	auto city = state.cities["CITYMAP_HUMAN"];
+	clearCity(state);
+	auto player = state.getPlayer();
+	auto aliens = state.getAliens();
+	player->current_relations[aliens] = -100;
+	const float z = 8.5f;
+	auto at = [z](float x, float y) { return Vec3<float>{x + 0.5f, y + 0.5f, z}; };
+	auto place = [&](const UString &type, StateRef<Organisation> owner, Vec3<float> pos)
+	{ return city->placeVehicle(state, {&state, type}, owner, pos, 0.0f); };
+	bool ok = true;
+
+	auto xcom = place("VEHICLETYPE_HAWK_AIR_WARRIOR", player, at(30, 30));
+	xcom->setAIProfile(state, VehicleAIProfile::STANDARD);
+	auto ufo = place("VEHICLETYPE_ALIEN_PROBE", aliens, at(33, 30));
+	// A UFO holding still is only a threat once its type has fired at us: keep this one busy
+	ufo->setMission(state, VehicleMission::snooze(state, *ufo, TICKS_PER_HOUR));
+
+	// Ordered to attack a UFO 3 tiles away: the point is farther from it
+	xcom->setMission(state, VehicleMission::attackVehicle(state, *xcom, {&state, ufo}));
+	Vec3<int> point;
+	if (!VehicleAI::threatNear(state, *xcom) ||
+	    !VehicleAI::keepDistancePoint(state, *xcom, tileOf(*ufo), point) ||
+	    steps(point, tileOf(*ufo)) <= steps(tileOf(*xcom), tileOf(*ufo)))
+	{
+		LogError("Keep distance: did not back away from the ordered target");
+		ok = false;
+	}
+	// On the way somewhere past an armed hostile: the point steers clear of it
+	xcom->setMission(state, VehicleMission::gotoLocation(state, *xcom, {60, 30, 8}));
+	ufo->setPosition(at(34, 32));
+	if (!VehicleAI::keepDistancePoint(state, *xcom, {60, 30, 8}, point) ||
+	    steps(point, tileOf(*ufo)) <= steps(tileOf(*xcom), tileOf(*ufo)))
+	{
+		LogError("Keep distance: steered towards a threat");
+		ok = false;
+	}
+	// Nothing within the keep distance (8 tiles for Standard): no re-plan
+	ufo->setPosition(at(45, 30));
+	if (VehicleAI::threatNear(state, *xcom))
+	{
+		LogError("Keep distance: a UFO 15 tiles away counted as near");
+		ok = false;
+	}
+
+	// An attack order on a UFO that outlasts the fight: the craft stops closing in short of it
+	// (an attack order alone flies onto the target's tile)
+	ufo->setPosition(at(50, 30));
+	ufo->health = 100000;
+	xcom->setMission(state, VehicleMission::attackVehicle(state, *xcom, {&state, ufo}));
+	int closest = std::numeric_limits<int>::max(), last = 0;
+	for (unsigned t = 0; t < TICKS_PER_SECOND * 15 && !xcom->isDead(); t++)
+	{
+		state.update(1);
+		if (t > TICKS_PER_SECOND * 5)
+		{
+			last = VehicleAI::boxDistance(*xcom, *ufo);
+			closest = std::min(closest, last);
+		}
+	}
+	LogWarning("Keep distance: closest {0} tiles, last {1}", closest, last);
+	if (xcom->isDead() || closest < 4)
+	{
+		LogError("Keep distance: the craft closed to {0} tiles of its target", closest);
+		ok = false;
+	}
+	ufo->die(state, true);
+	xcom->die(state, true);
+	state.cleanUpDeathNote();
+	return ok;
+}
+
 // Turbo ignores fights between organisations that involve neither X-COM nor the aliens
 bool testTurbo(GameState &state)
 {
@@ -743,6 +827,7 @@ int main(int argc, char **argv)
 	ok &= testTargetChoice(*state);
 	ok &= testFight(*state);
 	ok &= testMovementGoalAndSpeed(*state);
+	ok &= testKeepDistance(*state);
 	ok &= testTurbo(*state);
 	ok &= testOldSaveBackfill(*state);
 	if (!ok)

@@ -3222,6 +3222,11 @@ bool Vehicle::getNewGoal(GameState &state, int &turboTiles)
 	bool acquired = false;
 	// Pop finished missions if present
 	popped = popFinishedMissions(state);
+	// The original's keeping distance overrides the mission's next step while a threat is near
+	if (VehicleAI::keepDistanceStep(state, *this, goalPosition))
+	{
+		return true;
+	}
 	int debug_deadlock_preventor = 1000;
 	do
 	{

@@ -61,9 +61,6 @@ class FlyingVehicleTileHelper : public CanEnterTileHelper
 	bool canLandOnTile(Tile *to) const;
 
 	Vec3<int> findTileToLandOn(GameState &, sp<TileObjectVehicle> vTile) const;
-
-	Vec3<float> findSidestep(GameState &state, sp<TileObjectVehicle> vTile,
-	                         sp<TileObjectVehicle> targetTile, float distancePref) const;
 };
 
 class GroundVehicleTileHelper : public CanEnterTileHelper

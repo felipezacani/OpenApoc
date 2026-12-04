@@ -306,49 +306,6 @@ Vec3<int> FlyingVehicleTileHelper::findTileToLandOn(GameState &, sp<TileObjectVe
 	return {-1, -1, -1};
 }
 
-Vec3<float> FlyingVehicleTileHelper::findSidestep(GameState &state, sp<TileObjectVehicle> vTile,
-                                                  sp<TileObjectVehicle> targetTile,
-                                                  float distancePref) const
-{
-	const int maxIterations = 6;
-	auto bestPosition = vTile->getPosition();
-	float closest = std::numeric_limits<float>::max();
-	std::uniform_real_distribution<float> offset(-1.0f, 1.0f);
-
-	for (int i = 0; i < maxIterations; i++)
-	{
-		float xOffset = offset(state.rng);
-		float yOffset = offset(state.rng);
-		auto newPosition = vTile->getPosition();
-		newPosition.x += xOffset;
-		newPosition.y += yOffset;
-
-		if (static_cast<int>(newPosition.z) < altitude)
-		{
-			newPosition.z += 1;
-		}
-		else if (static_cast<int>(newPosition.z) > altitude)
-		{
-			newPosition.z -= 1;
-		}
-		newPosition.x = glm::clamp(newPosition.x, 0.0f, map.size.x - 0.1f);
-		newPosition.y = glm::clamp(newPosition.y, 0.0f, map.size.y - 0.1f);
-		newPosition.z = glm::clamp(newPosition.z, 0.0f, map.size.z - 0.1f);
-
-		if (static_cast<Vec3<int>>(newPosition) != vTile->getOwningTile()->position &&
-		    canEnterTile(vTile->getOwningTile(), map.getTile(newPosition)))
-		{
-			float currentDist = glm::abs(distancePref - targetTile->getDistanceTo(newPosition));
-			if (currentDist < closest)
-			{
-				closest = currentDist;
-				bestPosition = newPosition;
-			}
-		}
-	}
-	return bestPosition;
-}
-
 VehicleMission VehicleMission::gotoLocation(GameState &state, Vehicle &v, Vec3<int> target,
                                             bool allowTeleporter, bool pickNearest,
                                             int attemptsToGiveUpAfter)
