@@ -282,7 +282,7 @@ APFS so there are no snapshots). It was deleted once and rebuilt:
 | Combat experience (TACP + UFO2P) | `../combat-experience-spec.md` | Done, compared with OpenApoc; checked against the GOG build |
 | Battle AI (TACP + UFO2P file handling) | `../battle-ai-spec.md` | First pass done on the GOG build (structure, files, model, cycle, grading); v1.0 twins found; model inputs, attack and psionic layers open (`../battle-ai-plan.md` Phase 1) |
 | First infestation, UFO incursions, alien growth/movement, takeover, detection, city map choice (UFO2P) | `../first-infestation-spec.md` | Phase 1 of the plan done (A-G); Phase 2 implemented; checked against the GOG build |
-| City vehicle AI (UFO2P) | `../vehicle-ai-spec.md` | First pass on the GOG build (profiles, cycle, targets, distance keeping, firing, retreat); v1.0 twins found; evasive routing, accuracy and the building / point-defence fire routines open |
+| City vehicle AI (UFO2P) | `../vehicle-ai-spec.md` | Done on the GOG build, v1.0 twins found (profiles, cycle, targets, distance keeping, evasion, firing, accuracy, cloak, stasis, retreat, Overspawn); plan in `../vehicle-ai-plan.md` |
 
 Address maps: [`ufo2p-map.md`](ufo2p-map.md), [`tacp-map.md`](tacp-map.md).
 

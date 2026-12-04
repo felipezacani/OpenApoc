@@ -1,0 +1,146 @@
+# Plan: make the city vehicle AI behave like the original
+
+An implementation plan built on [vehicle-ai-spec.md](vehicle-ai-spec.md). Follow the clean-room
+rules in [reverse-engineering/README.md](reverse-engineering/README.md): code is written only from
+the specs in this directory.
+
+Written 2026-12-04, after the spec's open questions were closed (fork `master` @ `f23bb6be` plus
+the spec update).
+
+## Where we stand
+
+The original drives every city vehicle, X-COM's included, from one set of routines steered by
+15 behaviour profiles (spec section 1). OpenApoc has four attack modes, a closest-target rule,
+weapon-range-based distances, random sidesteps and dodge rolls (spec "Comparison with OpenApoc").
+Its low-level parts work well and stay: continuous movement and path finding, projectiles and
+their lead, line of fire, damage, shields, cloaking, missiles, the arena. What changes is the
+decision layer on top: who targets whom, where a vehicle wants to be, how fast, when it fires,
+when it gives up.
+
+No reverse engineering blocks the work. The spec's "Remaining unknowns" are details (Overspawn
+target filters, a point-defence clamp, one routine that clears the give-up flag).
+
+## Decisions needed before step 1
+
+1. **Movement model.** The original moves in whole-tile steps to the 26 neighbouring tiles and
+   re-plans every half second (spec 3); OpenApoc moves continuously along paths.
+   **Recommended:** keep OpenApoc's mover and feed it the original's decisions: the movement goal
+   (spec 5), the keep-distance point (spec 6), the evasive next step (spec 6) and the wanted speed
+   (spec 5) become the mover's next waypoint and speed. Rewriting movement into tile steps would
+   touch every vehicle, the road network and the UI for little visible gain. If we go this way,
+   the spec rules that pick a "next step" are applied to the tile the mover is about to enter.
+2. **The original's two bugs** (spec 7). Per the ground rule below, choose for each whether to
+   copy it:
+   - Point defence picks only allied missiles, so it never protects against aliens.
+     **Recommended:** do not copy; pick the nearest guided missile fired by a hostile
+     organisation (relation <= -50), which is what OpenApoc does now.
+   - Targeting modules are inverted: no module means no scatter, every module adds scatter.
+     **Recommended:** do not copy; apply the bonus the way the equipment screen shows it:
+     spread x (100 - b) / 100, b combined as p1 + p2 / 2 + p3 / 3 + ... (spec 7, step 4).
+     Copying it would make unequipped craft hit everything they lead correctly.
+   Each choice not to copy is listed in [README.md](README.md) as a deliberate difference.
+
+## Ground rules
+
+- One branch per step (`feat/og-vehicle-ai-*`), one commit per rule, merged to fork `master`.
+- Replace OpenApoc's behaviour with the original's; no toggles, unless the original has a bug
+  that should not be copied (decision 2).
+- Ticks: the spec counts original ticks (36 per second); OpenApoc has 144 (`TICKS_MULTIPLIER` 4).
+  Convert in one place (a helper next to the vehicle AI), never inline.
+- The original's RNG returns `0..n` inclusive: `random(100) < 50` is
+  `randBoundsInclusive(rng, 0, 100) < 50` (50 of 101).
+- Hostile in the original is relation <= -50, allied >= 75 (spec 7). OpenApoc's
+  `Organisation::isRelatedTo` uses `< -50` for hostile; use the spec's tests in the new code.
+- New saved state (profile, retreat threshold, give-up flag, legs, timers, last attacker,
+  "fired at by type" memory) goes into `Vehicle` and the serialisation XML with defaults, so old
+  saves load: a missing profile comes from the saved `attackMode` (X-COM) or the creation default.
+- After each step update the "Known differences" list in [README.md](README.md).
+- Checks: the vehicle arena (`data/arena.json`, `game/ui/arena/`) for every combat step, plus a
+  city game run for steps that touch organisations and incursions. Add a debug log of each
+  half-second decision (target, score, goal, wanted speed, evading) to compare with the spec.
+
+## Phase 1: reverse engineering
+
+Done (spec, 2026-12-04). Only the spec's "Remaining unknowns" are left; none of them blocks a
+step below. Step 12 needs the first one.
+
+## Phase 2: implementation
+
+1. **Profile data.** Add the 15 profiles (spec 1: looks, keep distance per type, fire per type,
+   chase per type, evade per type, detection range, mission type, retreat percent) to the game
+   rules. Extract them from the program like other `UFO2P` tables (v1.0 file offset 0x18EF62,
+   15 x 0x94) rather than typing them in. Per-type arrays are indexed by the original vehicle type
+   order (spec 1); record that index on every `VehicleType` at extraction. Test: the extracted
+   table matches spec 1 row by row.
+2. **Profile on every vehicle.** `Vehicle::aiProfile` and `retreatThreshold` (percent x type
+   constitution / 100), set by:
+   - the attack-mode buttons (`cityview.cpp`) and the arena's `attack_mode`: Evasive 0,
+     Defensive 1, Standard 2, Aggressive 3. `AttackMode` stays as the UI's view of profiles 0-3;
+   - creation: Evasive for Airtaxi, Airtrans, Autotaxi, Autotrans, Civilian Car, Blazer Turbo
+     Bike; Standard for every other type;
+   - organisation purchases, building defence launches and alien-dimension defenders: 6;
+   - UFOs by wave (`gamestate.cpp` incursion launch): Attack 5, Infiltration 7, Subversion 8,
+     Overspawn 10, escorts 11;
+   - running dry (step 9): 0.
+   Also the mission type from the profile, where OpenApoc's missions have an equivalent.
+3. **Decision cycle.** Split `Vehicle::update` into the original's cadence (spec 3): fire every
+   tick; decide every 18 original ticks, staggered by vehicle index; shields every 36. Add the
+   per-vehicle memory the decisions read: last attacker, "fired at by type" (35 ticks), damage
+   taken since the last decision, holding still.
+4. **Target choice** (spec 4): ordered target first (Evasive and Defensive only if hostile);
+   profiles that look score every hostile within 2 x detection range in tile distance (distance,
+   +200 if it targets us, +10 x (its weapon damage - our shield capacity) per weapon); the others
+   answer only their last attacker; group members take the leader's target; the Transtellar
+   taxi exception; the scramble of parked armed organisation flyers. Replaces
+   `findClosestEnemy` and the patrol mission's auto-attack.
+5. **Movement goal and speed** (spec 5): give-up goals (X-COM home with the "returning to base"
+   message, UFOs to the nearest gate), escorts follow their escorted type, chase only for
+   profiles with the chase flag, group follow with the original's offsets, else the standing
+   order. Speed control replaces "always top speed": match the target's speed around the keep
+   distance, 2/3 cruise without a target, full speed when giving up or chased. Remove the
+   weapon-range divisors in `VehicleMission` AttackVehicle.
+6. **Keeping distance** (spec 6) for flyers: the threat check, then the 8-point re-plan 4-5
+   tiles away scored against all threats, the ordered target at its keep distance, the goal and
+   the turn. Its winner becomes the mover's next waypoint. Replaces `findSidestep` and the 33%
+   face-the-target turn.
+7. **Evasion** (spec 6): while fired at by an evaded type within 35 ticks, random choice among
+   the five best next steps and a speed between 2/3 and full. Removes the per-projectile dodge
+   rolls in `FlyingVehicleMover::updateIdle` (10 / 50 / 80 / 100%).
+8. **Firing** (spec 7): fire flag and per-type fire flags (always at the Overspawn), building
+   missions firing at the building in 51 of 101 cases when they also have a vehicle target, no
+   Stasis Bomb at buildings, aliens exempt from firing arcs, reload delay / 2 +
+   `random(delay)`, the target remembering its attacker. Building fire aims at a random solid
+   tile of the building.
+9. **Ammunition**: an organisation vehicle (not X-COM, not aliens) with every weapon dry goes to a
+   building of its own with profile 0, or drops its order; an organisation vehicle that chases
+   with no usable weapon switches to profile 0.
+10. **Accuracy, cloak, stasis** (spec 7): the spread model (speed factors 0.75 / 0.85 / 1.15,
+    x 7 against a cloaked target, the module factor per decision 2) in
+    `City::accuracyAlgorithmCity`; decloak for 18 ticks after firing (9 after point defence)
+    instead of 1.5 s; stasis 36 ticks, reset not added, speed set to 0, no decisions or fire
+    while it lasts.
+11. **Retreat and teleport** (spec 8): give up below the retreat threshold; organisation
+    vehicles keep fighting at full speed; legs (10 for organisation raids, the wave slot's count
+    for UFOs) end in going home with profile 0 or, for UFOs, giving up; the emergency teleport on
+    losing more than 15% of health in half a second.
+12. **Building defence and raids** (spec 10, 8): when a building is hit by a hostile, its owner
+    launches up to 5 parked vehicles per type, split over its buildings, with profile 6.
+    Replaces `Building::underAttack`'s "every vehicle patrols home 5 times". Organisation raids
+    (`organisation.cpp`) get 10 legs.
+13. **Point defence** (spec 7) per decision 2: target choice at the decision cadence, lead by
+    half the flight time, its own coarser scatter.
+14. **Remove** the replaced code: closest-enemy targeting, idle turning towards enemies, dodge
+    rolls, sidesteps, distance divisors. (`updateCargo`'s "Aggressive vehicles do not ferry" is
+    cargo handling, not combat AI, and is out of scope.)
+
+Steps 1-4 are the core; after them every vehicle picks targets like the original. Steps 5-7 make
+it fly like the original, 8-11 fight and give up like it, 12-13 change the city's response.
+
+## Phase 3: later
+
+- **Overspawn** (spec 11): extract vehicle type 33, give it a roof-walking movement type, deploy
+  it from Overspawn-wave UFOs and drive it with mission type 4. Needs the spec's first remaining
+  unknown. Until then Overspawn waves stay plain attacks, as now.
+- **Tile-step movement**, only if decision 1 goes the other way or play shows the continuous
+  mover cannot follow the original's goals closely enough.
+- The remaining unknowns in the spec.

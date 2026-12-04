@@ -18,7 +18,7 @@ workspace.
 | [battle-ai-beta-comparison.md](battle-ai-beta-comparison.md) | The pre-release "Second Beta" battle AI against the release: same model and squad AI; the release added real-time-only psionics and teleporters, the Alien Dimension's short stage list, per-campaign AI files, a longer pause after orders and target checks. OpenApoc follows the beta on all but the target checks |
 | [damage-spec.md](damage-spec.md) | How a hit damages a battle unit: the damage roll, shields, worn and natural armour (armour wears on every hit), and how OpenApoc differs |
 | [city-view-spec.md](city-view-spec.md) | City view: the size and placement of the vehicle selection brackets, and the camera mode that follows the selected vehicle |
-| [vehicle-ai-spec.md](vehicle-ai-spec.md) | City vehicle AI for every owner: the 15 behaviour profiles (X-COM's attack modes are four of them), target choice, keeping distance, evasion, chasing, speed, firing, retreat, emergency teleport, shields and building defence. First pass; starts with a summary |
+| [vehicle-ai-spec.md](vehicle-ai-spec.md) | City vehicle AI for every owner: the 15 behaviour profiles (X-COM's attack modes are four of them), target choice, keeping distance, evasion, chasing, speed, firing, accuracy, cloaking, stasis, retreat, emergency teleport, shields, building defence and the Overspawn. Complete; starts with a summary |
 
 ## Plans
 
@@ -26,6 +26,7 @@ workspace.
 |---|---|
 | [first-mission-plan.md](first-mission-plan.md) | Steps to make the first and later missions match the original: missing reverse engineering first, then city changes, then checks |
 | [battle-ai-plan.md](battle-ai-plan.md) | Steps to replace OpenApoc's battle AI with the original's: the reverse engineering still needed (model inputs first), then implementation in order |
+| [vehicle-ai-plan.md](vehicle-ai-plan.md) | Steps to replace OpenApoc's city vehicle AI with the original's: two decisions first (movement model, which original bugs to copy), then 14 implementation steps, then the Overspawn |
 
 ## Tools
 
@@ -371,9 +372,11 @@ every vehicle from one of 15 behaviour profiles. The main gaps: no detection ran
 scoring, preferred distances taken from weapon range instead of per-mode tables (20 / 12 / 8 / 4
 tiles), random sidesteps instead of re-planning around all threats, no speed matching, no retreat
 at 75 / 50 / 25 / 15% health, no emergency teleport, UFOs and organisation vehicles all on
-Standard, no scramble of parked fighters, different building defence. The original's point
-defence only targets allied missiles (apparently a bug); OpenApoc's targets hostile ones. Full
-table in the spec's "Comparison with OpenApoc".
+Standard, no scramble of parked fighters, different building defence, accuracy without the
+speed and cloak factors, cloak and stasis timings, and no Overspawn. Two original bugs to decide
+on (see [vehicle-ai-plan.md](vehicle-ai-plan.md)): its point defence only targets allied missiles
+(OpenApoc's targets hostile ones), and its targeting modules add scatter instead of removing it
+(no module means no scatter). Full table in the spec's "Comparison with OpenApoc".
 
 ### Combat experience (see combat-experience-spec.md)
 

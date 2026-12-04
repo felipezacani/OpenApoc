@@ -4,10 +4,12 @@ Clean-room behaviour notes, written from analysis of the original executables. T
 original code, decompiler output or disassembly; the raw analysis artifacts stay in the private
 reverse-engineering workspace and must not be copied into OpenApoc.
 
-Status: first pass, 2026-12-04. The data that drives every vehicle (the behaviour profiles), the
-update cycle, target choice, movement goals, speed control, keeping distance, evasion, firing,
-retreat and the building defence response are established. Weapon accuracy, the building and
-point-defence fire routines and some fields are described only in outline; see "Open questions".
+Status: complete for the vehicle AI, 2026-12-04. The data that drives every vehicle (the
+behaviour profiles), the update cycle, target choice, movement goals, speed control, keeping
+distance, evasion, firing and accuracy, cloaking, stasis, retreat, the building defence response
+and the Overspawn are established. The first pass's open questions are answered in "Resolved
+questions"; what is left is listed under "Remaining unknowns" and does not block an
+implementation.
 
 ## Summary
 
@@ -46,9 +48,16 @@ point-defence fire routines and some fields are described only in outline; see "
   "returning to base" and fly home, UFOs head for the nearest dimension gate. A vehicle with a
   working teleporter that loses more than 15% of its health in one half-second jumps to a random
   free spot up to 25 tiles away. Organisation vehicles whose weapons are all empty go home.
-- **Point defence** in the original, as written, only picks guided missiles fired by an
-  organisation whose relation to the defender is at least 75 (allied), in both builds. So it never
-  shoots at hostile missiles. This looks like a bug; see "Open questions".
+- **Point defence** in the original only picks guided missiles fired by an organisation whose
+  relation to the defender is at least 75 (allied), in both builds. Aliens and X-COM are fixed at
+  -100 towards each other, so X-COM point defence never targets an alien missile; it would shoot
+  down an allied organisation's missiles aimed at UFOs instead. A bug (section 7).
+- **Accuracy** in the original: a shot scatters by the weapon's spread value, times 0.75 / 0.85 /
+  1.15 for the firer's speed, times 7 against a cloaked target, times a factor from the targeting
+  modules. That factor is inverted in both builds: with no module it is 0 (no scatter at all), and
+  every module **adds** scatter (section 7).
+- **Overspawn**: the Overspawn is vehicle type 33, dropped by the Overspawn waves' UFOs. It walks
+  over the roofs of buildings and every vehicle may fire at it whatever its profile (section 11).
 - When a building is hit by a hostile, its owner **launches defenders**: up to 5 of each
   vehicle type it has parked, with profile 6.
 
@@ -58,9 +67,12 @@ point-defence fire routines and some fields are described only in outline; see "
   `e7488bf3de2efeaa3c1c72d3763eeeb35f727c56`. Addresses below are GOG addresses unless marked
   v1.0.
 - Checked against CD v1.0 (`UFO2P.EXE` SHA-1 `6be861d611548f5a00b0b3bc49a82ed29d25fd4a`) with
-  `compare_semantics.py`: every routine in "Addresses" except the emergency teleport has a v1.0
-  twin with the same data references and only the usual encoding differences. The profile table
-  and the incursion wave table are byte-identical in both builds.
+  `compare_semantics.py`: every first-pass routine in "Addresses" except the emergency teleport
+  has a v1.0 twin with the same data references and only the usual encoding differences. Of the
+  second-pass routines (rows without a v1.0 address), the accuracy code was compared by hand
+  (same scatter factors and the same inverted module factor) and the point-defence test was
+  re-checked; the others were read in the GOG build only. The profile table, the incursion wave
+  table and the relation thresholds are byte-identical in both builds.
 - The pre-release beta was not examined.
 - Units: the city map is 100 x 100 x 10 tiles; positions are kept in tiles and, for drawing and
   fine distance, in 1/32 of a tile horizontally and 1/16 vertically. "Distance" in the rules
@@ -136,7 +148,7 @@ Fields this spec relies on, in addition to those already in the map:
 
 | Offset | Size | Field |
 |---|---|---|
-| +0x02 | i16 | -1 free; 1 flying; 2 road vehicle (other values not analysed) |
+| +0x02 | i16 | Movement type, copied from the vehicle type: 0 road, 1 flying, 2 Overspawn; -1 = free record |
 | +0x2E | i16 | Home X-COM base index |
 | +0x4E / +0x50 / +0x52 | i16 | Movement goal tile x / y / z |
 | +0x6E | u16 | Current speed |
@@ -145,11 +157,11 @@ Fields this spec relies on, in addition to those already in the map:
 | +0xFC / +0xFE | u16 | Acceleration / deceleration, from engine power / weight, 1..10 |
 | +0x100 | u16 | Top speed, from the engine (+4 when the vehicle weighs under 350) |
 | +0x102 | u16 | Wanted speed (section 5) |
-| +0x107 | u8 | Landed or parked (set on entering a building, cleared on take-off) |
+| +0x107 | u8 | Holding still: set when created or parked in a building and when a location order is reached (speed set to 0); cleared on take-off, on a new target and on a new movement goal |
 | +0x10A | i16 | Building the vehicle is in, -1 when out in the city |
 | +0x11A | i16[3] | Equipment slot of each weapon, -1 = none (first three weapons in slot order) |
 | +0x120 | i16[3] | Ticks until each weapon may fire again |
-| +0x126 | i16[3] | Weapon switched on (likely; the fire routine requires it) |
+| +0x126 | i16[3] | Weapon switched on: set to 1 for every weapon at creation and never cleared by any instruction, so always on; the fire routines still test it |
 | +0x12C | i16 | Owner organisation |
 | +0x12E | i16 | Health (constitution) |
 | +0x132 | i16 | Shield capacity: sum of the shielding value of its shield generators |
@@ -162,12 +174,16 @@ Fields this spec relies on, in addition to those already in the map:
 | +0x168 | i16 | Retreat threshold (health) |
 | +0x16A | u8 | Giving up: retreating, or mission finished |
 | +0x16C | i16 | Escort: vehicle type to accompany, -1 = none |
+| +0x171 | u8 | Legs left: arrivals before giving up (UFOs: from the wave slot; organisation raids: 10; section 8) |
 | +0x174 | u8 | City it is in (0 human, 1 alien dimension) |
 | +0x176 | u16 | Weight (type weight plus equipment) |
 | +0x17A | i16 | Current shield |
+| +0x18A | i16 | Targeting factor, 100 minus the targeting modules' combined bonus (section 7) |
 | +0x18D | u8[45] | Equipment item in each slot |
 | +0x1BA | i16[45] | Ammunition per slot |
 | +0x214 | i16[45] | Damage per slot (equipment stops working at a per-item limit) |
+| +0x26E | i8 | Cloak state: 1 = cloaked; 0 = no working cloak; negative = decloaked for that many ticks after firing (section 7) |
+| +0x26F | u8 | Stasis: ticks left frozen after a Stasis Bomb hit (section 7) |
 | +0x271 | u8 | Falling / crashing countdown (non-zero while going down) |
 
 Equipment tables used (data addresses, both builds): items `0x1296A4` (0x18 bytes: +0 category
@@ -198,10 +214,15 @@ range, +0x18 point defence); engines `0x129E90` (6 bytes: power, top speed); gen
 After all vehicles: count down the "fired at by type" memory (+0x136, one per tick) and two other
 per-vehicle timers.
 
-Movement itself (`0x39960`, from the city main loop) is tile-based: a vehicle moves to one of
-8 neighbouring directions or vertically, following a planned path of up to 7 steps, and re-plans
-when it reaches the end, when another vehicle blocks the next tile, and when a threat is near
-(section 6).
+Movement itself (`0x39960`, from the city main loop) is tile-based. A flying vehicle steps to
+one of the 26 neighbouring tiles (the 8 compass directions at the same height, one up or one
+down, or straight up or down); the flying planner scores all 26 candidates by distance to the
+goal and keeps the best, with a planned path of up to 7 steps. A road vehicle follows the road
+graph. Both re-plan when they reach the end, when another vehicle blocks the next tile and when a
+threat is near (section 6).
+
+A vehicle under stasis (+0x26F non-zero) neither moves nor runs the fire and decision steps; the
+timer counts down by the game-speed step (`0x5C440`).
 
 ## 4. Target choice (`0x58930`)
 
@@ -212,18 +233,23 @@ when it reaches the end, when another vehicle blocks the next tile, and when a t
 2. **Profiles that look for targets** (+0x00 = 1). Every other vehicle is a candidate when it is
    hostile (our owner's relation towards its owner <= -50), out in the city in our city, not
    going down unless hostile, not under its crash threshold, within tile distance <= 2 x the
-   profile's detection range, and does not fail the check at `0x5C880` (a special case for
-   organisation 9 when it is not hostile; not analysed). Score:
+   profile's detection range, and is not excluded by `0x5C880`: a Transtellar (organisation 9)
+   vehicle that is not hostile by the second relation test and carries one of the agents in the
+   agent table (agent +0x7D = 3, "in a vehicle", +0x7E = that vehicle) is never a candidate, so
+   a taxi with X-COM agents aboard is spared. Score:
    - minus the fine box distance between the two (in 1/32 tiles; height uses the vehicle's
      height / 2 + z),
    - plus 200 if that vehicle's current target is us,
    - plus, for each of its weapons, 10 x (weapon damage - our shield capacity) (can be negative).
    The highest score becomes the target. Candidates also include vehicles that are going down
    when a second relation test (`0x92270` again, likely the other way round) says hostile.
-   **Scramble**: an armed vehicle that is not X-COM's and is parked in a building when it picks a
-   target is given its own building as standing order and launched (`0x5FBD0`). So parked
-   organisation fighters take off by themselves when a hostile comes within their detection
-   range.
+   **Scramble**: an armed vehicle that is not X-COM's, is parked in a building and has a non-zero
+   top speed, when it picks a target, is given that building as standing order and launched
+   (`0x5FBD0`: only flying vehicles; it places the vehicle on the building's launch point, marks
+   it out of the building and does not touch the order). So parked organisation fighters take off
+   by themselves when a hostile comes within their detection range, and fly back to the same
+   building when the fight is over. A vehicle holding still out in the city (+0x107) starts moving
+   again when it picks a target.
 3. **Profiles that do not look** (+0x00 = 0): the target is the last vehicle that fired at us
    (+0x134), if it still exists, is out in the city, is within tile distance <= 2 x the
    detection range and is not under its crash threshold; otherwise none.
@@ -288,23 +314,30 @@ the current target. A threat makes the route planner re-plan.
 The effect: a craft keeps its ordered target at its preferred distance, stays away from other
 threats and stays near its course. Road vehicles do not use this.
 
-**Evasion under fire**: when the profile's evade flag (+0x6A) is set and a vehicle of a type the
-profile evades (+0x6B) fired at us within the last 35 ticks, the route planners (`0x3C930`
-flying, `0x3F770` road, and `0x33CF0`) switch to evasive routing. Which routes that produces was
-not analysed.
+**Evasion under fire**: when the vehicle is above its crash threshold, its profile's evade flag
+(+0x6A) is set and a vehicle of a type the profile evades (+0x6B) fired at it within the last
+35 ticks, the route planners (`0x3C930` flying, `0x3F770` road, and `0x33CF0`) evade:
+
+- The wanted speed becomes 2/3 of top speed + `random(top speed / 3)`, capped at top speed, at
+  every re-plan (so it varies between 2/3 and full speed).
+- The next step is not the best candidate (`0x3F1B0`): the candidates are ranked by their
+  distance to the goal, the best five kept, and `random(5)` (0..5) picks one: 0 or 1 the best,
+  2 to 5 the second to fifth. So an evading craft jinks among nearly-as-good steps instead of
+  flying the straight line, which makes leading it unreliable.
 
 ## 7. Firing (`0x59B70`)
 
 Skipped while going down, under the crash threshold, when the profile may not fire (+0x24), and
-while a flag at +0x26F is set (not analysed). For each of the 3 weapons:
+while under stasis (+0x26F). For each of the 3 weapons:
 
 1. It must have ammunition (or use none), be reloaded, be switched on and not be damaged beyond
    its limit.
 2. **Normal weapon**:
    - On a building mission (mission type 1 or 4, target building set): if there is no target
-     vehicle, or `random(100) < 50`, fire at the building (`0x5A5A0`; not with weapon index 14).
-   - Otherwise, if there is a target and the profile may fire at its type (or the target is type
-     33): fire at the vehicle (`0x59E20`).
+     vehicle, or `random(100) < 50`, fire at the building (`0x5A5A0`; never with the Stasis Bomb
+     Launcher, weapon index 14).
+   - Otherwise, if there is a target and the profile may fire at its type (or the target is the
+     Overspawn, type 33): fire at the vehicle (`0x59E20`).
 3. **Point-defence weapon**: fire at the projectile chosen by `0x59530` (`0x5B2C0`).
 
 If no weapon could be used at all and the profile chases, a vehicle of an organisation other than
@@ -317,19 +350,77 @@ X-COM and the aliens switches to profile 0.
    its current heading (a road vehicle along its road segment), vertically t x vertical speed / 8.
 3. Line-of-fire check (`0x538B0`); when blocked, mark the weapon "no line of fire" (+0xF8 slot
    status 3) and do not fire.
-4. Firing-arc check (`0x5B900`); when outside, mark "out of arc" (status 5).
-5. Aim adjustments (`0x5BDA0`, `0x5BED0`, likely accuracy; not analysed) and launch the
-   projectile (`0x543D0`). If the launch fails, retry next tick.
+4. Firing-arc check (`0x5B900`); when outside, mark "out of arc" (status 5). Alien vehicles
+   (owner 1) skip it: UFOs fire in every direction. For the others, the horizontal difference
+   between the vehicle's heading and the direction to the aim point, in sixteenths of a turn
+   (0..8), must not exceed the weapon's first arc value, and the pitch (in steps from level,
+   0..4) must not exceed its second arc value.
+5. Scatter (`0x5BDA0`, then `0x5BED0`), see "Accuracy" below, and launch the projectile
+   (`0x543D0`). If the launch fails, retry next tick.
 6. On a launch: the target remembers us as last attacker (+0x134) and our type for 35 ticks
    (+0x136); the weapon's reload is fire delay / 2 + `random(fire delay)` ticks; one round of
    ammunition is used. An X-COM weapon that runs dry reports it. An organisation vehicle (not
    X-COM, not aliens) with every weapon dry looks for a building of its own (`0x92460`): if found,
    it is ordered there, with profile 0; otherwise it drops its order.
 
+**Accuracy** (`0x5BDA0`, `0x5BCB0`, `0x5BED0`; the same in v1.0):
+
+1. Spread s = the weapon's accuracy field (the data's "accuracy", which is a spread: 8 for the
+   Plasma Defense Array to 90 for an alien weapon; Bolter 45, Lancer 40, Janitor 24).
+2. Firer's speed: stopped, s x 75 / 100; moving below 3/5 of top speed, s x 85 / 100; above 2/3 of
+   top speed, s x 115 / 100.
+3. Target cloaked (+0x26E > 0): s x 7.
+4. Targeting modules (`0x5BCB0`, recomputed on every shot): each working general item with a
+   non-zero accuracy field contributes p = 100 - field (Light / Medium / Heavy Weapons Control
+   and Advanced Control System: 10, 20, 30, 50). Sorted from the largest, they are combined as
+   b = p1 + p2 / 2 + p3 / 3 + ...; X = 100 - b, at least 0, is stored in +0x18A. If X is not 0,
+   s = s x (100 - X) / 100, that is s x b / 100.
+   So with no module s becomes 0 and the shot has no scatter; with one Advanced Control System
+   s is halved; modules only make aim worse than no module. When b reaches 100, X = 0 and the
+   factor is skipped, leaving the full spread. The equipment screen shows 100 - X = b as the
+   craft's accuracy bonus, which is what the designers meant; the scatter routine applies it the
+   wrong way round. v1.0 has the same scatter code but its equipment screen does not show the value.
+5. Scatter (`0x5BED0`), skipped when s = 0: with d the vector from the firer to the aim point,
+   two offsets perpendicular to d, each of length |d| x s / 1000, are scaled by a normally
+   distributed pair (a point drawn uniformly in the unit disc, `(random(1000) - 500) x 0.002` per
+   axis, mapped by the polar method). The aim point moves by the sum; its vertical part is
+   divided by 3. So each axis misses by about |d| x s / 1000 (one standard deviation).
+
+**Cloaking** (`0x5C0D0`, every tick): +0x26E is 1 while the vehicle has a working Cloaking
+Field. Firing at a vehicle, a building or a location sets it to -18 (decloaked for half a second),
+firing point defence to -9. It counts back up by the game-speed step and becomes 1 again on
+reaching 0 if the cloak still works. A cloaked vehicle is still chosen as a target as usual; it is
+only harder to hit (spread x 7) and guided missiles homing on it (`0x566B0`) turn by a random
+amount instead of their turn rate.
+
+**Stasis**: when a Stasis Bomb (weapon index 14, damage 0) hits a vehicle (`0x54990`), the
+vehicle's stasis timer +0x26F is set to 36 (one second; a new hit resets it, it does not add) and
+its speed to 0. While the timer runs, the vehicle does not move, decide or fire.
+
+**Fire at a building** (`0x5A5A0`): the shot aims at a random solid tile of the building: a random
+column inside the building's footprint is scanned upwards from height 1 for a solid part; after
+two failed tries every column is scanned from the top. Then range, line of fire (status 2 when the
+line stops outside the building), arc, scatter and launch as above. When the building has no solid
+part left and the shooter is alien: if the building counts as destroyed (`0x70B70`: the summed
+value of its intact parts is below a tenth of the building's original value) the UFO reports it
+and picks a new target building (`0x70AD0`); otherwise a UFO that is not on mission type 4 picks a
+new one in 25 of 101 cases (`random(100) < 25`). Other owners keep firing.
+
 **Point-defence target** (`0x59530`): among the 50 projectiles in flight, the nearest guided one
-whose firer still exists and whose firer's owner has relation >= 75 towards our owner. Both
-builds test "relation >= 75" here (GOG `0x922B0`, v1.0 `0x91DE4`), while target choice tests
-"<= -50". Read literally, point defence only shoots down missiles fired by allies.
+whose firer still exists and whose firer's owner has relation >= 75 towards our owner (the test
+`0x922B0` is relation[firer's owner][our owner] >= 75; the thresholds -50 and 75 are fixed data at
+`0x1277E4` / `0x1277E5`, never written). Aliens and X-COM are set to -100 towards each other
+(`0x5F7E0`), so X-COM point defence never selects an alien missile. Read with the hostility test
+of target choice (<= -50), this is an inverted condition: point defence shoots down missiles of
+allies (for example an allied organisation's missiles aimed at a UFO) and never those of enemies.
+Same in v1.0 (`0x91DE4`).
+
+**Fire at a projectile** (`0x5B2C0`): the chosen missile must be within the weapon's range; the
+aim leads it by (distance / projectile speed) / 2 steps of its current motion; line of fire and
+arc as above; then a coarser scatter (`0x58400`): with s from the accuracy steps above and
+r = `random(100)`, k = r + 10 - s if r < s (at least 0), otherwise r + 50 - s, at least 1; the
+error box is E = k x (distance) / 200 (at least 1), and the aim moves by up to +-E/2 in x and y and
++-E/4 in height. Reload and ammunition as for vehicles; cloak drops for 9 ticks.
 
 ## 8. Retreat and emergency teleport (`0x586C0`)
 
@@ -339,8 +430,16 @@ builds test "relation >= 75" here (GOG `0x922B0`, v1.0 `0x91DE4`), while target 
   and that is not already ordered to its home building, reports "returning to base" (message 6)
   and is ordered home (`0x51250`).
 - An alien vehicle that gives up heads for the nearest gate (section 5).
-- For other organisations the flag only raises the wanted speed to top speed (section 5); no
-  route home was found.
+- For other organisations the flag only raises the wanted speed to top speed (section 5): they
+  keep their order and fight on at full speed. The flag is cleared when the vehicle crosses into
+  the other city through a gate (`0x6EEF0`, which also orders X-COM vehicles home) and by
+  `0x409C0` (reached from the movement and damage routines; see "Remaining unknowns").
+- **Legs** (+0x171, `0x3AC90`): in the human city, each time a vehicle reaches the end of a route
+  it counts one leg down when it is an alien vehicle, or an organisation vehicle on mission type 1
+  (a raid on a building, which starts with 10 legs), and not an escort, and not on mission type 2,
+  3 or 5. At zero, an alien vehicle gives up (gate); an organisation vehicle is ordered to a
+  building of its own with profile 0 (Evasive), or drops its order and mission when it owns none.
+  UFOs take their leg count from the wave slot.
 - **Heavy damage**: if the damage taken since the last decision (+0x162) is more than 15% of the
   current health, the vehicle is above its crash threshold and it has a working teleporter
   (`0x5EA00`), it teleports (`0x3C620`): up to 10 tries of a spot `random(50) - 25` tiles away in x
@@ -359,6 +458,23 @@ Called when a projectile hits a building (`0x54990`) whose owner is hostile to t
 vehicle type the owner has parked, it launches (count + number of buildings - 1) / number of the
 owner's buildings vehicles, at most 5, each with profile 6 and the attacker remembered in +0x132
 of the launch record. Profile 6 then hunts every hostile within 15 tiles and chases it.
+
+## 11. Overspawn (vehicle type 33)
+
+- Type 33 has no name in the name table but is the Overspawn (the FAQ's figures match:
+  constitution 1800, speed 4). Its movement type is 2 (neither road nor flying).
+- UFOs of the Overspawn waves (wave code 10, profile 10, mission type 5) deploy it when they reach
+  their target (`0x3AC90` -> `0x70D50`): it is created at a free spot found by `0x711A0`, holding
+  a location order, with mission type 4 and a target building from `0x70AD0` (a random building
+  whose owner is not allied with the aliens (relation below 75), whose building function does
+  not have a flag at +0x11 set, and that is not already destroyed by the `0x70B70` measure).
+- On mission type 4 it moves (`0x3B7C0`) to random spots on that building's roof: up to 15 tries
+  of a column inside the footprint with a solid top. When none is left it picks another building,
+  or is removed from the city (`0x58040`) when none is found.
+- It is a vehicle for every other purpose: it fires (mission type 4 is a building mission,
+  section 7) and every vehicle may fire at it regardless of its profile's per-type flags.
+- OpenApoc does not extract type 33 and treats Overspawn incursions as plain attacks
+  (`gamestate.cpp`, "Implement Overspawn").
 
 ## Comparison with OpenApoc (2026-12-04, fork master 676bb6a1)
 
@@ -380,28 +496,51 @@ of the launch record. Profile 6 then hunts every hostile within 15 tiles and cha
 | Out of ammunition | Organisation vehicles go home, Evasive | Not handled |
 | Reload | Fire delay / 2 + random(fire delay) ticks | Fixed fire delay |
 | Building mission fire | 50/101 chance to fire at the building when it also has a vehicle target | Fires at the building when ordered |
-| Point defence | Only allied missiles (apparent bug) | Hostile missiles |
+| Point defence | Only allied missiles (a bug) | Hostile missiles |
 | Building defence | Up to 5 vehicles per type, profile 6 (hunt and chase within 15 tiles) | Every vehicle that can defend, patrol around home 5 times |
 | Scramble | Armed parked organisation vehicles take off when a hostile enters their detection range | Only when their building is attacked |
-| Movement | Tile steps in 8 directions, re-planned every half second | Continuous movement and paths |
+| Movement | Tile steps to the 26 neighbouring tiles, re-planned every half second | Continuous movement and paths |
+| Evasive routing | Jink: random choice among the 5 best next steps, speed 2/3 to full | Sidestep chance per projectile |
+| Accuracy | Spread x speed factor (0.75 / 0.85 / 1.15), x 7 vs cloaked, x module factor (inverted: 0 with no module) | Spread = weapon value minus the module bonus (modules combined /1, /2, /4), no speed factor, cloak adds a distance-based term |
+| Cloak after firing | Decloaked for 18 ticks (0.5 s), 9 after point defence | Decloaked for 1.5 s |
+| Stasis | 36 ticks (1 s), reset by a new hit, speed to 0 | 2 s per hit, hits add up |
+| Firing arc | UFOs fire in every direction | Every vehicle checks its weapons' arcs |
+| Organisation legs | Raiders go home (Evasive) after 10 arrivals | Raids end by OpenApoc's own rules |
+| Transtellar taxis | Never targeted while carrying agents, unless Transtellar is hostile | No exception |
+| Overspawn | Vehicle type 33, roams roofs, everyone fires at it | Not present |
 
-## Open questions
+## Resolved questions
 
-1. Point defence: confirm in play whether the original's point defence ever fires at alien
-   missiles. The code tests relation >= 75 in both builds. Decide whether OpenApoc should follow
-   it.
-2. Evasive routing: what the route planners do differently when evading (`0x3C930`, `0x3F770`,
-   `0x33CF0` around their +0x6A tests).
-3. Accuracy: `0x5BDA0` / `0x5BED0` (aim adjustment before launch) and the building fire routine
-   `0x5A5A0` and point-defence fire routine `0x5B2C0` were not read.
-4. Retreating organisation vehicles: no route home was found; check the other readers of +0x16A.
-5. The check at `0x5C880` (organisation 9, agent records with +0x7D = 3) and vehicle type 33.
-6. The "landed or parked" flag +0x107 and the flags at +0x26E / +0x26F / +0x26C were named from
-   their writers only.
-7. Profiles 4, 9, 12, 13 and 14 have no writer in either build; mission type 4 (profile 9) is
-   therefore never used by a UFO.
-8. The scramble (section 4) calls `0x5FBD0`, read here only as "launch"; confirm what it does
-   with the vehicle's previous order.
+The first pass (2026-12-04) left eight open questions. All are answered above:
+
+1. Point defence: the relation test is fixed data and aliens are always -100 to X-COM, so the
+   original's point defence never fires at alien missiles. No playtest is needed to settle the
+   code; whether OpenApoc copies the bug is a design decision (section 7).
+2. Evasive routing: random choice among the five best steps and a randomised speed (section 6).
+3. Accuracy, building fire and point-defence fire: section 7.
+4. Retreating organisation vehicles keep fighting at full speed; raiders go home by leg count
+   (section 8).
+5. `0x5C880` is the Transtellar taxi exception (section 4); type 33 is the Overspawn
+   (section 11).
+6. +0x107, +0x26E, +0x26F named from their readers too (section 2). +0x26C has no reader or
+   writer as a byte field; it is dropped.
+7. Profiles 4, 9, 12, 13 and 14: the profile byte is written only with the constants 0, 2 and 6,
+   the attack-mode buttons' 0-3 and the wave slot's code (5, 7, 8, 10, 11); they are dead data.
+   Profile 0 is also set when a vehicle on a building or location attack runs dry.
+8. Scramble: `0x5FBD0` only launches; target choice sets the order to the vehicle's own building
+   first (section 4).
+
+## Remaining unknowns
+
+These do not change any rule above:
+
+- Which building functions carry the flag at +0x11 that `0x70AD0` skips for the Overspawn, the
+  part values `0x70B70` sums, and the free-spot search `0x711A0`.
+- `0x409C0`, the other routine that clears the give-up flag (it ends in `0x4DEF0`, the routine
+  that sets a building order).
+- The exact clamping in the point-defence scatter `0x58400` for very short distances.
+- The emergency teleport `0x3C620` has no confident v1.0 twin (it has no data references to
+  match on).
 
 ## Addresses
 
@@ -431,6 +570,24 @@ of the launch record. Profile 6 then hunts every hostile within 15 tiles and cha
 | `0x5EA00` | `0x5EDDC` | Best working teleporter |
 | `0x5E970` | `0x5ED5C` | Best working cloak (same form as `0x5EA00`, general +0xC) |
 | `0x3C620` | not matched | Emergency teleport |
+| `0x5BDA0` | `0x5C284` | Spread for a shot (speed, cloak, module factor) |
+| `0x5BCB0` | `0x5C1B0` | Combine targeting modules into +0x18A |
+| `0x5BED0` | | Gaussian scatter of the aim point |
+| `0x58400` | | Point-defence scatter |
+| `0x5B900` | | Firing-arc check (aliens exempt) |
+| `0x538B0` | | Line-of-fire trace |
+| `0x543D0` | | Launch a projectile |
+| `0x566B0` | | Guided missile homing (random turns against a cloaked target) |
+| `0x5C0D0` | | Cloak timer |
+| `0x5C440` | | Stasis timer |
+| `0x5C880` | | Transtellar taxi exception |
+| `0x3F1B0` | | Evasive step choice (random among the 5 best) |
+| `0x3AC90` | | Flying vehicle arrival: legs, mission types 2, 3, 5, Overspawn deployment |
+| `0x34350` | | Road vehicle arrival |
+| `0x3B670` / `0x3B7C0` | | Next spot around a target building / Overspawn roof spot |
+| `0x70D50` / `0x70AD0` | | Create the Overspawn / choose its building |
+| `0x5FBD0` | | Launch a parked flying vehicle |
+| `0x5F7E0` | | Set aliens and X-COM to -100 towards each other |
 | `0x5CEB0` | `0x5D360` | Nearest dimension gate |
 | `0x5EB20` | `0x5EEDC` | Vehicle enters a building |
 | `0x51250` | `0x51348` | Order an X-COM vehicle home |
@@ -446,3 +603,6 @@ of the launch record. Profile 6 then hunts every hostile within 15 tiles and cha
 | `0xE72F4` | Attack-mode button handlers (4 pointers); `0xE72E4` the altitude buttons' |
 | `0x1285E8` | Vehicle types, 0x7E each (OpenApoc's `VehicleData`); +0x2E constitution, +0x30 crash constitution, +0x42 aggressiveness |
 | `0x179A5C` | Projectiles in flight, 50 x 0x15E; +0x13A firing vehicle |
+| `0x1277E4` / `0x1277E5` | Relation thresholds: hostile <= -50, allied >= 75 (i8, constant) |
+| `0x16EC28` | Relations, 28 x 28 i8; row = the organisation whose attitude it is |
+| `0x129ED2` | General equipment, 0x12 each; +0 accuracy field (90 / 80 / 70 / 50 for the four weapons controls), +8 missile jamming |
