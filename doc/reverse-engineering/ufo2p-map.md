@@ -49,12 +49,15 @@ Table at `0x160FD8`, 80 slots. Code addresses fields both as `[reg + offset]` an
 | +0xD4 | u8 | "reached target, hovering" flag during a deposit (likely) |
 | +0x15A | u16 | target building index |
 | +0x15C | u16 | mission type: 0 none/escort, 1 per-gate building (code 5), 2 attack a known X-COM base (code 8), 3 infiltrate (code 7), 4 (`0x70A2C`), 5 (code 10, `0x70E6C`) |
-| +0x166 | u8 | mission profile code (from the wave table) |
-| +0x16A | u8 | mission finished flag (likely) |
+| +0x166 | u8 | behaviour profile (table `0x12D8BE`; X-COM's attack mode 0-3, UFOs the wave code, organisation fighters 6; see `../vehicle-ai-spec.md`) |
+| +0x168 | i16 | retreat threshold (health), from the profile |
+| +0x16A | u8 | giving up: mission finished or retreating |
+| +0x158 | i16 | current target vehicle chosen by the AI |
+| +0x12C / +0x12E / +0x132 | i16 | owner organisation / health / shield capacity |
 | +0x36 / +0x3A / +0x3E | i32 / i32 / i16 | sprite draw position in city screen pixels x / y, and the height subtracted from y (city-view-spec) |
 | +0x46 / +0x48 | u16 | horizontal / vertical edge margin for camera mode 2 (what sets them not checked) |
 | +0x4A / +0x4C | i16 | sprite width / height, used for the bracket rectangle when the frame header is not usable |
-| +0xCF / +0xD0 | u8 / i16 | when +0xCF is 1, +0xD0 is the index of a vehicle this one targets (gets target brackets); likely "attacking a vehicle" |
+| +0xCF / +0xD0 / +0xD2 | u8 / i16 / i16 | standing order: 0 building +0xD0, 1 vehicle +0xD0 (attack or follow; gets target brackets), 2 location (+0xD0, +0xD2), 0xFF none |
 | +0x10A | i16 | -1 when out in the city (likely the building it is in otherwise) |
 | +0x114 / +0x116 / +0x118 | i16 | position used by the camera: screen x = a - b, screen y = (a + b) / 2 - c |
 
@@ -129,7 +132,9 @@ Table at `0x160FD8`, 80 slots. Code addresses fields both as `[reg + offset]` an
 | `0xF3980` | i16[16][10] | UFO production per week (week index clamped to 0..15) |
 | `0xF3AC0` | u16[20][10] | incursion category per week and column |
 | `0xDC758` | 45 x 42 bytes | incursion waves: i16 types[3] (-1 = unused), counts[3], mission codes[3], escort-of slot[3] (-1 = none), then per-slot parameters not decoded |
-| `0x12D94E` | stride 0x94 | mission profile by code; +0 i16 = vehicle mission type |
+| `0x12D8BE` | 15 x 0x94 | behaviour profiles (`../vehicle-ai-spec.md` section 1); +0x90 i16 = vehicle mission type (at `0x12D94E` for profile 0), +0x92 retreat percent |
+| `0x1285E8` | 34 x 0x7E | vehicle types (OpenApoc's `VehicleData`; the extractor's file offset 0x189C8C in v1.0) |
+| `0x129B3C` / `0x129E90` / `0x129ED2` | 0x22 / 6 / 0x12 | vehicle weapons / engines / general equipment |
 | `0xD0BC8`, `0xD0BD4` | strings | `UFODATA\%s`, `UFODATA\%s.BLD` (city map file names) |
 | `0xD3180`.. | strings | `savegame/savegame.00`, `"rb"` (0xD3198), `savegame/tactgame.00`, `scenario/savegame.dat`, `"wb"` |
 
@@ -150,7 +155,8 @@ Table at `0x160FD8`, 80 slots. Code addresses fields both as `[reg + offset]` an
 | `0x6CFB4` | Choose an incursion wave (category roll, first wave the stock can pay for) |
 | `0x6EDAC` | Weekly UFO production into the stock |
 | `0x6DA88` | Spawn one UFO for the current wave slot, set its mission and target (target rule chosen by mission type at `0x6DCF0`..`0x6DD7B`) |
-| `0x5DF1C` | Apply a mission profile to a vehicle (mission type, a speed-like value) |
+| `0x5DF1C` | Apply a behaviour profile to a vehicle: retreat threshold and mission type (GOG `0x5DAA0`) |
+| `0x5760C` | Per-tick vehicle AI driver (GOG `0x573A0`); the rest of the vehicle AI is listed in `../vehicle-ai-spec.md` "Addresses" |
 | `0x70140` | Infiltration target choice |
 | `0x70A2C` / `0x702E4` / `0x70E6C` | Target rules for mission types 4 / 2 / 5 (not analysed) |
 | `0x3B724` | Default UFO flight with random waypoints (not analysed) |

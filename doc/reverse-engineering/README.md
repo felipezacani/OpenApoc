@@ -6,9 +6,11 @@ so a person or an agent can pick the work up cold. The specs themselves are in [
 ## Clean-room rules (read first)
 
 - The reverse engineering happens in a **private workspace outside this repository**
-  (`/Volumes/DATA/Projects/OpenApoc-re` on the original machine). Game executables, ELF conversions,
-  the Ghidra project, decompiler output and disassembly dumps live there and **must never be committed
-  here**, not even as snippets in an issue, commit message or comment.
+  (`/Volumes/DATA/Projects/OpenApoc-re` on the original machine's external drive, and
+  `~/ProjectsLocal/OpenApoc-re` next to the local clone, rebuilt from these steps on 2026-12-04).
+  Game executables, ELF conversions, the Ghidra project, decompiler output and disassembly dumps
+  live there and **must never be committed here**, not even as snippets in an issue, commit
+  message or comment.
 - What crosses into this repository: behaviour descriptions in our own words, constants, tables of
   numbers, timings, formulas, field offsets and function/data addresses used as references (the
   `*-spec.md` files and the maps in this directory), and our own tools (`tools/`).
@@ -62,7 +64,9 @@ so a person or an agent can pick the work up cold. The specs themselves are in [
 ## Setting up the workspace from scratch
 
 Needs: macOS or Linux, Python 3, Java 21 (Temurin 21 was used), `bsdtar`, the user's CD image at
-`OpenApoc/data/cd.iso`, and about 1.5 GB of disk.
+`OpenApoc/data/cd.iso`, and about 1.5 GB of disk. The GOG install's `CD/XCOM.BIN` also works
+as the CD image once converted from raw 2352-byte sectors to 2048-byte ones (keep bytes 16-2063 of
+each sector); it holds the v1.0 programs.
 
 ```sh
 RE=/Volumes/DATA/Projects/OpenApoc-re          # any directory outside the OpenApoc repo
@@ -234,6 +238,9 @@ These are the moves that found everything in the specs so far.
   the base (building table, vehicle table, organisation table) before trusting a hit.
 - **File offsets vs addresses.** Extractor offsets are into the `.EXE` file; Ghidra addresses are ELF
   virtual addresses. Use `fileoff2va.py`.
+  The extractor's offsets are for the **v1.0** files: map them with `fileoff2va.py bin/UFO2P.EXE`,
+  never with the GOG executable, whose code object is a different size (the same offset lands in
+  unrelated data). The resulting data address is valid for both builds.
 - **macOS shell.** zsh does not split `$VAR` into words: use arrays or `${=VAR}`. Quote `--include`
   globs. `/usr/bin/c++` from the Command Line Tools fails to link on this machine (tapi "unknown
   architecture"); compile scratch C++ with the Xcode compiler and `-isysroot` from OpenApoc's
@@ -275,6 +282,7 @@ APFS so there are no snapshots). It was deleted once and rebuilt:
 | Combat experience (TACP + UFO2P) | `../combat-experience-spec.md` | Done, compared with OpenApoc; checked against the GOG build |
 | Battle AI (TACP + UFO2P file handling) | `../battle-ai-spec.md` | First pass done on the GOG build (structure, files, model, cycle, grading); v1.0 twins found; model inputs, attack and psionic layers open (`../battle-ai-plan.md` Phase 1) |
 | First infestation, UFO incursions, alien growth/movement, takeover, detection, city map choice (UFO2P) | `../first-infestation-spec.md` | Phase 1 of the plan done (A-G); Phase 2 implemented; checked against the GOG build |
+| City vehicle AI (UFO2P) | `../vehicle-ai-spec.md` | First pass on the GOG build (profiles, cycle, targets, distance keeping, firing, retreat); v1.0 twins found; evasive routing, accuracy and the building / point-defence fire routines open |
 
 Address maps: [`ufo2p-map.md`](ufo2p-map.md), [`tacp-map.md`](tacp-map.md).
 
