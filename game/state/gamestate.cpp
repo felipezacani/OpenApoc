@@ -1069,9 +1069,18 @@ void GameState::invasion()
 
 bool GameState::canTurbo() const
 {
-	if (!this->current_city->projectiles.empty())
+	// Fights between organisations that involve neither X-COM nor the aliens do not stop turbo:
+	// with the original's AI, Megapol's fighters chase hostile gang vehicles all the time
+	// (doc/vehicle-ai-spec.md section 4) and turbo would hardly ever be available otherwise
+	auto concernsPlayer = [this](const StateRef<Organisation> &owner)
+	{ return !owner || owner == this->getPlayer() || owner == this->getAliens(); };
+	for (auto &p : this->current_city->projectiles)
 	{
-		return false;
+		if (!p->firerVehicle || concernsPlayer(p->firerVehicle->owner) ||
+		    (p->trackedVehicle && concernsPlayer(p->trackedVehicle->owner)))
+		{
+			return false;
+		}
 	}
 	for (auto &v : this->vehicles)
 	{
@@ -1087,8 +1096,15 @@ bool GameState::canTurbo() const
 			}
 			for (auto &m : v.second->missions)
 			{
-				if (m.type == VehicleMission::MissionType::AttackBuilding ||
-				    m.type == VehicleMission::MissionType::AttackVehicle)
+				if (m.type == VehicleMission::MissionType::AttackVehicle &&
+				    (concernsPlayer(v.second->owner) || !m.targetVehicle ||
+				     concernsPlayer(m.targetVehicle->owner)))
+				{
+					return false;
+				}
+				if (m.type == VehicleMission::MissionType::AttackBuilding &&
+				    (concernsPlayer(v.second->owner) || !m.targetBuilding ||
+				     concernsPlayer(m.targetBuilding->owner)))
 				{
 					return false;
 				}

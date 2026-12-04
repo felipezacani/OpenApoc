@@ -371,14 +371,21 @@ In progress ([vehicle-ai-plan.md](vehicle-ai-plan.md) "Progress"). Every vehicle
 of the original's 15 behaviour profiles, set as the original sets it (attack-mode buttons, type
 default, organisation purchases, UFO waves), and picks its target the original's way every half
 second: the ordered vehicle, the best-scored hostile within the profile's detection range, or only
-its last attacker; parked organisation fighters scramble. Movement still follows OpenApoc's
-missions and attack modes (taxis, transports, civilian cars and the Blazer bike now act Evasive,
-the original's default for them). No group-mode shared target (OpenApoc has no group leader).
-The main gaps: no chasing by profile, preferred distances taken from weapon range instead of
-per-mode tables (20 / 12 / 8 / 4 tiles), random sidesteps instead of re-planning around all
-threats, no speed matching, no retreat at 75 / 50 / 25 / 15% health, no emergency teleport,
-different building defence, accuracy without the speed and cloak factors, cloak and stasis
-timings, and no Overspawn.
+its last attacker; parked Megapol vehicles scramble (only Megapol's parked vehicles decide, as in
+the original). Profiles that chase (organisation fighters, UFO escorts) pursue their target above
+their standing order; attack orders fly to the target's tile; each vehicle sets its speed as the
+original does (matching the target's around the keep distance, 2/3 of top speed with no target).
+Taxis, transports, civilian cars and the Blazer bike act Evasive, the original's default for them.
+No group-mode shared target (OpenApoc has no group leader). Speed changes take effect at the next
+tile (no acceleration model). Road vehicles stop at the keep distance instead of re-planning
+around it. The main gaps: random sidesteps instead of the original's keep-distance re-planning
+(20 / 12 / 8 / 4 tiles) and evasion, no retreat at 75 / 50 / 25 / 15% health, no emergency
+teleport, different building defence, accuracy without the speed and cloak factors, cloak and
+stasis timings, and no Overspawn.
+
+OpenApoc-only: turbo (the 5-minute speed) is still blocked by any fight or shot that involves
+X-COM or the aliens, but not by fights between organisations, which the original's AI makes
+frequent (Megapol chasing gang vehicles); those fights advance coarsely during a turbo jump.
 
 Deliberate differences, kept on purpose (decision 2 in [vehicle-ai-plan.md](vehicle-ai-plan.md)):
 the original's point defence only targets allied missiles, OpenApoc's targets hostile ones; the

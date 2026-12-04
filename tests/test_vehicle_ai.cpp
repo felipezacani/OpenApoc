@@ -622,6 +622,46 @@ bool testMovementGoalAndSpeed(GameState &state)
 	return ok;
 }
 
+// Turbo ignores fights between organisations that involve neither X-COM nor the aliens
+bool testTurbo(GameState &state)
+{
+	auto city = state.cities["CITYMAP_HUMAN"];
+	clearCity(state);
+	auto at = [](float x, float y) { return Vec3<float>{x + 0.5f, y + 0.5f, 8.5f}; };
+	StateRef<Organisation> megapol = {&state, "ORG_MEGAPOL"};
+	StateRef<Organisation> psyke = {&state, "ORG_PSYKE"};
+	auto police = city->placeVehicle(state, {&state, "VEHICLETYPE_POLICE_HOVERCAR"}, megapol,
+	                                 at(30, 30), 0.0f);
+	auto gang =
+	    city->placeVehicle(state, {&state, "VEHICLETYPE_POLICE_HOVERCAR"}, psyke, at(40, 30), 0.0f);
+	auto xcom = city->placeVehicle(state, {&state, "VEHICLETYPE_HAWK_AIR_WARRIOR"},
+	                               state.getPlayer(), at(30, 40), 0.0f);
+	// Nothing else may block it: no shots in flight, neither side hostile to X-COM
+	city->projectiles.clear();
+	megapol->current_relations[state.getPlayer()] = 0;
+	psyke->current_relations[state.getPlayer()] = 0;
+	bool ok = true;
+	if (!state.canTurbo())
+	{
+		LogError("Turbo blocked before the fight");
+		return false;
+	}
+	police->setMission(state, VehicleMission::attackVehicle(state, *police, {&state, gang}));
+	if (!state.canTurbo())
+	{
+		LogError("Turbo blocked by an organisation-only fight");
+		ok = false;
+	}
+	police->setMission(state, VehicleMission::attackVehicle(state, *police, {&state, xcom}));
+	if (state.canTurbo())
+	{
+		LogError("Turbo allowed while an organisation attacks X-COM");
+		ok = false;
+	}
+	police->clearMissions(state, true);
+	return ok;
+}
+
 // A save from before the profiles gets them, and the types' indices, from the game data
 bool testOldSaveBackfill(GameState &state)
 {
@@ -703,6 +743,7 @@ int main(int argc, char **argv)
 	ok &= testTargetChoice(*state);
 	ok &= testFight(*state);
 	ok &= testMovementGoalAndSpeed(*state);
+	ok &= testTurbo(*state);
 	ok &= testOldSaveBackfill(*state);
 	if (!ok)
 	{

@@ -166,6 +166,11 @@ Progress:
   target (the original routes them to it; they have no keep-distance re-plan). Left for later
   steps: the giving-up goals (step 11) and the escort's "nearest of the escorted type" (OpenApoc's
   escorts follow their wave's primaries, as before).
+  Found while testing: only Megapol's parked vehicles run decisions (the original tests the
+  owner, organisation 3, not a mission type as the spec first said). Even so, Megapol's police
+  chasing gang vehicles kept turbo blocked for 2473 of the first 7200 seconds of a new game
+  (before the new AI: 17), and `test_alien_lifecycle`, which waits on turbo, did not finish.
+  Turbo now ignores organisation-only fights (user decision, 2026-12-04): 0 of 7200 blocked.
 
 Steps 1-4 are the core; after them every vehicle picks targets like the original. Steps 5-7 make
 it fly like the original, 8-11 fight and give up like it, 12-13 change the city's response.
