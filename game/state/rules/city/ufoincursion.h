@@ -29,6 +29,10 @@ class UFOIncursion : public StateObject<UFOIncursion>
 	// which it gives up
 	std::vector<int> legs;
 	std::vector<int> retreatPercent;
+	// The default flight's waypoint radius in tiles and its area: 0 the map's edge, 1 a ring, 2 the
+	// centre (doc/vehicle-ai-spec.md section 8)
+	std::vector<int> flightRadius;
+	std::vector<int> flightArea;
 	int priority = 0;
 };
 

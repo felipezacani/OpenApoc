@@ -998,6 +998,14 @@ void GameState::invasion()
 			invader->retreatThreshold =
 			    invader->health * currentIncursion->retreatPercent[slot] / 100;
 		}
+		if (slot < currentIncursion->flightRadius.size())
+		{
+			invader->flightRadius = currentIncursion->flightRadius[slot];
+		}
+		if (slot < currentIncursion->flightArea.size())
+		{
+			invader->flightArea = currentIncursion->flightArea[slot];
+		}
 		invader->givingUp = false;
 	};
 	std::set<StateRef<Vehicle>> escorted;

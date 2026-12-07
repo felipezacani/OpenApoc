@@ -25,6 +25,14 @@
         <entry>10</entry>
         <entry>40</entry>
       </retreatPercent>
+      <flightRadius>
+        <entry>8</entry>
+        <entry>15</entry>
+      </flightRadius>
+      <flightArea>
+        <entry>1</entry>
+        <entry>1</entry>
+      </flightArea>
       <priority>20</priority>
     </value>
   </entry>
@@ -52,6 +60,14 @@
         <entry>20</entry>
         <entry>20</entry>
       </retreatPercent>
+      <flightRadius>
+        <entry>10</entry>
+        <entry>10</entry>
+      </flightRadius>
+      <flightArea>
+        <entry>1</entry>
+        <entry>1</entry>
+      </flightArea>
       <priority>19</priority>
     </value>
   </entry>
@@ -77,6 +93,14 @@
         <entry>30</entry>
         <entry>40</entry>
       </retreatPercent>
+      <flightRadius>
+        <entry>15</entry>
+        <entry>15</entry>
+      </flightRadius>
+      <flightArea>
+        <entry>2</entry>
+        <entry>2</entry>
+      </flightArea>
       <priority>18</priority>
     </value>
   </entry>
@@ -104,6 +128,14 @@
         <entry>30</entry>
         <entry>10</entry>
       </retreatPercent>
+      <flightRadius>
+        <entry>10</entry>
+        <entry>10</entry>
+      </flightRadius>
+      <flightArea>
+        <entry>2</entry>
+        <entry>2</entry>
+      </flightArea>
       <priority>17</priority>
     </value>
   </entry>
@@ -131,6 +163,14 @@
         <entry>40</entry>
         <entry>30</entry>
       </retreatPercent>
+      <flightRadius>
+        <entry>15</entry>
+        <entry>15</entry>
+      </flightRadius>
+      <flightArea>
+        <entry>2</entry>
+        <entry>2</entry>
+      </flightArea>
       <priority>16</priority>
     </value>
   </entry>
@@ -164,6 +204,16 @@
         <entry>30</entry>
         <entry>40</entry>
       </retreatPercent>
+      <flightRadius>
+        <entry>9</entry>
+        <entry>9</entry>
+        <entry>9</entry>
+      </flightRadius>
+      <flightArea>
+        <entry>2</entry>
+        <entry>2</entry>
+        <entry>2</entry>
+      </flightArea>
       <priority>15</priority>
     </value>
   </entry>
@@ -191,6 +241,14 @@
         <entry>30</entry>
         <entry>20</entry>
       </retreatPercent>
+      <flightRadius>
+        <entry>10</entry>
+        <entry>15</entry>
+      </flightRadius>
+      <flightArea>
+        <entry>2</entry>
+        <entry>0</entry>
+      </flightArea>
       <priority>14</priority>
     </value>
   </entry>
@@ -216,6 +274,14 @@
         <entry>20</entry>
         <entry>20</entry>
       </retreatPercent>
+      <flightRadius>
+        <entry>8</entry>
+        <entry>8</entry>
+      </flightRadius>
+      <flightArea>
+        <entry>1</entry>
+        <entry>1</entry>
+      </flightArea>
       <priority>13</priority>
     </value>
   </entry>
@@ -249,6 +315,16 @@
         <entry>20</entry>
         <entry>10</entry>
       </retreatPercent>
+      <flightRadius>
+        <entry>15</entry>
+        <entry>10</entry>
+        <entry>10</entry>
+      </flightRadius>
+      <flightArea>
+        <entry>2</entry>
+        <entry>1</entry>
+        <entry>0</entry>
+      </flightArea>
       <priority>12</priority>
     </value>
   </entry>
@@ -276,6 +352,14 @@
         <entry>30</entry>
         <entry>20</entry>
       </retreatPercent>
+      <flightRadius>
+        <entry>15</entry>
+        <entry>15</entry>
+      </flightRadius>
+      <flightArea>
+        <entry>1</entry>
+        <entry>0</entry>
+      </flightArea>
       <priority>11</priority>
     </value>
   </entry>
@@ -301,6 +385,14 @@
         <entry>30</entry>
         <entry>30</entry>
       </retreatPercent>
+      <flightRadius>
+        <entry>10</entry>
+        <entry>10</entry>
+      </flightRadius>
+      <flightArea>
+        <entry>2</entry>
+        <entry>1</entry>
+      </flightArea>
       <priority>10</priority>
     </value>
   </entry>
@@ -334,6 +426,16 @@
         <entry>30</entry>
         <entry>40</entry>
       </retreatPercent>
+      <flightRadius>
+        <entry>15</entry>
+        <entry>15</entry>
+        <entry>15</entry>
+      </flightRadius>
+      <flightArea>
+        <entry>1</entry>
+        <entry>1</entry>
+        <entry>1</entry>
+      </flightArea>
       <priority>9</priority>
     </value>
   </entry>
@@ -361,6 +463,14 @@
         <entry>30</entry>
         <entry>20</entry>
       </retreatPercent>
+      <flightRadius>
+        <entry>15</entry>
+        <entry>15</entry>
+      </flightRadius>
+      <flightArea>
+        <entry>2</entry>
+        <entry>2</entry>
+      </flightArea>
       <priority>8</priority>
     </value>
   </entry>
@@ -388,6 +498,14 @@
         <entry>30</entry>
         <entry>20</entry>
       </retreatPercent>
+      <flightRadius>
+        <entry>10</entry>
+        <entry>10</entry>
+      </flightRadius>
+      <flightArea>
+        <entry>2</entry>
+        <entry>2</entry>
+      </flightArea>
       <priority>7</priority>
     </value>
   </entry>
@@ -423,6 +541,16 @@
         <entry>20</entry>
         <entry>30</entry>
       </retreatPercent>
+      <flightRadius>
+        <entry>10</entry>
+        <entry>10</entry>
+        <entry>10</entry>
+      </flightRadius>
+      <flightArea>
+        <entry>0</entry>
+        <entry>0</entry>
+        <entry>2</entry>
+      </flightArea>
       <priority>6</priority>
     </value>
   </entry>
@@ -456,6 +584,16 @@
         <entry>20</entry>
         <entry>10</entry>
       </retreatPercent>
+      <flightRadius>
+        <entry>15</entry>
+        <entry>15</entry>
+        <entry>15</entry>
+      </flightRadius>
+      <flightArea>
+        <entry>2</entry>
+        <entry>2</entry>
+        <entry>0</entry>
+      </flightArea>
       <priority>5</priority>
     </value>
   </entry>
@@ -491,6 +629,16 @@
         <entry>20</entry>
         <entry>30</entry>
       </retreatPercent>
+      <flightRadius>
+        <entry>15</entry>
+        <entry>15</entry>
+        <entry>15</entry>
+      </flightRadius>
+      <flightArea>
+        <entry>2</entry>
+        <entry>2</entry>
+        <entry>1</entry>
+      </flightArea>
       <priority>4</priority>
     </value>
   </entry>
@@ -518,6 +666,14 @@
         <entry>20</entry>
         <entry>20</entry>
       </retreatPercent>
+      <flightRadius>
+        <entry>15</entry>
+        <entry>15</entry>
+      </flightRadius>
+      <flightArea>
+        <entry>2</entry>
+        <entry>2</entry>
+      </flightArea>
       <priority>3</priority>
     </value>
   </entry>
@@ -537,6 +693,12 @@
       <retreatPercent>
         <entry>30</entry>
       </retreatPercent>
+      <flightRadius>
+        <entry>15</entry>
+      </flightRadius>
+      <flightArea>
+        <entry>2</entry>
+      </flightArea>
       <priority>2</priority>
     </value>
   </entry>
@@ -570,6 +732,16 @@
         <entry>30</entry>
         <entry>20</entry>
       </retreatPercent>
+      <flightRadius>
+        <entry>15</entry>
+        <entry>15</entry>
+        <entry>15</entry>
+      </flightRadius>
+      <flightArea>
+        <entry>2</entry>
+        <entry>2</entry>
+        <entry>2</entry>
+      </flightArea>
       <priority>1</priority>
     </value>
   </entry>
@@ -603,6 +775,16 @@
         <entry>10</entry>
         <entry>40</entry>
       </retreatPercent>
+      <flightRadius>
+        <entry>10</entry>
+        <entry>10</entry>
+        <entry>10</entry>
+      </flightRadius>
+      <flightArea>
+        <entry>2</entry>
+        <entry>2</entry>
+        <entry>2</entry>
+      </flightArea>
       <priority>1</priority>
     </value>
   </entry>
@@ -628,6 +810,14 @@
         <entry>20</entry>
         <entry>30</entry>
       </retreatPercent>
+      <flightRadius>
+        <entry>10</entry>
+        <entry>10</entry>
+      </flightRadius>
+      <flightArea>
+        <entry>2</entry>
+        <entry>2</entry>
+      </flightArea>
       <priority>2</priority>
     </value>
   </entry>
@@ -653,6 +843,14 @@
         <entry>30</entry>
         <entry>20</entry>
       </retreatPercent>
+      <flightRadius>
+        <entry>10</entry>
+        <entry>10</entry>
+      </flightRadius>
+      <flightArea>
+        <entry>2</entry>
+        <entry>2</entry>
+      </flightArea>
       <priority>3</priority>
     </value>
   </entry>
@@ -680,6 +878,14 @@
         <entry>40</entry>
         <entry>30</entry>
       </retreatPercent>
+      <flightRadius>
+        <entry>10</entry>
+        <entry>10</entry>
+      </flightRadius>
+      <flightArea>
+        <entry>2</entry>
+        <entry>2</entry>
+      </flightArea>
       <priority>4</priority>
     </value>
   </entry>
@@ -705,6 +911,14 @@
         <entry>20</entry>
         <entry>30</entry>
       </retreatPercent>
+      <flightRadius>
+        <entry>10</entry>
+        <entry>10</entry>
+      </flightRadius>
+      <flightArea>
+        <entry>2</entry>
+        <entry>2</entry>
+      </flightArea>
       <priority>5</priority>
     </value>
   </entry>
@@ -732,6 +946,14 @@
         <entry>40</entry>
         <entry>20</entry>
       </retreatPercent>
+      <flightRadius>
+        <entry>10</entry>
+        <entry>10</entry>
+      </flightRadius>
+      <flightArea>
+        <entry>2</entry>
+        <entry>2</entry>
+      </flightArea>
       <priority>6</priority>
     </value>
   </entry>
@@ -759,6 +981,14 @@
         <entry>20</entry>
         <entry>30</entry>
       </retreatPercent>
+      <flightRadius>
+        <entry>10</entry>
+        <entry>10</entry>
+      </flightRadius>
+      <flightArea>
+        <entry>2</entry>
+        <entry>2</entry>
+      </flightArea>
       <priority>7</priority>
     </value>
   </entry>
@@ -778,6 +1008,12 @@
       <retreatPercent>
         <entry>30</entry>
       </retreatPercent>
+      <flightRadius>
+        <entry>10</entry>
+      </flightRadius>
+      <flightArea>
+        <entry>2</entry>
+      </flightArea>
       <priority>8</priority>
     </value>
   </entry>
@@ -805,6 +1041,14 @@
         <entry>30</entry>
         <entry>40</entry>
       </retreatPercent>
+      <flightRadius>
+        <entry>10</entry>
+        <entry>10</entry>
+      </flightRadius>
+      <flightArea>
+        <entry>2</entry>
+        <entry>2</entry>
+      </flightArea>
       <priority>9</priority>
     </value>
   </entry>
@@ -824,6 +1068,12 @@
       <retreatPercent>
         <entry>40</entry>
       </retreatPercent>
+      <flightRadius>
+        <entry>10</entry>
+      </flightRadius>
+      <flightArea>
+        <entry>2</entry>
+      </flightArea>
       <priority>10</priority>
     </value>
   </entry>
@@ -853,6 +1103,14 @@
         <entry>30</entry>
         <entry>20</entry>
       </retreatPercent>
+      <flightRadius>
+        <entry>10</entry>
+        <entry>10</entry>
+      </flightRadius>
+      <flightArea>
+        <entry>2</entry>
+        <entry>2</entry>
+      </flightArea>
       <priority>1</priority>
     </value>
   </entry>
@@ -880,6 +1138,14 @@
         <entry>40</entry>
         <entry>20</entry>
       </retreatPercent>
+      <flightRadius>
+        <entry>10</entry>
+        <entry>10</entry>
+      </flightRadius>
+      <flightArea>
+        <entry>2</entry>
+        <entry>2</entry>
+      </flightArea>
       <priority>2</priority>
     </value>
   </entry>
@@ -905,6 +1171,14 @@
         <entry>30</entry>
         <entry>30</entry>
       </retreatPercent>
+      <flightRadius>
+        <entry>10</entry>
+        <entry>10</entry>
+      </flightRadius>
+      <flightArea>
+        <entry>2</entry>
+        <entry>2</entry>
+      </flightArea>
       <priority>3</priority>
     </value>
   </entry>
@@ -930,6 +1204,14 @@
         <entry>40</entry>
         <entry>30</entry>
       </retreatPercent>
+      <flightRadius>
+        <entry>10</entry>
+        <entry>10</entry>
+      </flightRadius>
+      <flightArea>
+        <entry>2</entry>
+        <entry>2</entry>
+      </flightArea>
       <priority>4</priority>
     </value>
   </entry>
@@ -961,6 +1243,16 @@
         <entry>30</entry>
         <entry>40</entry>
       </retreatPercent>
+      <flightRadius>
+        <entry>10</entry>
+        <entry>10</entry>
+        <entry>10</entry>
+      </flightRadius>
+      <flightArea>
+        <entry>2</entry>
+        <entry>2</entry>
+        <entry>2</entry>
+      </flightArea>
       <priority>5</priority>
     </value>
   </entry>
@@ -986,6 +1278,14 @@
         <entry>40</entry>
         <entry>40</entry>
       </retreatPercent>
+      <flightRadius>
+        <entry>10</entry>
+        <entry>10</entry>
+      </flightRadius>
+      <flightArea>
+        <entry>2</entry>
+        <entry>2</entry>
+      </flightArea>
       <priority>6</priority>
     </value>
   </entry>
@@ -1011,6 +1311,14 @@
         <entry>40</entry>
         <entry>30</entry>
       </retreatPercent>
+      <flightRadius>
+        <entry>10</entry>
+        <entry>10</entry>
+      </flightRadius>
+      <flightArea>
+        <entry>2</entry>
+        <entry>2</entry>
+      </flightArea>
       <priority>7</priority>
     </value>
   </entry>
@@ -1036,6 +1344,14 @@
         <entry>30</entry>
         <entry>40</entry>
       </retreatPercent>
+      <flightRadius>
+        <entry>10</entry>
+        <entry>10</entry>
+      </flightRadius>
+      <flightArea>
+        <entry>2</entry>
+        <entry>2</entry>
+      </flightArea>
       <priority>8</priority>
     </value>
   </entry>
@@ -1055,6 +1371,12 @@
       <retreatPercent>
         <entry>40</entry>
       </retreatPercent>
+      <flightRadius>
+        <entry>10</entry>
+      </flightRadius>
+      <flightArea>
+        <entry>2</entry>
+      </flightArea>
       <priority>9</priority>
     </value>
   </entry>
@@ -1074,6 +1396,12 @@
       <retreatPercent>
         <entry>40</entry>
       </retreatPercent>
+      <flightRadius>
+        <entry>10</entry>
+      </flightRadius>
+      <flightArea>
+        <entry>2</entry>
+      </flightArea>
       <priority>10</priority>
     </value>
   </entry>
@@ -1103,6 +1431,14 @@
         <entry>20</entry>
         <entry>30</entry>
       </retreatPercent>
+      <flightRadius>
+        <entry>8</entry>
+        <entry>8</entry>
+      </flightRadius>
+      <flightArea>
+        <entry>2</entry>
+        <entry>2</entry>
+      </flightArea>
       <priority>1</priority>
     </value>
   </entry>
@@ -1130,6 +1466,14 @@
         <entry>30</entry>
         <entry>30</entry>
       </retreatPercent>
+      <flightRadius>
+        <entry>8</entry>
+        <entry>8</entry>
+      </flightRadius>
+      <flightArea>
+        <entry>2</entry>
+        <entry>2</entry>
+      </flightArea>
       <priority>2</priority>
     </value>
   </entry>
@@ -1165,6 +1509,16 @@
         <entry>40</entry>
         <entry>50</entry>
       </retreatPercent>
+      <flightRadius>
+        <entry>8</entry>
+        <entry>8</entry>
+        <entry>8</entry>
+      </flightRadius>
+      <flightArea>
+        <entry>2</entry>
+        <entry>2</entry>
+        <entry>2</entry>
+      </flightArea>
       <priority>3</priority>
     </value>
   </entry>
@@ -1192,6 +1546,14 @@
         <entry>30</entry>
         <entry>30</entry>
       </retreatPercent>
+      <flightRadius>
+        <entry>8</entry>
+        <entry>8</entry>
+      </flightRadius>
+      <flightArea>
+        <entry>2</entry>
+        <entry>2</entry>
+      </flightArea>
       <priority>4</priority>
     </value>
   </entry>
@@ -1211,6 +1573,12 @@
       <retreatPercent>
         <entry>30</entry>
       </retreatPercent>
+      <flightRadius>
+        <entry>8</entry>
+      </flightRadius>
+      <flightArea>
+        <entry>2</entry>
+      </flightArea>
       <priority>5</priority>
     </value>
   </entry>

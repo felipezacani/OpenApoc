@@ -162,6 +162,15 @@ class VehicleAI
 	// reached the end of its route (`0x3AC90`): counts a leg for aliens and organisation raiders,
 	// not for X-COM, escorts or profiles of mission type 2, 3, 5; an alien gives up at zero
 	static void arrived(GameState &state, Vehicle &v);
+	// The same with the original's mission type given (the default flight is mission type 0)
+	static void arrived(GameState &state, Vehicle &v, int missionType);
+	// The default flight's next point (`0x3BA20`, spec 8): the position +- the wave slot's radius,
+	// up to 10 tries, kept to its area (edge, ring or centre), else a random point of that area; in
+	// the alien city any point from -10 to 100. In OpenApoc's map coordinates.
+	static Vec2<int> defaultFlightPoint(GameState &state, const Vehicle &v);
+	// OpenApoc's city map is the original's 100 x 100 x 10 map at this offset (x, y and z)
+	static constexpr int ORIGINAL_MAP_OFFSET_XY = 20;
+	static constexpr int ORIGINAL_MAP_OFFSET_Z = 1;
 	// The next point of a building attack (`0x3B670`): 0-4 tiles outside the building's footprint
 	// on each axis, inside the map
 	static bool buildingWaypoint(GameState &state, const Building &building, Vec2<int> &point);

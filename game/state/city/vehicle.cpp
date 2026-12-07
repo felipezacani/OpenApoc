@@ -2047,13 +2047,20 @@ void Vehicle::updateEachSecond(GameState &state)
 	{
 		if (owner == state.getAliens())
 		{
-			if (city.id == "CITYMAP_HUMAN")
+			// An escort with nobody left gives up (vehicle-ai-spec.md section 5); other aliens with
+			// nothing to do take the original's default flight until their legs run out (section
+			// 8), in the alien city for ever
+			if (city.id == "CITYMAP_HUMAN" && aiProfile == VehicleAIProfile::UFO_ESCORT)
+			{
+				givingUp = true;
+			}
+			if (city.id == "CITYMAP_HUMAN" && givingUp)
 			{
 				setMission(state, VehicleMission::gotoPortal(state, *this));
 			}
-			else // Alien city
+			else
 			{
-				setMission(state, VehicleMission::patrol(state, *this));
+				setMission(state, VehicleMission::defaultFlight(state, *this));
 			}
 		}
 		else

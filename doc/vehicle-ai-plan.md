@@ -7,8 +7,8 @@ the specs in this directory.
 Written 2026-12-04, after the spec's open questions were closed (fork `master` @ `f23bb6be` plus
 the spec update).
 
-Status (2026-12-04): Phase 2 done, steps 1-14 on fork `master` (last: `a02ecdb2`). Next: Phase 3,
-not started.
+Status (2026-12-05): Phase 2 done, steps 1-14 on fork `master` (last: `a02ecdb2`). Phase 3
+(steps 15-18) in progress.
 
 ## Where we stand
 
@@ -287,15 +287,50 @@ Progress:
   (13). Kept: road vehicles at their keep distance still face the target (`AttackVehicle`, step
   5), and `VehicleAvoidance::Sidestep` is route planning around a tile taken by a vehicle, not
   combat. Phase 2 is complete.
+- Step 15 done: the wave slots' default-flight radius and area are in `ufo_incursions.xml`
+  (`UFOIncursion::flightRadius` / `flightArea`, copied to `Vehicle` at launch and saved).
+  `VehicleMission::defaultFlight` is a patrol whose points come from `VehicleAI::defaultFlightPoint`
+  (`0x3BA20` with its fallbacks, in the original's map coordinates, offset +20); each point after
+  the first is an arrival that counts a leg (as mission type 0), and the flight ends when the
+  vehicle gives up. An alien with no mission takes it, in both cities, instead of heading for a
+  gate (human city) or OpenApoc's patrol (alien city); an escort with nobody left gives up, and an
+  infiltrator or subverter gives up once it has deposited (mission types 2 and 3 do in the
+  original), so both still leave at once. Approximation: the point's height is OpenApoc's
+  preferred altitude, not the current height. Not done: an organisation vehicle on mission type 0
+  arriving at a location order is removed from the city in the original (spec 8).
 
 Steps 1-4 are the core; after them every vehicle picks targets like the original. Steps 5-7 make
 it fly like the original, 8-11 fight and give up like it, 12-13 change the city's response.
 
-## Phase 3: later
+## Phase 3
 
-- **Overspawn** (spec 11): extract vehicle type 33, give it a roof-walking movement type, deploy
-  it from Overspawn-wave UFOs and drive it with mission type 4. Needs the spec's first remaining
-  unknown. Until then Overspawn waves stay plain attacks, as now.
-- **Tile-step movement**, only if decision 1 goes the other way or play shows the continuous
-  mover cannot follow the original's goals closely enough.
-- The remaining unknowns in the spec.
+Started 2026-12-05. The spec's remaining unknowns were closed first (spec section 11 rewritten:
+the Overspawn walks through buildings, it does not roam roofs or fire). Coordinates: OpenApoc's
+city is the original's 100 x 100 x 10 map at offset (+20, +20, +1) in a 140 x 140 x 13 map, so
+every map rule of the spec is translated through one helper.
+
+15. **Default flight** (spec 8, `0x3BA20`). The wave slots' waypoint radius and flight area go
+    into `ufo_incursions.xml` next to the legs; a UFO keeps them (saved). An alien in the human
+    city with no mission that is not giving up flies to the next default-flight point instead of
+    leaving through a gate, and each arrival counts a leg (spec 8), so it leaves when its legs run
+    out. In the alien city the point is any spot of the original's -10..99 range (inside the map),
+    replacing OpenApoc's alien-city patrol for UFOs.
+16. **The Overspawn's type and graphics** (spec 11). The extractor reads vehicle type 33 as
+    `VEHICLETYPE_OVERSPAWN` (a new walker type) and its animation (`OVER-.AD/.UA/.UF` with the
+    `OVER-S/A/B` packs) as per-state, per-facing frames of layered images; the city renderer draws
+    a walker from them by its animation state and frame. Older saves take the type from the game
+    data, as with the profiles (step 1).
+17. **Walking** (spec 11). A walker mover: tile steps over the 26 neighbours where it may stand
+    (`0x41DC0`, building ground floors included), planned by OpenApoc's path finder with that
+    test; turning one eighth per original tick before moving; height from the ground tiles; walk
+    frames from the progress through the tile. Smashing: solid scenery in the step's box stops it
+    for 12 original ticks with the smash animation, then destroys the first such tile as a hit
+    would and counts as an alien attack on the building's owner.
+18. **Overspawn waves** (spec 11). The wave's UFO flies to a free open spot (`0x70F00`), holds
+    for 36 original ticks, deploys the Overspawn below it (`0x70D50`) and gives up. The Overspawn
+    picks a building (`0x70AD0`) and walks to spots at its foot (`0x3B7C0`), a new building when
+    none is left, and is removed when no building is left. Replaces the "Implement Overspawn"
+    plain attack.
+
+Not planned: **tile-step movement** for every vehicle. Decision 1 stands; nothing in steps 1-14
+showed that the continuous mover cannot follow the original's goals.

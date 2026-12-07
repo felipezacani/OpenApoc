@@ -544,6 +544,14 @@ VehicleMission VehicleMission::patrol(GameState &, Vehicle &, bool home, unsigne
 	return mission;
 }
 
+VehicleMission VehicleMission::defaultFlight(GameState &, Vehicle &)
+{
+	VehicleMission mission;
+	mission.type = MissionType::Patrol;
+	mission.isDefaultFlight = true;
+	return mission;
+}
+
 VehicleMission VehicleMission::teleport(GameState &state [[maybe_unused]],
                                         Vehicle &v [[maybe_unused]], Vec3<int> target)
 {
@@ -1448,6 +1456,10 @@ bool VehicleMission::isFinishedInternal(GameState &state, Vehicle &v)
 		case MissionType::RecoverVehicle:
 			return missionCounter > 0;
 		case MissionType::Patrol:
+			if (isDefaultFlight)
+			{
+				return v.givingUp;
+			}
 			return this->missionCounter == 0 && this->currentPlannedPath.empty();
 		case MissionType::GotoBuilding:
 		case MissionType::InvestigateBuilding:
@@ -1832,6 +1844,24 @@ void VehicleMission::start(GameState &state, Vehicle &v)
 			{
 				if (this->currentPlannedPath.empty())
 				{
+					if (isDefaultFlight)
+					{
+						// Every point after the first is an arrival, which counts a leg; the
+						// flight ends when the vehicle gives up (vehicle-ai-spec.md section 8)
+						if (missionCounter > 0)
+						{
+							VehicleAI::arrived(state, v, 0);
+						}
+						if (v.givingUp)
+						{
+							return;
+						}
+						const auto point = VehicleAI::defaultFlightPoint(state, v);
+						missionCounter++;
+						setPathTo(state, v, v.getPreferredPosition(point.x, point.y),
+						          getDefaultIterationCount(v));
+						return;
+					}
 					if (missionCounter == 0)
 					{
 						return;
@@ -2457,7 +2487,12 @@ void VehicleMission::start(GameState &state, Vehicle &v)
 							depositAliens(state, *targetBuilding, *v.type);
 						}
 					}
-					// Retreat
+					// Retreat: the original's infiltrators give up once they have deposited
+					// (vehicle-ai-spec.md section 8), so they leave at top speed
+					if (v.owner == state.getAliens())
+					{
+						v.givingUp = true;
+					}
 					v.addMission(state, VehicleMission::snooze(state, v, TICKS_PER_SECOND));
 					missionCounter++;
 					return;

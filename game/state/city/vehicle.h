@@ -198,6 +198,10 @@ class Vehicle : public StateObject<Vehicle>,
 	// Arrivals left before giving up (spec 8): UFOs from their wave slot, organisation raids 10;
 	// 255 = not counting in practice
 	int legs = 255;
+	// The default flight (spec 8), from the UFO's wave slot: waypoint radius in tiles, and the area
+	// it keeps to (0 the map's edge, 1 a ring, 2 the centre)
+	int flightRadius = 10;
+	int flightArea = 2;
 	// The speed the AI wants (spec 5), in the type's speed units; 0 = top speed
 	int wantedSpeed = 0;
 	// Keeping distance (spec 6): the steps planned towards the point the re-plan chose (the

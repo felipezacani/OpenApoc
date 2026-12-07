@@ -11,6 +11,9 @@ and the Overspawn are established. The first pass's open questions are answered 
 questions"; what is left is listed under "Remaining unknowns" and does not block an
 implementation.
 
+Updated 2026-12-05: section 11 (the Overspawn) rewritten from a full reading of its routines, and
+the remaining unknowns closed.
+
 ## Summary
 
 - The city has **no separate brain per owner**. Every vehicle, X-COM's included, runs the same
@@ -56,8 +59,10 @@ implementation.
   1.15 for the firer's speed, times 7 against a cloaked target, times a factor from the targeting
   modules. That factor is inverted in both builds: with no module it is 0 (no scatter at all), and
   every module **adds** scatter (section 7).
-- **Overspawn**: the Overspawn is vehicle type 33, dropped by the Overspawn waves' UFOs. It walks
-  over the roofs of buildings and every vehicle may fire at it whatever its profile (section 11).
+- **Overspawn**: the Overspawn is vehicle type 33, dropped by the Overspawn waves' UFOs on open
+  ground. It has no weapon: it walks on the ground to the foot of a random building and smashes
+  its way through, one tile at a time, until the building counts as destroyed, then moves on.
+  Every vehicle may fire at it whatever its profile (section 11).
 - When a building is hit by a hostile, its owner **launches defenders**: up to 5 of each
   vehicle type it has parked, with profile 6.
 
@@ -533,11 +538,22 @@ projectiles OpenApoc can hit (guided ones, which carry a voxel map) are candidat
   (infiltration) slots 1-3, code 5 (attack) 9-12 in the attack waves and 5-6 as the attack slot of
   infiltration waves, code 8 (base attack) 4, code 10 (Overspawn) 5, code 11 (escort) 5 (4 for
   the probes of the first two waves). Retreat percents run from 10 to 50.
-- **Default flight** (`0x3BA20`, for vehicles with no order, such as escorts with nobody left and
-  UFOs on mission type 0): the next point is the position +- the radius (+0x16E) in x and y, up to
-  10 tries, accepted by the area (+0x170): 0 keeps to the edge of the map (outside 10..90), 1 to a
-  ring (inside 10..90, outside 25..75), 2 to the centre (25..75); after 10 failed tries a random
-  point in that area. In the alien city any point from -10 to 99.
+- **Default flight** (`0x3BA20`): an alien on mission type 0 takes it at launch (escorts, and
+  infiltrators that found no target) and at each arrival (`0x3AC90`) unless it is following a
+  vehicle in the same city; there the flight becomes its location order. The next point is x + `random(2r)` - r, y + `random(2r)` - r for the radius r (+0x16E),
+  up to 10 tries, accepted by the area (+0x170):
+  - 0, edge: x and y in 0..100 and at least one of them outside 11..89. Fallback, after 10 tries:
+    n = `random(20)`; n <= 10: x = `random(100)` and y = 100 - `random(10)` (n > 5) or
+    `random(10)`; n > 10: x = `random(10)` (n > 15) or 100 - `random(10)`, y = `random(100)`.
+  - 1, ring: x and y in 10..90 and not both in 26..74. Fallback: n = `random(20)`; n <= 10:
+    x = `random(80)` + 10 and y = 90 - `random(15)` (n > 5) or `random(15)` + 10; n > 10:
+    x = `random(15)` + 10 (n > 15) or 90 - `random(15)`, y = `random(80)` + 10.
+  - 2, centre: x and y in 25..75. Fallback: x = `random(50)` + 25, y = `random(50)` + 25.
+
+  The point is then clamped: below 0 to 0, above 100 to 99. In the alien city it is replaced by
+  x = `random(110)` - 10, y = `random(110)` - 10 (-10..100). The point becomes the movement goal
+  (the height is kept) and the route is planned. At the same point of `0x3AC90` an organisation
+  vehicle on mission type 0 with no order other than "go to building" is removed from the city.
 - **Heavy damage**: if the damage taken since the last decision (+0x162) is more than 15% of the
   current health (damage > health x 15 / 100, after the damage), the vehicle is above its crash
   threshold and it has a working teleporter (`0x5EA00`: the best teleporter fitted whose slot
@@ -583,20 +599,126 @@ UnauthorizedVehicle; kinds 8 and 9 were not traced here.
 
 ## 11. Overspawn (vehicle type 33)
 
-- Type 33 has no name in the name table but is the Overspawn (the FAQ's figures match:
-  constitution 1800, speed 4). Its movement type is 2 (neither road nor flying).
-- UFOs of the Overspawn waves (wave code 10, profile 10, mission type 5) deploy it when they reach
-  their target (`0x3AC90` -> `0x70D50`): it is created at a free spot found by `0x711A0`, holding
-  a location order, with mission type 4 and a target building from `0x70AD0` (a random building
-  whose owner is not allied with the aliens (relation below 75), whose building function does
-  not have a flag at +0x11 set, and that is not already destroyed by the `0x70B70` measure).
-- On mission type 4 it moves (`0x3B7C0`) to random spots on that building's roof: up to 15 tries
-  of a column inside the footprint with a solid top. When none is left it picks another building,
-  or is removed from the city (`0x58040`) when none is found.
-- It is a vehicle for every other purpose: it fires (mission type 4 is a building mission,
-  section 7) and every vehicle may fire at it regardless of its profile's per-type flags.
-- OpenApoc does not extract type 33 and treats Overspawn incursions as plain attacks
-  (`gamestate.cpp`, "Implement Overspawn").
+Corrected 2026-12-05 (GOG build): the first pass had the Overspawn walking on roofs and firing.
+It walks on the ground, through buildings, and destroys them by walking into them; it has no
+weapon.
+
+**The type.** Type 33 has no name in the name table but is the Overspawn (the FAQ's figures
+match). Its record (OpenApoc's `VehicleData` layout): manufacturer 1 (the aliens), movement
+type 2 (a walker: neither road nor flying), size 1 x 1 x 3, image positions 88 / 104 / 168 / 144,
+acceleration 1, top speed 4, voxel model 44 high of template 120, constitution 1800, crash
+constitution 0, weight 24000, armour 17 on every side, aggressiveness 800, score 400, equipment
+layout 0 and no equipment. With no weapon it still counts as having one wherever the program
+counts a vehicle's weapons (`0x602A0`).
+
+**Graphics** (`0x41110` loads, `0x411D0` draws). Not the vehicle sprite files: three image packs,
+`UFODATA/OVER-S` (shadow, 80 images), `OVER-A` (136) and `OVER-B` (48), and an animation set in
+the battle units' format, `UFODATA/OVER-.AD` / `.UA` / `.UF` (OpenApoc's `AnimationDataAD`,
+`AnimationDataUA`, `AnimationDataUF`). The animation for facing d (0 = north, clockwise, as for
+the battle units) and state s is UA entry `AD[s x 8 + d]`; its frame f is UF entry
+`UA.offset + min(f, UA.frame_count - 1)`. A UF frame is drawn at the vehicle's screen position:
+part 0 first, from `OVER-S` as a shadow, then the parts named by draw-order entries 1 to 6 in
+that order (part 1 from `OVER-A`, part 2 from `OVER-B`; 0 ends the list, a part with image -1
+is skipped). In the data every frame draws shadow, B, A, and every part offset is 0. States:
+
+| State | Use | Facings with frames | Frames |
+|---|---|---|---|
+| 0 | Standing | all 8 | 8 (only frame 0 is shown: the frame counter is 0 while standing) |
+| 3 | Walking | N, E, S, W | 10 |
+| 5 | Smashing scenery in its way | N, E, S, W | 6 |
+| 1, 2, 4 | No writer found | N, E, S, W | 8, 1, 6 |
+
+The draw routine shows state 3 for a standing record that has speed, and state 0 on any diagonal
+facing (the diagonals have only standing frames); when walking south its frame 0 is shown as 1.
+While walking the frame is the progress through the current tile (0..383) / 39, so 10 frames per
+tile (`0x30D60`). While smashing the frame counts up by 1 per tick (the update step is scaled to
+ticks as for speed changes); past 5 the smash lands (`0x41580`, below).
+
+**Where it may stand** (`0x41DC0`, also the route planner's test for movement type 2): at tile
+(x, y, z) of the map (outside the 100 x 100 x 10 map only at z = 1) when
+
+- the tile is empty, z > 0, and the tile below is walkable onto (walk type 2, "onto"), or
+- the tile is walkable into (walk type 1), or
+- the tile is solid (walk type 0, or a non-zero value) and the tile below is walkable onto with
+  value 0.
+
+The last case is a building's lowest part standing on the ground, so the Overspawn's ground
+includes the ground floors of buildings.
+
+**Movement.** It moves as road vehicles do, in tile steps planned by the road planner
+(`0x3F770`), which for movement type 2 accepts every one of the 26 neighbouring tiles where it may
+stand, roads or not. Its height follows the ground: the height field (+0xA) of the tile it is in
+and of the tile it came from, interpolated by the progress through the tile (`0x41CE0`). Its
+facing (+0x68) is separate from its step direction (+0x6A): while they differ it turns one eighth
+per tick towards the step direction by the shorter way and does not move (`0x41C00`).
+
+**Smashing** (`0x41580`, run on entering each tile and when a smash animation ends): if any tile
+of the box between its previous and its new position, its 1 x 1 x 3 size included, holds solid
+scenery (walk type 0):
+
+- If it is already smashing (state 5), the first such tile (lowest z, then y, then x) is
+  destroyed as a hit destroys scenery (`0x7F8D0`: replaced by its damaged tile, and again while
+  the damaged tile's strength is below the mass of the tiles above it). The building whose
+  footprint holds that column then counts as attacked by the aliens: when it is now destroyed
+  (`0x70B70`) the destruction is reported; when the aliens are hostile to its owner and the
+  building's 1080-tick timer (+0xCE) is 0 in the human city, the "under attack" message is shown,
+  the timer set and its owner's defence launched (`0x5C520`, section 10); the aliens' relation
+  with the owner is updated as for a hit (`0x5F830`). An explosion effect is placed at the tile.
+  Then the box is checked again.
+- If solid scenery is still in the box: state 5 from frame 0, the step direction is kept, the step
+  is cancelled (+0x66 = 8) and it holds still for 12 ticks (+0x70).
+- Otherwise it is in state 0 (and so shown walking while it moves).
+
+So it chews through a building one tile per smash, about every 6 ticks at normal speed after the
+first 12.
+
+**Arrival of the wave's UFO** (`0x6DAA0`, `0x70F00`). UFOs of the Overspawn waves (wave code 10,
+profile 10, mission type 5) have no target building. At launch the UFO's goal is a free spot: from
+a random point (`random(99)`, `random(99)`) a square spiral outwards (sides up to 200); in each
+column z is tried from 9 downwards, and the first z where it may land (`0x711A0`, below) wins,
+unless a non-empty tile is met first (the column is covered). The goal is that column at z + 3 +
+the UFO's height. When the UFO arrives (`0x3AC90`) it holds still there for 36 ticks; at the next
+arrival it deploys the Overspawn, then gives up (+0x16A, section 8) and leaves.
+
+**Deployment** (`0x70D50`). From z = the UFO's height - 3 - its size downwards to 1, the first z
+where `0x711A0` accepts (x, y, z) under the UFO: an empty tile above a tile walkable onto with
+value 0 and of the general kind, or a general tile walkable into with value 0 and no level change
+(outside the map: only z = 1). In the first free vehicle record (80) a type-33 vehicle is created
+there for the aliens, in the current city, holding a location order at that tile, with no
+step under way. Its profile is the creation default (Standard, 2: retreat at 25%, 450).
+It gets mission type 4 and a target building (`0x70AD0`), then its first spot (`0x3B7C0`). No
+target building: it is removed at once (`0x58040`). No spot or no record: nothing is created.
+
+**Target building** (`0x70AD0`). From a random building (`random(count - 1)`) on, cyclically, the
+first building such that the aliens' attitude to its owner is below 75 (not allied), its owner
+has not been taken over by the aliens (organisation flag +0x11, set by the takeover,
+[first-infestation-spec.md](first-infestation-spec.md) section 8), and it is not destroyed
+(`0x70B70`: 10 x the summed value of its general tiles over the footprint, levels 0 to 9, is below
+its original value, which OpenApoc has as `Building::isAtLeastTenPercentIntact`). None: -1.
+
+**Spots** (`0x3B7C0`, at deployment and at each arrival, since mission type 4 is handled with
+mission type 1 in `0x3AC90`). Up to 15 tries: a random column of the target building's footprint
+(x0 + `random(x1 - x0)`, y0 + `random(y1 - y0)`); the lowest z (from 0) where it may stand; the
+try succeeds when some tile above that z (up to 9) has a non-zero value, so the column still
+holds part of the building. The movement goal and the location order become that column at that
+z. After 15 failed tries the building is given up for a new one (`0x70AD0`); none left: the
+Overspawn is removed. An Overspawn with no target building picks one at its next arrival.
+
+So the Overspawn walks to the foot of a building, smashes its way into the ground floor, and,
+since each spot must have building left above it, keeps walking into the building's remaining
+columns, bringing them down, until the building counts as destroyed or no spot is found in 15
+tries; then it moves on to the next building.
+
+**Other rules.** Arrivals count its legs as for any alien (section 8); it starts with none, so the
+byte wraps to 255 at the first arrival. It runs the half-second decisions like any vehicle; with
+no weapon it never fires, and every vehicle may fire at it whatever its profile's per-type flags
+(section 7). Giving up has no exception for movement type 2: below 450 health its goal becomes
+the nearest gate (section 8), which a walker cannot reach; what the planner then does was not
+traced. When it is destroyed (`0x57A80`) a flag at `0xDE404` is set that nothing in the city
+program reads.
+
+OpenApoc does not extract type 33 and treats Overspawn incursions as plain attacks
+(`gamestate.cpp`, "Implement Overspawn").
 
 ## Comparison with OpenApoc (2026-12-04, fork master 676bb6a1)
 
@@ -633,7 +755,7 @@ The OpenApoc column is OpenApoc before [vehicle-ai-plan.md](vehicle-ai-plan.md);
 | Firing arc | UFOs fire in every direction | Every vehicle checks its weapons' arcs |
 | Organisation legs | Raiders go home (Evasive) after 10 arrivals | Raids end by OpenApoc's own rules |
 | Transtellar taxis | Never targeted while carrying agents, unless Transtellar is hostile | No exception |
-| Overspawn | Vehicle type 33, roams roofs, everyone fires at it | Not present |
+| Overspawn | Vehicle type 33, walks through buildings and destroys them, everyone fires at it | Not present |
 
 ## Resolved questions
 
@@ -658,12 +780,15 @@ The first pass (2026-12-04) left eight open questions. All are answered above:
 
 ## Remaining unknowns
 
-These do not change any rule above:
+The two left by the second pass were closed on 2026-12-05: the +0x11 flag `0x70AD0` tests is the
+owner organisation's "taken over" mark, not a building function's, and `0x70B70` / `0x711A0` are
+read in full (section 11); the emergency teleport's v1.0 twin is `0x3C374`, called at the same
+point of the decision step, after the teleporter lookup, with the same fields and constants.
 
-- Which building functions carry the flag at +0x11 that `0x70AD0` skips for the Overspawn, the
-  part values `0x70B70` sums, and the free-spot search `0x711A0`.
-- The emergency teleport `0x3C620` has no confident v1.0 twin (it has no data references to
-  match on); the GOG routine itself is read in full (section 8).
+What is still not known does not change any rule above:
+
+- What the route planner does for an Overspawn that gives up and is sent to a gate (section 11).
+- Animation states 1, 2 and 4 of the Overspawn have frames but no writer was found.
 
 ## Addresses
 
@@ -694,7 +819,7 @@ These do not change any rule above:
 | `0x92EF5` | | Organisation vehicle raid (raid kind 6) |
 | `0x5EA00` | `0x5EDDC` | Best working teleporter |
 | `0x5E970` | `0x5ED5C` | Best working cloak (same form as `0x5EA00`, general +0xC) |
-| `0x3C620` | not matched | Emergency teleport |
+| `0x3C620` | `0x3C374` | Emergency teleport |
 | `0x5BDA0` | `0x5C284` | Spread for a shot (speed, cloak, module factor) |
 | `0x5BCB0` | `0x5C1B0` | Combine targeting modules into +0x18A |
 | `0x5BED0` | | Gaussian scatter of the aim point |
@@ -709,8 +834,17 @@ These do not change any rule above:
 | `0x3F1B0` | | Evasive step choice (random among the 5 best) |
 | `0x3AC90` | | Flying vehicle arrival: legs, mission types 2, 3, 5, Overspawn deployment |
 | `0x34350` | | Road vehicle arrival |
-| `0x3B670` / `0x3B7C0` | | Next spot around a target building / Overspawn roof spot |
+| `0x3B670` / `0x3B7C0` | | Next spot around a target building / Overspawn spot at a building's foot |
 | `0x70D50` / `0x70AD0` | | Create the Overspawn / choose its building |
+| `0x70B70` | `0x70ACC` | Building destroyed: 10 x intact value below the original value |
+| `0x70F00` / `0x711A0` | | Overspawn wave UFO's landing spot / free spot for the Overspawn |
+| `0x41DC0` | | Where a walker (movement type 2) may stand |
+| `0x41580` | | Overspawn step: smash scenery in its way |
+| `0x41C00` / `0x41CE0` | | Overspawn turn / ground height |
+| `0x41110` / `0x411D0` | | Overspawn graphics: load / draw |
+| `0x30D60` | | Screen position; Overspawn walk frame |
+| `0x7F8D0` | | Destroy one scenery tile (damaged tile, collapse under mass) |
+| `0x602A0` | | Weapon count (the Overspawn counts as 1) |
 | `0x5FBD0` | | Launch a parked flying vehicle |
 | `0x5F7E0` | | Set aliens and X-COM to -100 towards each other |
 | `0x5CEB0` | `0x5D360` | Nearest dimension gate |

@@ -48,7 +48,7 @@ Table at `0x160FD8`, 80 slots. Code addresses fields both as `[reg + offset]` an
 | +0x30 / +0x32 / +0x34 | u16 | position x / y / z (tiles) |
 | +0xD4 | u8 | "reached target, hovering" flag during a deposit (likely) |
 | +0x15A | u16 | target building index |
-| +0x15C | u16 | mission type: 0 none/escort, 1 per-gate building (code 5), 2 attack a known X-COM base (code 8), 3 infiltrate (code 7), 4 (`0x70A2C`), 5 (code 10, `0x70E6C`) |
+| +0x15C | u16 | mission type: 0 none/escort, 1 per-gate building (code 5), 2 attack a known X-COM base (code 8), 3 infiltrate (code 7), 4 the Overspawn's building (`0x70A2C`), 5 drop the Overspawn (code 10, `0x70E6C`); see `../vehicle-ai-spec.md` section 11 |
 | +0x166 | u8 | behaviour profile (table `0x12D8BE`; X-COM's attack mode 0-3, UFOs the wave code, organisation fighters 6; see `../vehicle-ai-spec.md`) |
 | +0x168 | i16 | retreat threshold (health), from the profile |
 | +0x16A | u8 | giving up: mission finished or retreating |
@@ -158,8 +158,8 @@ Table at `0x160FD8`, 80 slots. Code addresses fields both as `[reg + offset]` an
 | `0x5DF1C` | Apply a behaviour profile to a vehicle: retreat threshold and mission type (GOG `0x5DAA0`) |
 | `0x5760C` | Per-tick vehicle AI driver (GOG `0x573A0`); the rest of the vehicle AI is listed in `../vehicle-ai-spec.md` "Addresses" |
 | `0x70140` | Infiltration target choice |
-| `0x70A2C` / `0x702E4` / `0x70E6C` | Target rules for mission types 4 / 2 / 5 (not analysed) |
-| `0x3B724` | Default UFO flight with random waypoints (not analysed) |
+| `0x70A2C` / `0x702E4` / `0x70E6C` | Target rules for mission types 4 / 2 / 5: the Overspawn's building (GOG `0x70AD0`) / (not analysed) / the Overspawn UFO's landing spot (GOG `0x70F00`, same search, not instruction-identical) |
+| `0x3B724` | Default flight with random waypoints (GOG `0x3BA20`, identical; `../vehicle-ai-spec.md` section 8) |
 | `0x3A910` | Vehicle arrival / mission step; UFO deposit into a building |
 | `0x5FDDC` | Add n aliens of one species to a building (capped at 100) |
 | `0x705F8` | Find the X-COM base in a building (-1 if none) |

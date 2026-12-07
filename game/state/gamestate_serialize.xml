@@ -457,6 +457,8 @@
     <member>firedAtByType</member>
     <member>givingUp</member>
     <member>legs</member>
+    <member>flightRadius</member>
+    <member>flightArea</member>
     <member>damageSinceDecision</member>
     <member>wantedSpeed</member>
     <member>keepDistancePath</member>
@@ -513,6 +515,7 @@
     <member>reRouteAttempts</member>
     <member>pickNearest</member>
     <member>patrolHome</member>
+    <member>isDefaultFlight</member>
     <member>pickedNearest</member>
     <member>targetBuilding</member>
     <member>targetVehicle</member>
@@ -1147,6 +1150,8 @@
     <member>attackList</member>
     <member>legs</member>
     <member>retreatPercent</member>
+    <member>flightRadius</member>
+    <member>flightArea</member>
     <member>priority</member>
   </object>
   <object>

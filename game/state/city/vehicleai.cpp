@@ -932,11 +932,15 @@ bool VehicleAI::giveUpGoal(GameState &state, Vehicle &v)
 
 void VehicleAI::arrived(GameState &state, Vehicle &v)
 {
+	arrived(state, v, v.getAIProfile(state).missionType);
+}
+
+void VehicleAI::arrived(GameState &state, Vehicle &v, int missionType)
+{
 	if (v.city.id != HUMAN_CITY)
 	{
 		return;
 	}
-	const int missionType = v.getAIProfile(state).missionType;
 	if (missionType == 2 || missionType == 3 || missionType == 5 ||
 	    v.aiProfile == VehicleAIProfile::UFO_ESCORT || v.owner == state.getPlayer())
 	{
@@ -950,6 +954,83 @@ void VehicleAI::arrived(GameState &state, Vehicle &v)
 	{
 		v.givingUp = true;
 	}
+}
+
+Vec2<int> VehicleAI::defaultFlightPoint(GameState &state, const Vehicle &v)
+{
+	auto rnd = [&state](int n) { return randBoundsInclusive(state.rng, 0, n); };
+	const int off = ORIGINAL_MAP_OFFSET_XY;
+	if (v.city.id != HUMAN_CITY)
+	{
+		return {rnd(110) - 10 + off, rnd(110) - 10 + off};
+	}
+	// The original's map coordinates
+	const int px = (int)v.position.x - off;
+	const int py = (int)v.position.y - off;
+	const int r = v.flightRadius;
+	auto inside = [](int c, int lo, int hi) { return c >= lo && c <= hi; };
+	auto accepted = [&](int x, int y)
+	{
+		switch (v.flightArea)
+		{
+			case 0: // The edge: inside the map, not both well inside it
+				return inside(x, 0, 100) && inside(y, 0, 100) &&
+				       !(inside(x, 11, 89) && inside(y, 11, 89));
+			case 1: // A ring: inside 10..90, not both in the centre
+				return inside(x, 10, 90) && inside(y, 10, 90) &&
+				       !(inside(x, 26, 74) && inside(y, 26, 74));
+			default: // The centre
+				return inside(x, 25, 75) && inside(y, 25, 75);
+		}
+	};
+	int x = 0;
+	int y = 0;
+	bool found = false;
+	for (int attempt = 0; attempt < 10 && !found; attempt++)
+	{
+		x = px + rnd(2 * r) - r;
+		y = py + rnd(2 * r) - r;
+		found = accepted(x, y);
+	}
+	if (!found)
+	{
+		// A random point of the area
+		const int n = rnd(20);
+		switch (v.flightArea)
+		{
+			case 0:
+				if (n <= 10)
+				{
+					x = rnd(100);
+					y = n > 5 ? 100 - rnd(10) : rnd(10);
+				}
+				else
+				{
+					x = n > 15 ? rnd(10) : 100 - rnd(10);
+					y = rnd(100);
+				}
+				break;
+			case 1:
+				if (n <= 10)
+				{
+					x = rnd(80) + 10;
+					y = n > 5 ? 90 - rnd(15) : rnd(15) + 10;
+				}
+				else
+				{
+					x = n > 15 ? rnd(15) + 10 : 90 - rnd(15);
+					y = rnd(80) + 10;
+				}
+				break;
+			default:
+				x = rnd(50) + 25;
+				y = rnd(50) + 25;
+				break;
+		}
+	}
+	x = x < 0 ? 0 : (x > 100 ? 99 : x);
+	y = y < 0 ? 0 : (y > 100 ? 99 : y);
+	return {x + off, y + off};
 }
 
 bool VehicleAI::buildingWaypoint(GameState &state, const Building &building, Vec2<int> &point)

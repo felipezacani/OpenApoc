@@ -239,6 +239,10 @@ class VehicleMission
 	static VehicleMission crashLand(GameState &state, Vehicle &v);
 	static VehicleMission patrol(GameState &state, Vehicle &v, bool home = false,
 	                             unsigned int counter = 10);
+	// The original's default flight for aliens with nothing to do (doc/vehicle-ai-spec.md section
+	// 8): a patrol whose waypoints follow the wave slot's radius and area, each arrival a leg,
+	// until the vehicle gives up
+	static VehicleMission defaultFlight(GameState &state, Vehicle &v);
 	static VehicleMission teleport(GameState &state, Vehicle &v, Vec3<int> target = {-1, -1, -1});
 	static VehicleMission investigateBuilding(GameState &state, Vehicle &v,
 	                                          StateRef<Building> target,
@@ -281,6 +285,8 @@ class VehicleMission
 	bool pickNearest = false;
 	// Patrol - should patrol around home building only
 	bool patrolHome = false;
+	// Patrol - the original's default flight (VehicleMission::defaultFlight)
+	bool isDefaultFlight = false;
 	// GotoLocation - picked nearest (allows finishing mission without reaching destination)
 	bool pickedNearest = false;
 	// GotoBuilding AttackBuilding Land Infiltrate

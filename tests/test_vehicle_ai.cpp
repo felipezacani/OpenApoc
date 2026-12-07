@@ -1385,6 +1385,119 @@ bool testRetreat(GameState &state)
 }
 
 // Building defence and raids (spec sections 10, 8)
+// The default flight (spec section 8, `0x3BA20`)
+bool testDefaultFlight(GameState &state)
+{
+	auto city = state.cities["CITYMAP_HUMAN"];
+	clearCity(state);
+	bool ok = true;
+	const int off = VehicleAI::ORIGINAL_MAP_OFFSET_XY;
+
+	// The wave table's radius and area reached the incursions: I6 is wave 5, radius 10 and areas
+	// 0 / 0 / 2; every incursion has them for each slot
+	auto i6 = state.ufo_incursions["UFO_INCURSION_I6"];
+	if (i6->flightRadius != std::vector<int>{10, 10, 10} ||
+	    i6->flightArea != std::vector<int>{0, 0, 2})
+	{
+		LogError("Default flight: incursion I6 has the wrong slot data");
+		ok = false;
+	}
+	for (auto &inc : state.ufo_incursions)
+	{
+		if (inc.second->flightRadius.size() != inc.second->legs.size() ||
+		    inc.second->flightArea.size() != inc.second->legs.size())
+		{
+			LogError("Default flight: incursion {0} lacks radius or area per slot", inc.first);
+			ok = false;
+		}
+	}
+
+	// Each area keeps its points where the spec puts them (original map coordinates)
+	auto ufo = city->placeVehicle(state, {&state, "VEHICLETYPE_ALIEN_SCOUT"}, state.getAliens(),
+	                              Vec3<float>{off + 50.5f, off + 50.5f, 8.5f}, 0.0f);
+	ufo->flightRadius = 15;
+	for (int area = 0; area < 3; area++)
+	{
+		ufo->flightArea = area;
+		for (int i = 0; i < 200; i++)
+		{
+			const auto p = VehicleAI::defaultFlightPoint(state, *ufo) - Vec2<int>{off, off};
+			const bool inMap = p.x >= 0 && p.x <= 100 && p.y >= 0 && p.y <= 100;
+			bool good = inMap;
+			if (area == 0)
+			{
+				good = good && !(p.x >= 11 && p.x <= 89 && p.y >= 11 && p.y <= 89);
+			}
+			else if (area == 1)
+			{
+				good = good && p.x >= 10 && p.x <= 90 && p.y >= 10 && p.y <= 90 &&
+				       !(p.x >= 26 && p.x <= 74 && p.y >= 26 && p.y <= 74);
+			}
+			else
+			{
+				good = good && p.x >= 25 && p.x <= 75 && p.y >= 25 && p.y <= 75;
+			}
+			if (!good)
+			{
+				LogError("Default flight: area {0} gave {1}", area, p);
+				ok = false;
+				break;
+			}
+		}
+	}
+	// Near its current position when that lies in the area
+	ufo->flightArea = 2;
+	for (int i = 0; i < 50; i++)
+	{
+		const auto p = VehicleAI::defaultFlightPoint(state, *ufo) - Vec2<int>{off, off};
+		if (std::abs(p.x - 50) > 15 || std::abs(p.y - 50) > 15)
+		{
+			LogError("Default flight: a point {0} beyond the radius 15 of (50, 50)", p);
+			ok = false;
+			break;
+		}
+	}
+
+	// An alien with nothing to do takes the flight; each arrival is a leg, the last one gives up
+	ufo->clearMissions(state);
+	ufo->setAIProfile(state, VehicleAIProfile::UFO_INFILTRATION);
+	ufo->legs = 2;
+	ufo->givingUp = false;
+	ufo->setMission(state, VehicleMission::defaultFlight(state, *ufo));
+	auto &flight = ufo->missions.front();
+	if (flight.type != VehicleMission::MissionType::Patrol || !flight.isDefaultFlight ||
+	    flight.currentPlannedPath.empty() || flight.missionCounter != 1)
+	{
+		LogError("Default flight: the mission did not plan its first point");
+		ok = false;
+	}
+	flight.currentPlannedPath.clear();
+	flight.start(state, *ufo);
+	flight.currentPlannedPath.clear();
+	flight.start(state, *ufo);
+	if (!ufo->givingUp || ufo->legs != 0 || !flight.isFinished(state, *ufo, false))
+	{
+		LogError("Default flight: two arrivals with 2 legs did not end it (legs {0})", ufo->legs);
+		ok = false;
+	}
+
+	// In the alien city any point from -10 to 100
+	ufo->city = {&state, "CITYMAP_ALIEN"};
+	for (int i = 0; i < 200; i++)
+	{
+		const auto p = VehicleAI::defaultFlightPoint(state, *ufo) - Vec2<int>{off, off};
+		if (p.x < -10 || p.x > 100 || p.y < -10 || p.y > 100)
+		{
+			LogError("Default flight: alien city point {0}", p);
+			ok = false;
+			break;
+		}
+	}
+	ufo->city = {&state, "CITYMAP_HUMAN"};
+	clearCity(state);
+	return ok;
+}
+
 bool testBuildingDefence(GameState &state)
 {
 	auto city = state.cities["CITYMAP_HUMAN"];
@@ -1907,6 +2020,7 @@ int main(int argc, char **argv)
 	ok &= testAccuracy(*state);
 	ok &= testPointDefence(*state);
 	ok &= testRetreat(*state);
+	ok &= testDefaultFlight(*state);
 	ok &= testBuildingDefence(*state);
 	ok &= testTurbo(*state);
 	ok &= testOldSaveBackfill(*state);
