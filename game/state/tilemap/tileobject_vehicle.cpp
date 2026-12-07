@@ -28,8 +28,49 @@ void TileObjectVehicle::draw(Renderer &r, TileTransform &transform, Vec2<float> 
 	           hostile);
 }
 
+const std::vector<sp<Image>> *TileObjectVehicle::getWalkerFrame(const Vehicle &vehicle)
+{
+	// As the original draws the Overspawn (doc/vehicle-ai-spec.md section 11): walking with speed,
+	// standing on a diagonal facing (they have no other frames), the first walking frame south
+	// shown as the second
+	const int facing = vehicle.getWalkerFacing();
+	int state = vehicle.walkerState;
+	int frame = vehicle.walkerFrame;
+	const bool moving = vehicle.velocity.x != 0.0f || vehicle.velocity.y != 0.0f;
+	if (state == VehicleType::WALKER_STANDING && moving)
+	{
+		state = VehicleType::WALKER_WALKING;
+	}
+	if (facing % 2 == 1)
+	{
+		state = VehicleType::WALKER_STANDING;
+	}
+	if (state == VehicleType::WALKER_WALKING && facing == 4 && frame == 0)
+	{
+		frame = 1;
+	}
+	const auto &animation = vehicle.type->walker_animation;
+	auto it = animation.find(state * 8 + facing);
+	if (it == animation.end() || it->second.empty())
+	{
+		it = animation.find(VehicleType::WALKER_STANDING * 8 + facing);
+		frame = 0;
+	}
+	if (it == animation.end() || it->second.empty())
+	{
+		return nullptr;
+	}
+	frame = std::max(0, std::min(frame, (int)it->second.size() - 1));
+	return &it->second[frame];
+}
+
 sp<Image> TileObjectVehicle::getIsometricImage(const Vehicle &vehicle)
 {
+	if (vehicle.type->type == VehicleType::Type::Walker)
+	{
+		auto layers = getWalkerFrame(vehicle);
+		return layers && !layers->empty() ? layers->back() : nullptr;
+	}
 	if (vehicle.type->type == VehicleType::Type::UFO)
 	{
 		if (vehicle.crashed)
@@ -69,6 +110,28 @@ void TileObjectVehicle::drawStatic(Renderer &r, sp<Vehicle> vehicle, TileTransfo
 	{
 		case TileViewMode::Isometric:
 		{
+			if (vehicle->type->type == VehicleType::Type::Walker)
+			{
+				auto layers = getWalkerFrame(*vehicle);
+				if (!layers)
+				{
+					LogError("No animation frame for walker {0}", vehicle->name);
+					return;
+				}
+				Vec2<float> imagePos = glm::floor(screenPosition - vehicle->type->image_offset);
+				for (auto &image : *layers)
+				{
+					if (vehicle->stunTicksRemaining > 0)
+					{
+						r.drawTinted(image, imagePos, COLOUR_STUNNED);
+					}
+					else
+					{
+						r.draw(image, imagePos);
+					}
+				}
+				break;
+			}
 			sp<Image> closestImage = getIsometricImage(*vehicle);
 
 			if (!closestImage)

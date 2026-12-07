@@ -95,6 +95,25 @@ class GroundVehicleTileHelper : public CanEnterTileHelper
 	bool isMoveAllowedATV(Scenery &scenery, int dir) const;
 };
 
+// A walker's steps (the Overspawn, spec 11): to any of the 26 neighbouring tiles where it may
+// stand (VehicleAI::walkerMayStand)
+class WalkerTileHelper : public CanEnterTileHelper
+{
+  private:
+	TileMap &map;
+
+  public:
+	WalkerTileHelper(TileMap &map) : map(map) {}
+
+	bool canEnterTile(Tile *from, Tile *to, bool ignoreStaticUnits = false,
+	                  bool ignoreMovingUnits = true, bool ignoreAllUnits = false) const override;
+	float pathOverheadAlloawnce() const override { return 1.25f; }
+	bool canEnterTile(Tile *from, Tile *to, bool, bool &, float &cost, bool &, bool, bool,
+	                  bool) const override;
+	float getDistance(Vec3<float> from, Vec3<float> to) const override;
+	float getDistance(Vec3<float> from, Vec3<float> toStart, Vec3<float> toEnd) const override;
+};
+
 class VehicleTargetHelper
 {
   public:
@@ -243,6 +262,12 @@ class VehicleMission
 	// 8): a patrol whose waypoints follow the wave slot's radius and area, each arrival a leg,
 	// until the vehicle gives up
 	static VehicleMission defaultFlight(GameState &state, Vehicle &v);
+	// An Overspawn wave's UFO (spec 11): flies to a free spot, holds there, deploys the Overspawn
+	// and gives up
+	static VehicleMission overspawnDrop(GameState &state, Vehicle &v);
+	// The Overspawn (spec 11): walks to spots of its building, each arrival a leg, a new building
+	// when none is left, removed when no building is left
+	static VehicleMission overspawnWalk(GameState &state, Vehicle &v, StateRef<Building> building);
 	static VehicleMission teleport(GameState &state, Vehicle &v, Vec3<int> target = {-1, -1, -1});
 	static VehicleMission investigateBuilding(GameState &state, Vehicle &v,
 	                                          StateRef<Building> target,
@@ -287,6 +312,10 @@ class VehicleMission
 	bool patrolHome = false;
 	// Patrol - the original's default flight (VehicleMission::defaultFlight)
 	bool isDefaultFlight = false;
+	// Patrol - an Overspawn wave's UFO (VehicleMission::overspawnDrop)
+	bool isOverspawnDrop = false;
+	// Patrol - the Overspawn's walk (VehicleMission::overspawnWalk)
+	bool isOverspawnWalk = false;
 	// GotoLocation - picked nearest (allows finishing mission without reaching destination)
 	bool pickedNearest = false;
 	// GotoBuilding AttackBuilding Land Infiltrate

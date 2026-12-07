@@ -552,6 +552,23 @@ VehicleMission VehicleMission::defaultFlight(GameState &, Vehicle &)
 	return mission;
 }
 
+VehicleMission VehicleMission::overspawnDrop(GameState &, Vehicle &)
+{
+	VehicleMission mission;
+	mission.type = MissionType::Patrol;
+	mission.isOverspawnDrop = true;
+	return mission;
+}
+
+VehicleMission VehicleMission::overspawnWalk(GameState &, Vehicle &, StateRef<Building> building)
+{
+	VehicleMission mission;
+	mission.type = MissionType::Patrol;
+	mission.isOverspawnWalk = true;
+	mission.targetBuilding = building;
+	return mission;
+}
+
 VehicleMission VehicleMission::teleport(GameState &state [[maybe_unused]],
                                         Vehicle &v [[maybe_unused]], Vec3<int> target)
 {
@@ -871,6 +888,12 @@ VehicleTargetHelper::adjustTargetToClosest(GameState &state, Vehicle &v, Vec3<in
 			return adjustTargetToClosestRoad(v, target);
 		case VehicleType::Type::ATV:
 			return adjustTargetToClosestGround(v, target);
+		case VehicleType::Type::Walker:
+		{
+			// A walker's goals are spots where it may stand (spec 11); no search for another
+			const auto reachability = isReachableTarget(v, target);
+			return {reachability, reachability == Reachability::Reachable};
+		}
 		default:
 			LogError("Vehicle [{0}] has unknown type [{1}]", v.name, v.type->name);
 			[[fallthrough]];
@@ -893,6 +916,9 @@ Reachability VehicleTargetHelper::isReachableTarget(const Vehicle &v, Vec3<int> 
 			return isReachableTargetRoad(v, target);
 		case VehicleType::Type::ATV:
 			return isReachableTargetGround(v, target);
+		case VehicleType::Type::Walker:
+			return VehicleAI::walkerMayStand(*v.city->map, target) ? Reachability::Reachable
+			                                                       : Reachability::BlockedByScenery;
 		default:
 			LogError("Vehicle [{0}] has unknown type [{1}]", v.name, v.type->name);
 			[[fallthrough]];
@@ -1456,9 +1482,13 @@ bool VehicleMission::isFinishedInternal(GameState &state, Vehicle &v)
 		case MissionType::RecoverVehicle:
 			return missionCounter > 0;
 		case MissionType::Patrol:
-			if (isDefaultFlight)
+			if (isDefaultFlight || isOverspawnDrop)
 			{
 				return v.givingUp;
+			}
+			if (isOverspawnWalk)
+			{
+				return false;
 			}
 			return this->missionCounter == 0 && this->currentPlannedPath.empty();
 		case MissionType::GotoBuilding:
@@ -1844,6 +1874,67 @@ void VehicleMission::start(GameState &state, Vehicle &v)
 			{
 				if (this->currentPlannedPath.empty())
 				{
+					if (isOverspawnDrop)
+					{
+						// To a free spot, hold there, deploy at the next arrival and give up
+						// (vehicle-ai-spec.md section 11)
+						switch (missionCounter)
+						{
+							case 0:
+								if (!VehicleAI::overspawnLandingSpot(state, v, targetLocation))
+								{
+									v.givingUp = true;
+									return;
+								}
+								missionCounter = 1;
+								setPathTo(state, v, targetLocation, getDefaultIterationCount(v));
+								return;
+							case 1:
+								missionCounter = 2;
+								v.addMission(state,
+								             VehicleMission::snooze(state, v,
+								                                    VehicleAI::OVERSPAWN_DROP_HOLD *
+								                                        TICKS_MULTIPLIER));
+								return;
+							default:
+								VehicleAI::deployOverspawn(state, v);
+								v.givingUp = true;
+								return;
+						}
+					}
+					if (isOverspawnWalk)
+					{
+						// Every spot after the first is an arrival (vehicle-ai-spec.md section 11)
+						if (missionCounter > 0)
+						{
+							VehicleAI::arrived(state, v, 4);
+						}
+						missionCounter++;
+						Vec3<int> spot;
+						if (!VehicleAI::overspawnSpot(state, v, targetBuilding, spot))
+						{
+							LogDebug("Vehicle AI: {0} has no building left and is removed", v.name);
+							v.die(state, true);
+							return;
+						}
+						if (!targetBuilding)
+						{
+							v.addMission(state,
+							             VehicleMission::snooze(state, v,
+							                                    VehicleAI::OVERSPAWN_DROP_HOLD *
+							                                        TICKS_MULTIPLIER));
+							return;
+						}
+						targetLocation = spot;
+						if (v.tileObject && v.tileObject->getOwningTile()->position == spot)
+						{
+							// Already there: the next spot at the next decision
+							v.addMission(state, VehicleMission::snooze(state, v, TICK_SCALE / 2));
+							return;
+						}
+						setPathTo(state, v, spot, getDefaultIterationCount(v));
+						return;
+					}
 					if (isDefaultFlight)
 					{
 						// Every point after the first is an arrival, which counts a leg; the
@@ -2616,6 +2707,11 @@ void VehicleMission::setPathTo(GameState &state, Vehicle &v, Vec3<int> target, i
 			                                     GroundVehicleTileHelper{*v.city->map, v});
 			distance = GroundVehicleTileHelper::getDistanceStatic(position, target);
 			break;
+		case VehicleType::Type::Walker:
+			path = v.city->map->findShortestPath(position, target, maxIterations,
+			                                     WalkerTileHelper{*v.city->map});
+			distance = FlyingVehicleTileHelper::getDistanceStatic(position, target);
+			break;
 		case VehicleType::Type::Flying:
 		case VehicleType::Type::UFO:
 			path = v.city->map->findShortestPath(position, target, maxIterations,
@@ -2925,7 +3021,11 @@ bool VehicleMission::isTakingOff(Vehicle &v)
 
 int VehicleMission::getDefaultIterationCount(Vehicle &v)
 {
-	// Both ATVs and flyers pathfind to a smaller depth
+	// Both ATVs and flyers pathfind to a smaller depth; a walker's spots may be across the city
+	if (v.type->type == VehicleType::Type::Walker)
+	{
+		return 1000;
+	}
 	return (v.type->type == VehicleType::Type::Road) ? 100 : 50;
 }
 
@@ -3198,6 +3298,46 @@ UString VehicleMission::getName()
 	return name;
 }
 
+bool WalkerTileHelper::canEnterTile(Tile *from, Tile *to, bool ignoreStaticUnits,
+                                    bool ignoreMovingUnits, bool ignoreAllUnits) const
+{
+	float nothing;
+	bool none1;
+	bool none2;
+	return canEnterTile(from, to, false, none1, nothing, none2, ignoreStaticUnits,
+	                    ignoreMovingUnits, ignoreAllUnits);
+}
+
+bool WalkerTileHelper::canEnterTile(Tile *from, Tile *to, bool, bool &, float &cost, bool &, bool,
+                                    bool, bool) const
+{
+	if (!from || !to || from->position == to->position)
+	{
+		return false;
+	}
+	const auto dir = to->position - from->position;
+	if (std::abs(dir.x) > 1 || std::abs(dir.y) > 1 || std::abs(dir.z) > 1)
+	{
+		return false;
+	}
+	if (!VehicleAI::walkerMayStand(map, to->position))
+	{
+		return false;
+	}
+	cost = glm::length(Vec3<float>{dir});
+	return true;
+}
+
+float WalkerTileHelper::getDistance(Vec3<float> from, Vec3<float> to) const
+{
+	return FlyingVehicleTileHelper::getDistanceStatic(from, to);
+}
+
+float WalkerTileHelper::getDistance(Vec3<float> from, Vec3<float> toStart, Vec3<float> toEnd) const
+{
+	return FlyingVehicleTileHelper::getDistanceStatic(from, toStart, toEnd);
+}
+
 GroundVehicleTileHelper::GroundVehicleTileHelper(TileMap &map, Vehicle &v)
     : GroundVehicleTileHelper(map, v.type->type)
 {
@@ -3243,6 +3383,13 @@ bool GroundVehicleTileHelper::canEnterTile(Tile *from, Tile *to, bool, bool &, f
 	{
 		LogError("ToPos {0} is not on the map", toPos);
 		return false;
+	}
+	if (type == VehicleType::Type::Walker)
+	{
+		bool none1;
+		bool none2;
+		return WalkerTileHelper{map}.canEnterTile(from, to, false, none1, cost, none2, false, false,
+		                                          false);
 	}
 
 	auto dir = toPos - fromPos;

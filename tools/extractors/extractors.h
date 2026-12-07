@@ -93,6 +93,8 @@ class InitialGameStateExtractor
 	void extractAgentTypes(GameState &state) const;
 	void extractAgentBodyTypes(GameState &state) const;
 	void extractVehicles(GameState &state) const;
+	// A walker's animation (the Overspawn): `path`.ad / .ua / .uf and the packs `path`s / a / b
+	void extractWalkerAnimation(VehicleType &vehicle, const UString &path) const;
 	void extractOrganisations(GameState &state) const;
 	void extractFacilities(GameState &state) const;
 	void extractBaseLayouts(GameState &state) const;

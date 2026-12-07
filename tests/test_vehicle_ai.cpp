@@ -1932,6 +1932,272 @@ bool testTurbo(GameState &state)
 }
 
 // A save from before the profiles gets them, and the types' indices, from the game data
+// The Overspawn (spec 11): its type and animation, where it may stand, walking, smashing and the
+// wave that drops it
+bool testOverspawn(GameState &state)
+{
+	auto city = state.cities["CITYMAP_HUMAN"];
+	auto &map = *city->map;
+	clearCity(state);
+	bool ok = true;
+	const int off = VehicleAI::ORIGINAL_MAP_OFFSET_XY;
+
+	// The type, with its frames: standing on all 8 facings (8 frames), walking and smashing on
+	// the 4 straight ones (10 and 6), each frame the shadow, then two parts
+	auto it = state.vehicle_types.find(VehicleAI::OVERSPAWN_TYPE_ID);
+	if (it == state.vehicle_types.end())
+	{
+		LogError("Overspawn: no type");
+		return false;
+	}
+	auto &type = *it->second;
+	if (type.type != VehicleType::Type::Walker || type.aiTypeIndex != 33 || type.health != 1800 ||
+	    type.size.begin()->second != Vec3<int>{1, 1, 3} || !type.isGround())
+	{
+		LogError("Overspawn: wrong type record");
+		ok = false;
+	}
+	auto frames = [&type](int key)
+	{
+		auto f = type.walker_animation.find(key);
+		return f == type.walker_animation.end() ? 0 : (int)f->second.size();
+	};
+	for (int facing = 0; facing < 8; facing++)
+	{
+		const bool straight = facing % 2 == 0;
+		if (frames(facing) != 8 ||
+		    frames(VehicleType::WALKER_WALKING * 8 + facing) != (straight ? 10 : 0) ||
+		    frames(VehicleType::WALKER_SMASHING * 8 + facing) != (straight ? 6 : 0))
+		{
+			LogError("Overspawn: facing {0} has {1} / {2} / {3} frames", facing, frames(facing),
+			         frames(VehicleType::WALKER_WALKING * 8 + facing),
+			         frames(VehicleType::WALKER_SMASHING * 8 + facing));
+			ok = false;
+		}
+	}
+	for (auto &a : type.walker_animation)
+	{
+		// States 1 and 2 (no writer) draw two images
+		const size_t images = (a.first / 8 == 1 || a.first / 8 == 2) ? 2 : 3;
+		for (auto &frame : a.second)
+		{
+			if (frame.size() != images || !frame[0] || !frame[1] || !frame.back())
+			{
+				LogError("Overspawn: animation {0} has a frame of {1} images", a.first,
+				         frame.size());
+				ok = false;
+				break;
+			}
+		}
+	}
+
+	// Where it may stand: outside the original's map only at its level 1; never on the lowest
+	// level in open air
+	if (!VehicleAI::walkerMayStand(map, {5, 5, 1 + VehicleAI::ORIGINAL_MAP_OFFSET_Z}) ||
+	    VehicleAI::walkerMayStand(map, {5, 5, 2 + VehicleAI::ORIGINAL_MAP_OFFSET_Z}))
+	{
+		LogError("Overspawn: wrong rule outside the map");
+		ok = false;
+	}
+	// A road it walks along, and a building ground floor beside open ground
+	Vec3<int> road = {-1, -1, -1};
+	Vec3<int> roadEnd = {-1, -1, -1};
+	Vec3<int> floor = {-1, -1, -1};
+	Vec3<int> beside = {-1, -1, -1};
+	for (int x = off + 10; x < off + 90 && (road.x < 0 || floor.x < 0); x++)
+	{
+		for (int y = off + 10; y < off + 90 && (road.x < 0 || floor.x < 0); y++)
+		{
+			for (int z = 1; z < 4; z++)
+			{
+				auto s = map.getTile(x, y, z)->presentScenery;
+				if (road.x < 0 && s && s->type->tile_type == SceneryTileType::TileType::Road &&
+				    VehicleAI::walkerMayStand(map, {x, y, z}) &&
+				    !VehicleAI::walkerObstacle(map, {x, y, z}, {x + 3, y, z}))
+				{
+					bool line = true;
+					for (int i = 1; i <= 3; i++)
+					{
+						line = line && VehicleAI::walkerMayStand(map, {x + i, y, z});
+					}
+					if (line)
+					{
+						road = {x, y, z};
+						roadEnd = {x + 3, y, z};
+					}
+				}
+				if (floor.x < 0 && s && s->building &&
+				    s->type->walk_mode == SceneryTileType::WalkMode::None &&
+				    VehicleAI::walkerMayStand(map, {x, y, z}))
+				{
+					const Vec3<int> b = {x - 1, y, z};
+					if (VehicleAI::walkerMayStand(map, b) && !VehicleAI::walkerObstacle(map, b, b))
+					{
+						floor = {x, y, z};
+						beside = b;
+					}
+				}
+			}
+		}
+	}
+	if (road.x < 0 || floor.x < 0)
+	{
+		LogError("Overspawn: no road ({0}) or building ground floor ({1}) found", road, floor);
+		return false;
+	}
+	if (VehicleAI::walkerObstacle(map, beside, floor) != map.getTile(floor)->presentScenery)
+	{
+		LogError("Overspawn: the ground floor at {0} is not in the way from {1}", floor, beside);
+		ok = false;
+	}
+
+	// It walks along the road, turning before moving, about 2 seconds a tile at speed 4
+	auto walker =
+	    city->placeVehicle(state, {&state, VehicleAI::OVERSPAWN_TYPE_ID}, state.getAliens(),
+	                       map.getTile(road)->getRestingPosition(), (float)M_PI);
+	walker->setMission(state, VehicleMission::gotoLocation(state, *walker, roadEnd));
+	bool turned = false;
+	for (int i = 0; i < 4 * (int)TICKS_PER_SECOND * 3; i++)
+	{
+		walker->update(state, 1);
+		turned = turned || walker->getWalkerFacing() == 2;
+		if (walker->getWalkerFacing() != 2 && walker->getWalkerFacing() != 4 &&
+		    walker->getWalkerFacing() != 3 && walker->position.x > road.x + 0.6f)
+		{
+			LogError("Overspawn: moved before it faced east");
+			ok = false;
+			break;
+		}
+	}
+	if (!turned || walker->tileObject->getOwningTile()->position != roadEnd)
+	{
+		LogError("Overspawn: did not walk from {0} to {1} (at {2})", road, roadEnd,
+		         walker->position);
+		ok = false;
+	}
+	walker->die(state, true);
+	state.cleanUpDeathNote();
+
+	// Into the building: it stops and smashes the ground floor, then walks in
+	auto scenery = map.getTile(floor)->presentScenery;
+	walker = city->placeVehicle(state, {&state, VehicleAI::OVERSPAWN_TYPE_ID}, state.getAliens(),
+	                            map.getTile(beside)->getRestingPosition(), (float)M_PI / 2.0f);
+	walker->setMission(state, VehicleMission::gotoLocation(state, *walker, floor));
+	bool smashed = false;
+	bool movedWhileBlocked = false;
+	for (int i = 0; i < 4 * (int)TICKS_PER_SECOND * 20 && scenery->tileObject; i++)
+	{
+		walker->update(state, 1);
+		if (walker->walkerState == VehicleType::WALKER_SMASHING)
+		{
+			smashed = true;
+			movedWhileBlocked =
+			    movedWhileBlocked || walker->tileObject->getOwningTile()->position != beside;
+		}
+	}
+	if (!smashed || movedWhileBlocked || scenery->tileObject)
+	{
+		LogError("Overspawn: smashing the ground floor at {0}: smashed {1}, moved {2}, left {3}",
+		         floor, smashed, movedWhileBlocked, (bool)scenery->tileObject);
+		ok = false;
+	}
+	walker->die(state, true);
+	clearCity(state);
+
+	// The wave: its UFO's goal is above a free spot, 3 + its height higher
+	auto ufo =
+	    city->placeVehicle(state, {&state, "VEHICLETYPE_ALIEN_TRANSPORTER"}, state.getAliens(),
+	                       Vec3<float>{off + 50.5f, off + 50.5f, 9.5f}, 0.0f);
+	const int height = ufo->type->size.begin()->second.z;
+	Vec3<int> goal;
+	if (!VehicleAI::overspawnLandingSpot(state, *ufo, goal))
+	{
+		LogError("Overspawn: no landing spot");
+		return false;
+	}
+	bool spotBelow = false;
+	for (int z = goal.z - 3 - height; z >= 1; z--)
+	{
+		spotBelow = spotBelow || VehicleAI::overspawnFreeSpot(map, {goal.x, goal.y, z});
+	}
+	if (!spotBelow)
+	{
+		LogError("Overspawn: no free spot below the landing goal {0}", goal);
+		ok = false;
+	}
+
+	// The drop: out to the spot, a 36-tick hold, then the Overspawn and the UFO gives up
+	ufo->setPosition(Vec3<float>{goal} + Vec3<float>{0.5f, 0.5f, 0.5f});
+	ufo->setAIProfile(state, VehicleAIProfile::UFO_OVERSPAWN);
+	ufo->givingUp = false;
+	ufo->setMission(state, VehicleMission::overspawnDrop(state, *ufo));
+	auto &drop = ufo->missions.front();
+	if (!drop.isOverspawnDrop || drop.missionCounter != 1)
+	{
+		LogError("Overspawn: the drop did not pick its spot");
+		ok = false;
+	}
+	ufo->missions.front().currentPlannedPath.clear();
+	ufo->missions.front().start(state, *ufo);
+	if (ufo->missions.front().type != VehicleMission::MissionType::Snooze ||
+	    ufo->missions.front().timeToSnooze != 36 * TICKS_MULTIPLIER)
+	{
+		LogError("Overspawn: the drop did not hold for 36 ticks");
+		ok = false;
+	}
+	ufo->missions.pop_front();
+	ufo->missions.front().currentPlannedPath.clear();
+	ufo->missions.front().start(state, *ufo);
+	sp<Vehicle> deployed;
+	for (auto &v : state.vehicles)
+	{
+		if (v.second->type.id == VehicleAI::OVERSPAWN_TYPE_ID && !v.second->isDead())
+		{
+			deployed = v.second;
+		}
+	}
+	if (!ufo->givingUp || !ufo->missions.front().isFinished(state, *ufo, false))
+	{
+		LogError("Overspawn: the UFO did not give up after the drop");
+		ok = false;
+	}
+	if (!deployed || deployed->missions.empty() || !deployed->missions.front().isOverspawnWalk)
+	{
+		LogError("Overspawn: none deployed below {0}", goal);
+		return false;
+	}
+	// It walks to a spot of a building that is not allied with the aliens, at a column of that
+	// building with part of it still standing above
+	auto &walk = deployed->missions.front();
+	auto building = walk.targetBuilding;
+	const auto spot = walk.targetLocation;
+	if (!building || state.getAliens()->getRelationTo(building->owner) >= 75 ||
+	    !building->bounds.within(Vec2<int>{spot.x, spot.y}) ||
+	    !VehicleAI::walkerMayStand(map, spot))
+	{
+		LogError("Overspawn: walks to {0} of {1}", spot, building.id);
+		ok = false;
+	}
+	// Each arrival is a leg (none to start with: it wraps) and a new spot
+	walk.currentPlannedPath.clear();
+	walk.start(state, *deployed);
+	if (deployed->legs != 255 || deployed->isDead())
+	{
+		LogError("Overspawn: an arrival left {0} legs", deployed->legs);
+		ok = false;
+	}
+	// Giving up does not send it to a gate
+	deployed->givingUp = true;
+	VehicleAI::giveUpGoal(state, *deployed);
+	if (deployed->missions.empty() || !deployed->missions.front().isOverspawnWalk)
+	{
+		LogError("Overspawn: giving up changed its walk");
+		ok = false;
+	}
+	clearCity(state);
+	return ok;
+}
+
 bool testOldSaveBackfill(GameState &state)
 {
 	const auto profiles = state.vehicle_ai_profiles;
@@ -1942,6 +2208,10 @@ bool testOldSaveBackfill(GameState &state)
 		t.second->aiTypeIndex = -1;
 	}
 	state.vehicle_ai_profiles.clear();
+	// A save from before the Overspawn
+	const auto overspawn = state.vehicle_types[VehicleAI::OVERSPAWN_TYPE_ID];
+	state.vehicle_types.erase(VehicleAI::OVERSPAWN_TYPE_ID);
+	indices.erase(VehicleAI::OVERSPAWN_TYPE_ID);
 	// An X-COM vehicle keeps its saved attack mode
 	StateRef<Vehicle> xcom;
 	for (auto &v : state.vehicles)
@@ -1957,7 +2227,7 @@ bool testOldSaveBackfill(GameState &state)
 	bool ok = state.vehicle_ai_profiles.size() == profiles.size();
 	for (const auto &t : state.vehicle_types)
 	{
-		ok &= t.second->aiTypeIndex == indices[t.first];
+		ok &= t.first == VehicleAI::OVERSPAWN_TYPE_ID || t.second->aiTypeIndex == indices[t.first];
 	}
 	for (const auto &v : state.vehicles)
 	{
@@ -1967,6 +2237,13 @@ bool testOldSaveBackfill(GameState &state)
 	if (!ok)
 	{
 		LogError("An older save did not get the vehicle AI profiles back");
+	}
+	auto backfilled = state.vehicle_types.find(VehicleAI::OVERSPAWN_TYPE_ID);
+	if (backfilled == state.vehicle_types.end() || backfilled->second->aiTypeIndex != 33 ||
+	    backfilled->second->walker_animation.size() != overspawn->walker_animation.size())
+	{
+		LogError("An older save did not get the Overspawn back");
+		ok = false;
 	}
 	return ok;
 }
@@ -2021,6 +2298,7 @@ int main(int argc, char **argv)
 	ok &= testPointDefence(*state);
 	ok &= testRetreat(*state);
 	ok &= testDefaultFlight(*state);
+	ok &= testOverspawn(*state);
 	ok &= testBuildingDefence(*state);
 	ok &= testTurbo(*state);
 	ok &= testOldSaveBackfill(*state);

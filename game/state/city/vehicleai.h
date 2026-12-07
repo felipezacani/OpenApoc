@@ -14,6 +14,8 @@ class Organisation;
 class VEquipment;
 class VEquipmentType;
 class Building;
+class TileMap;
+class Scenery;
 template <typename T> class StateRef;
 
 // The vehicle AI spec counts the original's ticks (36 a second); OpenApoc runs TICKS_MULTIPLIER
@@ -206,6 +208,48 @@ class VehicleAI
 	static bool firedAtByType(const Vehicle &v, int aiTypeIndex);
 	// A vehicle is gone: forget it wherever it is remembered
 	static void forget(GameState &state, const UString &vehicleId);
+
+	// Walkers (the Overspawn, spec 11). Where one may stand (`0x41DC0`): an empty tile above a
+	// tile walkable onto, a tile walkable into, or a solid tile (walk none or a value) above a
+	// value-0 tile walkable onto (a building's ground floor); outside the original's map only at
+	// its level 1. In OpenApoc's map coordinates.
+	static bool walkerMayStand(TileMap &map, Vec3<int> position);
+	// The first solid scenery (walk none; lowest z, then y, then x) in the box between two tiles,
+	// the walker's height (3 tiles) included (`0x41580`); null when the way is clear
+	static sp<Scenery> walkerObstacle(TileMap &map, Vec3<int> from, Vec3<int> to);
+	// The walker's smash lands on `scenery` (`0x41580`): destroyed as a hit destroys scenery, an
+	// alien attack on its building, an explosion at the tile
+	static void walkerSmash(GameState &state, Vehicle &v, sp<Scenery> scenery);
+	static constexpr int WALKER_HEIGHT = 3;
+	// Original ticks a walker holds still when it starts smashing; frames of a smash
+	static constexpr int WALKER_SMASH_HOLD = 12;
+	static constexpr int WALKER_SMASH_FRAMES = 6;
+
+	// Overspawn waves (spec 11). A free spot for the Overspawn (`0x711A0`): an empty tile above a
+	// general, value-0 tile walkable onto, or a general, value-0 tile walkable into that is not a
+	// hill; outside the original's map only at its level 1
+	static bool overspawnFreeSpot(TileMap &map, Vec3<int> position);
+	// The wave UFO's goal (`0x70F00`): from a random column a square spiral outwards, each column
+	// from the original's level 9 down to the first free spot, unless something is in the way
+	// first; the goal is 3 + the UFO's height above that spot. False when none was found.
+	static bool overspawnLandingSpot(GameState &state, const Vehicle &ufo, Vec3<int> &goal);
+	// The UFO deploys the Overspawn (`0x70D50`) on the first free spot below it, from 3 + its
+	// height down; it walks to a building's spots. Null when there was no spot, or no building
+	// for it (then it is removed at once).
+	static sp<Vehicle> deployOverspawn(GameState &state, Vehicle &ufo);
+	// The Overspawn's building (`0x70AD0`): from a random building on, the first one whose owner
+	// the aliens are not allied with and have not taken over, and that is not destroyed
+	static StateRef<Building> overspawnBuilding(GameState &state, const Vehicle &v);
+	// The Overspawn's next spot (`0x3B7C0`): up to 15 random columns of its building, each at the
+	// lowest tile where it may stand, while part of the building stands above it; after 15
+	// failures a new building. False when no building is left (it is then removed); true with no
+	// building when every building picked this time failed.
+	static bool overspawnSpot(GameState &state, Vehicle &v, StateRef<Building> &building,
+	                          Vec3<int> &spot);
+	static constexpr int OVERSPAWN_SPOT_TRIES = 15;
+	// Original ticks the wave's UFO holds over its spot before deploying
+	static constexpr int OVERSPAWN_DROP_HOLD = 36;
+	static constexpr const char *OVERSPAWN_TYPE_ID = "VEHICLETYPE_OVERSPAWN";
 };
 
 } // namespace OpenApoc

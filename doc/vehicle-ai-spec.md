@@ -618,8 +618,10 @@ the battle units' format, `UFODATA/OVER-.AD` / `.UA` / `.UF` (OpenApoc's `Animat
 the battle units) and state s is UA entry `AD[s x 8 + d]`; its frame f is UF entry
 `UA.offset + min(f, UA.frame_count - 1)`. A UF frame is drawn at the vehicle's screen position:
 part 0 first, from `OVER-S` as a shadow, then the parts named by draw-order entries 1 to 6 in
-that order (part 1 from `OVER-A`, part 2 from `OVER-B`; 0 ends the list, a part with image -1
-is skipped). In the data every frame draws shadow, B, A, and every part offset is 0. States:
+that order (part 1 from `OVER-A`, part 2 from `OVER-B`; entries 0 and 6 and a part with image -1
+are skipped; the program has no packs for parts 3 to 5). In the data every frame of states 0, 3, 4
+and 5 draws shadow, B, A, the frames of states 1 and 2 two images, and every part offset is 0.
+States:
 
 | State | Use | Facings with frames | Frames |
 |---|---|---|---|
@@ -717,8 +719,8 @@ the nearest gate (section 8), which a walker cannot reach; what the planner then
 traced. When it is destroyed (`0x57A80`) a flag at `0xDE404` is set that nothing in the city
 program reads.
 
-OpenApoc does not extract type 33 and treats Overspawn incursions as plain attacks
-(`gamestate.cpp`, "Implement Overspawn").
+OpenApoc before [vehicle-ai-plan.md](vehicle-ai-plan.md) step 16 did not extract type 33 and
+treated Overspawn incursions as plain attacks; steps 16-18 implement this section.
 
 ## Comparison with OpenApoc (2026-12-04, fork master 676bb6a1)
 

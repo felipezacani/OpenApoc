@@ -459,6 +459,10 @@
     <member>legs</member>
     <member>flightRadius</member>
     <member>flightArea</member>
+    <member>walkerState</member>
+    <member>walkerFrame</member>
+    <member>walkerHold</member>
+    <member>walkerTicks</member>
     <member>damageSinceDecision</member>
     <member>wantedSpeed</member>
     <member>keepDistancePath</member>
@@ -516,6 +520,8 @@
     <member>pickNearest</member>
     <member>patrolHome</member>
     <member>isDefaultFlight</member>
+    <member>isOverspawnDrop</member>
+    <member>isOverspawnWalk</member>
     <member>pickedNearest</member>
     <member>targetBuilding</member>
     <member>targetVehicle</member>
@@ -1500,6 +1506,7 @@
     <member>directional_shadow_sprites</member>
     <member>animation_sprites</member>
     <member>crashed_sprite</member>
+    <member>walker_animation</member>
     <member>height</member>
     <member>size</member>
     <member>voxelMaps</member>
@@ -1571,6 +1578,7 @@
     <value>UFO</value>
     <value>Road</value>
     <value>ATV</value>
+    <value>Walker</value>
   </enum>
   <enum>
     <name>VehicleType::Direction</name>

@@ -163,7 +163,8 @@ Not fixed yet (also listed in the plan's Phase 3):
 - OpenApoc has no overspawn alien type, so the original's species 12 is skipped wherever species are
   iterated (`AgentType::getAlienSpeciesOrder`). No first-mission rule involves overspawns.
 - The alert screen does not show the species the detection reported.
-- Attack, subversion and overspawn UFOs still choose targets by OpenApoc's own rules, and there is
+- Attack and subversion UFOs still choose targets by OpenApoc's own rules (Overspawn waves follow
+  the original since vehicle AI step 18), and there is
   no "known to the aliens" flag on bases (spec 10). In the original the waves OpenApoc calls
   Subversion (code 8) are attacks on an X-COM base the aliens know about, not subversion; Attack
   waves (code 5) go for a building chosen per gate (spec 3).
@@ -367,11 +368,12 @@ grading and learning that carries over between battles and games. What still dif
 
 ### Vehicle AI (see vehicle-ai-spec.md)
 
-Phase 2 of [vehicle-ai-plan.md](vehicle-ai-plan.md) is done (steps 1-14, see its "Progress");
-Phase 3 (steps 15-18: the default flight and the Overspawn) is under way. Aliens with nothing to
-do wander as the original's default flight does (around their position within the wave slot's
-radius, kept to the map's edge, a ring or the centre) until their legs run out, instead of
-leaving at once. Every vehicle now carries one
+Phases 2 and 3 of [vehicle-ai-plan.md](vehicle-ai-plan.md) are done (steps 1-18, see its
+"Progress"). Aliens with nothing to do wander as the original's default flight does (around their
+position within the wave slot's radius, kept to the map's edge, a ring or the centre) until their
+legs run out, instead of leaving at once. Overspawn waves drop the Overspawn (vehicle type 33, a
+walker drawn from its own animation): it walks on the ground to the foot of a building, smashes its
+way in tile by tile and moves on to the next building when one is brought down. Every vehicle now carries one
 of the original's 15 behaviour profiles, set as the original sets it (attack-mode buttons, type
 default, organisation purchases, UFO waves), and picks its target the original's way every half
 second: the ordered vehicle, the best-scored hostile within the profile's detection range, or only

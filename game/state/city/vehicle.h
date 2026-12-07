@@ -259,6 +259,16 @@ class Vehicle : public StateObject<Vehicle>,
 	VehicleType::Direction direction = VehicleType::Direction::N;
 	// Current shadow direction, updated every time vehicle changes facing
 	VehicleType::Direction shadowDirection = VehicleType::Direction::N;
+	// A walker's animation state (VehicleType::WALKER_*) and frame (doc/vehicle-ai-spec.md
+	// section 11)
+	int walkerState = 0;
+	int walkerFrame = 0;
+	// Original ticks a walker holds still (after starting a smash); OpenApoc ticks not yet counted
+	// as an original tick
+	int walkerHold = 0;
+	int walkerTicks = 0;
+	// A walker's facing as the original counts it: 0 north, clockwise in eighths
+	int getWalkerFacing() const;
 	int health = 0;
 	int shield = 0;
 	unsigned int shieldRecharge = 0;

@@ -31,6 +31,9 @@ class VehicleType : public StateObject<VehicleType>
 		UFO,
 		Road,
 		ATV,
+		// Walks on the ground and through buildings (the Overspawn, the original's movement type 2;
+		// doc/vehicle-ai-spec.md section 11)
+		Walker,
 	};
 	enum class Direction
 	{
@@ -353,6 +356,14 @@ class VehicleType : public StateObject<VehicleType>
 	std::list<sp<Image>> animation_sprites;
 	// UFOs also have a 'crashed' sprite
 	sp<Image> crashed_sprite;
+
+	// Walkers are drawn from an animation (doc/vehicle-ai-spec.md section 11): for animation state
+	// x 8 + facing (0 north, clockwise), its frames, each the images drawn in order, the shadow
+	// first. States: 0 standing, 3 walking, 5 smashing scenery.
+	std::map<int, std::vector<std::vector<sp<Image>>>> walker_animation;
+	static constexpr int WALKER_STANDING = 0;
+	static constexpr int WALKER_WALKING = 3;
+	static constexpr int WALKER_SMASHING = 5;
 
 	int height = 0;
 	// Vehicle size, depending on facing

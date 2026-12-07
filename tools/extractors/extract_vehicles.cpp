@@ -8,6 +8,7 @@
 #include "game/state/rules/city/ufopaedia.h"
 #include "library/strings_format.h"
 #include "library/voxel.h"
+#include "tools/extractors/common/animation.h"
 #include "tools/extractors/common/ufo2p.h"
 #include "tools/extractors/extractors.h"
 #include <cstring>
@@ -158,6 +159,82 @@ static void extract_vehicle_ai_profiles(GameState &state, const UFO2P &data)
 	}
 }
 
+template <typename T> static std::vector<T> readRecords(const UString &fileName)
+{
+	std::vector<T> records;
+	auto inFile = fw().data->fs.open(fileName);
+	if (!inFile)
+	{
+		LogError("Failed to open \"{0}\"", fileName);
+		return records;
+	}
+	const auto count = inFile.size() / sizeof(T);
+	for (size_t i = 0; i < count; i++)
+	{
+		T record;
+		inFile.read((char *)&record, sizeof(record));
+		if (!inFile)
+		{
+			LogError("Failed to read entry {0} in \"{1}\"", i, fileName);
+			break;
+		}
+		records.push_back(record);
+	}
+	return records;
+}
+
+void InitialGameStateExtractor::extractWalkerAnimation(VehicleType &vehicle,
+                                                       const UString &path) const
+{
+	const auto dataAD = readRecords<AnimationDataAD>(path + ".ad");
+	const auto dataUA = readRecords<AnimationDataUA>(path + ".ua");
+	const auto dataUF = readRecords<AnimationDataUF>(path + ".uf");
+	auto image = [&path](int part, int frame)
+	{
+		static const char *packs[3] = {"s", "a", "b"};
+		return fw().data->loadImage(format("{0}:{1}{2}.pck:{1}{2}.tab:{3}",
+		                                   part == 0 ? "PCKSHADOW" : "PCK", path, packs[part],
+		                                   frame));
+	};
+	// AD entry state x 8 + facing names the UA entry: the first UF frame and the frame count
+	for (size_t key = 0; key < dataAD.size(); key++)
+	{
+		const auto ua = dataAD[key].offset;
+		if (ua >= dataUA.size())
+		{
+			continue;
+		}
+		auto &frames = vehicle.walker_animation[(int)key];
+		for (int f = 0; f < dataUA[ua].frame_count; f++)
+		{
+			const size_t uf = dataUA[ua].offset + f;
+			if (uf >= dataUF.size())
+			{
+				LogError("Walker animation {0}: frame {1} beyond the .uf", path, uf);
+				break;
+			}
+			const auto &frame = dataUF[uf];
+			std::vector<sp<Image>> layers;
+			// Part 0, the shadow, first; then the parts draw-order entries 1-6 name (1 and 2; 0
+			// and 6 are skipped, the original has no packs for 3-5). Every offset is 0.
+			if (frame.parts[0].frame_idx != -1)
+			{
+				layers.push_back(image(0, frame.parts[0].frame_idx));
+			}
+			for (int j = 1; j < 7; j++)
+			{
+				const int part = frame.draw_order[j];
+				if (part <= 0 || part > 2 || frame.parts[part].frame_idx == -1)
+				{
+					continue;
+				}
+				layers.push_back(image(part, frame.parts[part].frame_idx));
+			}
+			frames.push_back(layers);
+		}
+	}
+}
+
 void InitialGameStateExtractor::extractVehicles(GameState &state) const
 {
 	auto &data = this->ufo2p;
@@ -171,15 +248,17 @@ void InitialGameStateExtractor::extractVehicles(GameState &state) const
 
 		state.vehicle_types[id] = std::make_shared<VehicleType>();
 		auto &vehicle = state.vehicle_types[id];
-		auto name = data.vehicle_names->get(i);
+		auto name = data.getVehicleName(i);
 		vehicle->name = name;
 		vehicle->manufacturer = {&state, data.getOrgId(v.manufacturer)};
 		// We draw objects based on centre, therefore we must adjust here
 		vehicle->image_offset = {v.image_position_1, v.image_position_2 * 3.0f / 4.0f};
 
-		auto ped =
-		    format("{0}{1}", UfopaediaEntry::getPrefix(), canon_string(data.vehicle_names->get(i)));
-		vehicle->ufopaedia_entry = {&state, ped};
+		if (i != OVERSPAWN_VEHICLE_INDEX)
+		{
+			auto ped = format("{0}{1}", UfopaediaEntry::getPrefix(), canon_string(name));
+			vehicle->ufopaedia_entry = {&state, ped};
+		}
 
 		if (i < 10)
 		{
@@ -361,6 +440,15 @@ void InitialGameStateExtractor::extractVehicles(GameState &state) const
 				}
 			}
 		}
+		else if (v.movement_type == 2)
+		{
+			// The Overspawn (doc/vehicle-ai-spec.md section 11): an animation in the battle units'
+			// format, OVER-.AD / .UA / .UF, over three image packs: part 0 the shadow (OVER-S),
+			// then the parts the frame's draw order names, 1 from OVER-A and 2 from OVER-B
+			vehicle->type = VehicleType::Type::Walker;
+			vehicle->mapIconType = VehicleType::MapIconType::LargeCircle;
+			extractWalkerAnimation(*vehicle, "xcom3/ufodata/over-");
+		}
 		else
 		{
 			LogError("Unknown type for vehicle {0}", id);
@@ -419,10 +507,10 @@ void InitialGameStateExtractor::extractVehicles(GameState &state) const
 		}
 
 		// The icons seem to be in index order starting at 4 (with 3 weird 'troop' icons and a
-		// megaspawn first?)
+		// megaspawn first?); the megaspawn one is the Overspawn's
 		auto str = format(
 		    "PCK:xcom3/ufodata/vs_icon.pck:xcom3/ufodata/vs_icon.tab:{0}:xcom3/ufodata/pal_01.dat",
-		    i + 4);
+		    i == OVERSPAWN_VEHICLE_INDEX ? 3 : i + 4);
 		vehicle->icon = fw().data->loadImage(str);
 
 		auto it = EquipscreenSprite.find(id);

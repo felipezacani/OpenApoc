@@ -8,7 +8,7 @@ Written 2026-12-04, after the spec's open questions were closed (fork `master` @
 the spec update).
 
 Status (2026-12-05): Phase 2 done, steps 1-14 on fork `master` (last: `a02ecdb2`). Phase 3
-(steps 15-18) in progress.
+done: steps 15-18 (the default flight and the Overspawn) implemented and tested; see "Progress".
 
 ## Where we stand
 
@@ -298,6 +298,41 @@ Progress:
   original), so both still leave at once. Approximation: the point's height is OpenApoc's
   preferred altitude, not the current height. Not done: an organisation vehicle on mission type 0
   arriving at a location order is removed from the city in the original (spec 8).
+- Step 16 done: the extractor reads 34 vehicle records; the 34th (no name) is
+  `VEHICLETYPE_OVERSPAWN`, of the new type `VehicleType::Type::Walker` (counted as ground), with
+  the megaspawn icon of `vs_icon` (3) and OpenApoc's large-circle map icon (the original's map
+  icon was not traced). Its animation is `VehicleType::walker_animation`: for each AD entry
+  (state x 8 + facing), the frames, each the images drawn in order (`PCKSHADOW` of `OVER-S`, then
+  `OVER-B`, `OVER-A` as the draw order names them). `TileObjectVehicle::getWalkerFrame` picks the
+  frame as `0x411D0` does (walking when it has speed, standing on diagonals, south's frame 0 as 1)
+  and the isometric view draws every image of it; `Vehicle::walkerState` / `walkerFrame` are
+  saved. An older save takes the type from the game data (`GameState::loadGameData`, shared with
+  the profiles' backfill). Checked in the vehicle arena: it stands on the road with its shadow.
+- Step 17 done: `WalkerVehicleMover` (`vehicle.cpp`) and `WalkerTileHelper` (`vehiclemission.h`).
+  Paths are OpenApoc's A* over the 26 neighbours where `VehicleAI::walkerMayStand` (`0x41DC0`)
+  allows, step cost the distance, up to 1000 iterations (the original's road planner is not
+  copied). Each step turns one eighth per original tick (4 OpenApoc ticks) before moving; height
+  is the ground's (`Tile::getRestingPosition`), interpolated along the step; the walking frame is
+  the progress through the step x 384 / 39. On each new step and when a smash animation ends,
+  `VehicleAI::walkerObstacle` checks the step's box (3 tiles high) for walk-none scenery: smashing
+  starts (state 5, 12-tick hold) or, when already smashing, `VehicleAI::walkerSmash` lands on the
+  first tile: OpenApoc's `Scenery::die` (its damaged tiles and collapse stand in for `0x7F8D0`),
+  the relation update for a destroyed tile, `Building::underAttack` (OpenApoc's message timer and
+  the step 12 defence), an explosion. Approximations: speed is OpenApoc's conversion of top speed
+  4 (about 2 s a tile); the destruction report is OpenApoc's own.
+- Step 18 done: an Overspawn wave's primary UFOs get `VehicleMission::overspawnDrop` (a patrol
+  with a flag) instead of a building attack: the goal from `VehicleAI::overspawnLandingSpot`
+  (`0x70F00`; the UFO's height is its type's size in tiles; columns outside the original's map
+  are skipped, and the order within each ring of the spiral was not traced), a 36-tick snooze on
+  arrival, then `VehicleAI::deployOverspawn` (`0x70D50`, free spot `0x711A0`) and it gives up.
+  The Overspawn starts with no legs and `VehicleMission::overspawnWalk`: the building of
+  `VehicleAI::overspawnBuilding` (`0x70AD0`, from a random entry of the city's building list),
+  spots from `VehicleAI::overspawnSpot` (`0x3B7C0`, 15 tries, then another building), each spot
+  after the first an arrival (a leg, mission type 4); with no building left it is removed. Choices
+  where the original was not traced: when every building picked in one go fails, it waits 36
+  ticks and tries again; giving up does not send it to a gate (it keeps walking); an idle
+  Overspawn (its orders cancelled) starts walking again. In a city without buildings (the vehicle
+  arena) it removes itself at once, as the rule says.
 
 Steps 1-4 are the core; after them every vehicle picks targets like the original. Steps 5-7 make
 it fly like the original, 8-11 fight and give up like it, 12-13 change the city's response.
@@ -313,7 +348,7 @@ every map rule of the spec is translated through one helper.
     into `ufo_incursions.xml` next to the legs; a UFO keeps them (saved). An alien in the human
     city with no mission that is not giving up flies to the next default-flight point instead of
     leaving through a gate, and each arrival counts a leg (spec 8), so it leaves when its legs run
-    out. In the alien city the point is any spot of the original's -10..99 range (inside the map),
+    out. In the alien city the point is any spot of the original's -10..100 range (inside the map),
     replacing OpenApoc's alien-city patrol for UFOs.
 16. **The Overspawn's type and graphics** (spec 11). The extractor reads vehicle type 33 as
     `VEHICLETYPE_OVERSPAWN` (a new walker type) and its animation (`OVER-.AD/.UA/.UF` with the

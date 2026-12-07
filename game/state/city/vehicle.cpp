@@ -616,6 +616,220 @@ class GroundVehicleMover : public VehicleMover
 	}
 };
 
+// A walker (the Overspawn, doc/vehicle-ai-spec.md section 11): tile steps from its mission's
+// path, turning one eighth per original tick before moving, its height following the ground tiles
+// by the progress through the step; solid scenery in a step's box stops it to smash the scenery
+class WalkerVehicleMover : public VehicleMover
+{
+	Vec3<float> stepStart;
+	Vec3<int> stepFrom = {0, 0, 0};
+
+	static int eighth(float facing)
+	{
+		const int e = (int)std::lround(facing / (float)(M_PI / 4.0));
+		return ((e % 8) + 8) % 8;
+	}
+
+	Vec3<int> tilePosition() const { return vehicle.tileObject->getOwningTile()->position; }
+	Vec3<int> goalTile() const
+	{
+		return {(int)std::floor(vehicle.goalPosition.x), (int)std::floor(vehicle.goalPosition.y),
+		        (int)std::floor(vehicle.goalPosition.z)};
+	}
+
+	// The smash check (`0x41580`), on starting a step and when a smash animation ends
+	void checkObstacle(GameState &state)
+	{
+		auto &map = *vehicle.city->map;
+		const auto to = goalTile();
+		auto obstacle = VehicleAI::walkerObstacle(map, stepFrom, to);
+		if (obstacle && vehicle.walkerState == VehicleType::WALKER_SMASHING)
+		{
+			VehicleAI::walkerSmash(state, vehicle, obstacle);
+			obstacle = VehicleAI::walkerObstacle(map, stepFrom, to);
+		}
+		if (obstacle)
+		{
+			vehicle.walkerState = VehicleType::WALKER_SMASHING;
+			vehicle.walkerFrame = 0;
+			vehicle.walkerHold = VehicleAI::WALKER_SMASH_HOLD;
+		}
+		else
+		{
+			vehicle.walkerState = VehicleType::WALKER_STANDING;
+			vehicle.walkerFrame = 0;
+			// The ground of the goal may have changed
+			if (map.tileIsValid(to))
+			{
+				vehicle.goalPosition = map.getTile(to)->getRestingPosition();
+			}
+		}
+	}
+
+  public:
+	WalkerVehicleMover(Vehicle &v) : VehicleMover(v), stepStart(v.position)
+	{
+		if (v.tileObject)
+		{
+			stepFrom = tilePosition();
+		}
+	}
+
+	void update(GameState &state, unsigned int ticks) override
+	{
+		if (vehicle.falling)
+		{
+			updateFalling(state, ticks);
+			return;
+		}
+		if (vehicle.crashed || !vehicle.tileObject)
+		{
+			return;
+		}
+		bool updateSprite = false;
+
+		// Original ticks: the smash animation, the hold and turning
+		vehicle.walkerTicks += ticks;
+		while (vehicle.walkerTicks >= (int)TICKS_MULTIPLIER)
+		{
+			vehicle.walkerTicks -= TICKS_MULTIPLIER;
+			if (vehicle.walkerState == VehicleType::WALKER_SMASHING)
+			{
+				vehicle.walkerFrame++;
+				if (vehicle.walkerFrame >= VehicleAI::WALKER_SMASH_FRAMES)
+				{
+					checkObstacle(state);
+				}
+			}
+			if (vehicle.walkerHold > 0)
+			{
+				vehicle.walkerHold--;
+				continue;
+			}
+			if (vehicle.position == vehicle.goalPosition)
+			{
+				continue;
+			}
+			const Vec2<float> toGoal = {vehicle.goalPosition.x - vehicle.position.x,
+			                            vehicle.goalPosition.y - vehicle.position.y};
+			if (toGoal.x == 0.0f && toGoal.y == 0.0f)
+			{
+				continue;
+			}
+			const int wanted = eighth(xyToFacing(glm::normalize(toGoal)));
+			const int current = eighth(vehicle.facing);
+			if (wanted != current)
+			{
+				const int clockwise = (wanted - current + 8) % 8;
+				const int next = (current + (clockwise <= 4 ? 1 : 7)) % 8;
+				vehicle.facing = (float)next * (float)(M_PI / 4.0);
+				vehicle.goalFacing = vehicle.facing;
+				updateSprite = true;
+			}
+		}
+
+		const bool turning = (vehicle.goalPosition.x != vehicle.position.x ||
+		                      vehicle.goalPosition.y != vehicle.position.y) &&
+		                     eighth(xyToFacing(glm::normalize(
+		                         Vec2<float>{vehicle.goalPosition.x - vehicle.position.x,
+		                                     vehicle.goalPosition.y - vehicle.position.y}))) !=
+		                         eighth(vehicle.facing);
+		if (vehicle.walkerHold > 0 || vehicle.walkerState == VehicleType::WALKER_SMASHING ||
+		    turning)
+		{
+			vehicle.velocity = {0.0f, 0.0f, 0.0f};
+			if (updateSprite)
+			{
+				vehicle.updateSprite(state);
+			}
+			return;
+		}
+
+		// Under way again after a smash or a turn
+		if (vehicle.goalPosition != vehicle.position)
+		{
+			vehicle.velocity =
+			    glm::normalize((vehicle.goalPosition - vehicle.position) * VELOCITY_SCALE_CITY) *
+			    vehicle.getMoveSpeed();
+		}
+		unsigned ticksToMove = ticks;
+		unsigned lastTicksToMove = 0;
+		while (ticksToMove != lastTicksToMove)
+		{
+			lastTicksToMove = ticksToMove;
+			if (!vehicle.tileObject)
+			{
+				return;
+			}
+			if (ticksToMove > 0 && vehicle.goalPosition != vehicle.position)
+			{
+				updateSprite = true;
+				const Vec3<float> vectorToGoal = vehicle.goalPosition - vehicle.position;
+				const float speed = std::max(0.00001f, glm::length(vehicle.velocity));
+				const int ticksToGoal =
+				    glm::length(vectorToGoal * VELOCITY_SCALE_CITY) / (speed / (float)TICK_SCALE);
+				if (ticksToGoal > (int)ticksToMove)
+				{
+					vehicle.setPosition(vehicle.position + vehicle.velocity * (float)ticksToMove /
+					                                           VELOCITY_SCALE_CITY /
+					                                           (float)TICK_SCALE);
+					ticksToMove = 0;
+				}
+				else
+				{
+					vehicle.setPosition(vehicle.goalPosition);
+					ticksToMove -= ticksToGoal;
+				}
+				// The walking frame: the progress through the step, 10 frames
+				const float total = glm::length(vehicle.goalPosition - stepStart);
+				const float done = glm::length(vehicle.position - stepStart);
+				vehicle.walkerFrame =
+				    total > 0.0f ? std::min(9, (int)(done / total * 384.0f) / 39) : 0;
+			}
+			if (vehicle.position != vehicle.goalPosition)
+			{
+				continue;
+			}
+			// A new step
+			vehicle.velocity = {0.0f, 0.0f, 0.0f};
+			vehicle.walkerFrame = 0;
+			vehicle.popFinishedMissions(state);
+			int turboTiles = 0;
+			if (!vehicle.getNewGoal(state, turboTiles))
+			{
+				break;
+			}
+			if (!vehicle.tileObject)
+			{
+				return;
+			}
+			stepStart = vehicle.position;
+			stepFrom = tilePosition();
+			if (vehicle.position == vehicle.goalPosition)
+			{
+				continue;
+			}
+			checkObstacle(state);
+			const Vec3<float> vectorToGoal =
+			    (vehicle.goalPosition - vehicle.position) * VELOCITY_SCALE_CITY;
+			vehicle.velocity = glm::normalize(vectorToGoal) * vehicle.getMoveSpeed();
+			// Stop to smash or turn first
+			if (vehicle.walkerState == VehicleType::WALKER_SMASHING ||
+			    ((vectorToGoal.x != 0.0f || vectorToGoal.y != 0.0f) &&
+			     eighth(xyToFacing(glm::normalize(Vec2<float>{vectorToGoal.x, vectorToGoal.y}))) !=
+			         eighth(vehicle.facing)))
+			{
+				vehicle.velocity = {0.0f, 0.0f, 0.0f};
+				break;
+			}
+		}
+		if (updateSprite)
+		{
+			vehicle.updateSprite(state);
+		}
+	}
+};
+
 VehicleMover::VehicleMover(Vehicle &v) : vehicle(v) {}
 
 namespace
@@ -1194,7 +1408,11 @@ void Vehicle::enterBuilding(GameState &state, StateRef<Building> b)
 
 void Vehicle::setupMover()
 {
-	if (type->isGround())
+	if (type->type == VehicleType::Type::Walker)
+	{
+		this->mover.reset(new WalkerVehicleMover(*this));
+	}
+	else if (type->isGround())
 	{
 		this->mover.reset(new GroundVehicleMover(*this));
 	}
@@ -1738,6 +1956,7 @@ void Vehicle::crash(GameState &state, StateRef<Vehicle> attacker)
 		case VehicleType::Type::Flying:
 		case VehicleType::Type::ATV:
 		case VehicleType::Type::Road:
+		case VehicleType::Type::Walker:
 		{
 			bool found = false;
 			for (auto &m : missions)
@@ -2045,7 +2264,13 @@ void Vehicle::updateEachSecond(GameState &state)
 	// Automated missions
 	if (missions.empty() && !currentBuilding && owner != state.getPlayer())
 	{
-		if (owner == state.getAliens())
+		if (type->type == VehicleType::Type::Walker)
+		{
+			// The Overspawn walks to buildings whatever it was doing (doc/vehicle-ai-spec.md
+			// section 11)
+			setMission(state, VehicleMission::overspawnWalk(state, *this, {}));
+		}
+		else if (owner == state.getAliens())
 		{
 			// An escort with nobody left gives up (vehicle-ai-spec.md section 5); other aliens with
 			// nothing to do take the original's default flight until their legs run out (section
@@ -2117,8 +2342,39 @@ void Vehicle::updateCargo(GameState &state)
 	}
 }
 
+int Vehicle::getWalkerFacing() const
+{
+	switch (VehicleType::getDirectionSmall(facing))
+	{
+		case VehicleType::Direction::NE:
+			return 1;
+		case VehicleType::Direction::E:
+			return 2;
+		case VehicleType::Direction::SE:
+			return 3;
+		case VehicleType::Direction::S:
+			return 4;
+		case VehicleType::Direction::SW:
+			return 5;
+		case VehicleType::Direction::W:
+			return 6;
+		case VehicleType::Direction::NW:
+			return 7;
+		default:
+			return 0;
+	}
+}
+
 void Vehicle::updateSprite(GameState &state [[maybe_unused]])
 {
+	// Walkers are drawn from their animation (TileObjectVehicle::getWalkerFrame)
+	if (type->type == VehicleType::Type::Walker)
+	{
+		banking = VehicleType::Banking::Flat;
+		direction = VehicleType::getDirectionSmall(facing);
+		shadowDirection = direction;
+		return;
+	}
 	// Set banking
 	if (ticksToTurn > 0 && angularVelocity > 0.0f)
 	{

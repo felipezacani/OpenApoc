@@ -45,7 +45,10 @@ const Vec3<float> &VehicleType::directionToVector(Direction d)
 	return it->second;
 }
 
-bool VehicleType::isGround() const { return type == Type::Road || type == Type::ATV; }
+bool VehicleType::isGround() const
+{
+	return type == Type::Road || type == Type::ATV || type == Type::Walker;
+}
 
 template <> sp<VehicleType> StateObject<VehicleType>::get(const GameState &state, const UString &id)
 {

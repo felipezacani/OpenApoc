@@ -3,6 +3,7 @@
 #include "game/state/tilemap/tileobject.h"
 #include "library/sp.h"
 #include "library/vec.h"
+#include <vector>
 
 namespace OpenApoc
 {
@@ -16,8 +17,10 @@ class TileObjectVehicle : public TileObject
 	static void drawStatic(Renderer &r, sp<Vehicle> v, TileTransform &transform,
 	                       Vec2<float> screenPosition, TileViewMode mode, bool visible,
 	                       int currentLevel, bool friendly, bool hostile);
-	// The sprite drawn for the vehicle in the isometric view
+	// The sprite drawn for the vehicle in the isometric view (a walker's last layer)
 	static sp<Image> getIsometricImage(const Vehicle &v);
+	// A walker's current frame: its images in drawing order, the shadow first; null if none
+	static const std::vector<sp<Image>> *getWalkerFrame(const Vehicle &v);
 
 	void draw(Renderer &r, TileTransform &transform, Vec2<float> screenPosition, TileViewMode mode,
 	          bool visible, int currentLevel, bool friendly, bool hostile) override;

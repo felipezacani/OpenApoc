@@ -244,6 +244,8 @@ class GameState : public std::enable_shared_from_this<GameState>
 	// Older saves: fill in the vehicle AI profiles, the vehicle types' AI indices and every
 	// vehicle's profile
 	void backfillVehicleAIRules();
+	// The game data as a new game would load it (the mods' states)
+	static sp<GameState> loadGameData();
 	void backfillVehicleAIProfileTable();
 	void applyMods();
 

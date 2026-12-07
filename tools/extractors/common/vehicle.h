@@ -86,7 +86,9 @@ struct VehicleEquipmentLayout
 
 static_assert(sizeof(struct VehicleEquipmentLayout) == 362, "invalid VehicleEquipmentLayout size");
 
-#define NUM_VEHICLES 33
+// The 34th record (index 33) is the Overspawn; it has no name (doc/vehicle-ai-spec.md section 11)
+#define NUM_VEHICLES 34
+#define OVERSPAWN_VEHICLE_INDEX 33
 
 #define VEHICLE_DATA_OFFSET_START 0x189C8C
 #define VEHICLE_DATA_OFFSET_END                                                                    \

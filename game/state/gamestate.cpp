@@ -11,6 +11,7 @@
 #include "game/state/city/facility.h"
 #include "game/state/city/scenery.h"
 #include "game/state/city/vehicle.h"
+#include "game/state/city/vehicleai.h"
 #include "game/state/city/vehiclemission.h"
 #include "game/state/city/vequipment.h"
 #include "game/state/gameevent.h"
@@ -303,6 +304,17 @@ void GameState::backfillVehicleAIRules()
 	{
 		backfillVehicleAIProfileTable();
 	}
+	// A save from before the Overspawn was extracted (doc/vehicle-ai-spec.md section 11)
+	if (this->vehicle_types.find(VehicleAI::OVERSPAWN_TYPE_ID) == this->vehicle_types.end())
+	{
+		auto base = loadGameData();
+		auto it = base->vehicle_types.find(VehicleAI::OVERSPAWN_TYPE_ID);
+		if (it != base->vehicle_types.end())
+		{
+			LogWarning("Taking the Overspawn from the game data (older save)");
+			this->vehicle_types[it->first] = it->second;
+		}
+	}
 	// Vehicles from a save before the profiles
 	for (auto &pair : this->vehicles)
 	{
@@ -348,12 +360,8 @@ void GameState::backfillVehicleAIRules()
 	}
 }
 
-void GameState::backfillVehicleAIProfileTable()
+sp<GameState> GameState::loadGameData()
 {
-	// A save from before the original's vehicle AI: take the profiles and the vehicle types'
-	// indices from the game data. (A type that still has no index, a mod's, gets the profiles'
-	// defaults: no distance, no fire, no chase, no evasion.)
-	LogWarning("Taking the vehicle AI profiles from the game data (older save)");
 	auto base = mksp<GameState>();
 	for (const auto &modString : split(Options::modList.get(), ":"))
 	{
@@ -364,6 +372,16 @@ void GameState::backfillVehicleAIProfileTable()
 			base->loadGame(modPath + "/" + modInfo->getStatePath());
 		}
 	}
+	return base;
+}
+
+void GameState::backfillVehicleAIProfileTable()
+{
+	// A save from before the original's vehicle AI: take the profiles and the vehicle types'
+	// indices from the game data. (A type that still has no index, a mod's, gets the profiles'
+	// defaults: no distance, no fire, no chase, no evasion.)
+	LogWarning("Taking the vehicle AI profiles from the game data (older save)");
+	auto base = loadGameData();
 	this->vehicle_ai_profiles = base->vehicle_ai_profiles;
 	for (auto &t : this->vehicle_types)
 	{
@@ -1041,10 +1059,9 @@ void GameState::invasion()
 					    true);
 					break;
 				case UFOIncursion::PrimaryMission::Overspawn:
-					LogWarning("Implement Overspawn, just attacking for now");
-					// FIXME: Implement Overspawn, just attacking for now
+					// Drops the Overspawn (doc/vehicle-ai-spec.md section 11)
 					invader->setAIProfile(*this, VehicleAIProfile::UFO_OVERSPAWN);
-					invader->addMission(*this, VehicleMission::attackBuilding(*this, *invader),
+					invader->addMission(*this, VehicleMission::overspawnDrop(*this, *invader),
 					                    true);
 					break;
 			}

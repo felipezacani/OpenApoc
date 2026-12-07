@@ -112,9 +112,15 @@ class UFO2P
 	{
 		return VEquipmentType::getPrefix() + canon_string(this->vehicle_equipment_names->get(idx));
 	}
+	UString getVehicleName(int idx) const
+	{
+		// The Overspawn's record has no name in the name table
+		return idx == OVERSPAWN_VEHICLE_INDEX ? UString("Overspawn")
+		                                      : this->vehicle_names->get(idx);
+	}
 	UString getVehicleId(int idx) const
 	{
-		return VehicleType::getPrefix() + canon_string(this->vehicle_names->get(idx));
+		return VehicleType::getPrefix() + canon_string(getVehicleName(idx));
 	}
 
 	static void fillCrew(GameState &state, CrewData crew,

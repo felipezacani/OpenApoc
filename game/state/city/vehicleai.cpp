@@ -5,12 +5,14 @@
 #include "game/state/city/agentmission.h"
 #include "game/state/city/building.h"
 #include "game/state/city/city.h"
+#include "game/state/city/scenery.h"
 #include "game/state/city/vehicle.h"
 #include "game/state/city/vehiclemission.h"
 #include "game/state/city/vequipment.h"
 #include "game/state/gameevent.h"
 #include "game/state/gamestate.h"
 #include "game/state/rules/city/citycommonsamplelist.h"
+#include "game/state/rules/city/scenerytiletype.h"
 #include "game/state/rules/city/vehicletype.h"
 #include "game/state/rules/city/vequipmenttype.h"
 #include "game/state/shared/agent.h"
@@ -18,10 +20,12 @@
 #include "game/state/shared/organisation.h"
 #include "game/state/shared/projectile.h"
 #include "game/state/tilemap/tilemap.h"
+#include "game/state/tilemap/tileobject_scenery.h"
 #include "game/state/tilemap/tileobject_vehicle.h"
 #include <cmath>
 #include <glm/glm.hpp>
 #include <limits>
+#include <set>
 
 namespace OpenApoc
 {
@@ -431,9 +435,10 @@ bool stepAlong(Vehicle &v, Vec3<float> &destPos)
 bool VehicleAI::keepDistanceStep(GameState &state, Vehicle &v, Vec3<float> &destPos)
 {
 	const bool ground = v.type->isGround();
+	// A walker only walks to its spots (spec 11)
 	if (!v.tileObject || goingDown(v) || v.missions.empty() ||
-	    !keepsDistanceDuring(v.missions.front()) || !v.getAIProfile(state).keepsDistance ||
-	    (!ground && skipsKeepingDistance(state, v)))
+	    v.type->type == VehicleType::Type::Walker || !keepsDistanceDuring(v.missions.front()) ||
+	    !v.getAIProfile(state).keepsDistance || (!ground && skipsKeepingDistance(state, v)))
 	{
 		v.keepDistancePath.clear();
 		v.stepsSinceReplan = 0;
@@ -903,7 +908,9 @@ bool VehicleAI::giveUpGoal(GameState &state, Vehicle &v)
 		sendHome(state, v);
 		return false;
 	}
-	if (v.owner != state.getAliens() || !v.givingUp)
+	// A walker cannot reach a gate; what the original's planner does then was not traced, so the
+	// Overspawn keeps walking (spec 11)
+	if (v.owner != state.getAliens() || !v.givingUp || v.type->type == VehicleType::Type::Walker)
 	{
 		return false;
 	}
@@ -1597,6 +1604,292 @@ void VehicleAI::forget(GameState &state, const UString &vehicleId)
 			v.aiTarget.clear();
 		}
 	}
+}
+
+bool VehicleAI::walkerMayStand(TileMap &map, Vec3<int> position)
+{
+	if (!map.tileIsValid(position))
+	{
+		return false;
+	}
+	const int x = position.x - ORIGINAL_MAP_OFFSET_XY;
+	const int y = position.y - ORIGINAL_MAP_OFFSET_XY;
+	const int z = position.z - ORIGINAL_MAP_OFFSET_Z;
+	if (x < 0 || y < 0 || x >= 100 || y >= 100)
+	{
+		return z == 1;
+	}
+	if (z < 0 || z >= 10)
+	{
+		return false;
+	}
+	auto scenery = map.getTile(position)->presentScenery;
+	sp<Scenery> below;
+	if (z > 0)
+	{
+		below = map.getTile(position - Vec3<int>{0, 0, 1})->presentScenery;
+	}
+	const bool belowOnto = below && below->type->walk_mode == SceneryTileType::WalkMode::Onto;
+	if (!scenery)
+	{
+		return belowOnto;
+	}
+	if (scenery->type->walk_mode == SceneryTileType::WalkMode::Into)
+	{
+		return true;
+	}
+	if (scenery->type->walk_mode == SceneryTileType::WalkMode::None || scenery->type->value != 0)
+	{
+		return belowOnto && below->type->value == 0;
+	}
+	return false;
+}
+
+sp<Scenery> VehicleAI::walkerObstacle(TileMap &map, Vec3<int> from, Vec3<int> to)
+{
+	const auto low = glm::min(from, to);
+	const auto high = glm::max(from, to) + Vec3<int>{0, 0, WALKER_HEIGHT - 1};
+	for (int z = low.z; z <= high.z; z++)
+	{
+		for (int y = low.y; y <= high.y; y++)
+		{
+			for (int x = low.x; x <= high.x; x++)
+			{
+				if (!map.tileIsValid(Vec3<int>{x, y, z}))
+				{
+					continue;
+				}
+				auto scenery = map.getTile(x, y, z)->presentScenery;
+				if (scenery && scenery->type->walk_mode == SceneryTileType::WalkMode::None)
+				{
+					return scenery;
+				}
+			}
+		}
+	}
+	return nullptr;
+}
+
+void VehicleAI::walkerSmash(GameState &state, Vehicle &v, sp<Scenery> scenery)
+{
+	if (!scenery || !scenery->tileObject)
+	{
+		return;
+	}
+	const auto aliens = state.getAliens();
+	const auto centre = scenery->tileObject->getCenter();
+	if (scenery->building && !scenery->type->commonProperty)
+	{
+		scenery->updateRelationWithAttacker(state, aliens, true);
+		scenery->building->underAttack(state, aliens);
+	}
+	v.city->placeDoodad({&state, "DOODAD_3_EXPLOSION"}, centre);
+	fw().soundBackend->playSample(state.city_common_sample_list->sceneryExplosion, centre);
+	scenery->die(state, false);
+}
+
+bool VehicleAI::overspawnFreeSpot(TileMap &map, Vec3<int> position)
+{
+	if (!map.tileIsValid(position))
+	{
+		return false;
+	}
+	const int x = position.x - ORIGINAL_MAP_OFFSET_XY;
+	const int y = position.y - ORIGINAL_MAP_OFFSET_XY;
+	const int z = position.z - ORIGINAL_MAP_OFFSET_Z;
+	if (x < 0 || y < 0 || x >= 100 || y >= 100)
+	{
+		return z == 1;
+	}
+	if (z < 0 || z >= 10)
+	{
+		return false;
+	}
+	auto isGeneral = [](const sp<Scenery> &s)
+	{ return s->type->tile_type == SceneryTileType::TileType::General && s->type->value == 0; };
+	auto scenery = map.getTile(position)->presentScenery;
+	if (!scenery)
+	{
+		if (z == 0)
+		{
+			return false;
+		}
+		auto below = map.getTile(position - Vec3<int>{0, 0, 1})->presentScenery;
+		return below && isGeneral(below) &&
+		       below->type->walk_mode == SceneryTileType::WalkMode::Onto;
+	}
+	return isGeneral(scenery) && scenery->type->walk_mode == SceneryTileType::WalkMode::Into &&
+	       !scenery->type->isHill;
+}
+
+namespace
+{
+int vehicleHeight(const Vehicle &v)
+{
+	return v.type->size.empty() ? 1 : v.type->size.begin()->second.z;
+}
+} // namespace
+
+bool VehicleAI::overspawnLandingSpot(GameState &state, const Vehicle &ufo, Vec3<int> &goal)
+{
+	auto &map = *ufo.city->map;
+	const int off = ORIGINAL_MAP_OFFSET_XY;
+	const int cx = randBoundsInclusive(state.rng, 0, 99);
+	const int cy = randBoundsInclusive(state.rng, 0, 99);
+	auto column = [&](int x, int y)
+	{
+		if (x < 0 || y < 0 || x >= 100 || y >= 100)
+		{
+			return false;
+		}
+		for (int z = 9; z >= 0; z--)
+		{
+			const Vec3<int> position = {x + off, y + off, z + ORIGINAL_MAP_OFFSET_Z};
+			if (overspawnFreeSpot(map, position))
+			{
+				goal = position;
+				goal.z = std::min(map.size.z - 1, position.z + 3 + vehicleHeight(ufo));
+				return true;
+			}
+			if (map.getTile(position)->presentScenery)
+			{
+				return false;
+			}
+		}
+		return false;
+	};
+	// Rings of growing size around the random column (sides up to 200)
+	for (int r = 0; r <= 100; r++)
+	{
+		for (int i = -r; i <= r; i++)
+		{
+			if (column(cx + i, cy - r) || (r > 0 && column(cx + i, cy + r)))
+			{
+				return true;
+			}
+		}
+		for (int i = -r + 1; i <= r - 1; i++)
+		{
+			if (column(cx - r, cy + i) || column(cx + r, cy + i))
+			{
+				return true;
+			}
+		}
+	}
+	return false;
+}
+
+StateRef<Building> VehicleAI::overspawnBuilding(GameState &state, const Vehicle &v)
+{
+	std::vector<StateRef<Building>> buildings;
+	for (auto &b : v.city->buildings)
+	{
+		buildings.push_back(b);
+	}
+	if (buildings.empty())
+	{
+		return {};
+	}
+	const auto aliens = state.getAliens();
+	const int count = (int)buildings.size();
+	const int first = randBoundsInclusive(state.rng, 0, count - 1);
+	for (int i = 0; i < count; i++)
+	{
+		auto &b = buildings[(first + i) % count];
+		if (b->owner && aliens->getRelationTo(b->owner) < 75 && !b->owner->takenOver &&
+		    b->isAtLeastTenPercentIntact())
+		{
+			return b;
+		}
+	}
+	return {};
+}
+
+bool VehicleAI::overspawnSpot(GameState &state, Vehicle &v, StateRef<Building> &building,
+                              Vec3<int> &spot)
+{
+	auto &map = *v.city->map;
+	// A building may be given up for another one; each at most once here
+	std::set<UString> tried;
+	while (true)
+	{
+		if (!building)
+		{
+			building = overspawnBuilding(state, v);
+			if (!building)
+			{
+				return false;
+			}
+		}
+		if (tried.count(building.id))
+		{
+			// Every building picked has failed this time: none for now, try again later
+			building.clear();
+			return true;
+		}
+		tried.insert(building.id);
+		const auto &bounds = building->bounds;
+		for (int i = 0; i < OVERSPAWN_SPOT_TRIES; i++)
+		{
+			const int x = randBoundsInclusive(state.rng, bounds.p0.x, bounds.p1.x - 1);
+			const int y = randBoundsInclusive(state.rng, bounds.p0.y, bounds.p1.y - 1);
+			const int bottom = ORIGINAL_MAP_OFFSET_Z;
+			const int top = std::min(map.size.z - 1, 9 + ORIGINAL_MAP_OFFSET_Z);
+			for (int z = bottom; z <= top; z++)
+			{
+				if (!walkerMayStand(map, {x, y, z}))
+				{
+					continue;
+				}
+				for (int above = z + 1; above <= top; above++)
+				{
+					auto scenery = map.getTile(x, y, above)->presentScenery;
+					if (scenery && scenery->type->value != 0)
+					{
+						spot = {x, y, z};
+						return true;
+					}
+				}
+				break;
+			}
+		}
+		LogDebug("Vehicle AI: {0} found no spot at {1}", v.name, building.id);
+		building.clear();
+	}
+}
+
+sp<Vehicle> VehicleAI::deployOverspawn(GameState &state, Vehicle &ufo)
+{
+	if (!ufo.tileObject || state.vehicle_types.find(OVERSPAWN_TYPE_ID) == state.vehicle_types.end())
+	{
+		return nullptr;
+	}
+	auto &map = *ufo.city->map;
+	const auto own = ufo.tileObject->getOwningTile()->position;
+	for (int z = own.z - 3 - vehicleHeight(ufo); z >= 1 + ORIGINAL_MAP_OFFSET_Z; z--)
+	{
+		const Vec3<int> position = {own.x, own.y, z};
+		if (!overspawnFreeSpot(map, position))
+		{
+			continue;
+		}
+		auto walker = ufo.city->placeVehicle(state, {&state, OVERSPAWN_TYPE_ID}, state.getAliens(),
+		                                     map.getTile(position)->getRestingPosition(), 0.0f);
+		LogDebug("Vehicle AI: {0} deploys {1} at {2}", ufo.name, walker->name, position);
+		// It starts with no legs: its first arrival wraps them to 255
+		walker->legs = 0;
+		auto building = overspawnBuilding(state, *walker);
+		if (!building)
+		{
+			LogDebug("Vehicle AI: {0} has no building and is removed", walker->name);
+			walker->die(state, true);
+			return nullptr;
+		}
+		// Its first spot is picked when the walk starts
+		walker->setMission(state, VehicleMission::overspawnWalk(state, *walker, building));
+		return walker;
+	}
+	return nullptr;
 }
 
 } // namespace OpenApoc
