@@ -29,6 +29,7 @@ workspace.
 | [first-mission-plan.md](first-mission-plan.md) | Steps to make the first and later missions match the original: missing reverse engineering first, then city changes, then checks |
 | [battle-ai-plan.md](battle-ai-plan.md) | Steps to replace OpenApoc's battle AI with the original's: the reverse engineering still needed (model inputs first), then implementation in order |
 | [vehicle-ai-plan.md](vehicle-ai-plan.md) | Steps to replace OpenApoc's city vehicle AI with the original's: two decisions first (movement model, which original bugs to copy), then 14 implementation steps, then the Overspawn |
+| [game-sequence-plan.md](game-sequence-plan.md) | Nine milestones to fix the 29 differences in game-sequence-spec.md, bugs first, each with the upstream PRs it produces, the reverse engineering it needs and its tests; six decisions to confirm first |
 
 ## Tools
 
