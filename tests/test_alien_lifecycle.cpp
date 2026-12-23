@@ -4,6 +4,9 @@
 #include "framework/configfile.h"
 #include "framework/framework.h"
 #include "framework/logger.h"
+#include "game/state/battle/battle.h"
+#include "game/state/battle/battlemappart.h"
+#include "game/state/battle/battleunit.h"
 #include "game/state/city/base.h"
 #include "game/state/city/building.h"
 #include "game/state/city/city.h"
@@ -11,12 +14,13 @@
 #include "game/state/city/vehiclemission.h"
 #include "game/state/gamestate.h"
 #include "game/state/rules/agenttype.h"
-#include "game/state/battle/battle.h"
-#include "game/state/battle/battleunit.h"
 #include "game/state/rules/battle/battlemap.h"
+#include "game/state/rules/battle/battlemapparttype.h"
 #include "game/state/rules/city/vehicletype.h"
 #include "game/state/shared/agent.h"
 #include "game/state/shared/organisation.h"
+#include "game/state/tilemap/tilemap.h"
+#include "game/state/tilemap/tileobject_battlemappart.h"
 #include "library/strings_format.h"
 #include <iostream>
 
@@ -901,7 +905,7 @@ static bool test_civilian_count(sp<GameState> state)
 	for (auto &b : city->buildings)
 	{
 		const int st = b->originalStructure;
-		const int sizeScore = st >= 2001 ? 6
+		const int sizeScore = st >= 2001   ? 6
 		                      : st >= 1501 ? 5
 		                      : st >= 1001 ? 4
 		                      : st >= 751  ? 3
@@ -1014,12 +1018,12 @@ static bool runBuildingBattle(bool raid)
 	                          battle->size.z / battle->battle_map->chunk_size.z};
 	LogInfo("{0} battle at {1} ({2}): {3} non-civilians, {4} civilians, {5} aliens, map {6} "
 	        "chunks",
-	        raid ? "Raid" : "Alien", building->name, battle->battle_map.id, nonCivilians,
-	        civilians, aliens, chunks);
+	        raid ? "Raid" : "Alien", building->name, battle->battle_map.id, nonCivilians, civilians,
+	        aliens, chunks);
 	if (!want || *want != chunks)
 	{
-		LogWarning("Map is {0} chunks, the original's size is {1} (generation fell back)",
-		           chunks, want ? *want : Vec3<int>{0, 0, 0});
+		LogWarning("Map is {0} chunks, the original's size is {1} (generation fell back)", chunks,
+		           want ? *want : Vec3<int>{0, 0, 0});
 	}
 	if (raid)
 	{
@@ -1052,8 +1056,8 @@ static bool runBuildingBattle(bool raid)
 	for (auto &u : battle->units)
 	{
 		Vec3<int> pos = u.second->position;
-		if (u.second->position == Vec3<float>{-1.0f, -1.0f, -1.0f} || pos.x < 0 ||
-		    pos.y < 0 || pos.z < 0 || pos.x >= battle->size.x || pos.y >= battle->size.y ||
+		if (u.second->position == Vec3<float>{-1.0f, -1.0f, -1.0f} || pos.x < 0 || pos.y < 0 ||
+		    pos.z < 0 || pos.x >= battle->size.x || pos.y >= battle->size.y ||
 		    pos.z >= battle->size.z)
 		{
 			LogError("Unit {0} at {1} is not on the map", u.first, u.second->position);
@@ -1067,6 +1071,27 @@ static bool runBuildingBattle(bool raid)
 		}
 		if (u.second->owner == state->getAliens())
 			placedAliens++;
+		// The original's spot test: no feature in the tile, and a walker stands on a floor
+		bool feature = false, floor = false;
+		for (auto &o : battle->map->getTile(pos)->ownedObjects)
+		{
+			if (o->getType() != TileObject::Type::Ground &&
+			    o->getType() != TileObject::Type::Feature)
+				continue;
+			auto mp = std::static_pointer_cast<TileObjectBattleMapPart>(o)->getOwner();
+			if (!mp->isAlive())
+				continue;
+			if (o->getType() == TileObject::Type::Feature)
+				feature = true;
+			else if (mp->type->floor && mp->type->movement_cost != 255)
+				floor = true;
+		}
+		if (feature || (!floor && !u.second->canFly()))
+		{
+			LogError("Unit {0} ({1}) deployed at {2}: feature {3}, floor {4}", u.first,
+			         u.second->agent->type.id, pos, feature, floor);
+			ok = false;
+		}
 	}
 	LogInfo("{0} of {1} aliens deployed", placedAliens, aliens);
 	return ok;

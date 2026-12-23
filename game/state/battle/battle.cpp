@@ -579,7 +579,8 @@ bool Battle::initialUnitSpawnOriginal(GameState &state)
 	const Vec3<float> NOT_PLACED = {-1.0f, -1.0f, -1.0f};
 
 	auto player = state.getPlayer();
-	auto groupOf = [&](const sp<BattleUnit> &u) {
+	auto groupOf = [&](const sp<BattleUnit> &u)
+	{
 		if (u->owner == player)
 			return 0;
 		if (u->owner == state.getAliens())
@@ -615,7 +616,8 @@ bool Battle::initialUnitSpawnOriginal(GameState &state)
 
 	// Tiles taken by placed units
 	std::set<Vec3<int>> taken;
-	auto footprint = [](const sp<BattleUnit> &u, Vec3<int> pos) {
+	auto footprint = [](const sp<BattleUnit> &u, Vec3<int> pos)
+	{
 		std::list<Vec3<int>> tiles;
 		const int extent = u->isLarge() ? 1 : 0;
 		for (int dx = -extent; dx <= 0; dx++)
@@ -624,7 +626,8 @@ bool Battle::initialUnitSpawnOriginal(GameState &state)
 					tiles.emplace_back(pos.x + dx, pos.y + dy, pos.z + dz);
 		return tiles;
 	};
-	auto markPlaced = [&](const sp<BattleUnit> &u) {
+	auto markPlaced = [&](const sp<BattleUnit> &u)
+	{
 		Vec3<int> pos = u->position;
 		for (auto &t : footprint(u, pos))
 			taken.insert(t);
@@ -635,13 +638,57 @@ bool Battle::initialUnitSpawnOriginal(GameState &state)
 			markPlaced(u.second);
 	}
 
-	auto fits = [&](const sp<BattleUnit> &u, Vec3<int> pos) {
+	// The live map part of a kind in a tile, if any
+	auto partOf = [&](Vec3<int> pos, TileObject::Type kind) -> sp<BattleMapPart>
+	{
+		for (auto &o : map->getTile(pos.x, pos.y, pos.z)->ownedObjects)
+		{
+			if (o->getType() != kind)
+				continue;
+			auto mp = std::static_pointer_cast<TileObjectBattleMapPart>(o)->getOwner();
+			if (mp->isAlive())
+				return mp;
+		}
+		return nullptr;
+	};
+	// The original's spot test: every tile under the unit holds no feature and a floor that can be
+	// walked on (or nothing at all, for a flyer); a large unit's upper tiles are empty and no wall
+	// runs inside its footprint
+	auto standable = [&](const sp<BattleUnit> &u, Vec3<int> pos)
+	{
+		const int extent = u->isLarge() ? 1 : 0;
+		for (int dz = 0; dz <= extent; dz++)
+			for (int dx = -extent; dx <= 0; dx++)
+				for (int dy = -extent; dy <= 0; dy++)
+				{
+					Vec3<int> t = {pos.x + dx, pos.y + dy, pos.z + dz};
+					if (partOf(t, TileObject::Type::Feature))
+						return false;
+					auto ground = partOf(t, TileObject::Type::Ground);
+					if (dz > 0 && ground)
+						return false;
+					if (dz == 0 && ground &&
+					    (!ground->type->floor || ground->type->movement_cost == 255))
+						return false;
+					if (dz == 0 && !ground && !u->canFly())
+						return false;
+					if ((dx == 0 && extent && partOf(t, TileObject::Type::LeftWall)) ||
+					    (dy == 0 && extent && partOf(t, TileObject::Type::RightWall)))
+						return false;
+				}
+		return true;
+	};
+
+	auto fits = [&](const sp<BattleUnit> &u, Vec3<int> pos)
+	{
 		if (u->isLarge() && (pos.x < 1 || pos.y < 1 || pos.z >= size.z - 1))
 			return false;
 		auto tile = map->getTile(pos.x, pos.y, pos.z);
 		if (!tile->getPassable(u->isLarge(), u->agent->type->bodyType->maxHeight))
 			return false;
 		if (!u->canFly() && !tile->getCanStand(u->isLarge()))
+			return false;
+		if (!standable(u, pos))
 			return false;
 		for (auto &t : footprint(u, pos))
 			if (taken.find(t) != taken.end())
@@ -652,7 +699,8 @@ bool Battle::initialUnitSpawnOriginal(GameState &state)
 	// Find a spot in a block: scan from a random start to the far corner; give up after 25
 	// failed tiles; a scan that starts at the 25th failure starts at the block's corner
 	auto findSpot = [&](const sp<BattleUnit> &u, const sp<BattleMapSector::LineOfSightBlock> &b,
-	                    Vec3<int> &spot) {
+	                    Vec3<int> &spot)
+	{
 		const int x1 = b->end.x - 1, y1 = b->end.y - 1, z1 = b->end.z - 1;
 		int failed = 0;
 		while (failed <= MAX_FAILED_TILES)
@@ -690,7 +738,8 @@ bool Battle::initialUnitSpawnOriginal(GameState &state)
 	// Map edge of each attacking side, picked from a random start in the order N, S, E, W
 	std::map<StateRef<Organisation>, int> edgeOf;
 	std::set<int> edgesInUse;
-	auto edgeFor = [&](StateRef<Organisation> org) {
+	auto edgeFor = [&](StateRef<Organisation> org)
+	{
 		auto it = edgeOf.find(org);
 		if (it != edgeOf.end())
 			return it->second;
@@ -710,8 +759,9 @@ bool Battle::initialUnitSpawnOriginal(GameState &state)
 		return 0;
 	};
 
-	auto unitsInBlock = [&](const sp<BattleMapSector::LineOfSightBlock> &b,
-	                        StateRef<Organisation> exceptOrg) {
+	auto unitsInBlock =
+	    [&](const sp<BattleMapSector::LineOfSightBlock> &b, StateRef<Organisation> exceptOrg)
+	{
 		for (auto &u : units)
 		{
 			if (u.second->retreated || u.second->position == NOT_PLACED)
@@ -726,7 +776,8 @@ bool Battle::initialUnitSpawnOriginal(GameState &state)
 
 	// Whether a block may take a unit of this side (the original's 0xA51D0)
 	auto blockAllowed = [&](size_t index, SpawnType type, StateRef<Organisation> org,
-	                        bool relaxEdge, bool relaxOccupation) {
+	                        bool relaxEdge, bool relaxOccupation)
+	{
 		auto &b = losBlocks[index];
 		const int x0 = b->start.x, y0 = b->start.y, x1 = b->end.x - 1, y1 = b->end.y - 1;
 		const int W = size.x, H = size.y;
@@ -784,7 +835,8 @@ bool Battle::initialUnitSpawnOriginal(GameState &state)
 
 	// Blocks a unit may use, with the total of their priorities (the original's 0xA4BA0)
 	auto eligible = [&](const sp<BattleUnit> &u, SpawnType type, bool large, bool flyer,
-	                    bool relaxEdge, bool relaxOccupation) {
+	                    bool relaxEdge, bool relaxOccupation)
+	{
 		std::list<size_t> list;
 		for (size_t i = losBlocks.size(); i-- > 0;)
 		{
@@ -807,7 +859,8 @@ bool Battle::initialUnitSpawnOriginal(GameState &state)
 		return list;
 	};
 
-	auto place = [&](const sp<BattleUnit> &u, Vec3<int> spot) {
+	auto place = [&](const sp<BattleUnit> &u, Vec3<int> spot)
+	{
 		u->position = map->getTile(spot.x, spot.y, spot.z)->getRestingPosition(u->isLarge());
 		markPlaced(u);
 	};
@@ -937,8 +990,7 @@ bool Battle::initialUnitSpawnOriginal(GameState &state)
 	}
 	for (auto &u : unplaced)
 	{
-		LogInfo("Unit {0} ({1}) could not be deployed and is left out", u->id,
-		        u->agent->type.id);
+		LogInfo("Unit {0} ({1}) could not be deployed and is left out", u->id, u->agent->type.id);
 		u->removeFromSquad(*this);
 		if (u->owner != player)
 		{

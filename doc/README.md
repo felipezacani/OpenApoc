@@ -147,6 +147,10 @@ Found while writing the specs; not fixed yet unless marked **Fixed** (with the p
   out (lost, apart from X-COM agents, who stay where they were). Exterminating in an empty
   building still fights the guards when the owner is hostile. UFO crash crews now use the
   building rule (species order, 36 aliens, 60 units).
+- **Fixed (2026-12-09, spec 7 "Standable").** Deployment used OpenApoc's "can stand" test, which
+  counts the top of crates and other features as ground, so aliens could start on top of boxes.
+  It now also applies the original's test: a floor and no feature in every tile under the unit
+  (flyers may start where there is no ground at all).
 - **Fixed (2026-12-02, spec 4).** "10% intact" uses the original's structure total (the value of
   the general scenery over the footprint, levels 0..9, computed at new game) instead of counting
   building tiles. The original's footprint includes x1 and y1, which OpenApoc's bounds already do;
