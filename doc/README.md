@@ -23,6 +23,7 @@ workspace.
 | [game-sequence-spec.md](game-sequence-spec.md) | The whole campaign from launch to its end: the launcher and its videos, main menu and new game, the clock and every periodic step, funding, score, wages, organisations, bribes, recruits and market, city messages and their toggles, the screens that interrupt play, the city switch, the three ways a campaign ends with their screens and videos, music, and the CD files OpenApoc does not use. Ends with a numbered list of differences in OpenApoc |
 | [organisations-spec.md](organisations-spec.md) | Companion of game-sequence-spec.md: the organisations' relations and their ripple, every cause of a relation change, bribes, settlements and alliances, the daily event planner and its events, the after-battle damage measure, vehicle purchases, police replacement, recruits, the market and the Mutant Alliance release |
 | [screens-and-periodic-steps-spec.md](screens-and-periodic-steps-spec.md) | Companion of game-sequence-spec.md: how the city program draws text, the end, city switch and takeover screens, score category 7, healing, training and repair, and how music groups are chosen in the city and in battle |
+| [music-spec.md](music-spec.md) | The original's music groups, how it changes group and picks tracks, and its alien, explosion and button sounds |
 | [briefings-and-front-end-spec.md](briefings-and-front-end-spec.md) | Companion of game-sequence-spec.md: the 23 battle briefings and how the kind is chosen, the main and difficulty menus, the loading picture, the battle options, message and save screens, and the per-map palettes (unused) |
 
 ## Plans
@@ -445,7 +446,8 @@ the city switch screens. Milestone 5: the message log, toggles, texts and the da
 messages. Milestone 6: healing, training and repair. Milestone 7: the organisations' relations,
 bribes, events, purchases, police, recruits, market and after-battle costs. Milestone 8: the
 takeover screen, the battle briefings, the menus, the loading picture and the battle's own screens.
-The biggest still open: action music never played.
+Milestone 9: the music groups and track choice, and the alien cries, the Stun Grapple and button
+sounds. All nine milestones are done; what is left is listed in game-sequence-plan.md.
 
 Deliberate differences (plan decision 2): the score screen shows the alien buildings destroyed row,
 which the original hides.

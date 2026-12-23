@@ -322,3 +322,6 @@ Confidence: high for thresholds, counters, the option, cut versus wait, and the 
 Medium for the "about 28 seconds" (depends on the stream format) and the fade unit (not resolved).
 Open: the fade length unit; what sets the battle's own "alien dimension" flag `0x2ACA04` (it can
 only turn group 1 into 4, and battle never asks for group 1).
+
+**Fixed (e9194594):** OpenApoc follows these rules, and the original's track choice; music-spec.md
+has the details and what is not done (the fades).

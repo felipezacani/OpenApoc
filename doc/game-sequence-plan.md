@@ -534,3 +534,7 @@ Milestones 5-9 are independent of each other after 3.
   Step 5 needed no change (the original never loads the per-map palettes) and step 6 none either
   (the Options button is not shown, and the original has none). Upstream: #1805 (takeover
   screen), #1806 (briefings) and #1807 (menus, loading picture and battle screens).
+- 2026-12-23: Milestone 9 done: music groups, switching and track choice (e9194594); the alien
+  cries and deaths from the original's table, the Stun Grapple's STUNGRND and BUTTNDRP for buttons
+  (05302d33). The Psimorph attack sound turned out never to be played by the original
+  (music-spec.md 3). Not done: music fades; walk sounds and cry timing were not traced.

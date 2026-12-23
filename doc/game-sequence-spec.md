@@ -551,7 +551,8 @@ The original picks the group as it plays:
 - Battle: group 3 while the player can see a live hostile unit, group 2 otherwise.
 
 **OpenApoc:** main menu and city always group 1, alien dimension group 4, battle always group 2;
-group 3 is never played and the Action music option is saved but never read.
+group 3 is never played and the Action music option is saved but never read. **Fixed (e9194594):**
+music-spec.md 1 and 2.
 
 Sounds the original plays that OpenApoc never loads: `TACTICAL/EXPLOSNS/STUNGRND.RAW` (stun gas
 explosions; OpenApoc uses `GASEXPLS`), `TACTICAL/ALIENS/ATTACKS/PSIMORPH.RAW` (Psimorph attack),
@@ -559,6 +560,11 @@ explosions; OpenApoc uses `GASEXPLS`), `TACTICAL/ALIENS/ATTACKS/PSIMORPH.RAW` (P
 city's button sound; OpenApoc uses `BUTTON1`). The strategic vehicle engine loops and sirens,
 `UFOALERT`, `DAMAGE`, `DIMSHIFT` and many others are on the CD but no play site was found in either
 program.
+
+**Correction (music-spec.md 3):** STUNGRND is the Stun Grapple's explosion, not stun gas (which plays
+GASEXPLS in the original too); PSIMORPH is in the alien sound table but never played; the original
+plays BUTTNDRP for buttons in the battle as well. Also found: the Multiworm and Hyperworm cries and
+the Multiworm's silent death. **Fixed (05302d33).**
 
 ## 11. CD files OpenApoc does not use
 
@@ -641,9 +647,11 @@ Most important first. "Bug" marks OpenApoc code that does not do what it means t
 
 ### Music, sound and art
 
-24. Action music (group 3) never plays; no switching by UFO count or by enemies in sight; the
-    Action music option does nothing.
-25. Missing sounds: stun explosion, Psimorph attack, third Brainsucker cry, the city button sound.
+24. **Fixed (e9194594).** Action music (group 3) never plays; no switching by UFO count or by
+    enemies in sight; the Action music option does nothing.
+25. **Fixed (05302d33).** Missing sounds: stun explosion, Psimorph attack, third Brainsucker cry,
+    the city button sound. (The Psimorph attack is never played by the original either:
+    music-spec.md 3.)
 26. **Fixed (6cde8c07, 1ae60a0c, 50994ab9, f33b662f).** Main menu and difficulty backgrounds, the
     loading picture, the battle's own option / message / save screens and the per-map battle
     palettes are not used. (The per-map palettes are not used by the original either:
