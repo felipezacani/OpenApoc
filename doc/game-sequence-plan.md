@@ -448,4 +448,9 @@ Milestones 5-9 are independent of each other after 3.
 
 ## Progress
 
-Nothing started (2026-12-23).
+- 2026-12-23: Milestone 1 done on fork `master`: funding tiers 047df6f0, bribe relation 3e8508b6,
+  stopped-funding texts 3d693208 (plus the "pleased with the performance" text for a raise; the
+  stop week pays nothing, which ends the same as the original's paying and taking back),
+  no-containment Destroy 970fcda2, takeover notification 9ef1e23c. Test `test_funding` (tiers in
+  both rule orders, bribe from -60 to 90); it fails without the fixes. Upstream PRs: not opened
+  yet.

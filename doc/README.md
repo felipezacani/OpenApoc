@@ -432,12 +432,14 @@ as the equipment screen shows. Full table in the spec's "Comparison with OpenApo
 
 ### Game sequence (see game-sequence-spec.md)
 
-Found on 2026-12-23, none fixed yet; the spec's last section lists all 29, most important first.
-The biggest: no bad debts defeat; no end screens (`LOSE.PCX`, `WIN.PCX`), final score or end
-videos (`LOSE1.SMK`, `WINGAME2.SMK`); score category 7 (alien buildings destroyed) missing; the
-weekly funding tiers collapse to -F/15 and +F/20 (rules in the wrong order); daily and weekly steps
-run in the alien dimension; vehicle damage, repaired and agent rearmed messages never raised; no
-city switch or takeover screens; action music never played.
+Found on 2026-12-23; the spec's last section lists all 29, most important first. Fixed
+(milestone 1 of [game-sequence-plan.md](game-sequence-plan.md)): the funding tiers, the
+stopped-funding texts, the bribe relation, the no-containment Destroy loop and the takeover
+notification throw. The biggest still open: no bad debts defeat; no end screens (`LOSE.PCX`,
+`WIN.PCX`), final score or end videos (`LOSE1.SMK`, `WINGAME2.SMK`); score category 7 (alien
+buildings destroyed) missing; daily and weekly steps run in the alien dimension; vehicle damage,
+repaired and agent rearmed messages never raised; no city switch or takeover screens; action music
+never played.
 
 ### Research tree (see research-spec.md)
 

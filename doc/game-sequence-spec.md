@@ -227,12 +227,14 @@ Order in the weekly step:
 
 - Pays this week's grant capped at government balance / 2, then changes next week's grant by the
   score; the original pays this week's grant in full and caps next week's.
-- **Wrong tiers:** the rules are stored as -1600, -800, -400, 0 and then 12800 down to 400, and the
-  last matching rule wins, so every negative week gives -F/15 and every week above 400 gives +F/20.
-  The other eight tiers never apply.
-- When funding stops it does not take back this week's grant.
-- The funding screen closes at once when funding has stopped (`weeklyfundingscreen.cpp:34`), so the
-  "total hostility" and "abysmal performance" texts are never shown.
+- **Fixed (047df6f0).** Wrong tiers: the rules are stored as -1600, -800, -400, 0 and then 12800
+  down to 400, and the last matching rule won, so every negative week gave -F/15 and every week
+  above 400 gave +F/20.
+- When funding stops it pays nothing that week, which ends the same as the original's paying and
+  taking back.
+- **Fixed (3d693208).** The funding screen closed at once when funding had stopped, so the "total
+  hostility" and "abysmal performance" texts were never shown; and a raise showed the Senate
+  attitude text, which the release builds never use, instead of "pleased with the performance".
 - No bad debts defeat.
 
 ### 5.2 Wages and upkeep
@@ -295,7 +297,7 @@ spends from a budget (5.7).
 
 **OpenApoc:** the bribe roll is daily for every organisation, with a different cost formula
 (`organisation.cpp:894-944`); paying calls `signTreatyWith`, whose `std::max(relation + 25, 100)`
-turns any positive relation into 100 (`organisation.cpp:1007`). No alliance offers
+turned any positive relation into 100 (**fixed**, 3e8508b6). No alliance offers
 (`OrganisationRequestAlliance` is never raised).
 
 ### 5.6 Relations and raids
@@ -420,7 +422,7 @@ module scrapped; and several declared but never raised (`MissionStarted`, `Enter
 | Alien alert | `ALERT.PCX` (`0xB8000`) | `AlertScreen` |
 | Research / manufacture completed | `0xAB720` / `0xABEC0` | Message boxes |
 | Facility completed | `0x6BC00`, pauses | Message box |
-| Alien takeover | `INFILT.PCX` (`0x6FE10`): date and text naming the organisation | Plain notification, `FIXME` (`cityview.cpp:4075`); it can also throw, because the takeover event is not in the toggle map that `NotificationScreen::resume` reads with `at` |
+| Alien takeover | `INFILT.PCX` (`0x6FE10`): date and text naming the organisation | Plain notification, `FIXME` (`cityview.cpp:4075`); it could also throw, because the takeover event is not in the toggle map that `NotificationScreen::resume` read with `at` (**fixed**, 9ef1e23c) |
 | Diplomatic rift (bribe), alliance request | `0x97170`, `0x97E80`; `DIP_RIFT.PCX` | Bribe only |
 | Market announcement | `0x96D30` | None |
 | Weekly funding, finance, score | `FUNDADJ.PCX`, finance and score tabs | Same screens |
@@ -549,18 +551,18 @@ Most important first. "Bug" marks OpenApoc code that does not do what it means t
 
 ### Funding and economy
 
-5. Bug: funding tiers. Every negative week gives -F/15 and every week above 400 gives +F/20
-   (`calculateFundingModifier` with the rules in the wrong order).
-6. Bug: when funding stops, the screen closes at once and its texts are never shown
-   (`weeklyfundingscreen.cpp:34`).
-7. The government's funds cap this week's payment instead of next week's grant; a stopped grant is
-   not taken back.
+5. **Fixed (047df6f0).** Bug: funding tiers. Every negative week gave -F/15 and every week above
+   400 gave +F/20 (`calculateFundingModifier` with the rules in the wrong order).
+6. **Fixed (3d693208).** Bug: when funding stopped, the screen closed at once and its texts were
+   never shown.
+7. The government's funds cap this week's payment instead of next week's grant.
 8. A whole weekly step runs at new game: X-COM gets an extra week's grant, and the report it raises
    is lost.
 9. Daily and weekly steps (economy, score, raids, recruits, construction) run while X-COM is in the
    alien dimension; the original stops them. Hourly repair, infiltration and healing too.
    Facilities under construction pay upkeep.
-10. Bug: paying a bribe turns any positive relation into 100 (`signTreatyWith`, `std::max`).
+10. **Fixed (3e8508b6).** Bug: paying a bribe turned any positive relation into 100
+    (`signTreatyWith`, `std::max`).
 11. Bribe offers are rolled daily for every organisation with another cost; the original rolls hourly
     for one organisation in turn. No alliance offers.
 12. Organisation vehicles are free and topped up daily; the original spends a budget hourly. No
@@ -579,11 +581,11 @@ Most important first. "Bug" marks OpenApoc code that does not do what it means t
 18. Text differences (separators, word order, weapon name missing, base name added).
 19. Message log: 50 lines, no date, no city filter; centring does not pause.
 20. No `ENTDIM` / `RETDIM` screens on the city switch.
-21. Takeover: placeholder notification instead of the `INFILT.PCX` screen; bug: it can throw
-    (`optionsMap.at` on an event that is not in the map).
+21. Takeover: placeholder notification instead of the `INFILT.PCX` screen. (Its bug, a throw
+    from `optionsMap.at` on an event that is not in the map, is **fixed**, 9ef1e23c.)
 22. Battle briefings are placeholders.
-23. Bug: the "Destroy" choice of the no alien containment dialog loops forever when the craft
-    carries anything but aliens (`cityview.cpp:4032-4038`, no `++it`).
+23. **Fixed (970fcda2).** Bug: the "Destroy" choice of the no alien containment dialog looped
+    forever when the craft carried anything but aliens (no `++it`).
 
 ### Music, sound and art
 
