@@ -3,9 +3,9 @@
 Notes on how the original X-COM: Apocalypse (CD v1.0, June 1997, and the patched GOG build, which
 behaves the same) behaves, for making OpenApoc match it.
 
-These are write-ups of reverse-engineered behaviour: behaviour, rules, constants and timings described in our own words.
-They contain no original code, decompiler output, disassembly or game data files, and none of that
-should ever be added here. The reverse engineering behind them happens in a separate private
+These are reverse-engineered write-ups: behaviour, rules, constants and timings described in our own
+words. They contain no original code, decompiler output, disassembly or game data files, and none of
+that should ever be added here. The reverse engineering behind them happens in a separate private
 workspace.
 
 ## Specs

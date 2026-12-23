@@ -1,7 +1,7 @@
 # Vehicle AI: behaviour of the original game
 
-Reverse-engineered behaviour notes, written from analysis of the original executables. They contain no
-original code, decompiler output or disassembly; the raw analysis artifacts stay in the private
+Reverse-engineered behaviour notes, written from analysis of the original executables. They contain
+no original code, decompiler output or disassembly; the raw analysis artifacts stay in the private
 reverse-engineering workspace and must not be copied into OpenApoc.
 
 Status: complete for the vehicle AI, 2026-12-04. The data that drives every vehicle (the

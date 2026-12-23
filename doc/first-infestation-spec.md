@@ -1,7 +1,7 @@
 # First infestation and alien life cycle: behaviour of the original game (CD v1.0)
 
-Reverse-engineered behaviour notes, written from analysis of the original executables. They contain no
-original code, decompiler output or disassembly; the raw analysis artifacts stay in the private
+Reverse-engineered behaviour notes, written from analysis of the original executables. They contain
+no original code, decompiler output or disassembly; the raw analysis artifacts stay in the private
 reverse-engineering workspace and must not be copied into OpenApoc. Function and data addresses
 refer to the city executable converted to ELF (code at 0x10000, data at 0xD0000), for re-checking
 only.
