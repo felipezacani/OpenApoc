@@ -32,6 +32,7 @@ set (GAMEUI_SOURCE_FILES
 	city/scorescreen.cpp
 	city/cityswitchscreen.cpp
 	city/endgamescreen.cpp
+	city/takeoverscreen.cpp
 	city/weeklyfundingscreen.cpp
 
 	components/agentassignment.cpp
@@ -109,6 +110,7 @@ set (GAMEUI_HEADER_FILES
 	city/scorescreen.h
 	city/cityswitchscreen.h
 	city/endgamescreen.h
+	city/takeoverscreen.h
 	city/weeklyfundingscreen.h
 
 	components/agentassignment.h
