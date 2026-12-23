@@ -310,6 +310,9 @@ class GameState : public std::enable_shared_from_this<GameState>
 	int calculateFundingModifier() const;
 	// X-COM's balance is below the bad debts limit
 	bool hasBadDebts() const;
+	// Sets the clock when the view switches city: the alien dimension plays part of a date first,
+	// then the human city plays the whole date (doc/game-sequence-spec.md 4)
+	void setCityClock(bool toAlienDimension, bool dayEnded);
 
 	void logEvent(GameEvent *ev);
 

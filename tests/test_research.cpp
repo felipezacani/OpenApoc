@@ -213,7 +213,8 @@ void checkWhoWorks()
 	Lab::startProjects(*state);
 	auto progress = topic->man_hours_progress;
 	state->current_city = {state.get(), "CITYMAP_ALIEN"};
-	state->updateEndOfHour();
+	state->gameTime = GameTime(TICKS_PER_HOUR - 10);
+	state->update(20);
 	check(topic->man_hours_progress == progress, "No research while in the alien dimension");
 	state->current_city = {state.get(), "CITYMAP_HUMAN"};
 	state->updateEndOfHour();

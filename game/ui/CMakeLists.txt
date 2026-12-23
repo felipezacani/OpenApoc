@@ -30,6 +30,7 @@ set (GAMEUI_SOURCE_FILES
 	city/infiltrationscreen.cpp
 	city/basedefensescreen.cpp
 	city/scorescreen.cpp
+	city/cityswitchscreen.cpp
 	city/endgamescreen.cpp
 	city/weeklyfundingscreen.cpp
 
@@ -106,6 +107,7 @@ set (GAMEUI_HEADER_FILES
 	city/infiltrationscreen.h
 	city/basedefensescreen.h
 	city/scorescreen.h
+	city/cityswitchscreen.h
 	city/endgamescreen.h
 	city/weeklyfundingscreen.h
 
