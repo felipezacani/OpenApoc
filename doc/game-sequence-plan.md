@@ -476,7 +476,7 @@ Milestones 5-9 are independent of each other after 3.
   fd2cb721, the original's layout 87de2f24 (`test_game_end`). `GameLost` did not get a reason field:
   bad debts is its own event, `GameLostBadDebts`, raised before the weekly report so that its screen
   comes after the funding and finance screens.
-- 2026-12-23: Milestone 3 done: adf7e984 (weekly order, grant taken back, upkeep of finished
+- 2026-12-23: Milestone 3 done: 4a7f8fdc (weekly order, grant taken back, upkeep of finished
   facilities, Monday roll-over and score screen, new game without a weekly step, welcome in the log,
   slow speed at new game; `test_funding` extended). A loaded game still starts paused. The score
   model keeps OpenApoc's running totals (week included): the score screen's total column subtracts

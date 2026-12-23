@@ -127,13 +127,13 @@ on the first base.
 
 - Same funds and grant per difficulty (`data/difficultyN_patch/gamestate/organisations.xml`), same
   date and time.
-- **Fixed (adf7e984).** `startGame` ran a whole weekly step at new game (`updateEndOfWeek(true)`, `gamestate.cpp:737`):
+- **Fixed (4a7f8fdc).** `startGame` ran a whole weekly step at new game (`updateEndOfWeek(true)`, `gamestate.cpp:737`):
   organisation finances, UFO growth, the market, a weekly report and the funding step. X-COM is
   paid one week's grant at new game, which the original does not do. The weekly report it raises is
   dropped by the loading screen, so the player never sees it.
-- **Fixed (adf7e984).** The welcome line went to the ticker but not into the message log.
+- **Fixed (4a7f8fdc).** The welcome line went to the ticker but not into the message log.
 - The relation spread differs in detail (`gamestate.cpp:667-716`); not compared closely.
-- **Fixed (adf7e984).** A new game started paused; the original starts at slow speed. (A loaded
+- **Fixed (4a7f8fdc).** A new game started paused; the original starts at slow speed. (A loaded
   game still starts paused.)
 
 ## 4. Clock and periodic steps
@@ -191,7 +191,7 @@ There is no monthly step.
   raises "Vehicle Repaired".
 - No police replacement, no alliance offers, no "new items on the market" message (the
   `MarketUpdate` event exists but is never raised).
-- **Fixed (adf7e984).** The daily score screen was shown on every day except Mondays; the original
+- **Fixed (4a7f8fdc).** The daily score screen was shown on every day except Mondays; the original
   shows it every day, after the weekly screens on Mondays.
 
 ## 5. Economy
@@ -229,7 +229,7 @@ Order in the weekly step:
 `1919-1940`):
 
 - Paid this week's grant capped at government balance / 2, then changed next week's grant by the
-  score; the original pays this week's grant in full and caps next week's (**fixed**, adf7e984:
+  score; the original pays this week's grant in full and caps next week's (**fixed**, 4a7f8fdc:
   the weekly step now follows the order above, including taking the grant back when funding stops).
 - **Fixed (047df6f0).** Wrong tiers: the rules are stored as -1600, -800, -400, 0 and then 12800
   down to 400, and the last matching rule won, so every negative week gave -F/15 and every week
@@ -251,7 +251,7 @@ cost nothing). The finance screen (`0x99050`) lists staff counts and wages by ty
 upkeep, total overheads and remaining funds.
 
 **OpenApoc:** the same rates (`agent_salary`, facility `weeklyCost`), but facilities still under
-construction were charged too (**fixed**, adf7e984, also on the finance screen).
+construction were charged too (**fixed**, 4a7f8fdc, also on the finance screen).
 
 ### 5.3 Score
 
@@ -569,9 +569,9 @@ Most important first. "Bug" marks OpenApoc code that does not do what it means t
    400 gave +F/20 (`calculateFundingModifier` with the rules in the wrong order).
 6. **Fixed (3d693208).** Bug: when funding stopped, the screen closed at once and its texts were
    never shown.
-7. **Fixed (adf7e984).** The government's funds cap this week's payment instead of next week's
+7. **Fixed (4a7f8fdc).** The government's funds cap this week's payment instead of next week's
    grant.
-8. **Fixed (adf7e984).** A whole weekly step runs at new game: X-COM gets an extra week's grant,
+8. **Fixed (4a7f8fdc).** A whole weekly step runs at new game: X-COM gets an extra week's grant,
    and the report it raises is lost.
 9. Daily and weekly steps (economy, score, raids, recruits, construction) run while X-COM is in the
    alien dimension; the original stops them. Hourly repair, infiltration and healing too.
