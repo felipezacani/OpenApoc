@@ -38,6 +38,7 @@
 #include "game/state/tilemap/tilemap.h"
 #include "game/state/tilemap/tileobject_vehicle.h"
 #include "library/strings_format.h"
+#include <cstdlib>
 #include <ctime>
 #include <random>
 
@@ -1918,21 +1919,20 @@ void GameState::updateOrgFinances()
 
 int GameState::calculateFundingModifier() const
 {
+	// The tier of the furthest threshold the week's score passes: a threshold of 0 or below is
+	// passed by a lower score (-2400 uses -1600), a positive one by a higher score (10000 uses
+	// 6400). The rules are not sorted, so compare distances instead of taking the last match
+	// (doc/game-sequence-spec.md section 5.1).
 	int fundingModifier = 0;
+	int furthestThreshold = -1;
 	const int totalRating = weekScore.getTotal();
-	for (const auto &threshold : weekly_rating_rules)
+	for (const auto &[scoreThreshold, modifier] : weekly_rating_rules)
 	{
-		// If score threshold is negative or 0, then use it if our value is smaller
-		// (i.e. -2400 rating uses -1600 threshold)
-
-		// If score threshold is positive, then score has to be higher
-		// (i.e. 10000 rating uses 6400's value)
-		int scoreThreshold = threshold.first;
-		int modifier = threshold.second;
-
-		if ((scoreThreshold <= 0 && totalRating < scoreThreshold) ||
-		    (scoreThreshold > 0 && totalRating > scoreThreshold))
+		const bool passed =
+		    (scoreThreshold <= 0) ? totalRating < scoreThreshold : totalRating > scoreThreshold;
+		if (passed && std::abs(scoreThreshold) > furthestThreshold)
 		{
+			furthestThreshold = std::abs(scoreThreshold);
 			fundingModifier = modifier;
 		}
 	}
