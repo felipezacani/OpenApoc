@@ -73,6 +73,7 @@
     <member>baseIndex</member>
     <member>difficulty</member>
     <member>fundingTerminated</member>
+    <member>fundingTerminationShown</member>
     <member>firstDetection</member>
     <member>nextInvasion</member>
     <member>detectionCursor</member>
