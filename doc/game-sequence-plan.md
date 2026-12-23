@@ -532,4 +532,5 @@ Milestones 5-9 are independent of each other after 3.
   (3dd6ff41), the main and difficulty menus (6cde8c07), CAR.PCX while a save loads (1ae60a0c), the
   battle's options, message and save pictures (50994ab9) and the TACBORD4 message panel (f33b662f).
   Step 5 needed no change (the original never loads the per-map palettes) and step 6 none either
-  (the Options button is not shown, and the original has none).
+  (the Options button is not shown, and the original has none). Upstream: #1805 (takeover
+  screen), #1806 (briefings) and #1807 (menus, loading picture and battle screens).
