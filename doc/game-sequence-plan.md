@@ -25,9 +25,10 @@ Upstream (`OpenApoc/OpenApoc` @ `f2c6c5e7`) has the same code in every one of th
 bugs [5], [6], [10], [21] and [23] are all upstream as well. So almost every milestone can go
 upstream, except the parts that sit on code only the fork has (noted per milestone).
 
-## Decisions to confirm
+## Decisions (agreed 2026-12-23)
 
-Recommendations; marked "agreed" once the user confirms.
+The user agreed to all six recommendations: no "classic rules" option, because OpenApoc's own
+rules in these areas are simply wrong.
 
 1. **Follow the original's rules, with no toggles.** This changes game balance in places:
    healing and training once a day, the bribe and purchase economy, recruit pools. The
