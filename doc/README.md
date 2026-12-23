@@ -19,6 +19,7 @@ workspace.
 | [damage-spec.md](damage-spec.md) | How a hit damages a battle unit: the damage roll, shields, worn and natural armour (armour wears on every hit), and how OpenApoc differs |
 | [city-view-spec.md](city-view-spec.md) | City view: the size and placement of the vehicle selection brackets, and the camera mode that follows the selected vehicle |
 | [vehicle-ai-spec.md](vehicle-ai-spec.md) | City vehicle AI for every owner: the 15 behaviour profiles (X-COM's attack modes are four of them), target choice, keeping distance, evasion, chasing, speed, firing, accuracy, cloaking, stasis, retreat, emergency teleport, shields, building defence and the Overspawn. Complete; starts with a summary |
+| [research-spec.md](research-spec.md) | The research tree: the topic record (item and topic rules), when a topic is available, the research list, items used up at the start, hourly progress, manufacturing requirements, topics opened by events, the alien building chain, and how OpenApoc differs. Starts with a summary |
 
 ## Plans
 
@@ -426,6 +427,24 @@ Deliberate differences, kept on purpose (decision 2 in [vehicle-ai-plan.md](vehi
 the original's point defence only targets allied missiles, OpenApoc's targets hostile ones; the
 original's targeting modules add scatter (no module means no scatter), OpenApoc's will reduce it
 as the equipment screen shows. Full table in the spec's "Comparison with OpenApoc".
+
+### Research tree (see research-spec.md)
+
+- Rules taken as "all" where the original uses "any": The Alien Genetic Structure (one autopsy of
+  three), Advanced Security Station and Advanced Quantum Physics Lab (one of three topics).
+- Light and Medium Disruptor Beam research accept a bigger beam in the original.
+- The original uses up the equipment being researched, not only aliens; it gives the corpse when
+  work starts, and a researched Multiworm also gives four live Hyperworms.
+- Alien building research is paired with the wrong records, so each building takes another one's
+  man-hours and score (the order and Ufopaedia entries are right).
+- Recovering a Probe or Scout opens only its UFO topic in the original, not the three alien craft
+  topics; a lost UFO battle opens nothing.
+- The Alien Life Cycle also needs The Alien Genetic Structure; Advanced Biochemistry Lab also
+  counts Brainsucker Pods.
+- Dimension Shifter is hidden in OpenApoc (so it can be neither researched nor made); Overspawn
+  Autopsy opens in the original when the Overspawn is destroyed.
+- Dimension Missiles need both Dimension Missile topics before manufacture.
+- Full list and the smaller timing differences in the spec's "Comparison with OpenApoc".
 
 ### Combat experience (see combat-experience-spec.md)
 

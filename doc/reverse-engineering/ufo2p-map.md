@@ -324,3 +324,23 @@ builds.
 | `0xA5F40` | Save (from `0xA3BA0`): append the three files to the save game |
 | `0xA6040` | Load (from `0xA49D0`): write the three files back from the save |
 
+### Research (GOG, 2026-12-23)
+
+See `../research-spec.md`. Data addresses are the same in v1.0.
+
+| Address | Meaning |
+|---|---|
+| `0xDD7DC` | Research records, 99 x 28 bytes (OpenApoc's `ResearchData`; +1 item rule, +2 topic rule, +3..+5 item kinds, +6/+8/+0xA items, +0xC.. topics) |
+| `0xDE2B0` | Per-topic state, 99 x 10 bytes: +0 opened by an event, +1 base, +2 lab (-1 none, 99 done), +4 man-hours done, +8 complete |
+| `0xDE690` | Manufacturing records, 43 x 0x32 bytes: +0 enabled, +2 man-hours, +0xA topic rule, +0xC topics, +0x28 cost, +0x30 workshop size |
+| `0xE0CA8` / `0xE0CC4` | Debug flags: every topic available / research completes at once (built in 0) |
+| `0xAB240` (v1.0 `0xAA7A8`) | Is topic EAX available: item and topic rules, opened flag, overrides for topics 37, 38, 44 |
+| `0xAB5F0` / `0xAB6A0` | Item slot / topic slot met (0xFF for an empty slot) |
+| `0xAB090` | Can product EAX be manufactured |
+| `0xAA2A0` (v1.0 `0xA97A8`) | Build a lab's topic list with statuses |
+| `0xAC610` (v1.0 `0xABBBC`) | Use up the items of topics just started; turn used live aliens into corpses |
+| `0xAB720` (v1.0 `0xAAC88`) | Hourly research progress and completion |
+| `0xAB6D0` | Can agent work in its lab |
+| `0xB52A0` / `0xB5320` / `0x4A1E0` | Open the topic of an alien building won / was it opened / can this alien building be raided |
+| `0xB3CD0` | Does a mission need a battle (UFO types 1 and 2 do not) |
+

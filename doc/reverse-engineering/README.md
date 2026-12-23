@@ -136,6 +136,7 @@ All are ours and contain nothing from the game. Run them from the workspace root
 | `brain_rebuild.py EXPER.DAT [BRAIN.DAT] [-o OUT]` | Rebuild a `BRAIN.DAT` model from an experience file as the original does (battle-ai-spec 3), and compare with a reference model net by net. |
 | `brain_ranges.py EXPER.DAT` | Per-net input minimum and maximum in an experience file. |
 | `ufo_tables.py elf/UFO2P.elf OPENAPOC/data/common_patch/gamestate` | Compare the UFO caps, weekly production, weekly categories and incursion waves with OpenApoc's XML; prints which XML incursion each wave matches. |
+| `research_table.py bin/UFO2P.EXE` | Print the 99 research records with names: lab, item and topic slots with their rules, score, man-hours (research-spec.md). |
 
 Ghidra scripts (`tools/ghidra_scripts/`), each writes its result to the OUT file:
 
