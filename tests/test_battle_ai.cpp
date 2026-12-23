@@ -364,6 +364,8 @@ int main(int argc, char **argv)
 	state->initState();
 	state->fillPlayerStartingProperty();
 	state->fillOrgStartingProperty();
+	// The battles' random numbers do not depend on how many the campaign set-up used
+	state->rng.seed(424242ULL);
 
 	struct NamedTest
 	{

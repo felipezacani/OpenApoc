@@ -186,6 +186,10 @@ class GameState : public std::enable_shared_from_this<GameState>
 	GameScore totalScore = {};
 	GameScore weekScore = {};
 	int previousWeekIncome = 0;
+	// The last assessment's change to the grant for the week's score, and whether the
+	// government's funds cut the new grant
+	int fundingAdjustment = 0;
+	bool fundingCut = false;
 	int micronoidRainChance = 0;
 
 	// Used to move events from battle to city and remember time
@@ -298,7 +302,7 @@ class GameState : public std::enable_shared_from_this<GameState>
 	void updateTakeOverCheck();
 	void updateEndOfHour();
 	void updateEndOfDay();
-	void updateEndOfWeek(bool gameStart);
+	void updateEndOfWeek();
 	void updateUfoGrowth();
 	void updateItemMarket();
 	void updateOrgFinances();

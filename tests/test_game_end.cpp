@@ -85,6 +85,7 @@ void checkBadDebts()
 {
 	auto state = prepare();
 	state->fundingTerminated = true;
+	state->getPlayer()->income = 0;
 	state->getPlayer()->balance = 0;
 	state->weeklyPlayerUpdate();
 	const int overheads = -state->getPlayer()->balance;
