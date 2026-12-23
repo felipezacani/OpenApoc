@@ -21,6 +21,9 @@ workspace.
 | [vehicle-ai-spec.md](vehicle-ai-spec.md) | City vehicle AI for every owner: the 15 behaviour profiles (X-COM's attack modes are four of them), target choice, keeping distance, evasion, chasing, speed, firing, accuracy, cloaking, stasis, retreat, emergency teleport, shields, building defence and the Overspawn. Complete; starts with a summary |
 | [research-spec.md](research-spec.md) | The research tree: the topic record (item and topic rules), when a topic is available, the research list, items used up at the start, hourly progress, manufacturing requirements, topics opened by events, the alien building chain, and how OpenApoc differs. Starts with a summary |
 | [game-sequence-spec.md](game-sequence-spec.md) | The whole campaign from launch to its end: the launcher and its videos, main menu and new game, the clock and every periodic step, funding, score, wages, organisations, bribes, recruits and market, city messages and their toggles, the screens that interrupt play, the city switch, the three ways a campaign ends with their screens and videos, music, and the CD files OpenApoc does not use. Ends with a numbered list of differences in OpenApoc |
+| [organisations-spec.md](organisations-spec.md) | Companion of game-sequence-spec.md: the organisations' relations and their ripple, every cause of a relation change, bribes, settlements and alliances, the daily event planner and its events, the after-battle damage measure, vehicle purchases, police replacement, recruits, the market and the Mutant Alliance release |
+| [screens-and-periodic-steps-spec.md](screens-and-periodic-steps-spec.md) | Companion of game-sequence-spec.md: how the city program draws text, the end, city switch and takeover screens, score category 7, healing, training and repair, and how music groups are chosen in the city and in battle |
+| [briefings-and-front-end-spec.md](briefings-and-front-end-spec.md) | Companion of game-sequence-spec.md: the 23 battle briefings and how the kind is chosen, the main and difficulty menus, the loading picture, the battle options, message and save screens, and the per-map palettes (unused) |
 
 ## Plans
 
@@ -432,14 +435,16 @@ as the equipment screen shows. Full table in the spec's "Comparison with OpenApo
 
 ### Game sequence (see game-sequence-spec.md)
 
-Found on 2026-12-23; the spec's last section lists all 29, most important first. Fixed
-(milestone 1 of [game-sequence-plan.md](game-sequence-plan.md)): the funding tiers, the
-stopped-funding texts, the bribe relation, the no-containment Destroy loop and the takeover
-notification throw. The biggest still open: no bad debts defeat; no end screens (`LOSE.PCX`,
-`WIN.PCX`), final score or end videos (`LOSE1.SMK`, `WINGAME2.SMK`); score category 7 (alien
-buildings destroyed) missing; daily and weekly steps run in the alien dimension; vehicle damage,
-repaired and agent rearmed messages never raised; no city switch or takeover screens; action music
-never played.
+Found on 2026-12-23; the spec's last section lists them, most important first. Fixed (milestones
+1-3 of [game-sequence-plan.md](game-sequence-plan.md)): the funding tiers, the stopped-funding
+texts, the bribe relation, the no-containment Destroy loop, the takeover notification throw, the
+missing weekly finance screen; the bad debts defeat, both end screens and videos, score category 7;
+the weekly funding order and the new game. The biggest still open: daily and weekly steps run in
+the alien dimension; vehicle damage, repaired and agent rearmed messages never raised; no city
+switch or takeover screens; action music never played; the organisations' economy and diplomacy.
+
+Deliberate differences (plan decision 2): the score screen shows the alien buildings destroyed row,
+which the original hides.
 
 ### Research tree (see research-spec.md)
 

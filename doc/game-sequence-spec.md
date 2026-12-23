@@ -80,17 +80,17 @@ Intro option, Esc or a click) and goes on to the main menu. It never plays `LOSE
 
 ### Main menu ("X-COM III Setup screen", `0xBA010`)
 
-Background `B-SETUP.PCX`. Four choices: Start Campaign Game, Load Saved Game, Scenario Generator,
-Quit. At start it warns when the hard disk has less than 30 MB free (the original needs the space
+Background `B-SETUP.PCX`. Three choices: Start Campaign Game, Load Saved Game (only when a save
+exists), Quit; positions in [briefings-and-front-end-spec.md](briefings-and-front-end-spec.md). At start it warns when the hard disk has less than 30 MB free (the original needs the space
 for its battle files).
 
 - **Start Campaign Game**: the difficulty screen (`0x62520`, background `DIFFIC.PCX`) with Novice,
   Easy, Medium, Hard and Superhuman (difficulty 0..4); then the new game (`0xBA360`, section 3);
   then the city view.
 - **Load Saved Game**: the save/load dialog.
-- **Scenario Generator** (`0x61550`): a stand-alone battle set-up (map type, seed, map size, raid
-  or defend, units, equipment; scenarios can be saved and loaded). OpenApoc's Ground Combat Arena
-  covers the same need in its own way.
+- The program holds the texts of a scenario generator (a stand-alone battle set-up), but neither
+  the CD v1.0 nor the GOG main menu offers it, and no city code uses them. (An earlier draft of this
+  spec listed it as a fourth choice at `0x61550`; that address is the city's Options screen.)
 
 The in-game options screen (group of texts next to the end texts) has: save or load game, message
 toggles, overheads (the finance screen), auto-scroll, master volume, sound effects with left/right
@@ -113,7 +113,9 @@ shows its own spinner).
    craft and the first infested building ([first-infestation-spec.md](first-infestation-spec.md)),
    the applicant pool, the police replacement counters (+3 each, section 5.7) and one round of
    police replacement.
-3. Two rounds of weekly UFO production and the hourly organisation purchase step.
+3. Twice: the weekly step `0x946B0` in silent mode (the organisations' building economy, the
+   market, the Senate assessment, no screens) and the hourly organisation purchase step. X-COM's
+   funds are set after them, so they pay X-COM nothing. UFO production runs once, at the end.
 4. Funds: balance 140,000 - 10,000 x difficulty, weekly grant 92,000 - 3,000 x difficulty.
 5. Date: 2084-03-07 (a Tuesday) 12:00, week 1; speed slow.
 6. Recount the bases' facilities and schedule the first incursion.
@@ -125,13 +127,14 @@ on the first base.
 
 - Same funds and grant per difficulty (`data/difficultyN_patch/gamestate/organisations.xml`), same
   date and time.
-- `startGame` runs a whole weekly step at new game (`updateEndOfWeek(true)`, `gamestate.cpp:737`):
+- **Fixed (adf7e984).** `startGame` ran a whole weekly step at new game (`updateEndOfWeek(true)`, `gamestate.cpp:737`):
   organisation finances, UFO growth, the market, a weekly report and the funding step. X-COM is
   paid one week's grant at new game, which the original does not do. The weekly report it raises is
   dropped by the loading screen, so the player never sees it.
-- The welcome line goes to the ticker but not into the message log (`cityview.cpp:1847`).
+- **Fixed (adf7e984).** The welcome line went to the ticker but not into the message log.
 - The relation spread differs in detail (`gamestate.cpp:667-716`); not compared closely.
-- The city starts paused (`DEBUG_START_PAUSE`, `cityview.cpp:80`); the original starts at slow speed.
+- **Fixed (adf7e984).** A new game started paused; the original starts at slow speed. (A loaded
+  game still starts paused.)
 
 ## 4. Clock and periodic steps
 
@@ -188,7 +191,7 @@ There is no monthly step.
   raises "Vehicle Repaired".
 - No police replacement, no alliance offers, no "new items on the market" message (the
   `MarketUpdate` event exists but is never raised).
-- The daily score screen is shown on every day except Mondays (`gamestate.cpp:1568`); the original
+- **Fixed (adf7e984).** The daily score screen was shown on every day except Mondays; the original
   shows it every day, after the weekly screens on Mondays.
 
 ## 5. Economy
@@ -225,8 +228,9 @@ Order in the weekly step:
 **OpenApoc** (`weeklyPlayerUpdate`, `gamestate.cpp:1726-1784`, `calculateFundingModifier`
 `1919-1940`):
 
-- Pays this week's grant capped at government balance / 2, then changes next week's grant by the
-  score; the original pays this week's grant in full and caps next week's.
+- Paid this week's grant capped at government balance / 2, then changed next week's grant by the
+  score; the original pays this week's grant in full and caps next week's (**fixed**, adf7e984:
+  the weekly step now follows the order above, including taking the grant back when funding stops).
 - **Fixed (047df6f0).** Wrong tiers: the rules are stored as -1600, -800, -400, 0 and then 12800
   down to 400, and the last matching rule won, so every negative week gave -F/15 and every week
   above 400 gave +F/20.
@@ -235,7 +239,9 @@ Order in the weekly step:
 - **Fixed (3d693208).** The funding screen closed at once when funding had stopped, so the "total
   hostility" and "abysmal performance" texts were never shown; and a raise showed the Senate
   attitude text, which the release builds never use, instead of "pleased with the performance".
-- No bad debts defeat.
+- No bad debts defeat (**fixed**, fd2cb721).
+- The weekly finance screen never showed: the funding screen queued it while the framework was
+  applying its own close, and such commands are dropped (**fixed**, 28a95ac9).
 
 ### 5.2 Wages and upkeep
 
@@ -245,7 +251,7 @@ cost nothing). The finance screen (`0x99050`) lists staff counts and wages by ty
 upkeep, total overheads and remaining funds.
 
 **OpenApoc:** the same rates (`agent_salary`, facility `weeklyCost`), but facilities still under
-construction are charged too (`gamestate.cpp:1774-1781`).
+construction were charged too (**fixed**, adf7e984, also on the finance screen).
 
 ### 5.3 Score
 
@@ -263,7 +269,8 @@ Eight categories, each with a week value and a total:
 | 7 | Alien buildings destroyed | + 400, 400, 300, 500, 300, 250, 250, 350, 300, 500 by building function (0-9) after a won alien building battle |
 
 Category 7 is never shown on the score screen (the flag that shows it is never set) but counts in
-every total. The score also unlocks equipment for sale: four thresholds on the tactical missions
+the weekly score the Senate assesses and in the score screen's totals; the final score of the end
+screens leaves it out (their sum stops at category 6). The score also unlocks equipment for sale: four thresholds on the tactical missions
 category and five on the UFOs shot down category, 2,000 / 4,000 / 8,000 / 16,000 (/ 32,000) at
 Novice, halved at Superhuman.
 
@@ -292,8 +299,10 @@ spends from a budget (5.7).
 - **Improve relations** from the organisation screen: steps of 5 up to the next attitude band,
   priced from the same terms with + 3,000 x difficulty + 5,000; not offered to organisations under
   alien control.
-- **Alliance offer** (daily): when the relation rose by more than 15 and is above 24. Accepting sets
-  both relations to 100 and sours its enemies.
+- **Alliance offer** (daily): when the relation rose by more than 15 (or more than two organisations
+  are hostile to both), it is between 25 and 74 and the organisation's leader lives. Accepting sets
+  both relations to 100. (An earlier draft said it also soured its enemies; `0x98100` only shows the
+  common enemies.) Details in [organisations-spec.md](organisations-spec.md).
 
 **OpenApoc:** the bribe roll is daily for every organisation, with a different cost formula
 (`organisation.cpp:894-944`); paying calls `signTreatyWith`, whose `std::max(relation + 25, 100)`
@@ -439,7 +448,8 @@ Only the sequence; rules are in the other specs.
 1. New game: one infested building is seeded and found within the hour; that is the first mission.
 2. Incursions from the first week, chosen from the week's list; UFOs come through gates, infiltrate,
    attack or spawn, and grow inside buildings; detection finds them; organisations fall under alien
-   control when their infiltration gets too high (weekly takeover screen).
+   control when their infiltration gets too high (each organisation is checked every 5 hours; the
+   takeover screen).
 3. Research of UFOs and aliens leads to The Alien Dimension and the Dimension Shifter; X-COM craft
    with a shifter can enter a gate. The view switches cities with the `ENTDIM` screen; the human
    city stops entirely while X-COM is in the alien dimension (no economy, no research). It switches
@@ -464,7 +474,8 @@ through `0xB3DE0`, which releases the building and counts the base off.
 2. **No bases**: none of the 16 base slots is active.
 
 The defeat screen (`0x60C80`, `LOSE.PCX`): "X-COM IS DEFEATED", the date, "Final Score>" (week
-plus total of every category), and the reason:
+plus total of categories 0-6), and the reason (layout in
+[screens-and-periodic-steps-spec.md](screens-and-periodic-steps-spec.md) section 1):
 
 - Bad debts: "Due to bad debts the X-COM organization has been closed down. All operations have
   ceased, bases dismantled and personnel discharged. With no other hope for humanity the Aliens will
@@ -472,7 +483,7 @@ plus total of every category), and the reason:
 - No bases: "All X-COM bases have been destroyed. All research data is lost and all personnel have
   left. With no other hope for humanity the Aliens will inevitably conquer Earth."
 
-It closes on a click, Enter or Escape; then the lose video and the main menu (section 1).
+It closes on its OK button, Enter or Escape; then the lose video and the main menu (section 1).
 
 ### Victory
 
@@ -490,6 +501,9 @@ through to our Dimension. We are victorious." Then the win video and the main me
 - **Defeat** (`base.cpp:145-158`): only when the last base is removed, by the same paths as the
   original. Message box "DEFEAT" with its own text ("The last X-COM base has fallen...").
 - No end screens, no date, no final score, no videos, and no bad debts defeat.
+- **Fixed** (9bd86126, fd2cb721, 87de2f24): the bad debts defeat, both end screens with the
+  original's layout and texts, the lose and win videos, and score category 7. The end screens raised
+  in the week of a bad debts defeat come after the weekly funding and finance screens.
 
 ## 10. Music and sound
 
@@ -527,9 +541,8 @@ workspace.
 | `UFODATA/INFILT.PCX` | Alien takeover screen |
 | `UFODATA/B-SETUP.PCX`, `UFODATA/DIFFIC.PCX` | Main menu and difficulty screen backgrounds |
 | `UFODATA/CAR.PCX` | Loading picture |
-| `TACDATA/MENUOPT.PCX`, `MESSAGET.PCX`, `SAVEGAME.PCX`, `TACBORD4.DAT` | Battle versions of the options, message and save screens; real-time pause border |
+| `TACDATA/MENUOPT.PCX`, `MESSAGET.PCX`, `SAVEGAME.PCX`, `TACBORD4.DAT` | Battle versions of the options, message history and save screens; the panel of a message that pauses the battle |
 | `TACDATA/WEAPEXP0.DAT` | Factory weapon experience file of the battle AI |
-| `MAPS/*/MAPUNITS/PALETTE.PAL` | Per-map battle palette: differs from `TACTICAL.PAL` in the background colour (index 0) and indices 240-244 |
 | The sounds in section 10 | |
 
 Not needed: `B-SCEN.PCX`, `B-SCEN2.PCX`, `LOFBACK.PCX`, `DESCURS.PCK` and `PAL_99.DAT` belong to the
@@ -543,11 +556,12 @@ Most important first. "Bug" marks OpenApoc code that does not do what it means t
 
 ### End of the campaign
 
-1. No bad debts defeat (funds below -5,000 at the weekly check).
-2. No defeat and victory screens (`LOSE.PCX`, `WIN.PCX` with date, final score and the original
-   texts); message boxes with other texts instead.
-3. No lose and win videos (`LOSE1.SMK`, `WINGAME2.SMK`) after them.
-4. Score category 7 (alien buildings destroyed) is missing, so the final and weekly scores are low.
+1. **Fixed (fd2cb721).** No bad debts defeat (funds below -5,000 at the weekly check).
+2. **Fixed (fd2cb721, 87de2f24).** No defeat and victory screens (`LOSE.PCX`, `WIN.PCX` with date,
+   final score and the original texts); message boxes with other texts instead.
+3. **Fixed (fd2cb721).** No lose and win videos (`LOSE1.SMK`, `WINGAME2.SMK`) after them.
+4. **Fixed (9bd86126).** Score category 7 (alien buildings destroyed) is missing, so the weekly
+   scores are low.
 
 ### Funding and economy
 
@@ -555,9 +569,10 @@ Most important first. "Bug" marks OpenApoc code that does not do what it means t
    400 gave +F/20 (`calculateFundingModifier` with the rules in the wrong order).
 6. **Fixed (3d693208).** Bug: when funding stopped, the screen closed at once and its texts were
    never shown.
-7. The government's funds cap this week's payment instead of next week's grant.
-8. A whole weekly step runs at new game: X-COM gets an extra week's grant, and the report it raises
-   is lost.
+7. **Fixed (adf7e984).** The government's funds cap this week's payment instead of next week's
+   grant.
+8. **Fixed (adf7e984).** A whole weekly step runs at new game: X-COM gets an extra week's grant,
+   and the report it raises is lost.
 9. Daily and weekly steps (economy, score, raids, recruits, construction) run while X-COM is in the
    alien dimension; the original stops them. Hourly repair, infiltration and healing too.
    Facilities under construction pay upkeep.
@@ -600,6 +615,8 @@ Most important first. "Bug" marks OpenApoc code that does not do what it means t
 27. Subversion UFOs do nothing: their effect rolls against `micronoidRainChance`, which is never set.
 28. No autosave or quicksave although the save types exist.
 29. The main menu's Options button does nothing.
+30. **Fixed (28a95ac9).** Bug: the weekly finance screen never showed after the funding screen
+    (a stage pushed from `WeeklyFundingScreen::finish` was dropped by the framework).
 
 ## Open questions
 
@@ -618,7 +635,7 @@ Most important first. "Bug" marks OpenApoc code that does not do what it means t
 | `0x10010` | Program start; runs the main menu |
 | `0xBA010` | Main menu (setup screen) |
 | `0x62520` | Difficulty screen |
-| `0x61550` | Scenario generator |
+| `0x61550` | City Options screen |
 | `0xBA360` | New game |
 | `0x61F50` | After a new game: centre on the first base (`0x514A0`) |
 | `0x63800` | String lookup (group, index); group table at `0xF3794` |

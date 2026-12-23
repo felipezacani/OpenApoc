@@ -459,3 +459,25 @@ Milestones 5-9 are independent of each other after 3.
   and tested on upstream `master`, not opened yet. Checked in the game: the stop screen shows the
   hostility text, the takeover notification survives being resumed (the old code aborts with
   `map::at`), and Destroy keeps the non-alien cargo.
+- 2026-12-23: upstream PRs for milestone 1 opened: #1790 (stopped-funding texts), #1791 (takeover
+  notification), #1792 (no-containment Destroy), #1793 (weekly finance screen, a bug found while
+  checking milestone 2: the funding screen's `finish()` pushed it during the framework's own
+  command batch, which drops such commands). No spec file in these; it comes with the first
+  feature PR.
+- 2026-12-23: the reverse engineering for milestones 4-9 is done and written up in
+  [organisations-spec.md](organisations-spec.md),
+  [screens-and-periodic-steps-spec.md](screens-and-periodic-steps-spec.md) and
+  [briefings-and-front-end-spec.md](briefings-and-front-end-spec.md). Corrections it brought: the
+  final score leaves out category 7; the new game runs the weekly economy twice (not UFO production
+  twice); the main menu has no scenario generator; the takeover is checked every 5 hours per
+  organisation; per-map battle palettes are unused (drop milestone 8 step 5); `TACBORD4.DAT` is the
+  battle's message pause panel, not a pause border (milestone 8 step 4).
+- 2026-12-23: Milestone 2 done: category 7 9bd86126, bad debts defeat with end screens and videos
+  fd2cb721, the original's layout 87de2f24 (`test_game_end`). `GameLost` did not get a reason field:
+  bad debts is its own event, `GameLostBadDebts`, raised before the weekly report so that its screen
+  comes after the funding and finance screens.
+- 2026-12-23: Milestone 3 done: adf7e984 (weekly order, grant taken back, upkeep of finished
+  facilities, Monday roll-over and score screen, new game without a weekly step, welcome in the log,
+  slow speed at new game; `test_funding` extended). A loaded game still starts paused. The score
+  model keeps OpenApoc's running totals (week included): the score screen's total column subtracts
+  the week, which shows the original's numbers.
