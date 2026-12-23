@@ -1381,6 +1381,10 @@ void GameState::updateEndOfSecond()
 void GameState::updateEndOfFiveMinutes()
 {
 	updateTakeOverCheck();
+	if (gameTime.getMinutes() % 30 == 0)
+	{
+		updateAgentFacilities();
+	}
 
 	for (auto &b : current_city->buildings)
 	{
@@ -1573,12 +1577,80 @@ void GameState::updateAlienDetection()
 	}
 }
 
+void GameState::updateAgentFacilities()
+{
+	// The original adds healing and training progress every half hour to X-COM staff at their home
+	// base: a full share is 10, shared among the occupants by each facility's capacity, and it is
+	// added twice (doc/game-sequence-spec.md 5)
+	struct Occupants
+	{
+		int medical = 0;
+		int physical = 0;
+		int psi = 0;
+	};
+	std::map<UString, Occupants> occupants;
+	for (auto &[id, agent] : agents)
+	{
+		if (agent->owner != player)
+		{
+			continue;
+		}
+		auto base = agent->getHomeBaseIfThere();
+		if (!base)
+		{
+			continue;
+		}
+		auto &count = occupants[base.id];
+		if (agent->isWounded())
+		{
+			count.medical++;
+		}
+		else if (agent->trainingAssignment == TrainingAssignment::Physical)
+		{
+			count.physical++;
+		}
+		else if (agent->trainingAssignment == TrainingAssignment::Psi)
+		{
+			count.psi++;
+		}
+	}
+	const float growth = config().getFloat("OpenApoc.Cheat.StatGrowthMultiplier");
+	auto share = [](int capacity, int occupants)
+	{ return occupants > 0 ? std::min(10, 10 * capacity / occupants) : 0; };
+	for (auto &[id, agent] : agents)
+	{
+		if (agent->owner != player)
+		{
+			continue;
+		}
+		auto base = agent->getHomeBaseIfThere();
+		if (!base)
+		{
+			continue;
+		}
+		const auto &count = occupants[base.id];
+		if (agent->isWounded())
+		{
+			agent->healingProgress +=
+			    2 * share(base->getCapacityTotal(FacilityType::Capacity::Medical), count.medical);
+		}
+		else if (agent->trainingAssignment == TrainingAssignment::Physical)
+		{
+			agent->physicalTrainingProgress += static_cast<int>(
+			    2 *
+			    share(base->getCapacityTotal(FacilityType::Capacity::Training), count.physical) *
+			    growth);
+		}
+		else if (agent->trainingAssignment == TrainingAssignment::Psi)
+		{
+			agent->psiTrainingProgress += static_cast<int>(
+			    2 * share(base->getCapacityTotal(FacilityType::Capacity::Psi), count.psi) * growth);
+		}
+	}
+}
+
 void GameState::updateEndOfHour()
 {
-	for (auto &a : this->agents)
-	{
-		a.second->updateHourly(*this);
-	}
 	for (auto &lab : this->research.labs)
 	{
 		Lab::update(TICKS_PER_HOUR, {this, lab.second}, shared_from_this());

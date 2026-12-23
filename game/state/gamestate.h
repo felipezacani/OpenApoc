@@ -302,6 +302,7 @@ class GameState : public std::enable_shared_from_this<GameState>
 	void updateAlienDetection();
 	void updateTakeOverCheck();
 	void updateAgentRearm();
+	void updateAgentFacilities();
 	void updateEndOfHour();
 	void updateEndOfDay();
 	void updateEndOfWeek();
