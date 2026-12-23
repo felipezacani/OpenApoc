@@ -1,9 +1,11 @@
-// Weekly funding tiers as in the original (doc/game-sequence-spec.md section 5.1)
+// Weekly funding tiers and bribes as in the original (doc/game-sequence-spec.md sections 5.1, 5.5)
 #include "framework/configfile.h"
 #include "framework/framework.h"
 #include "framework/logger.h"
 #include "game/state/gamestate.h"
+#include "game/state/shared/organisation.h"
 #include <algorithm>
+#include <cmath>
 #include <iostream>
 
 using namespace OpenApoc;
@@ -68,6 +70,31 @@ void checkFundingTiers()
 	}
 }
 
+// Paying a bribe sets a negative relation to 0 and raises any other by 25, up to 100
+void checkBribe()
+{
+	auto state = prepare();
+	auto player = state->getPlayer();
+	auto org = state->getOrganisation("ORG_MEGAPOL");
+	const std::vector<std::pair<float, float>> expected = {
+	    {-60.0f, 0.0f}, {-1.0f, 0.0f},  {0.0f, 25.0f},
+	    {10.0f, 35.0f}, {24.0f, 49.0f}, {90.0f, 100.0f},
+	};
+	for (const auto &[before, after] : expected)
+	{
+		org->current_relations[player] = before;
+		player->current_relations[org] = before;
+		const int orgBalance = org->balance;
+		const int playerBalance = player->balance;
+		org->signTreatyWith(*state, player, 1000, false);
+		check(std::fabs(org->getRelationTo(player) - after) < 0.01f,
+		      format("bribe from relation {0}: {1}, expected {2}", before,
+		             org->getRelationTo(player), after));
+		check(org->balance == orgBalance + 1000 && player->balance == playerBalance - 1000,
+		      "the bribe is paid to the organisation");
+	}
+}
+
 } // namespace
 
 int main(int argc, char **argv)
@@ -90,6 +117,7 @@ int main(int argc, char **argv)
 	Framework fw("OpenApoc", false);
 
 	checkFundingTiers();
+	checkBribe();
 
 	if (failed)
 	{
