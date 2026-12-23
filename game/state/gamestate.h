@@ -51,7 +51,8 @@ class Building;
 class BuildingFunction;
 class UFOMissionPreference;
 
-static const int MAX_MESSAGES = 50;
+// The original's message log holds 120 lines (doc/game-sequence-spec.md 6)
+static const int MAX_MESSAGES = 120;
 // The weekly check ends the game when X-COM's balance is below this (bad debts)
 static const int BAD_DEBTS_LIMIT = -5000;
 static const unsigned ORIGINAL_TICKS = 36;
@@ -300,6 +301,7 @@ class GameState : public std::enable_shared_from_this<GameState>
 	void updateEndOfFiveMinutes();
 	void updateAlienDetection();
 	void updateTakeOverCheck();
+	void updateAgentRearm();
 	void updateEndOfHour();
 	void updateEndOfDay();
 	void updateEndOfWeek();
@@ -314,7 +316,11 @@ class GameState : public std::enable_shared_from_this<GameState>
 	// then the human city plays the whole date (doc/game-sequence-spec.md 4)
 	void setCityClock(bool toAlienDimension, bool dayEnded);
 
-	void logEvent(GameEvent *ev);
+	// Adds an event's text to the message log, split into lines; returns the lines added
+	std::vector<EventMessage> logEvent(GameEvent *ev);
+	std::vector<EventMessage> logMessage(const UString &text, Vec3<int> location,
+	                                     const UString &vehicle = "");
+	uint64_t lastMessageId = 0;
 
 	// Following members are not serialized
 	bool newGame = false;

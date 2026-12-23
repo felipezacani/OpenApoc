@@ -35,6 +35,7 @@
 #include "game/state/tilemap/tileobject_shadow.h"
 #include "game/state/tilemap/tileobject_vehicle.h"
 #include "library/sp.h"
+#include <array>
 #include <cstdlib>
 #include <fstream>
 #include <glm/glm.hpp>
@@ -2218,13 +2219,19 @@ void Vehicle::updateEachSecond(GameState &state)
 				{
 					engine->ammo--;
 				}
-				// Low fuel
-				if (engine->ammo == 2)
+				// Low fuel at one step left: the original sends the craft home, and says so unless
+				// it is already on its way there (doc/game-sequence-spec.md 6)
+				if (engine->ammo == 1 && owner == state.getPlayer() && homeBuilding)
 				{
-					if (owner == state.getPlayer())
+					const bool goingHome =
+					    !missions.empty() &&
+					    missions.front().type == VehicleMission::MissionType::GotoBuilding &&
+					    missions.front().targetBuilding == homeBuilding;
+					if (!goingHome)
 					{
 						fw().pushEvent(new GameVehicleEvent(GameEventType::VehicleLowFuel,
 						                                    {&state, shared_from_this()}));
+						setMission(state, VehicleMission::gotoBuilding(state, *this, homeBuilding));
 					}
 				}
 				// Out of fuel, drop
@@ -2553,8 +2560,13 @@ bool Vehicle::applyDamage(GameState &state, int damage, float armour, bool &soun
 		if (damage > 0)
 		{
 			bool wasBelowCrashThreshold = health <= type->crash_health;
+			const int healthBefore = health;
 			this->health -= damage;
 			VehicleAI::recordDamage(*this, damage);
+			if (this->health > 0 && owner == state.getPlayer())
+			{
+				reportDamage(state, healthBefore);
+			}
 			if (this->health <= 0)
 			{
 				// Destroying the Overspawn opens its autopsy
@@ -2594,6 +2606,32 @@ bool Vehicle::applyDamage(GameState &state, int damage, float armour, bool &soun
 		}
 	}
 	return false;
+}
+
+std::optional<GameEventType> Vehicle::damageBand(int maxHealth, int healthBefore, int healthAfter)
+{
+	// The original reports the most severe band a hit takes an X-COM craft into: below a quarter,
+	// half, or one less than its maximum health (doc/game-sequence-spec.md 6)
+	const std::array<std::pair<int, GameEventType>, 3> bands = {
+	    std::pair<int, GameEventType>{maxHealth / 4, GameEventType::VehicleHeavyDamage},
+	    std::pair<int, GameEventType>{maxHealth / 2, GameEventType::VehicleModerateDamage},
+	    std::pair<int, GameEventType>{maxHealth - 1, GameEventType::VehicleLightDamage}};
+	for (const auto &[threshold, event] : bands)
+	{
+		if (healthBefore >= threshold && healthAfter < threshold)
+		{
+			return event;
+		}
+	}
+	return std::nullopt;
+}
+
+void Vehicle::reportDamage(GameState &state, int healthBefore)
+{
+	if (auto band = damageBand(getMaxHealth(), healthBefore, health))
+	{
+		fw().pushEvent(new GameVehicleEvent(*band, {&state, shared_from_this()}));
+	}
 }
 
 bool Vehicle::handleCollision(GameState &state, Collision &c, bool &soundHandled)
@@ -2907,6 +2945,27 @@ void Vehicle::setManualFirePosition(const Vec3<float> &pos)
 	manualFire = true;
 }
 
+bool Vehicle::launches(const VehicleMission &mission) const
+{
+	switch (mission.type)
+	{
+		case VehicleMission::MissionType::GotoBuilding:
+			return mission.targetBuilding != currentBuilding;
+		case VehicleMission::MissionType::GotoLocation:
+		case VehicleMission::MissionType::FollowVehicle:
+		case VehicleMission::MissionType::RecoverVehicle:
+		case VehicleMission::MissionType::AttackVehicle:
+		case VehicleMission::MissionType::AttackBuilding:
+		case VehicleMission::MissionType::Patrol:
+		case VehicleMission::MissionType::GotoPortal:
+		case VehicleMission::MissionType::InfiltrateSubvert:
+		case VehicleMission::MissionType::InvestigateBuilding:
+			return true;
+		default:
+			return false;
+	}
+}
+
 typename decltype(Vehicle::missions)::iterator
 Vehicle::addMission(GameState &state, VehicleMission mission, bool toBack)
 {
@@ -3004,6 +3063,18 @@ bool Vehicle::setMission(GameState &state, VehicleMission mission)
 			    new GameVehicleEvent(GameEventType::VehicleNoEngine, {&state, shared_from_this()}));
 		}
 		return false;
+	}
+	// The original refuses to launch an X-COM craft with one step of fuel or less
+	// (doc/game-sequence-spec.md 6)
+	if (owner == state.getPlayer() && currentBuilding && launches(mission))
+	{
+		auto engine = getEngine();
+		if (engine && engine->type->max_ammo > 0 && engine->ammo <= 1)
+		{
+			fw().pushEvent(
+			    new GameVehicleEvent(GameEventType::VehicleLowFuel, {&state, shared_from_this()}));
+			return false;
+		}
 	}
 
 	bool forceClear = false;

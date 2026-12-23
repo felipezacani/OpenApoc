@@ -996,7 +996,9 @@ void Building::underAttack(GameState &state, StateRef<Organisation> attacker)
 {
 	// The owner's defence is the original's (doc/vehicle-ai-spec.md section 10)
 	VehicleAI::defendBuilding(state, {&state, shared_from_this()}, attacker);
-	if (owner->isRelatedTo(attacker) == Organisation::Relation::Hostile)
+	// The original reports attacks in the human city only (doc/game-sequence-spec.md 6)
+	if (owner->isRelatedTo(attacker) == Organisation::Relation::Hostile &&
+	    state.current_city.id == "CITYMAP_HUMAN")
 	{
 		if (timeOfLastAttackEvent + TICKS_ATTACK_EVENT_TIMEOUT < state.gameTime.getTicks())
 		{
