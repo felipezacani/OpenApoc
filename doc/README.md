@@ -20,6 +20,7 @@ workspace.
 | [city-view-spec.md](city-view-spec.md) | City view: the size and placement of the vehicle selection brackets, and the camera mode that follows the selected vehicle |
 | [vehicle-ai-spec.md](vehicle-ai-spec.md) | City vehicle AI for every owner: the 15 behaviour profiles (X-COM's attack modes are four of them), target choice, keeping distance, evasion, chasing, speed, firing, accuracy, cloaking, stasis, retreat, emergency teleport, shields, building defence and the Overspawn. Complete; starts with a summary |
 | [research-spec.md](research-spec.md) | The research tree: the topic record (item and topic rules), when a topic is available, the research list, items used up at the start, hourly progress, manufacturing requirements, topics opened by events, the alien building chain, and how OpenApoc differs. Starts with a summary |
+| [game-sequence-spec.md](game-sequence-spec.md) | The whole campaign from launch to its end: the launcher and its videos, main menu and new game, the clock and every periodic step, funding, score, wages, organisations, bribes, recruits and market, city messages and their toggles, the screens that interrupt play, the city switch, the three ways a campaign ends with their screens and videos, music, and the CD files OpenApoc does not use. Ends with a numbered list of differences in OpenApoc |
 
 ## Plans
 
@@ -428,6 +429,15 @@ the original's point defence only targets allied missiles, OpenApoc's targets ho
 original's targeting modules add scatter (no module means no scatter), OpenApoc's will reduce it
 as the equipment screen shows. Full table in the spec's "Comparison with OpenApoc".
 
+### Game sequence (see game-sequence-spec.md)
+
+Found on 2026-12-23, none fixed yet; the spec's last section lists all 29, most important first.
+The biggest: no bad debts defeat; no end screens (`LOSE.PCX`, `WIN.PCX`), final score or end
+videos (`LOSE1.SMK`, `WINGAME2.SMK`); score category 7 (alien buildings destroyed) missing; the
+weekly funding tiers collapse to -F/15 and +F/20 (rules in the wrong order); daily and weekly steps
+run in the alien dimension; vehicle damage, repaired and agent rearmed messages never raised; no
+city switch or takeover screens; action music never played.
+
 ### Research tree (see research-spec.md)
 
 The 16 differences found on 2026-12-23 are fixed (5d072486): the table's "any" and "never" rules,
@@ -437,8 +447,8 @@ Probe and Scout wrecks and lost UFO battles no longer opening the alien craft to
 Life Cycle and Advanced Biochemistry Lab needs, Dimension Shifter research and manufacture,
 Overspawn Autopsy opened by destroying the Overspawn, both Dimension Missile topics needed to
 make them, no research in the alien dimension, and wounded scientists not working. Still to
-compare, outside the research tree: the other hourly work the original skips in the alien
-dimension, and the per-item "unknown" flags.
+compare, outside the research tree: the per-item "unknown" flags. (The other hourly work the
+original skips in the alien dimension is now in game-sequence-spec.md, section 4.)
 
 ### Combat experience (see combat-experience-spec.md)
 

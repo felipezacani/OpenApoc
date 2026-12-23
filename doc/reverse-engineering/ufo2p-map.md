@@ -193,7 +193,7 @@ Table at `0x160FD8`, 80 slots. Code addresses fields both as `[reg + offset]` an
 | `0xA3234` | Writes `scenario/savegame.dat` with `"wb"` (likely the save) |
 | `0xB1DC0` | After a battle: reload the city save, read `objectr.dat`, `unitr.dat`, `diplor.dat`, then `0xB21A8`, `0xB27B4`, `0xB32AC` |
 | `0xB21A8` | Copy finished battle stats into agent records |
-| `0x10380` | Hourly organisation vehicle purchases |
+| `0x10380` | Hourly police replacement: Megapol relaunches destroyed police hovercars and cars (GOG `0x10390`; the organisation purchases are GOG `0x967E0`) |
 | `0x7A474` | Daily agent pool changes |
 | `0x6BDAC` | Recount base statistics |
 | `0x14060` | Load the city UI sprite sets (`cityovr`, `icon_m`, `vs_icon`, ...) into globals (GOG `0x14210`) |
@@ -350,3 +350,24 @@ See `../research-spec.md`. Data addresses are the same in v1.0.
 | `0xB52A0` / `0xB5320` / `0x4A1E0` | Open the topic of an alien building won / was it opened / can this alien building be raided |
 | `0xB3CD0` | Does a mission need a battle (UFO types 1 and 2 do not) |
 
+
+### Game sequence (GOG, 2026-12-23)
+
+See `../game-sequence-spec.md`, whose last table lists the routines. Additions not in it:
+
+| Address | Meaning |
+|---|---|
+| `0xF3794` | String group pointers, 52 groups; `0x63800(group, index)` skips `index` strings. Groups: 24 city messages, 37 dialogs and the score screen, 40 weekly funding, 41 main menu, 42 scenario generator, 44 finance, end screens, difficulty and options, 45 message toggles, 50 after-battle lines |
+| `0xD4CBC` | Exit code handed to the launcher (0x33 defeat, 0x34 victory) |
+| `0xD4D58` | Game speed: 0 pause, 1 slow, 2 normal, 4, 6, 600 ultra |
+| `0xDFDCC` / `0xDFDD0` | New game balance 140,000 and grant 92,000 (minus 10,000 / 3,000 per difficulty) |
+| `0xE0CA0` | Funding stopped for good |
+| `0xE0E88` | Pause flag per message type (the message toggles) |
+| `0x1716B4` | Message log, 120 lines |
+| `0x13E280` | Organisation event queue, 10 x 8 bytes |
+| `0x1304D8` | Score per alien building function (category 7) |
+| `0x60BD0` | Defeat check: EAX 1 bad debts (balance < -5,000), 0 no active base |
+
+The launcher `XCOMAPOC.EXE` is a 16-bit program (data segment at file offset 0x4080); the video
+player `SMKP.EXE` is a DOS/4G program that `tools/le2elf.py` converts. Their exit code protocol is
+in the spec, section 1.
