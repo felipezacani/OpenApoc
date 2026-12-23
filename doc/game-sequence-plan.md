@@ -506,3 +506,14 @@ Milestones 5-9 are independent of each other after 3.
   original burns engine power / `[0xE7320]` every 5 minutes (rate not compared). "Vehicle
   Repaired" comes with milestone 6's repair step.
 
+- 2026-12-23: upstream PR for milestone 5 opened: #1798 (one PR instead of two, with its own
+  `doc/city-messages-spec.md`).
+- 2026-12-23: Milestone 6 done: af037fa1 (`test_agent_facilities`). The stat rolls and the occupant rule
+  were already settled in `doc/screens-and-periodic-steps-spec.md` 5, so step 2 needed no new
+  reverse engineering. Facility construction (step 4) already matched: daily countdown, pop-up and
+  pause. Organisations' vehicles are no longer repaired, as in the original (they replace losses
+  by purchases, milestone 7). Not done: the "days in service" counter (OpenApoc has no service
+  record screen); the stat-growth cheat now scales training progress. The original counts as an
+  occupant only staff whose +0x23 is clear (meaning unknown); OpenApoc counts every assigned
+  agent.
+

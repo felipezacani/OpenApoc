@@ -230,6 +230,10 @@ Maximum: 10 per call, 2 calls per half hour = 40 an hour = 960 a day.
 So progress only matters as "reached 160 by midnight": a physical or psi trainee gets one set of
 rolls per day if the facility gave him at least 1/6 of the full rate.
 
+OpenApoc (af037fa1) follows this: `GameState::updateAgentFacilities` every half hour,
+`Agent::updateDaily` at midnight. It keeps stamina x 10, so the stamina roll is against stamina / 10
+and adds 10; accuracy is stored as displayed, so the roll is r < 96 - accuracy.
+
 Confidence: high for formulas, thresholds, rolls and caps. Open: the meaning of +0x21, +0x23 and
 +0x2C (+0x21 = 0 is also the "employed" test of the finance screen); the minute counter passed to
 `0x4A940` assumed to be the minute of the hour.
@@ -254,6 +258,9 @@ nothing (the step does not run there at all), and **there is no repair for organ
 anywhere in this routine (owner must be 0). Organisations replace lost vehicles through purchases
 (`0x967E0`, `0x10390`), which is the only "repair" they get. The facility's own capacity field (1)
 is not read; 12 is a constant in the code.
+
+OpenApoc (af037fa1) follows this in `City::repairVehicles`; its repair bay has capacity 12, so the
+bays' total capacity is B x 12.
 
 Confidence: high for the formula and the message. Open: what +0x174 is (probably a "destroyed /
 leaving" state); I did not search the whole program for other writers of organisation vehicle

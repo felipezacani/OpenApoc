@@ -177,7 +177,7 @@ time, without the switch and its random time.
 | | `0x97170` | Bribe offer, one organisation per hour in turn (5.5) |
 | | `0xAB720`, `0xABEC0` | Research, manufacture |
 | | `0x967E0` | Organisation vehicle purchases (5.7) |
-| | `0x6CA40` | Repair: per base, +1 health per repair bay to each damaged X-COM craft docked there; "Vehicle Repaired" when full |
+| | `0x6CA40` | Repair: per base, 12 points an hour per repair bay, shared among the damaged X-COM craft docked there (at least 1, at most 12 each); "Vehicle Repaired" when full; organisations' vehicles are never repaired (companion spec, section 6) |
 | | `0x6FD20` | Infiltration rise |
 | | `0x10390` | Police replacement (5.7) |
 | Daily (midnight) | `0x6BC00` | Facility construction countdown; "completed" pop-up and pause |
@@ -203,11 +203,12 @@ There is no monthly step.
   (`GameState::setCityClock`). The early end keeps OpenApoc's test (no X-COM craft, no falling
   UFO, no projectile).
 - **Fixed (be7ae149).** Gates moved weekly (`City::weeklyLoop`), not at each incursion.
-- Healing and training run hourly and continuously (`Agent::updateHourly`): 0.8 health an hour at
-  full capacity, which matches the original's rate (about 20 a day), but the original heals once a
-  day and drops the remainder, and trains in daily rolls.
-- Repair: a flat amount per hour, also for vehicles away from base (`City::repairVehicles`); never
-  raises "Vehicle Repaired".
+- **Fixed (af037fa1).** Healing and training ran hourly and continuously (`Agent::updateHourly`):
+  0.8 health an hour at full capacity, which matches the original's rate (about 20 a day), but the
+  original heals once a day and drops the remainder, and trains in daily rolls. Healing also
+  waited a day after a battle, which the original does not do.
+- **Fixed (af037fa1).** Repair: a flat amount per hour for each craft whose home was the base, and 12
+  an hour for organisations' vehicles (`City::repairVehicles`); never raised "Vehicle Repaired".
 - No police replacement, no alliance offers, no "new items on the market" message (the
   `MarketUpdate` event exists but is never raised).
 - **Fixed (4a7f8fdc).** The daily score screen was shown on every day except Mondays; the original
@@ -429,7 +430,7 @@ the original posts it under toggle 11 (a bug not reproduced).
 | Vehicle low on fuel: v | One step of fuel left, flying in the current city; also at launch, which cancels the order; **the craft is sent home** | 8 | Same (6517c0f6): one step is one of OpenApoc's fuel units |
 | Vehicle out of fuel: v | Fuel gone: explosion, craft lost | 5 | Same (6517c0f6) |
 | Cargo arrived: b  Supplier: o / Transferred goods have arrived: b / Items from tactical combat zone have arrived: b (and three alien specimen forms) | Cargo vehicle reaches a base (`0x91AF0`) | 9 | Three events; separators fixed (6517c0f6); battle and supplier specimen forms missing |
-| Vehicle Repaired: v | Docked craft reaches full health (`0x6CB90`) | 10 | Never raised |
+| Vehicle Repaired: v | Docked craft reaches full health (`0x6CB90`) | 10 | Same (af037fa1) |
 | v: Vehicle rearmed / v: Not enough ammo to rearm vehicle | Every 5 minutes at base (the second once per craft) | 11 for both (toggle 12 is never used: an original bug) | Same text (6517c0f6); shortage on toggle 12 |
 | v: Vehicle refuelled / v: Not enough fuel to refuel vehicle | Docked at base, up to 1,000 a step | 13 / 14 | Same (6517c0f6) |
 | An illegal flyer has been detected. | Organisation raid flyers launched; drops ultra speed to fast | 15 | Same speed drop (6517c0f6); also uses the unused road vehicle text |
@@ -616,12 +617,12 @@ Most important first. "Bug" marks OpenApoc code that does not do what it means t
     police replacement.
 13. Recruit pool, market announcement, relation amounts per cause and the Mutant Alliance release
     after the Food Chamber differ or are missing.
-14. Healing and training are continuous hourly; the original heals once a day and trains in daily
-    rolls.
+14. **Fixed (af037fa1).** Healing and training are continuous hourly; the original heals once a day and
+    trains in daily rolls.
 
 ### Messages and screens
 
-15. **Fixed (6517c0f6)**, except vehicle repaired (milestone 6). Never raised: vehicle lightly /
+15. **Fixed (6517c0f6, af037fa1).** Never raised: vehicle lightly /
     moderately / heavily damaged, vehicle repaired, agent(s) rearmed.
 16. **Fixed (6517c0f6).** Low fuel does not send the craft home and is checked at a different level;
     out of fuel never pauses.
