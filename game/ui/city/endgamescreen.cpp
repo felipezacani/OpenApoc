@@ -1,6 +1,7 @@
 #include "game/ui/city/endgamescreen.h"
 #include "forms/form.h"
 #include "forms/graphic.h"
+#include "forms/graphicbutton.h"
 #include "forms/label.h"
 #include "forms/ui.h"
 #include "framework/data.h"
@@ -18,6 +19,8 @@ namespace OpenApoc
 EndGameScreen::EndGameScreen(sp<GameState> state, Outcome outcome)
     : Stage(), menuform(ui().getForm("city/endgame")), state(state), outcome(outcome)
 {
+	menuform->findControlTyped<GraphicButton>("BUTTON_OK")
+	    ->addCallback(FormEventType::ButtonClick, [this](Event *) { close(); });
 }
 
 EndGameScreen::~EndGameScreen() = default;
@@ -31,8 +34,9 @@ void EndGameScreen::begin()
 	menuform->findControlTyped<Label>("TITLE")->setText(victory ? tr("THE ALIENS ARE DEFEATED")
 	                                                            : tr("X-COM IS DEFEATED"));
 	menuform->findControlTyped<Label>("DATE")->setText(state->gameTime.getLongDateString());
-	menuform->findControlTyped<Label>("SCORE")->setText(
-	    format(tr("Final Score> {0}"), state->totalScore.getTotal()));
+	// The final score leaves out the alien buildings destroyed category, as the original's does
+	const int finalScore = state->totalScore.getTotal() - state->totalScore.alienBuildingsDestroyed;
+	menuform->findControlTyped<Label>("SCORE")->setText(format(tr("Final Score> {0}"), finalScore));
 
 	UString text;
 	switch (outcome)
@@ -85,10 +89,6 @@ void EndGameScreen::eventOccurred(Event *e)
 				close();
 				return;
 		}
-	}
-	if (e->type() == EVENT_MOUSE_DOWN)
-	{
-		close();
 	}
 }
 
