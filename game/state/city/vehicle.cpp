@@ -11,6 +11,7 @@
 #include "game/state/city/base.h"
 #include "game/state/city/building.h"
 #include "game/state/city/city.h"
+#include "game/state/city/research.h"
 #include "game/state/city/scenery.h"
 #include "game/state/city/vehicleai.h"
 #include "game/state/city/vehiclemission.h"
@@ -2556,6 +2557,12 @@ bool Vehicle::applyDamage(GameState &state, int damage, float armour, bool &soun
 			VehicleAI::recordDamage(*this, damage);
 			if (this->health <= 0)
 			{
+				// Destroying the Overspawn opens its autopsy
+				if (type.id == VehicleAI::OVERSPAWN_TYPE_ID)
+				{
+					StateRef<ResearchTopic>{&state, "RESEARCH_UNLOCK_OVERSPAWN_AUTOPSY"}
+					    ->forceComplete();
+				}
 				die(state, false, attacker);
 				soundHandled = true;
 				return true;
