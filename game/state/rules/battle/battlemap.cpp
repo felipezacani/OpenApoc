@@ -226,9 +226,8 @@ sp<Battle> BattleMap::createBattle(GameState &state, StateRef<Organisation> oppo
 	const float hostilesMultiplier = config().getFloat("OpenApoc.Cheat.HostilesMultiplier");
 
 	// The original spawns a UFO's crew with the same rule as a building's (spec section 7)
-	for (auto &species :
-	     pickBattleAliens(state, *aliens, StateRef<Building>(), (int)player_agents.size(),
-	                      hostilesMultiplier))
+	for (auto &species : pickBattleAliens(state, *aliens, StateRef<Building>(),
+	                                      (int)player_agents.size(), hostilesMultiplier))
 	{
 		auto agent = state.agent_generator.createAgent(state, alienOrg, species);
 		agent->applyDifficultyScaling(state);
@@ -289,6 +288,10 @@ sp<Battle> BattleMap::createBattle(GameState &state, StateRef<Organisation> oppo
 
 		// Find which base is under attack
 		StateRef<Base> base = building->base;
+
+		// The defenders are everyone at the base, so drop agents the caller passed in (an
+		// investigation passes the agents already in the building, who would be added twice)
+		player_agents.clear();
 
 		// Add combat personnel
 		int playerAgentsCount = 0;
@@ -384,9 +387,8 @@ sp<Battle> BattleMap::createBattle(GameState &state, StateRef<Organisation> oppo
 
 				// The original adds building security when the owner and X-COM are hostile in
 				// either direction (relation <= -50) (doc/first-infestation-spec.md section 7)
-				const bool hostile =
-				    building->owner->getRelationTo(state.getPlayer()) <= -50.0f ||
-				    state.getPlayer()->getRelationTo(building->owner) <= -50.0f;
+				const bool hostile = building->owner->getRelationTo(state.getPlayer()) <= -50.0f ||
+				                     state.getPlayer()->getRelationTo(building->owner) <= -50.0f;
 				int numGuards =
 				    guards ? *guards : (hostile ? building->owner->getGuardCount(state) : 0);
 				numGuards = std::round(numGuards * hostilesMultiplier);
@@ -687,8 +689,7 @@ bool placeSector(GameState &state, std::vector<sp<BattleMapSector>> &sec_map,
 } // namespace
 
 bool BattleMap::generateMap(std::vector<sp<BattleMapSector>> &sec_map, Vec3<int> &size,
-                            GameState &state, GenerationSize genSize,
-                            const Vec3<int> *originalSize)
+                            GameState &state, GenerationSize genSize, const Vec3<int> *originalSize)
 {
 	// Vanilla had vertical stacking of sectors planned, but not implemented. I will implement both
 	// algorithms because I think that would be great to have. We could make it an extended game

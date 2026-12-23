@@ -201,6 +201,7 @@ class Battle : public std::enable_shared_from_this<Battle>
 	// The AI also plays the player's units (arena battles); not saved
 	bool aiControlsPlayer = false;
 	std::map<StateRef<Organisation>, float> relationshipsBeforeSkirmish;
+	std::map<StateRef<Organisation>, float> longTermRelationshipsBeforeSkirmish;
 	int scoreBeforeSkirmish = 0;
 
 	// BattleView and BattleTileView settings, saved here so that we can return to them
