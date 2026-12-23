@@ -17,8 +17,8 @@ reverse-engineering workspace and must not be copied into OpenApoc.
 ## Summary
 
 - Every topic has three item slots and three topic slots, each combined by its own rule: all,
-  any, "(1 and 2) or 3", "(1 or 2) and 3", or never. OpenApoc's extractor reads the slots but not
-  the rules, and treats the topic slots as "all" and the item slots as unknown fields.
+  any, "(1 and 2) or 3", "(1 or 2) and 3", or never. OpenApoc now reads the topic rule from the
+  table; the item rules are in its patch (see "Comparison with OpenApoc").
 - About 30 topics have the "never" rule and appear only through game events: winning a UFO
   battle, recovering a Probe or Scout, winning in an alien building, entering the alien dimension,
   destroying the Overspawn. Three more have hard-coded rules (The Alien Life Cycle, The Real Alien
@@ -28,29 +28,31 @@ reverse-engineering workspace and must not be copied into OpenApoc.
 - Starting work on a topic uses up the items it needs, equipment as well as aliens. A live alien
   leaves its corpse at once. A Brainsucker pod gives a live Brainsucker, and a live Multiworm also
   gives four live Hyperworms.
-- Research advances once per game hour by the sum of the assigned scientists' skill.
+- Research advances once per game hour by the sum of the skill of the assigned scientists who are
+  at their base and at full health; there is no research or manufacturing while the alien
+  dimension is the current city.
 - The ten alien buildings are opened in a fixed chain; the research before each one grows from
   30,000 to 48,000 man-hours along the chain.
 
 ## The topic record (confidence: high)
 
 99 records of 28 bytes at `0xDD7DC`, in the order of OpenApoc's research names. OpenApoc reads them
-in `tools/extractors/common/research.h` with the field names in brackets.
+in `tools/extractors/common/research.h` with the field names in brackets (named after this
+analysis; before 5d072486 the rules were `unknown1`/`unknown2` and the item slots `prereqType`,
+`unknown3`, `prereq`, `leadsTo1`, `leadsTo2`).
 
 | Offset | Size | Field |
 |---|---|---|
 | +0x00 | u8 | lab size: 0 small, 1 large (`labSize`) |
-| +0x01 | u8 | rule for the item slots (`unknown1`) |
-| +0x02 | u8 | rule for the topic slots (`unknown2`) |
-| +0x03..+0x05 | u8[3] | kind of item in slots 1-3 (`prereqType` and the two bytes of `unknown3`) |
-| +0x06 / +0x08 / +0x0A | i16[3] | item in slots 1-3 (`prereq`, `leadsTo1`, `leadsTo2`) |
+| +0x01 | u8 | rule for the item slots (`itemRule`) |
+| +0x02 | u8 | rule for the topic slots (`topicRule`) |
+| +0x03..+0x05 | u8[3] | kind of item in slots 1-3 (`itemType`) |
+| +0x06 / +0x08 / +0x0A | i16[3] | item in slots 1-3 (`item`) |
 | +0x0C..+0x10 | i16[3] | topic in slots 1-3, -1 for none (`prereqTech`) |
 | +0x12 | u16 | score |
 | +0x14 | u32 | man-hours |
 | +0x18 | u8 | lab type: 0 biochemistry, 1 quantum physics |
 | +0x19 / +0x1A | u8 / u16 | Ufopaedia group / entry |
-
-So `leadsTo1` and `leadsTo2` are not "leads to": they are the second and third required items.
 
 Rules (both kinds of slot): 0 all, 1 any, 2 "(1 and 2) or 3", 3 "(1 or 2) and 3", 4 never.
 An empty slot counts as met under "all" and the mixed rules, and does not count under "any".
@@ -65,8 +67,12 @@ medium): 0 multiworm egg, 1 brainsucker, 2 multiworm, 3 hyperworm, 4 chrysalis, 
 6 skeletoid, 7 spitter, 8 popper, 9 megaspawn, 10 psimorph, 11 queenspawn, 12 micronoid,
 13 brainsucker pod, 14 overspawn; 15..29 are the same order dead (28, a dead pod, is used by no
 topic). This order differs from the species order of the city tables. The base record keeps two
-counts per id (base +0x21E and +0x25A); an alien is present if either is non-zero. What the second
-count holds was not identified.
+counts per id (base +0x21E and +0x25A); an alien is present if either is non-zero. Only the first
+count is ever filled: battle loot adds to it alone, and the second is only cleared (new base, new
+game) or changed by the research code itself, which takes from it first when it is non-zero. The
+containment screen shows the sum and the space check counts both. In play the second count is
+always 0 (perhaps meant for Advanced Alien Containment, which can never be researched), so a single
+store, as in OpenApoc, behaves the same.
 
 ## Per-topic state (confidence: high)
 
@@ -106,8 +112,11 @@ are gone). Completed topics of that type follow at the end.
 
 ## Starting work: items are used up (`0xAC610`, confidence: high)
 
-When a topic has a lab, no man-hours yet, and a scientist assigned to that lab at that base, the
-items are taken from that base's store, once (the man-hours are then set to 1):
+The research screen does this when the player leaves it with OK (`0xA6360`, which also runs after
+a "research complete" message): for every topic that has a lab, no man-hours yet, and a scientist
+assigned to that lab at that base (wounded or not), the items are taken from that base's store,
+once, and the man-hours are set to 1. An item that is no longer in store is skipped, so no count
+goes below zero.
 
 - "all": one of every item listed;
 - "any": one of the first listed item in store;
@@ -121,17 +130,27 @@ also adds four live Hyperworms.
 
 ## Progress (`0xAB720`, confidence: high)
 
-Once per game hour, in the hourly work of the clock (`0x4AB30`), which is skipped while `0xD5060`
-(the alien dimension is the current city) is non-zero. Every scientist assigned to the lab and
-able to work (`0xAB6D0`: at home in that base, in the current city, plus a check not decoded)
-adds their biochemistry or quantum physics skill to the topic's man-hours. A debug flag
+Once per game hour, in the hourly work of the clock (`0x4AB30`, also `0x4AAB0`). `0xD5060` is the
+current city (0 Mega-Primus, 1 the alien dimension); while it is non-zero the whole hourly economy
+step is skipped: research (`0xAB720`), manufacturing (`0xABEC0`) and seven other hourly routines
+(`0x6F3C0`, `0x6F800`, `0x97170`, `0x967E0`, `0x6CA40`, `0x6FD20`, `0x10390`, not identified and
+not compared; they are outside the research tree). Every scientist assigned to the lab and able to
+work adds their biochemistry or quantum physics skill to the topic's man-hours. Able to work
+(`0xAB6D0`, the same check for engineers in manufacturing): in a building, that building is the
+home base, in the current city, and current health (agent +0x3C) equal to maximum health (+0x3B).
+So a wounded scientist or engineer does no work until fully healed (the daily agent update
+`0x6C020` heals current health towards the maximum). A debug flag
 (`0xE0CC4`) completes topics at once. When man-hours reach the topic's total:
 
 - the topic is complete and its lab is freed;
 - completing Advanced Security Station, Advanced Biochemistry Lab, Advanced Quantum Physics Lab,
   Advanced Alien Containment or Advanced Workshop (43-47) allows that facility;
-- if item slot 1 holds vehicle or soldier equipment, a per-item flag is cleared (probably the
-  item's "not yet researched" state; not followed further);
+- if item slot 1 holds vehicle or soldier equipment, that item's "unknown" flag is cleared
+  (per-item bytes at `0x183B0A` for vehicle equipment and `0x183B3B` for soldier equipment, set
+  at game start from a table, saved with the game). The flag decides whether the item's
+  Ufopaedia entry and details can be opened from the equipment and base screens. It does not
+  affect what can be researched; comparing it with OpenApoc's per-item research links belongs to
+  the equipment rules, not to this spec;
 - the usual message and Ufopaedia offer follow.
 
 ## Manufacturing (`0xAB090`, confidence: high)
@@ -154,8 +173,16 @@ The "opened" flag is set by:
 | A crashed Probe or Scout recovered (no battle; UFO types 1 and 2) | `0xACB00` mission kind 1, `0xB3CD0` | "UFO type 1" or "UFO type 2" only |
 | A battle won in an alien building | `0xB3FA0` then `0xB52A0` | the building's topic (table below) |
 | The alien dimension becomes the current city | `0x6E080` | The Alien Dimension (1) |
-| An X-COM vehicle event in `0x3AC90` (confidence: medium, condition not fully decoded; looks like a vehicle passing a gate) | `0x3AC90` | The Alien Dimension (1) |
+| An X-COM vehicle enters a dimension gate leading to Mega-Primus (city 0), unless `0xE0C9E` is set (a word only ever read, by this check and by a screen; never written by code) | `0x3AC90` | The Alien Dimension (1) |
 | The Overspawn (vehicle type 33) destroyed | `0x57A80` | Overspawn Autopsy (34), without a corpse |
+
+Vehicle +0x174 is the city a vehicle is in (0xFF in transit) and +0x172 the city it is going to;
+the gate sets both. Since the view moves to the alien dimension as soon as an X-COM vehicle
+crosses, the gate case only repeats the city-switch case.
+
+Each topic's Ufopaedia group and entry (+0x19 / +0x1A) were compared with OpenApoc's
+`ufopaedia_entry`: all match (the alien building entries are numbered by building function, as the
+picture names `00incuba` .. `09dimgte` show) except Dimension Shifter, which OpenApoc had none for.
 
 Nothing opens Advanced Alien Containment (46), Dimension Destabiliser (60) or One way to win (98),
 and their table rule is "never", so they can never be researched. (46 lists Advanced Quantum
@@ -192,7 +219,7 @@ The order is also the order of the buildings in `ALBUILD.BLD`. Each record's Ufo
 Topics not listed need one of their item (the alien, alive or dead, for the alien topics 7-35;
 the device or weapon named after the topic for the equipment topics) and, where the table gives
 any, all the topics in their slots. Listed are the topics with another rule, and Dimension
-Shifter, which OpenApoc hides:
+Shifter, which OpenApoc hid:
 
 | Topic | Topic rule | Item rule |
 |---|---|---|
@@ -207,65 +234,58 @@ Shifter, which OpenApoc hides:
 | Small Disruption Shield (70) | Medium Disruptor Beam | any (one item) |
 | Dimension Shifter (74) | Teleporter | the Dimension Shifter |
 
-## Comparison with OpenApoc (2026-12-23, fork master 34a76cbc)
+## Comparison with OpenApoc
 
-OpenApoc builds the tree from the extracted table (topic slots taken as "all", item slots
-ignored) and the hand-written `data/common_patch/gamestate/research.xml`, which adds item needs,
-some "any" rules and hidden `RESEARCH_UNLOCK_*` topics completed by events. Man-hours, lab sizes,
-lab types and the slot topics come from the table and match. So do: the alien and equipment item
-needs; the per-hour skill sum (OpenApoc advances continuously at the same rate); started topics
-staying listed; Dimension Gates and Bio-Transport Module at the start; The Real Alien Threat;
-facilities allowed by 43-47; the three topics that can never be researched (hidden in OpenApoc);
-the alien building order and its Ufopaedia entries; and winning a UFO battle or an alien building
-opening its topics.
+Compared on 2026-12-23 against fork master 34a76cbc; every difference below was fixed in 5d072486
+(`tests/test_research.cpp` checks them). OpenApoc builds the tree from the extracted table and the
+hand-written `data/common_patch/gamestate/research.xml`, which adds item needs, the overrides and
+hidden `RESEARCH_UNLOCK_*` topics completed by events. Man-hours, lab sizes, lab types and the slot
+topics come from the table and matched before. So did: the alien and equipment item needs; the
+per-hour skill sum (OpenApoc advances once per game hour too); started topics staying listed;
+Dimension Gates and Bio-Transport Module at the start; The Real Alien Threat; facilities allowed by
+43-47; the three topics that can never be researched (hidden in OpenApoc); the alien building
+order and its Ufopaedia entries; and winning a UFO battle or an alien building opening its topics.
 
-Differences:
+Differences, as they were, and the fix:
 
-1. **"Any" rules taken as "all".** The Alien Genetic Structure needs all three autopsies in
-   OpenApoc, one in the original. Advanced Security Station needs all three disruptor topics,
-   one in the original. Advanced Quantum Physics Lab needs all three alien craft topics: the patch
-   adds the "any" list but the extracted "all" list stays, so both apply.
-2. **Item "any" rules.** OpenApoc's Light Disruptor Beam needs a light beam and its Medium a
-   medium beam; the original accepts any of the three, or a medium or heavy one.
-3. **Equipment is not used up.** OpenApoc uses up only the aliens; the original also takes the
-   weapon or device being researched.
-4. **Remains.** OpenApoc adds the corpse when the research completes; the original at the start.
-   OpenApoc never gives the four Hyperworms from a Multiworm (the pod's live Brainsucker matches).
-5. **Alien building research is scrambled.** OpenApoc pairs the building at position i in
-   `ALBUILD.BLD` with record 88 + i, where the original uses 88 + function. The buildings come in
-   the same order and with the right Ufopaedia entries, but each step takes another building's
-   man-hours and score: Sleeping Chamber 38,000 instead of 30,000, Food Chamber 42,000 instead of
-   32,000, Alien Farm 32,000 instead of 34,000, Maintenance Factory 46,000 instead of 36,000,
-   Incubator Chamber 30,000 instead of 38,000, Control Chamber 44,000 instead of 40,000, Spawning
-   Chamber 34,000 instead of 42,000, Organic Factory 40,000 instead of 44,000, Megapod Chamber
-   36,000 instead of 46,000 (Dimension Gate Generator 48,000 in both). OpenApoc also makes the
-   first one (`RESEARCH_ALIEN_BUILDING_0`) need The Alien Dimension through the patch.
-6. **Probe and Scout recovery.** OpenApoc opens the three alien craft topics with the UFO type;
-   the original opens only the UFO type, so the alien craft topics wait for a won UFO battle.
-7. **A lost UFO battle** opens the UFO's topics in OpenApoc (`Battle::exitBattle`, mission
-   type `UfoRecovery`, no check of the result); the original needs a victory.
-8. **The Alien Life Cycle** does not need The Alien Genetic Structure in OpenApoc.
-9. **Advanced Biochemistry Lab** does not count Brainsucker Pods in OpenApoc.
-10. **Dimension Shifter** is hidden in OpenApoc and has no item need; the original lists it with a
-    Dimension Shifter in store and Teleporter complete.
-11. **Overspawn Autopsy** needs an Overspawn corpse in OpenApoc, and destroying the Overspawn in
-    the city does not give one; the original opens the topic when the Overspawn is destroyed.
-12. **Item use timing.** OpenApoc takes the items when the topic is picked; the original when a
-    scientist starts on it.
-13. **Dimension Missiles.** The original makes the launcher and the missile only once both Dimension
-    Missile Launcher and Dimension Missile are researched; OpenApoc needs only the launcher topic
-    for both.
-14. **Dimension Shifter manufacturing** is out of reach in OpenApoc, because its research is hidden
-    (item 10). The other 41 products match the original in man-hours, cost, workshop size and
-    research needed.
-15. **Research in the alien dimension.** The original skips the hourly work, research included,
-    while the alien dimension is the current city; OpenApoc keeps researching. (Not checked in
-    play.)
+1. **"Any" rules taken as "all"** (The Alien Genetic Structure, Advanced Security Station,
+   Advanced Quantum Physics Lab, where the patch's "any" list also kept the extracted "all" one).
+   The extractor reads the topic rule; "never" adds no slot topics.
+2. **Item "any" rules.** Light and Medium Disruptor Beam needed their own beam. Item needs gained
+   an ordered `vehicleItemsAnyOf` list: one of them is needed and the first in store is used up.
+3. **Equipment was not used up.** The patch now uses up the weapon or device researched.
+4. **Remains** came when research completed, and a Multiworm gave no Hyperworms. They now come
+   when the items are used up; `AEquipmentType::bioOffspring` gives the Multiworm's four.
+5. **Alien building research was scrambled**: building i in `ALBUILD.BLD` took record 88 + i,
+   so each step had another building's man-hours and score (Sleeping Chamber 38,000 instead of
+   30,000, and so on). The extractor now gives `RESEARCH_ALIEN_BUILDING_i` the record of building
+   i's function (keys and Ufopaedia entries unchanged), and the first one needs The Alien Dimension
+   from the record instead of the patch. Their names were also shown as "Alien building 1".."9"
+   (made unique by the string loader); they are all "Alien building" now.
+6. **Probe and Scout recovery** opened the three alien craft topics; it opens only the UFO type.
+7. **A lost UFO battle** opened the UFO's topics (`Battle::exitBattle`); it needs a victory.
+8. **The Alien Life Cycle** did not need The Alien Genetic Structure.
+9. **Advanced Biochemistry Lab** did not count Brainsucker Pods.
+10. **Dimension Shifter** was hidden with no item need; it needs a Dimension Shifter in store and
+    Teleporter, and opens the Ufopaedia entry `PAEDIAENTRY_DIMENSION_SHIFTER`.
+11. **Overspawn Autopsy** needed a dead Overspawn, which nothing gives. Destroying the Overspawn
+    by damage (`Vehicle::applyDamage`) now completes `RESEARCH_UNLOCK_OVERSPAWN_AUTOPSY`, the
+    topic's only need. (The original also accepts a dead Overspawn in store; none can be had.)
+12. **Item use timing.** Items were taken when the topic was picked; they are now taken by
+    `Lab::startProjects` when the research screen closes, for topics with a scientist assigned,
+    which also sets the first man-hour. Only what is in store is taken.
+13. **Dimension Missiles** needed only the launcher topic for manufacture; both topics now.
+14. **Dimension Shifter manufacturing** was out of reach (follows from 10).
+15. **Research in the alien dimension.** `GameState::updateEndOfHour` no longer updates labs
+    (research and manufacturing) while the alien dimension is the current city.
+16. **Wounded scientists** (found while settling the open questions) counted in OpenApoc;
+    `Lab::getTotalSkill` now leaves out agents below full health, for engineers too.
+
+Not changed: the other hourly routines the original skips in the alien dimension (outside the
+research tree, not compared), and the per-item "unknown" flags (equipment rules).
 
 ## Open questions
 
-- What the second alien count in the base record (+0x25A) holds, and why research takes from it
-  first.
-- The exact condition of the Alien Dimension opening in `0x3AC90`.
-- The last check of `0xAB6D0` (which scientists can work).
-- The per-item flag cleared on completion, and the Ufopaedia entries each topic opens.
+None left for the research tree. The follow-ups outside it are named above: the seven other
+hourly routines skipped in the alien dimension, and the per-item "unknown" flags against
+OpenApoc's equipment research links.

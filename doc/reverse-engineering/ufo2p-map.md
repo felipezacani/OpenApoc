@@ -340,7 +340,13 @@ See `../research-spec.md`. Data addresses are the same in v1.0.
 | `0xAA2A0` (v1.0 `0xA97A8`) | Build a lab's topic list with statuses |
 | `0xAC610` (v1.0 `0xABBBC`) | Use up the items of topics just started; turn used live aliens into corpses |
 | `0xAB720` (v1.0 `0xAAC88`) | Hourly research progress and completion |
-| `0xAB6D0` | Can agent work in its lab |
+| `0xAB6D0` | Can agent work in its lab (also for workshops): at its home base, in the current city, current health +0x3C equal to maximum +0x3B |
+| `0xABEC0` | Hourly manufacturing progress |
+| `0xA6360` | Lab screen; calls `0xAC610` when left with OK |
+| `0x4AB30` / `0x4AAB0` | Clock: hourly economy step, skipped while `0xD5060` (current city, 1 = alien dimension) is non-zero |
+| `0x3AC90` | Vehicle at a dimension gate: sets vehicle +0x174 (city, 0xFF in transit) and +0x172 (destination); an X-COM vehicle bound for city 0 opens The Alien Dimension |
+| `0x57A80` | Vehicle damage; a destroyed vehicle type 33 (Overspawn) opens topic 34 |
+| `0x183B0A` / `0x183B3B` | Per-item "unknown" flags, vehicle / soldier equipment (set at game start by `0x14A30`); gate the item's Ufopaedia and details |
 | `0xB52A0` / `0xB5320` / `0x4A1E0` | Open the topic of an alien building won / was it opened / can this alien building be raided |
 | `0xB3CD0` | Does a mission need a battle (UFO types 1 and 2 do not) |
 

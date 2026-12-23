@@ -430,21 +430,15 @@ as the equipment screen shows. Full table in the spec's "Comparison with OpenApo
 
 ### Research tree (see research-spec.md)
 
-- Rules taken as "all" where the original uses "any": The Alien Genetic Structure (one autopsy of
-  three), Advanced Security Station and Advanced Quantum Physics Lab (one of three topics).
-- Light and Medium Disruptor Beam research accept a bigger beam in the original.
-- The original uses up the equipment being researched, not only aliens; it gives the corpse when
-  work starts, and a researched Multiworm also gives four live Hyperworms.
-- Alien building research is paired with the wrong records, so each building takes another one's
-  man-hours and score (the order and Ufopaedia entries are right).
-- Recovering a Probe or Scout opens only its UFO topic in the original, not the three alien craft
-  topics; a lost UFO battle opens nothing.
-- The Alien Life Cycle also needs The Alien Genetic Structure; Advanced Biochemistry Lab also
-  counts Brainsucker Pods.
-- Dimension Shifter is hidden in OpenApoc (so it can be neither researched nor made); Overspawn
-  Autopsy opens in the original when the Overspawn is destroyed.
-- Dimension Missiles need both Dimension Missile topics before manufacture.
-- Full list and the smaller timing differences in the spec's "Comparison with OpenApoc".
+The 16 differences found on 2026-12-23 are fixed (5d072486): the table's "any" and "never" rules,
+the bigger disruptor beams accepted, equipment used up and remains (with the Multiworm's four
+Hyperworms) given when a scientist starts work, alien building research paired by function,
+Probe and Scout wrecks and lost UFO battles no longer opening the alien craft topics, The Alien
+Life Cycle and Advanced Biochemistry Lab needs, Dimension Shifter research and manufacture,
+Overspawn Autopsy opened by destroying the Overspawn, both Dimension Missile topics needed to
+make them, no research in the alien dimension, and wounded scientists not working. Still to
+compare, outside the research tree: the other hourly work the original skips in the alien
+dimension, and the per-item "unknown" flags.
 
 ### Combat experience (see combat-experience-spec.md)
 
