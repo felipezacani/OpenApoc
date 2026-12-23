@@ -452,5 +452,10 @@ Milestones 5-9 are independent of each other after 3.
   stopped-funding texts 3d693208 (plus the "pleased with the performance" text for a raise; the
   stop week pays nothing, which ends the same as the original's paying and taking back),
   no-containment Destroy 970fcda2, takeover notification 9ef1e23c. Test `test_funding` (tiers in
-  both rule orders, bribe from -60 to 90); it fails without the fixes. Upstream PRs: not opened
-  yet.
+  both rule orders, bribe from -60 to 90); it fails without the fixes. Upstream: the tiers (#1780,
+  first match with the rules in data order) and the bribe (#1783) were fixed there by another
+  contributor on 2026-12-22, so they need no PR; the other three are on branches
+  `fix/funding-stopped-screen`, `fix/takeover-notification` and `fix/no-containment-destroy`, built
+  and tested on upstream `master`, not opened yet. Checked in the game: the stop screen shows the
+  hostility text, the takeover notification survives being resumed (the old code aborts with
+  `map::at`), and Destroy keeps the non-alien cargo.
