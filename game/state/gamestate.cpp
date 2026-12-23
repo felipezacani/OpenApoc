@@ -1696,8 +1696,14 @@ void GameState::updateEndOfWeek(bool gameStart)
 	updateUfoGrowth();
 	updateItemMarket();
 
-	fw().pushEvent(new GameEvent(GameEventType::WeeklyReport));
 	weeklyPlayerUpdate();
+	// Bad debts end the game after the weekly overheads (doc/game-sequence-spec.md 9). The event
+	// goes first so that its screen sits under the weekly screens and shows after them.
+	if (!gameStart && hasBadDebts())
+	{
+		fw().pushEvent(new GameEvent(GameEventType::GameLostBadDebts));
+	}
+	fw().pushEvent(new GameEvent(GameEventType::WeeklyReport));
 
 	if (!gameStart)
 	{
@@ -1917,6 +1923,8 @@ void GameState::updateOrgFinances()
 	}
 }
 
+bool GameState::hasBadDebts() const { return player->balance < BAD_DEBTS_LIMIT; }
+
 int GameState::calculateFundingModifier() const
 {
 	// The tier of the furthest threshold the week's score passes: a threshold of 0 or below is
@@ -2088,6 +2096,7 @@ void GameScore::reset()
 	craftShotDownXCom = 0;
 	incursions = 0;
 	cityDamage = 0;
+	alienBuildingsDestroyed = 0;
 }
 
 void GameState::loadMods()
@@ -2096,7 +2105,6 @@ void GameState::loadMods()
 	for (const auto &modString : mods)
 	{
 		LogWarning("loading mod \"{0}\"", modString);
-	alienBuildingsDestroyed = 0;
 		auto modPath = Options::modPath.get() + "/" + modString;
 		auto _modInfo = ModInfo::getInfo(modPath);
 		if (!_modInfo)
