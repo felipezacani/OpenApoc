@@ -421,7 +421,6 @@ sp<Battle> BattleMap::createBattle(GameState &state, StateRef<Organisation> oppo
 			{
 				building->owner->adjustRelationTo(state, state.getPlayer(),
 				                                  raidRelation - relation);
-				building->owner->long_term_relations[state.getPlayer()] = raidRelation;
 			}
 
 			// Add building security always

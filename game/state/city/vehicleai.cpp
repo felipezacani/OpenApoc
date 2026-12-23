@@ -1680,7 +1680,8 @@ void VehicleAI::walkerSmash(GameState &state, Vehicle &v, sp<Scenery> scenery)
 	const auto centre = scenery->tileObject->getCenter();
 	if (scenery->building && !scenery->type->commonProperty)
 	{
-		scenery->updateRelationWithAttacker(state, aliens, true);
+		// The original: the owner dislikes the Aliens by 25 (doc/organisations-spec.md 4)
+		scenery->updateRelationWithAttacker(state, aliens, true, true);
 		scenery->building->underAttack(state, aliens);
 	}
 	v.city->placeDoodad({&state, "DOODAD_3_EXPLOSION"}, centre);

@@ -303,6 +303,9 @@ class GameState : public std::enable_shared_from_this<GameState>
 	void updateTakeOverCheck();
 	void updateAgentRearm();
 	void updateAgentFacilities();
+	void updateDiplomacyCheck();
+	// The organisation the next hourly diplomacy check looks at
+	unsigned diplomacyCheckIndex = 0;
 	void updateEndOfHour();
 	void updateEndOfDay();
 	void updateEndOfWeek();

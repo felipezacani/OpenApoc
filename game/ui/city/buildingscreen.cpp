@@ -160,7 +160,7 @@ void BuildingScreen::eventOccurred(Event *e)
 					if (!foundAlien && guardsPresent)
 					{
 						building->owner->adjustRelationTo(*state, state->getPlayer(),
-						                                  -5 - state->difficulty);
+						                                  -5 - state->difficulty, true);
 					}
 					if (!foundAlien && !guardsPresent)
 					{
@@ -170,7 +170,7 @@ void BuildingScreen::eventOccurred(Event *e)
 							auto priorRelationship =
 							    building->owner->isRelatedTo(state->getPlayer());
 							building->owner->adjustRelationTo(*state, state->getPlayer(),
-							                                  -5 - state->difficulty);
+							                                  -5 - state->difficulty, true);
 							auto newRelationship = building->owner->isRelatedTo(state->getPlayer());
 							if (newRelationship != priorRelationship &&
 							    newRelationship == Organisation::Relation::Unfriendly)

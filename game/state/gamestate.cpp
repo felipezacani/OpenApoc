@@ -681,28 +681,27 @@ void GameState::startGame()
 			{
 				continue;
 			}
-			// First step: adjust based on difficulty
-			// higher difficulty will produce a bigger sway
+			// The original (doc/organisations-spec.md 5): first a random +- 10, then the
+			// difficulty's sway on the result
+			entry.second += randBoundsInclusive(rng, -10, 10);
 			if (difficulty > 0)
 			{
-				// Relationship vs player is adjusted by flat 0/5/0/-5/-10
+				// Relationship vs player is adjusted by flat 5/0/-5/-10
 				if (entry.first == player)
 				{
 					entry.second += 10 - 5 * difficulty;
 				}
 				// Positive relationship is improved randomly
-				else if (entry.second >= 0.0f)
+				else if (entry.second > 0.0f)
 				{
 					entry.second += randBoundsInclusive(rng, 0, 3 * difficulty);
 				}
-				// Negative relationship with non-aliens is worsened randomly
+				// Negative or zero relationship with non-aliens is worsened randomly
 				else if (entry.first != aliens)
 				{
 					entry.second -= randBoundsInclusive(rng, 0, 5 * difficulty);
 				}
 			}
-			// Second step: random +- 10
-			entry.second += randBoundsInclusive(rng, -10, 10);
 
 			// Finally stay in bounds
 			entry.second = clamp(entry.second, -100.0f, 100.0f);
@@ -1649,8 +1648,42 @@ void GameState::updateAgentFacilities()
 	}
 }
 
+void GameState::updateDiplomacyCheck()
+{
+	// The original checks one organisation an hour, in turn: when its attitude to X-COM has
+	// fallen by more than 15 since its last check, it may ask for compensation; then the check
+	// remembers the attitude (doc/organisations-spec.md 3.1)
+	std::vector<StateRef<Organisation>> checked;
+	for (auto &[id, org] : organisations)
+	{
+		if (id != civilian.id)
+		{
+			checked.emplace_back(this, id);
+		}
+	}
+	if (checked.empty())
+	{
+		return;
+	}
+	diplomacyCheckIndex %= checked.size();
+	auto org = checked[diplomacyCheckIndex++];
+	if (org == player)
+	{
+		return;
+	}
+	const float relation = org->getRelationTo(player);
+	const float lastCheck = org->long_term_relations[player];
+	if (org->initiatesDiplomacy && !org->takenOver && lastCheck - relation > 15 && relation < 25 &&
+	    randBoundsInclusive(rng, 0, 100) > (difficulty + 1) * 10)
+	{
+		fw().pushEvent(new GameOrganisationEvent(GameEventType::OrganisationRequestBribe, org));
+	}
+	org->long_term_relations[player] = relation;
+}
+
 void GameState::updateEndOfHour()
 {
+	updateDiplomacyCheck();
 	for (auto &lab : this->research.labs)
 	{
 		Lab::update(TICKS_PER_HOUR, {this, lab.second}, shared_from_this());
@@ -1687,18 +1720,8 @@ void GameState::updateEndOfDay()
 		o.second->updateVehicleAgentPark(*this);
 		o.second->updateHirableAgents(*this);
 		o.second->updateDailyInfiltrationHistory();
-		const float relationshipDelta = o.second->updateRelations(player);
-
 		if (o.second->initiatesDiplomacy)
 		{
-			if (relationshipDelta < -15 && !o.second->takenOver &&
-			    o.second->getRelationTo(player) < 25 &&
-			    randBoundsInclusive(rng, 0, 100) > (difficulty + 1) * 10)
-			{
-				fw().pushEvent(new GameOrganisationEvent(GameEventType::OrganisationRequestBribe,
-				                                         {this, o.first}));
-			}
-
 			o.second->setRaidMissions(*this, current_city);
 		}
 	}
