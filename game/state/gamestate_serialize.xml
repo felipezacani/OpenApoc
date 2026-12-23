@@ -78,6 +78,8 @@
     <member>fundingTerminationShown</member>
     <member>firstDetection</member>
     <member>nextInvasion</member>
+    <member>briefingTexts</member>
+    <member>briefingTitles</member>
     <member>lastMessageId</member>
     <member>diplomacyCheckIndex</member>
     <member>policeHovercarsPending</member>
