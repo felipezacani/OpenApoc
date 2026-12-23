@@ -5,6 +5,7 @@
 #include "forms/textedit.h"
 #include "forms/ui.h"
 #include "framework/event.h"
+#include "framework/data.h"
 #include "framework/framework.h"
 #include "framework/keycodes.h"
 #include "framework/renderer.h"
@@ -24,6 +25,12 @@
 
 namespace OpenApoc
 {
+
+namespace
+{
+// The original shows CAR.PCX while a saved game loads (doc/briefings-and-front-end-spec.md 2)
+sp<Image> loadingPicture() { return fw().data->loadImage("xcom3/ufodata/car.pcx"); }
+} // namespace
 const UString existingSaveItemId = "EXISTING_SAVE_SLOT";
 const UString newSaveItemId = "NEW_SAVE_SLOT";
 
@@ -233,19 +240,20 @@ void SaveMenu::loadWithWarning(sp<Control> parent)
 				    auto state = mksp<GameState>();
 				    auto task = saveManager.loadGame(*slot, state);
 				    fw().stageQueueCommand(
-				        {StageCmd::Command::REPLACEALL,
-				         mksp<LoadingScreen>(nullptr, std::move(task),
-				                             [state]() -> sp<Stage>
-				                             {
-					                             if (state->current_battle)
-					                             {
-						                             return mksp<BattleView>(state);
-					                             }
-					                             else
-					                             {
-						                             return mksp<CityView>(state);
-					                             }
-				                             })});
+				        {StageCmd::Command::REPLACEALL, mksp<LoadingScreen>(
+				                                            nullptr, std::move(task),
+				                                            [state]() -> sp<Stage>
+				                                            {
+					                                            if (state->current_battle)
+					                                            {
+						                                            return mksp<BattleView>(state);
+					                                            }
+					                                            else
+					                                            {
+						                                            return mksp<CityView>(state);
+					                                            }
+				                                            },
+				                                            loadingPicture(), 1, false)});
 			    });
 			sp<MessageBox> messageBox = mksp<MessageBox>(
 			    MessageBox("Load game", "Unsaved progress will be lost. Continue?",
@@ -265,19 +273,21 @@ void SaveMenu::tryToLoadGame(sp<Control> slotControl)
 		{
 			auto state = mksp<GameState>();
 			auto task = saveManager.loadGame(*slot, state);
-			fw().stageQueueCommand({StageCmd::Command::REPLACEALL,
-			                        mksp<LoadingScreen>(nullptr, std::move(task),
-			                                            [state]() -> sp<Stage>
-			                                            {
-				                                            if (state->current_battle)
-				                                            {
-					                                            return mksp<BattleView>(state);
-				                                            }
-				                                            else
-				                                            {
-					                                            return mksp<CityView>(state);
-				                                            }
-			                                            })});
+			fw().stageQueueCommand(
+			    {StageCmd::Command::REPLACEALL, mksp<LoadingScreen>(
+			                                        nullptr, std::move(task),
+			                                        [state]() -> sp<Stage>
+			                                        {
+				                                        if (state->current_battle)
+				                                        {
+					                                        return mksp<BattleView>(state);
+				                                        }
+				                                        else
+				                                        {
+					                                        return mksp<CityView>(state);
+				                                        }
+			                                        },
+			                                        loadingPicture(), 1, false)});
 		}
 	}
 }
