@@ -761,6 +761,29 @@ void GameState::addApplicant(const UString &typeId, const UString &orgId)
 	a->enterBuilding(*this, location);
 }
 
+JukeBox::PlayList GameState::getCityMusic()
+{
+	if (current_city.id == "CITYMAP_ALIEN")
+	{
+		alienMusicHeld = true;
+		return JukeBox::PlayList::Alien;
+	}
+	int ufos = 0;
+	for (auto &v : vehicles)
+	{
+		if (v.second->owner == getAliens() && v.second->city.id == "CITYMAP_HUMAN" &&
+		    !v.second->isDead())
+		{
+			ufos++;
+		}
+	}
+	if (ufos == 0)
+	{
+		return alienMusicHeld ? JukeBox::PlayList::Alien : JukeBox::PlayList::City;
+	}
+	return ufos <= 5 ? JukeBox::PlayList::Tactical : JukeBox::PlayList::Action;
+}
+
 void GameState::updateApplicants()
 {
 	// The original's daily pool (doc/organisations-spec.md 8): up to a third of each kind's

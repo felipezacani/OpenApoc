@@ -1834,15 +1834,7 @@ void CityView::begin()
 {
 	vanillaControls = !config().getBool("OpenApoc.NewFeature.OpenApocCityControls");
 	CityTileView::begin();
-	if (state->current_city.id == "CITYMAP_ALIEN")
-	{
-
-		fw().jukebox->play(JukeBox::PlayList::Alien);
-	}
-	else
-	{
-		fw().jukebox->play(JukeBox::PlayList::City);
-	}
+	fw().jukebox->play(state->getCityMusic());
 	if (state->newGame)
 	{
 		// The original posts the welcome to the message log and starts at slow speed
@@ -2083,6 +2075,9 @@ void CityView::render()
 
 void CityView::update()
 {
+	// The original chooses the music group on every pass of its city loop
+	fw().jukebox->request(state->getCityMusic());
+
 	unsigned int ticks = 0;
 	int day = state->gameTime.getDay();
 	bool turbo = false;
