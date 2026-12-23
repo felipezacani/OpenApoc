@@ -2076,7 +2076,7 @@ uint64_t getNextObjectID(GameState &state, const UString &objectPrefix)
 int GameScore::getTotal() const
 {
 	return tacticalMissions + researchCompleted + alienIncidents + craftShotDownUFO +
-	       craftShotDownXCom + incursions + cityDamage;
+	       craftShotDownXCom + incursions + cityDamage + alienBuildingsDestroyed;
 }
 
 void GameScore::reset()
@@ -2096,6 +2096,7 @@ void GameState::loadMods()
 	for (const auto &modString : mods)
 	{
 		LogWarning("loading mod \"{0}\"", modString);
+	alienBuildingsDestroyed = 0;
 		auto modPath = Options::modPath.get() + "/" + modString;
 		auto _modInfo = ModInfo::getInfo(modPath);
 		if (!_modInfo)

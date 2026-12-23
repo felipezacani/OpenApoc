@@ -1150,6 +1150,7 @@
     <member>accessTopic</member>
     <member>victory</member>
     <member>pendingInvestigatorCount</member>
+    <member>destroyedScore</member>
   </object>
   <object>
     <name>UFOIncursion</name>
@@ -2182,4 +2183,5 @@
     <member>incursions</member>
     <member>cityDamage</member>
   </object>
+    <member>alienBuildingsDestroyed</member>
 </openapoc_gamestate>

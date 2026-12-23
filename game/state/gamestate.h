@@ -70,6 +70,7 @@ class GameScore
 	int cityDamage = 0;
 
 	int getTotal() const;
+	int alienBuildingsDestroyed = 0;
 	void reset();
 	//	UString getText();
 };

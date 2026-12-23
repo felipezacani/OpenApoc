@@ -3841,6 +3841,8 @@ void Battle::exitBattle(GameState &state)
 					u->forceComplete();
 				}
 				victory = building->victory;
+				state.totalScore.alienBuildingsDestroyed += building->destroyedScore;
+				state.weekScore.alienBuildingsDestroyed += building->destroyedScore;
 				building->collapse(state);
 				for (auto v : returningVehicles)
 				{
