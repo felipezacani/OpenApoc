@@ -443,8 +443,9 @@ the weekly funding order and the new game. Milestone 4: the alien dimension's da
 date's alien part first, then the whole date in the human city), gates moved per incursion, and
 the city switch screens. Milestone 5: the message log, toggles, texts and the damage, fuel and rearm
 messages. Milestone 6: healing, training and repair. Milestone 7: the organisations' relations,
-bribes, events, purchases, police, recruits, market and after-battle costs. The biggest still open:
-no takeover screen; action music never played.
+bribes, events, purchases, police, recruits, market and after-battle costs. Milestone 8: the
+takeover screen, the battle briefings, the menus, the loading picture and the battle's own screens.
+The biggest still open: action music never played.
 
 Deliberate differences (plan decision 2): the score screen shows the alien buildings destroyed row,
 which the original hides.

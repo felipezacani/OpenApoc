@@ -633,9 +633,9 @@ Most important first. "Bug" marks OpenApoc code that does not do what it means t
     word order, weapon name missing, base name added).
 19. **Fixed (6517c0f6).** Message log: 50 lines, no date, no city filter; centring does not pause.
 20. **Fixed (be7ae149).** No `ENTDIM` / `RETDIM` screens on the city switch.
-21. Takeover: placeholder notification instead of the `INFILT.PCX` screen. (Its bug, a throw
+21. **Fixed (f2d04ee2).** Takeover: placeholder notification instead of the `INFILT.PCX` screen. (Its bug, a throw
     from `optionsMap.at` on an event that is not in the map, is **fixed**, 9ef1e23c.)
-22. Battle briefings are placeholders.
+22. **Fixed (3dd6ff41).** Battle briefings are placeholders.
 23. **Fixed (970fcda2).** Bug: the "Destroy" choice of the no alien containment dialog looped
     forever when the craft carried anything but aliens (no `++it`).
 
@@ -644,14 +644,17 @@ Most important first. "Bug" marks OpenApoc code that does not do what it means t
 24. Action music (group 3) never plays; no switching by UFO count or by enemies in sight; the
     Action music option does nothing.
 25. Missing sounds: stun explosion, Psimorph attack, third Brainsucker cry, the city button sound.
-26. Main menu and difficulty backgrounds, the loading picture, the battle's own option / message /
-    save screens and the per-map battle palettes are not used.
+26. **Fixed (6cde8c07, 1ae60a0c, 50994ab9, f33b662f).** Main menu and difficulty backgrounds, the
+    loading picture, the battle's own option / message / save screens and the per-map battle
+    palettes are not used. (The per-map palettes are not used by the original either:
+    briefings-and-front-end-spec.md 5.)
 
 ### Other things found on the way
 
 27. Subversion UFOs do nothing: their effect rolls against `micronoidRainChance`, which is never set.
 28. No autosave or quicksave although the save types exist.
-29. The main menu's Options button does nothing.
+29. **Not a difference.** The main menu's Options button does nothing. (It is commented out of
+    the form, so it is never shown, and the original's main menu has no Options entry.)
 30. **Fixed (28a95ac9).** Bug: the weekly finance screen never showed after the funding screen
     (a stage pushed from `WeeklyFundingScreen::finish` was dropped by the framework).
 

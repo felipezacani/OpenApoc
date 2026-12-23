@@ -121,7 +121,11 @@ name at +0xC0 (UFO2P copies it from the base record, `0xD9430 + 0x2BE*base`).
 - Review briefing (tooltip 36/85, handler `0xA7000`, from the battle screen): the same screen
   (index from the scenario), one OK button at (561,432)-(610,481) bound to ENTER; ESCAPE also closes.
 
-**OpenApoc** (`battlebriefing.cpp`): same pictures for each kind (its ALIENMn mapping matches the
+**Fixed (3dd6ff41):** the extractor reads both groups from `TACP.EXE` (v1.0 offsets 0x2E0523 and
+0x2E2256, identical to GOG's), `BattleBriefing` chooses the index as above and lays the screen out
+as above. Battles not set up by the campaign (19) do not occur in OpenApoc: skirmishes use the
+campaign's choice. Saves made before this change have no texts. Before: **OpenApoc**
+(`battlebriefing.cpp`): same pictures for each kind (its ALIENMn mapping matches the
 table above), placeholder texts, no base name, no "BASE ATTACK"/"TACTICAL SCENARIO" titles, no
 last-base variants for organisation raids; its form puts the date at (343,61) and the text at
 (343,85) with width 280 (the original wraps at 591, i.e. 250 wide). `seq_assets_inventory.tsv`
@@ -153,8 +157,9 @@ of the start-up runs (fonts, tables, then reading the city save and the battle r
 returning battle's scenario flag is 2 (not a campaign battle) the program goes to the main menu
 instead of the after-battle step.
 
-**OpenApoc:** uses its own loading screen; never shows CAR.PCX. It does show TITLES.PCX behind its
-main menu.
+**Fixed (1ae60a0c):** loading a saved game shows CAR.PCX. OpenApoc does not show it on the way back
+from a battle, where it loads nothing. Before: **OpenApoc** used its own loading screen; never
+showed CAR.PCX. It did show TITLES.PCX behind its main menu.
 
 **Confidence/open:** high. Open: whether after-battle message boxes appear over CAR.PCX before
 the city view (not followed into `0xB3FA0`).
@@ -197,8 +202,9 @@ not used by any code in the city program.
   sets the difficulty (`0xE0C9C`) to 0..4; the screen ends on the first button press (there is
   no cancel button). Fade out, then the new game.
 
-**OpenApoc:** both menus are drawn on TITLES.PCX with their own buttons; the main menu adds arenas,
-credits and other entries.
+**Fixed (6cde8c07):** both menus use the original's pictures, bar positions, labels and the main
+menu's Enter and L keys. OpenApoc's arenas and credits are smaller buttons below the bars; the Load
+entry is always there. Before: **OpenApoc** drew both menus on TITLES.PCX with its own buttons.
 
 **Confidence/open:** high (read from code and checked against the pictures; overlay renders were
 made in the scratchpad, not kept). Open: the RGB of SMALFONT shade sets 0 and 1.
@@ -233,6 +239,11 @@ made in the scratchpad, not kept). Open: the RGB of SMALFONT shade sets 0 and 1.
 - `UFODATA/ENTTACT.PCX` is the TACP loading picture after the briefing (and when a saved battle is
   loaded), with the "Loading"/"Deploying Units" status lines.
 
+**Fixed (50994ab9, f33b662f):** in battle, OpenApoc's options, message history and save screens
+show the three TACDATA pictures, and its pause notification uses TACBORD4 with the text positions
+above (its buttons and check box keep OpenApoc's positions, which match the picture). Not done: the
+"Loading"/"Deploying Units" lines on ENTTACT.PCX.
+
 **Correction to game-sequence-spec.md section 11:** TACBORD4 is the message pause panel (with
 the "Always pause" option), not a real-time pause border.
 
@@ -265,6 +276,10 @@ set).
 **Correction to game-sequence-spec.md section 11:** the per-map palettes are not a missing
 feature; OpenApoc is right to use one battle palette. The colour cycling of index 251 may be worth
 checking in OpenApoc.
+
+**OpenApoc:** one battle palette, as the original. Index 251 (OpenApoc's "lift colour") pulses in
+16 steps back and forth from (0,95,159) to (0,255,127); the original steps through the 12 colours
+above once per main loop pass, which has no fixed rate. Left as it is.
 
 **Confidence/open:** high that play never loads the per-map palette (single reference, in a
 routine nothing calls). Open: what is drawn in colour 251 (the pulsing green-cyan).

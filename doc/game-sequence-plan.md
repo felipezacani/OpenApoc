@@ -528,4 +528,8 @@ Milestones 5-9 are independent of each other after 3.
   the original's organisation order. Upstream: #1802 (relations and bribes), #1803 (events,
   purchases and police, on top of #1802) and #1804 (recruits, market and after-battle costs, on
   top of #1802).
-
+- 2026-12-23: Milestone 8 done: the takeover screen (f2d04ee2), the briefings read from TACP.EXE
+  (3dd6ff41), the main and difficulty menus (6cde8c07), CAR.PCX while a save loads (1ae60a0c), the
+  battle's options, message and save pictures (50994ab9) and the TACBORD4 message panel (f33b662f).
+  Step 5 needed no change (the original never loads the per-map palettes) and step 6 none either
+  (the Options button is not shown, and the original has none).

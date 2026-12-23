@@ -143,6 +143,9 @@ OK click or either key; then palette fade-out, screen cleared, city redrawn.
 **Pause**: the screen is modal, so the game is frozen while it is up, but **the speed is not
 changed**: play continues at the previous speed afterwards. It is not logged as a message.
 
+**Fixed (f2d04ee2):** `TakeoverScreen` shows the picture and texts above, over the city view, and
+closes on OK, Enter or Escape. Play goes on at the same speed.
+
 Confidence: high. Open: whether the Aliens organisation's own +0x11 flag is set (if it is, the
 +90 loop overwrites the +100 towards the Aliens).
 
