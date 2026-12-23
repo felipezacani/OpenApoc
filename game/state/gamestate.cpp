@@ -1966,6 +1966,7 @@ void GameState::updateEndOfDay()
 			o.second->setRaidMissions(*this, current_city);
 		}
 	}
+	updateApplicants();
 	for (auto &a : this->agents)
 	{
 		a.second->updateDaily(*this);
