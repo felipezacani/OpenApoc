@@ -439,9 +439,11 @@ Found on 2026-12-23; the spec's last section lists them, most important first. F
 1-3 of [game-sequence-plan.md](game-sequence-plan.md)): the funding tiers, the stopped-funding
 texts, the bribe relation, the no-containment Destroy loop, the takeover notification throw, the
 missing weekly finance screen; the bad debts defeat, both end screens and videos, score category 7;
-the weekly funding order and the new game. The biggest still open: daily and weekly steps run in
-the alien dimension; vehicle damage, repaired and agent rearmed messages never raised; no city
-switch or takeover screens; action music never played; the organisations' economy and diplomacy.
+the weekly funding order and the new game. Milestone 4: the alien dimension's day model (each
+date's alien part first, then the whole date in the human city), gates moved per incursion, and
+the city switch screens. The biggest still open: vehicle damage, repaired and agent rearmed
+messages never raised; no takeover screen; action music never played; the organisations' economy
+and diplomacy.
 
 Deliberate differences (plan decision 2): the score screen shows the alien buildings destroyed row,
 which the original hides.
@@ -456,7 +458,8 @@ Life Cycle and Advanced Biochemistry Lab needs, Dimension Shifter research and m
 Overspawn Autopsy opened by destroying the Overspawn, both Dimension Missile topics needed to
 make them, no research in the alien dimension, and wounded scientists not working. Still to
 compare, outside the research tree: the per-item "unknown" flags. (The other hourly work the
-original skips in the alien dimension is now in game-sequence-spec.md, section 4.)
+original skips in the alien dimension is now in game-sequence-spec.md, section 4, with the day
+loop that plays the human city's date in full afterwards.)
 
 ### Combat experience (see combat-experience-spec.md)
 

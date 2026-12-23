@@ -94,6 +94,10 @@ the two fades. Afterwards **the speed is 1** (`0xD4D58 = 1`, the first running s
 value the first speed button sets). The day loop that calls it (`0x105D0`) also sets speed 1 after
 a switch into the alien dimension.
 
+OpenApoc (be7ae149) shows the picture for 1.5 seconds, since its switch takes no loading time,
+without the fades. Open: the look of the framed panel (style 2) behind the text; OpenApoc draws
+the text on the picture.
+
 Confidence: high for files, strings, font, centring, no input and the speed. The panel rectangle
 is from the call arguments (EAX 0, EDX 440, EBX 640, ECX 42); medium on the exact frame shape.
 

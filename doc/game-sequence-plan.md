@@ -481,3 +481,15 @@ Milestones 5-9 are independent of each other after 3.
   slow speed at new game; `test_funding` extended). A loaded game still starts paused. The score
   model keeps OpenApoc's running totals (week included): the score screen's total column subtracts
   the week, which shows the original's numbers.
+- 2026-12-23: upstream PR for milestone 2 opened: #1794 (bad debts, end screens and videos, score
+  category 7, with its own `doc/game-end-spec.md`).
+- 2026-12-23: Milestone 4 done: be7ae149 (`test_alien_dimension`). Step 4's check of the day loop
+  `0x105D0` changed step 1: the original does not pause the human city. It plays each date's alien
+  dimension part first, from a random time 0:00-11:59, until midnight or until nothing is left
+  there, then steps the date back and plays the whole date in the human city. So the human city's
+  periodic steps are gated to it as planned, and `GameState::setCityClock` sets the clock on each
+  switch: a random time going in, back to the date's midnight coming out. Without that rewind, the
+  gating would cost the human city every day spent in the alien dimension. The alien dimension
+  also now always ends at midnight, as in the original. The switch screen stays 1.5 seconds and
+  has no fades; the original's framed text panel is not drawn (look unknown).
+

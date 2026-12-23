@@ -177,8 +177,9 @@ The "opened" flag is set by:
 | The Overspawn (vehicle type 33) destroyed | `0x57A80` | Overspawn Autopsy (34), without a corpse |
 
 Vehicle +0x174 is the city a vehicle is in (0xFF in transit) and +0x172 the city it is going to;
-the gate sets both. Since the view moves to the alien dimension as soon as an X-COM vehicle
-crosses, the gate case only repeats the city-switch case.
+the gate sets both. The view moves to the alien dimension at the midnight after an X-COM vehicle
+crosses (game-sequence-spec.md, section 4), and a vehicle can only take a gate back to Mega-Primus
+from there, so the gate case only repeats the city-switch case.
 
 Each topic's Ufopaedia group and entry (+0x19 / +0x1A) were compared with OpenApoc's
 `ufopaedia_entry`: all match (the alien building entries are numbered by building function, as the

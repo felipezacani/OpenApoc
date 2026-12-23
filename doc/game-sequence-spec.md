@@ -139,8 +139,26 @@ on the first base.
 ## 4. Clock and periodic steps
 
 The clock (`0x4AB30`) counts ticks. The steps below run only while the current city is the human
-city, except the fuel step (every city). In the alien dimension a new day only moves the weekday on
-and sets the time to midnight: no daily, weekly, hourly or 5-minute work runs.
+city, except the fuel step (every city). In the alien dimension no daily, weekly, hourly or
+5-minute work runs.
+
+**Day loop (`0x105D0`).** Each date is played city by city, the alien dimension first:
+
+1. If an X-COM craft is active in the alien dimension, or crossing a gate towards it, the view
+   switches there (`ENTDIM`, speed 1) and the clock is set to a random time of the date: hour 0-11, minute 0-59, second 0-59. The
+   alien dimension then plays until midnight, or until nothing is left going on there: no active
+   X-COM craft, UFOs, projectiles, falling wreckage or agents in flight. Then the clock jumps to
+   midnight. Otherwise (no craft there) it is skipped.
+2. The date counter is stepped back, so the human city plays **the same date** from 00:00 to
+   midnight (`RETDIM` first if the view was in the alien dimension).
+3. The daily steps run, then the next date.
+
+So the time spent in the alien dimension is not the human city's: the human city plays every date
+in full, and its economy, research and incursions lose nothing. Craft that cross through a gate
+during the human city's part wait for the next date's alien part: a city's part ends early only
+on a restart reason (`[0xD4CBC]`: a battle, the return from one, a new game, the game's end),
+never on a gate crossing. After a battle the program resumes in the city it left, at the same
+time, without the switch and its random time.
 
 | When | Routine | What it does |
 |---|---|---|
@@ -179,11 +197,12 @@ There is no monthly step.
 **OpenApoc** (`GameState::update`, `updateEndOfSecond` .. `updateEndOfWeek`):
 
 - Seconds, 5 minutes, hours, days and weeks exist; there is no minute or 30-minute step.
-- Hourly research and manufacture are skipped in the alien dimension and alien growth runs only
-  in the current city, but repair, organisation infiltration, healing and training still run (the
-  original skips all of them), and the daily and weekly steps run whatever the city.
-- The incursion timer and gate moves are separate: incursions every 24 h + up to 47 h + up to 1 h
-  (same), gates moved weekly (`City::weeklyLoop`), not at each incursion.
+- **Fixed (be7ae149).** Time spent in the alien dimension was the human city's time, and the
+  human city's repair, infiltration, healing, training and its daily and weekly steps still ran
+  there. Now they run only in the human city, and the clock follows the day loop above
+  (`GameState::setCityClock`). The early end keeps OpenApoc's test (no X-COM craft, no falling
+  UFO, no projectile).
+- **Fixed (be7ae149).** Gates moved weekly (`City::weeklyLoop`), not at each incursion.
 - Healing and training run hourly and continuously (`Agent::updateHourly`): 0.8 health an hour at
   full capacity, which matches the original's rate (about 20 a day), but the original heals once a
   day and drops the remainder, and trains in daily rolls.
@@ -436,7 +455,7 @@ module scrapped; and several declared but never raised (`MissionStarted`, `Enter
 | Market announcement | `0x96D30` | None |
 | Weekly funding, finance, score | `FUNDADJ.PCX`, finance and score tabs | Same screens |
 | Base attack | `BASEATT.PCX` (`0xB5640`) | `BaseDefenseScreen` |
-| Dimension switch | `ENTDIM.PCX` "Switching to Alien Dimension" / `RETDIM.PCX` "Returning to city" (`0x6E080`), then slow speed | None: the switch is instant |
+| Dimension switch | `ENTDIM.PCX` "Switching to Alien Dimension" / `RETDIM.PCX` "Returning to city" (`0x6E080`), then slow speed | Same (be7ae149) |
 | No entrance | `0x4B1B0` | Message box |
 | Defeat / victory | `LOSE.PCX` / `WIN.PCX` (section 9) | Message boxes |
 | Battle briefing | Real briefing texts per mission kind (battle program) | Placeholder "lorem ipsum" texts (`battlebriefing.cpp:41-120`) |
@@ -451,15 +470,15 @@ Only the sequence; rules are in the other specs.
    control when their infiltration gets too high (each organisation is checked every 5 hours; the
    takeover screen).
 3. Research of UFOs and aliens leads to The Alien Dimension and the Dimension Shifter; X-COM craft
-   with a shifter can enter a gate. The view switches cities with the `ENTDIM` screen; the human
-   city stops entirely while X-COM is in the alien dimension (no economy, no research). It switches
-   back with `RETDIM` when no craft are left there.
+   with a shifter can enter a gate. At the next midnight the view switches cities with the `ENTDIM`
+   screen; the alien dimension plays part of that date, then the view switches back with `RETDIM`
+   and the human city plays the whole date (section 4).
 4. Alien buildings open one at a time (research-spec "Alien buildings"); each won battle opens the
    next topic and scores category 7.
 5. Winning the battle in the Dimension Gate Generator (function 9) ends the game (section 9).
 
-**OpenApoc:** the same chain (fixed in research-spec), the city switch without screens, and the
-human city frozen while away (but its daily and weekly steps still run, see section 4).
+**OpenApoc:** the same chain (fixed in research-spec). **Fixed (be7ae149):** the switch
+screens and the day loop.
 
 ## 9. Game end
 
@@ -573,9 +592,10 @@ Most important first. "Bug" marks OpenApoc code that does not do what it means t
    grant.
 8. **Fixed (4a7f8fdc).** A whole weekly step runs at new game: X-COM gets an extra week's grant,
    and the report it raises is lost.
-9. Daily and weekly steps (economy, score, raids, recruits, construction) run while X-COM is in the
-   alien dimension; the original stops them. Hourly repair, infiltration and healing too.
-   Facilities under construction pay upkeep.
+9. **Fixed (be7ae149).** The time spent in the alien dimension was taken from the human city, whose
+   daily, weekly and hourly steps still ran there; the original plays the alien dimension's part
+   of a date first and then the whole date in the human city. (Upkeep of facilities under
+   construction: fixed in 4a7f8fdc.)
 10. **Fixed (3e8508b6).** Bug: paying a bribe turned any positive relation into 100
     (`signTreatyWith`, `std::max`).
 11. Bribe offers are rolled daily for every organisation with another cost; the original rolls hourly
@@ -595,7 +615,7 @@ Most important first. "Bug" marks OpenApoc code that does not do what it means t
 17. Toggle list: 20 instead of 15; five types that never pause in the original do in OpenApoc.
 18. Text differences (separators, word order, weapon name missing, base name added).
 19. Message log: 50 lines, no date, no city filter; centring does not pause.
-20. No `ENTDIM` / `RETDIM` screens on the city switch.
+20. **Fixed (be7ae149).** No `ENTDIM` / `RETDIM` screens on the city switch.
 21. Takeover: placeholder notification instead of the `INFILT.PCX` screen. (Its bug, a throw
     from `optionsMap.at` on an event that is not in the map, is **fixed**, 9ef1e23c.)
 22. Battle briefings are placeholders.
@@ -646,7 +666,8 @@ Most important first. "Bug" marks OpenApoc code that does not do what it means t
 | `0x62220` / `0x623A0` | Write / read `OPTIONS.DAT` |
 | `0x4AB30` | Clock |
 | `0x4A940` / `0x4A9D0` | Every minute / every 5 minutes |
-| `0x105D0` | Day loop; calls the city switch `0x6E080` |
+| `0x105D0` | Day loop: each date, the alien dimension's part first, then the human city's (section 4) |
+| `0x10940` | Plays the current city until the date changes |
 | `0x6E080` | City switch with `ENTDIM` / `RETDIM` |
 | `0x6BC00` / `0x6C020` | Daily construction / daily agent update |
 | `0x6BD50` / `0x6BEC0` | Half-hourly base capacity and agent progress |
