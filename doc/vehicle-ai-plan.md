@@ -1,6 +1,6 @@
 # Plan: make the city vehicle AI behave like the original
 
-An implementation plan built on [vehicle-ai-spec.md](vehicle-ai-spec.md). Follow the clean-room
+An implementation plan built on [vehicle-ai-spec.md](vehicle-ai-spec.md). Follow the
 rules in [reverse-engineering/README.md](reverse-engineering/README.md): code is written only from
 the specs in this directory.
 

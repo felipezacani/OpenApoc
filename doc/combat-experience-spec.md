@@ -1,6 +1,6 @@
 # Combat experience: behaviour of the original game (CD v1.0)
 
-Clean-room behaviour notes, written from analysis of the original executables. They contain no
+Reverse-engineered behaviour notes, written from analysis of the original executables. They contain no
 original code, decompiler output or disassembly; the raw analysis artifacts stay in the private
 reverse-engineering workspace and must not be copied into OpenApoc.
 

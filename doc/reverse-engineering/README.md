@@ -3,7 +3,7 @@
 How this project studies the original X-COM: Apocalypse executables to write behaviour specs, written
 so a person or an agent can pick the work up cold. The specs themselves are in [`../`](../README.md).
 
-## Clean-room rules (read first)
+## Rules (read first)
 
 - The reverse engineering happens in a **private workspace outside this repository**
   (`/Volumes/DATA/Projects/OpenApoc-re` on the original machine's external drive, and

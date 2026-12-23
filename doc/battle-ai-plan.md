@@ -1,6 +1,6 @@
 # Plan: make the battle AI behave like the original
 
-An implementation plan built on [battle-ai-spec.md](battle-ai-spec.md). Follow the clean-room rules
+An implementation plan built on [battle-ai-spec.md](battle-ai-spec.md). Follow the rules
 in [reverse-engineering/README.md](reverse-engineering/README.md): code is written only from the
 specs in this directory.
 

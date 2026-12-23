@@ -2,7 +2,7 @@
 
 An implementation plan built on [first-infestation-spec.md](first-infestation-spec.md). Phase 1
 (reverse engineering) is done; Phase 2 lists the OpenApoc changes in order; Phase 3 is what later
-missions still need. Follow the clean-room rules in
+missions still need. Follow the rules in
 [reverse-engineering/README.md](reverse-engineering/README.md): code is written only from the specs
 in this directory.
 
