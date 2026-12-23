@@ -537,4 +537,5 @@ Milestones 5-9 are independent of each other after 3.
 - 2026-12-23: Milestone 9 done: music groups, switching and track choice (e9194594); the alien
   cries and deaths from the original's table, the Stun Grapple's STUNGRND and BUTTNDRP for buttons
   (05302d33). The Psimorph attack sound turned out never to be played by the original
-  (music-spec.md 3). Not done: music fades; walk sounds and cry timing were not traced.
+  (music-spec.md 3). Not done: music fades; walk sounds and cry timing were not traced. Upstream:
+  #1808 (music) and #1809 (sounds).
