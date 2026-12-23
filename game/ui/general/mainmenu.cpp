@@ -59,6 +59,18 @@ void MainMenu::eventOccurred(Event *e)
 			fw().stageQueueCommand({StageCmd::Command::QUIT});
 			return;
 		}
+		// The original's hotkeys: Enter starts a campaign, L loads a game
+		if (e->keyboard().KeyCode == SDLK_RETURN || e->keyboard().KeyCode == SDLK_KP_ENTER)
+		{
+			fw().stageQueueCommand({StageCmd::Command::PUSH, mksp<DifficultyMenu>()});
+			return;
+		}
+		if (e->keyboard().KeyCode == SDLK_L)
+		{
+			fw().stageQueueCommand(
+			    {StageCmd::Command::PUSH, mksp<SaveMenu>(SaveMenuAction::LoadNewGame, nullptr)});
+			return;
+		}
 		if (e->keyboard().KeyCode == SDLK_D)
 		{
 			fw().stageQueueCommand({StageCmd::Command::PUSH, mksp<DebugMenu>()});
