@@ -493,3 +493,16 @@ Milestones 5-9 are independent of each other after 3.
   also now always ends at midnight, as in the original. The switch screen stays 1.5 seconds and
   has no fades; the original's framed text panel is not drawn (look unknown).
 
+- 2026-12-23: upstream PRs for milestones 3 and 4 opened: #1796 (weekly order and new game, stacked
+  on #1790 and #1793, with its own `doc/weekly-funding-spec.md`) and #1795 (the alien dimension, with
+  `doc/alien-dimension-spec.md`).
+- 2026-12-23: Milestone 5 done: 6517c0f6 (`test_messages`). Decision 3 refined: of the five extra
+  toggles, agent died, agent arrived and base destroyed default to off; transfer and crash
+  recovery stay on, because the original pauses for them as cargo (type 9). Not done: the
+  collapse form of "destroyed by" (OpenApoc does not know the cause), "Building under attack"
+  only for craft on an attack order (it is raised for any hostile hit, in the human city), its
+  cooldown (1,080 of the original's ticks; the unit is not settled), and the alien specimen cargo
+  forms. Low fuel uses OpenApoc's fuel units, one a little under 5 minutes of flight; the
+  original burns engine power / `[0xE7320]` every 5 minutes (rate not compared). "Vehicle
+  Repaired" comes with milestone 6's repair step.
+

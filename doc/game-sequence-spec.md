@@ -166,9 +166,9 @@ time, without the switch and its random time.
 | Every minute | `0x49A10` | Building detection cooldown |
 | | `0x9A420` | Starts a queued organisation raid on an X-COM base as a base defence |
 | Every 30 minutes | `0x6BD50`, `0x6BEC0`, each called twice | Per base, count medical, training and psi capacity; add healing and training progress to each agent there, min(10, 10 x capacity / occupants) per call |
-| Every 5 minutes | `0x62780` | X-COM craft burn fuel; low fuel sends the craft home with a message; out of fuel destroys it (section 6) |
+| Every 5 minutes | `0x62780` | X-COM craft flying in the current city burn their engines' power / a global divisor (`[0xE7320]`, not read) from the engine's fuel; at one step or less left the craft is ordered home, with the low fuel message unless it was already going there; at 0 it explodes (section 6) |
 | | `0x5E690` | Craft at a base rearm and refuel from its stores |
-| | `0x87B70` | Agents at a base refill their weapons from its stores |
+| | `0x87B70` | Agents at a base top up each clip and loaded weapon that is not full: its rounds go back to the base's stores and it takes up to its capacity from them; "Agent(s) rearmed" once per base when a clip took rounds |
 | | `0x92970` | Organisation event queue (raids, attacks, treaties; section 5.6) |
 | | `0x6FE10`, `0x6F9B0` | Alien takeover check, alien detection |
 | | `0x62F80` | Alien dimension traffic timers |
@@ -400,38 +400,50 @@ announced. Its extractor reads 15 of the 59 records of the vehicle equipment tab
   the message with "Always pause to display this message?", Continue, and "Center and pause game".
   Type 0 never pauses.
 
+**Details** (`0x2B320`): a log line is a record of 82 bytes in a ring of 120: sequence number,
+date and time, tile x and y, vehicle, up to 55 characters of text, continuation number and city.
+A text of 55 characters or more is cut after the last space that keeps the line under 55, and each
+piece is its own record. The pop-up is shown when the type's toggle (a table of 16 words, type 0
+always off) is set.
+
 **OpenApoc:** 50 lines, no date or city, history "go to" and "Center on message" do not pause, the
 centre button uses the newest message; 20 toggles: it adds agent died, agent arrived, transfer
 arrived, recovery arrived and base destroyed (all type 0 in the original) and splits cargo into
-three. Its notification screen matches the original's layout.
+three. Its notification screen matches the original's layout. **Fixed (6517c0f6):** 120 lines split
+as above, each with its city and vehicle; the history lists the current city's lines; its buttons
+and "Center on message" (now the ticker's line) centre and pause (a vehicle line centres on where
+the vehicle is now, without following it); agent died, agent arrived and base destroyed no longer
+pause by default. Transfers and crash recoveries keep their own toggles, on by default, since the
+original pauses for them as cargo (type 9). The "not enough ammo" message keeps its own toggle 12;
+the original posts it under toggle 11 (a bug not reproduced).
 
 ### Messages
 
 | Original text | Trigger | Type | OpenApoc |
 |---|---|---|---|
 | UFO spotted. | Each UFO of an incursion (`0x6DAA0`); sound 2; follows the UFO | 1 | Same text; different sound (`UFOALERT.RAW` unused) |
-| Vehicle lightly / moderately / heavily damaged: v | X-COM craft health below max - 1, 1/2, 1/4 (`0x57A80`) | 2 / 3 / 4 | Never raised |
-| v destroyed by s / Vehicle destroyed: v / v destroyed by collapsing building | Any vehicle reaches 0 health; road vehicle on a destroyed road | 5 | "{0} destroyed by: {1}" (extra colon); no collapse form |
+| Vehicle lightly / moderately / heavily damaged: v | X-COM craft health below max - 1, 1/2, 1/4 (`0x57A80`): one message per hit, for the most severe band it crosses | 2 / 3 / 4 | Same (6517c0f6) |
+| v destroyed by s / Vehicle destroyed: v / v destroyed by collapsing building | Any vehicle reaches 0 health; road vehicle on a destroyed road | 5 | Same text (6517c0f6); no collapse form |
 | Vehicle returning to base as damaged: v | Below the retreat threshold (`0x586C0`) | 6 | Same |
-| v: Weapon out of ammo: w | An X-COM weapon's ammo reaches 0 | 7 | Weapon name missing |
-| Vehicle low on fuel: v | One step of fuel left, flying in the current city; also at launch, which cancels the order; **the craft is sent home** | 8 | Raised at 2 fuel units; craft not sent home; no launch check |
-| Vehicle out of fuel: v | Fuel gone: explosion, craft lost | 5 | Not tied to a toggle, never pauses |
-| Cargo arrived: b  Supplier: o / Transferred goods have arrived: b / Items from tactical combat zone have arrived: b (and three alien specimen forms) | Cargo vehicle reaches a base (`0x91AF0`) | 9 | Three events; separators differ; battle and supplier specimen forms missing |
+| v: Weapon out of ammo: w | An X-COM weapon's ammo reaches 0 | 7 | Same (6517c0f6) |
+| Vehicle low on fuel: v | One step of fuel left, flying in the current city; also at launch, which cancels the order; **the craft is sent home** | 8 | Same (6517c0f6): one step is one of OpenApoc's fuel units |
+| Vehicle out of fuel: v | Fuel gone: explosion, craft lost | 5 | Same (6517c0f6) |
+| Cargo arrived: b  Supplier: o / Transferred goods have arrived: b / Items from tactical combat zone have arrived: b (and three alien specimen forms) | Cargo vehicle reaches a base (`0x91AF0`) | 9 | Three events; separators fixed (6517c0f6); battle and supplier specimen forms missing |
 | Vehicle Repaired: v | Docked craft reaches full health (`0x6CB90`) | 10 | Never raised |
-| v: Vehicle rearmed / v: Not enough ammo to rearm vehicle | Every 5 minutes at base (the second once per craft) | 11 for both (toggle 12 is never used: an original bug) | Word order; shortage on toggle 12 |
-| v: Vehicle refuelled / v: Not enough fuel to refuel vehicle | Docked at base, up to 1,000 a step | 13 / 14 | Word order |
-| An illegal flyer has been detected. | Organisation raid flyers launched; drops ultra speed to fast | 15 | No speed drop; also uses the unused road vehicle text |
+| v: Vehicle rearmed / v: Not enough ammo to rearm vehicle | Every 5 minutes at base (the second once per craft) | 11 for both (toggle 12 is never used: an original bug) | Same text (6517c0f6); shortage on toggle 12 |
+| v: Vehicle refuelled / v: Not enough fuel to refuel vehicle | Docked at base, up to 1,000 a step | 13 / 14 | Same (6517c0f6) |
+| An illegal flyer has been detected. | Organisation raid flyers launched; drops ultra speed to fast | 15 | Same speed drop (6517c0f6); also uses the unused road vehicle text |
 | Vehicle has no engine: v | Launch check | 0 | Same |
 | UFO crash landed: v | Shot down onto ground in the human city | 0 | Same |
 | Unmanned UFO recovered: u | Reaching a crashed UFO that needs no battle | 0 | Same text (research effect: see research-spec) |
-| Building under attack: b  Attacked by: o | Shot by a craft on an attack order (or the selected X-COM craft in attack mode), owner already hostile, cooldown 1,080, human city | 0 | Any hostile attack; separator differs |
-| X-COM Base destroyed due to collapsing building. / X-COM base destroyed by hostile forces. | Base building below 10% intact / base assault with no defenders | 0 | Base name added; pauses by default |
-| Live Alien spotted. | After the alien alert screen | 0 | Alert first at slow speed; never pauses after a cancel |
+| Building under attack: b  Attacked by: o | Shot by a craft on an attack order (or the selected X-COM craft in attack mode), owner already hostile, cooldown 1,080, human city | 0 | Any hostile attack, cooldown one hour; text and human city fixed (6517c0f6) |
+| X-COM Base destroyed due to collapsing building. / X-COM base destroyed by hostile forces. | Base building below 10% intact / base assault with no defenders | 0 | Same (6517c0f6) |
+| Live Alien spotted. | After the alien alert screen | 0 | Same speeds (6517c0f6): slow if units were sent, paused otherwise |
 | a: Unable to reach destination due to damaged people tube network and / or poor diplomatic relations with Transtellar. | X-COM agent travels while X-COM and Transtellar are hostile | 0 | Raised on path failure |
-| Unit killed: a | X-COM agent removed | 0 | "Agent has died: {0}" with a toggle |
+| Unit killed: a | X-COM agent removed | 0 | Same (6517c0f6), with a toggle off by default |
 | New recruit arrived: a | New recruit reaches its base | 0 | Same, plus a transfer variant and a toggle |
-| Agent(s) rearmed: b | Once per base per 5 minutes when clips were refilled | 0 | Never raised |
-| Organization attacked / raided / stormed: b  ... by: o; Treaty signed: a, b | Organisation event queue | 0 | Same events, separators differ |
+| Agent(s) rearmed: b | Once per base per 5 minutes when clips were refilled | 0 | Same (6517c0f6), with the rearm step |
+| Organization attacked / raided / stormed: b  ... by: o; Treaty signed: a, b | Organisation event queue | 0 | Same (6517c0f6) |
 | Mission completed in Alien building. (and the other after-battle lines) | After a battle, by kind | 0 | Same |
 | Welcome to X-COM Apocalypse | New game | 0 | Ticker only, not in the log |
 
@@ -609,12 +621,15 @@ Most important first. "Bug" marks OpenApoc code that does not do what it means t
 
 ### Messages and screens
 
-15. Never raised: vehicle lightly / moderately / heavily damaged, vehicle repaired, agent(s) rearmed.
-16. Low fuel does not send the craft home and is checked at a different level; out of fuel never
-    pauses.
-17. Toggle list: 20 instead of 15; five types that never pause in the original do in OpenApoc.
-18. Text differences (separators, word order, weapon name missing, base name added).
-19. Message log: 50 lines, no date, no city filter; centring does not pause.
+15. **Fixed (6517c0f6)**, except vehicle repaired (milestone 6). Never raised: vehicle lightly /
+    moderately / heavily damaged, vehicle repaired, agent(s) rearmed.
+16. **Fixed (6517c0f6).** Low fuel does not send the craft home and is checked at a different level;
+    out of fuel never pauses.
+17. **Fixed (6517c0f6).** Toggle list: 20 instead of 15; five types that never pause in the original do
+    in OpenApoc.
+18. **Fixed (6517c0f6)**, except the collapse form of "destroyed by". Text differences (separators,
+    word order, weapon name missing, base name added).
+19. **Fixed (6517c0f6).** Message log: 50 lines, no date, no city filter; centring does not pause.
 20. **Fixed (be7ae149).** No `ENTDIM` / `RETDIM` screens on the city switch.
 21. Takeover: placeholder notification instead of the `INFILT.PCX` screen. (Its bug, a throw
     from `optionsMap.at` on an event that is not in the map, is **fixed**, 9ef1e23c.)
