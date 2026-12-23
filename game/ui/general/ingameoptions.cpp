@@ -1,6 +1,7 @@
 #include "game/ui/general/ingameoptions.h"
 #include "forms/checkbox.h"
 #include "forms/form.h"
+#include "forms/graphic.h"
 #include "forms/label.h"
 #include "forms/listbox.h"
 #include "forms/scrollbar.h"
@@ -77,6 +78,12 @@ std::list<std::pair<UString, UString>> cityNotificationList = {
 InGameOptions::InGameOptions(sp<GameState> state)
     : Stage(), menuform(ui().getForm("ingameoptions")), state(state)
 {
+	// The battle has its own picture (doc/briefings-and-front-end-spec.md 4)
+	if (state->current_battle)
+	{
+		menuform->findControlTyped<Graphic>("BACKGROUND")
+		    ->setImage(fw().data->loadImage("xcom3/tacdata/menuopt.pcx"));
+	}
 }
 
 InGameOptions::~InGameOptions() {}

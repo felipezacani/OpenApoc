@@ -1,11 +1,12 @@
 #include "game/ui/general/savemenu.h"
 #include "forms/form.h"
+#include "forms/graphic.h"
 #include "forms/label.h"
 #include "forms/listbox.h"
 #include "forms/textedit.h"
 #include "forms/ui.h"
-#include "framework/event.h"
 #include "framework/data.h"
+#include "framework/event.h"
 #include "framework/framework.h"
 #include "framework/keycodes.h"
 #include "framework/renderer.h"
@@ -39,6 +40,12 @@ SaveMenu::SaveMenu(SaveMenuAction saveMenuAction, sp<GameState> state)
       currentAction(saveMenuAction)
 {
 	activeTextEdit = nullptr;
+	// The battle has its own picture (doc/briefings-and-front-end-spec.md 4)
+	if (state && state->current_battle)
+	{
+		menuform->findControlTyped<Graphic>("BACKGROUND")
+		    ->setImage(fw().data->loadImage("xcom3/tacdata/savegame.pcx"));
+	}
 }
 
 SaveMenu::~SaveMenu() = default;
