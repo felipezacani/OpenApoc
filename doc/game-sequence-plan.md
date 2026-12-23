@@ -525,5 +525,7 @@ Milestones 5-9 are independent of each other after 3.
   person that is never created, so it never fires, and OpenApoc keeps having none. The
   simplifications are listed under each "Fixed" in that spec: no headquarters flag, stocks
   counted as all of an organisation's vehicles, police losses only on destruction, ids in place of
-  the original's organisation order.
+  the original's organisation order. Upstream: #1802 (relations and bribes), #1803 (events,
+  purchases and police, on top of #1802) and #1804 (recruits, market and after-battle costs, on
+  top of #1802).
 

@@ -203,8 +203,8 @@ class Battle : public std::enable_shared_from_this<Battle>
 	std::map<StateRef<Organisation>, float> relationshipsBeforeSkirmish;
 	std::map<StateRef<Organisation>, float> longTermRelationshipsBeforeSkirmish;
 	int scoreBeforeSkirmish = 0;
-	// Map parts damaged or destroyed: what the building's owner pays for (doc/organisations-spec.md
-	// 2)
+	// Map parts damaged or destroyed: what the building's owner pays for
+	// (doc/organisations-spec.md 2)
 	int mapPartsDamaged = 0;
 
 	// BattleView and BattleTileView settings, saved here so that we can return to them
