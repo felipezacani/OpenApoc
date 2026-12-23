@@ -304,6 +304,16 @@ class GameState : public std::enable_shared_from_this<GameState>
 	void updateAgentRearm();
 	void updateAgentFacilities();
 	void updateDiplomacyCheck();
+	void updatePoliceReplacement();
+	void updateApplicants();
+	// The items that come on the market this week
+	std::vector<UString> getMarketAnnouncement();
+	void addApplicant(const UString &typeId, const UString &orgId);
+	// The agent and scientist types X-COM recruits
+	static bool isApplicantType(const StateRef<AgentType> &type);
+	// Megapol police lost from the city and not yet replaced (doc/organisations-spec.md 7)
+	int policeHovercarsPending = 0;
+	int policeCarsPending = 0;
 	// The organisation the next hourly diplomacy check looks at
 	unsigned diplomacyCheckIndex = 0;
 	void updateEndOfHour();

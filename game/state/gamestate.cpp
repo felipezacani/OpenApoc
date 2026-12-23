@@ -642,7 +642,6 @@ void GameState::fillOrgStartingProperty()
 	for (auto &o : this->organisations)
 	{
 		o.second->updateVehicleAgentPark(*this);
-		o.second->updateHirableAgents(*this);
 		for (auto &m : o.second->recurring_missions[{this, "CITYMAP_HUMAN"}])
 		{
 			m.time +=
@@ -652,6 +651,239 @@ void GameState::fillOrgStartingProperty()
 			    m.pattern.minIntervalRepeat / 2;
 		}
 	}
+
+	// The original's starting fleets, then two rounds of purchases and of police replacement
+	// (doc/organisations-spec.md 6, 7)
+	const std::map<UString, std::map<UString, int>> startingFleets = {
+	    {"ORG_MEGAPOL", {{"VEHICLETYPE_POLICE_HOVERCAR", 5}, {"VEHICLETYPE_POLICE_CAR", 5}}},
+	    {"ORG_PSYKE", {{"VEHICLETYPE_STORMDOG", 3}, {"VEHICLETYPE_VALKYRIE_INTERCEPTOR", 1}}},
+	    {"ORG_DIABLO", {{"VEHICLETYPE_STORMDOG", 3}, {"VEHICLETYPE_VALKYRIE_INTERCEPTOR", 1}}},
+	    {"ORG_OSIRON", {{"VEHICLETYPE_STORMDOG", 3}, {"VEHICLETYPE_VALKYRIE_INTERCEPTOR", 1}}}};
+	for (const auto &[orgId, fleet] : startingFleets)
+	{
+		auto org = organisations.find(orgId);
+		if (org == organisations.end())
+		{
+			continue;
+		}
+		for (const auto &[typeId, count] : fleet)
+		{
+			for (int i = 0; i < count; i++)
+			{
+				org->second->addVehicle(*this, {this, typeId});
+			}
+		}
+	}
+	for (int i = 0; i < 2; i++)
+	{
+		for (auto &o : this->organisations)
+		{
+			o.second->purchaseVehicles(*this);
+		}
+	}
+	policeHovercarsPending += 3;
+	policeCarsPending += 3;
+	updatePoliceReplacement();
+	updateApplicants();
+}
+
+namespace
+{
+// The original's staff kinds and pool caps (doc/organisations-spec.md 8): agents (humans, hybrids
+// and androids together), then the three kinds of scientist
+struct ApplicantKind
+{
+	std::vector<UString> types;
+	int cap;
+};
+const std::vector<ApplicantKind> applicantKinds = {
+    {{"AGENTTYPE_X-COM_AGENT_HUMAN", "AGENTTYPE_X-COM_AGENT_HYBRID",
+      "AGENTTYPE_X-COM_AGENT_ANDROID"},
+     100},
+    {{"AGENTTYPE_X-COM_BIOCHEMIST"}, 50},
+    {{"AGENTTYPE_X-COM_QUANTUM_PHYSICIST"}, 50},
+    {{"AGENTTYPE_X-COM_MECHANIC"}, 50}};
+// Applicants come from organisations 2..22 of the original's order
+const std::vector<UString> applicantOrigins = {
+    "ORG_GOVERNMENT",    "ORG_MEGAPOL",          "ORG_CULT_OF_SIRIUS", "ORG_MARSEC",
+    "ORG_SUPERDYNAMICS", "ORG_GENERAL_METRO",    "ORG_CYBERWEB",       "ORG_TRANSTELLAR",
+    "ORG_SOLMINE",       "ORG_SENSOVISION",      "ORG_LIFETREE",       "ORG_NUTRIVEND",
+    "ORG_EVONET",        "ORG_SANCTUARY_CLINIC", "ORG_NANOTECH",       "ORG_ENERGEN",
+    "ORG_SYNTHEMESH",    "ORG_GRAVBALL_LEAGUE",  "ORG_PSYKE",          "ORG_DIABLO",
+    "ORG_OSIRON"};
+} // namespace
+
+bool GameState::isApplicantType(const StateRef<AgentType> &type)
+{
+	for (const auto &kind : applicantKinds)
+	{
+		if (std::find(kind.types.begin(), kind.types.end(), type.id) != kind.types.end())
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
+void GameState::addApplicant(const UString &typeId, const UString &orgId)
+{
+	auto org = organisations.find(orgId);
+	if (org == organisations.end())
+	{
+		return;
+	}
+	StateRef<City> humanCity = {this, "CITYMAP_HUMAN"};
+	auto location = org->second->pickRandomBuilding(*this, humanCity);
+	if (!location)
+	{
+		std::vector<StateRef<Building>> buildingsWithoutBases;
+		for (auto &b : humanCity->buildings)
+		{
+			if (!b->base_layout)
+			{
+				buildingsWithoutBases.push_back(b);
+			}
+		}
+		if (buildingsWithoutBases.empty())
+		{
+			return;
+		}
+		location = pickRandom(rng, buildingsWithoutBases);
+	}
+	auto a = agent_generator.createAgent(*this, {this, orgId}, {this, typeId});
+	// Strip them of default equipment
+	while (!a->equipment.empty())
+	{
+		a->removeEquipment(*this, a->equipment.front());
+	}
+	a->homeBuilding = location;
+	a->city = location->city;
+	a->enterBuilding(*this, location);
+}
+
+void GameState::updateApplicants()
+{
+	// The original's daily pool (doc/organisations-spec.md 8): up to a third of each kind's
+	// applicants leave, up to 3 new ones of each kind arrive within the kind's cap, plus a hybrid
+	// or an android when the Mutant Alliance or S.E.L.F. is not negative towards X-COM
+	int agentTotal = 0;
+	for (size_t kind = 0; kind < applicantKinds.size(); kind++)
+	{
+		const auto &types = applicantKinds[kind].types;
+		std::vector<sp<Agent>> applicants;
+		int staff = 0;
+		for (auto &[id, agent] : agents)
+		{
+			if (agent->isDead() ||
+			    std::find(types.begin(), types.end(), agent->type.id) == types.end())
+			{
+				continue;
+			}
+			if (agent->owner == player)
+			{
+				staff++;
+			}
+			else
+			{
+				applicants.push_back(agent);
+			}
+		}
+		const int leaving = std::min((int)applicants.size(),
+		                             randBoundsInclusive(rng, 0, (int)applicants.size() / 3 + 1));
+		for (int i = 0; i < leaving; i++)
+		{
+			applicants[i]->die(*this, true);
+			applicants[i]->handleDeath(*this);
+		}
+		const int remaining = (int)applicants.size() - leaving;
+		const int arriving = std::min(randBoundsInclusive(rng, 0, 3),
+		                              applicantKinds[kind].cap - (staff + remaining));
+		for (int i = 0; i < arriving; i++)
+		{
+			addApplicant(
+			    types.front(),
+			    applicantOrigins[randBoundsInclusive(rng, 0, (int)applicantOrigins.size() - 1)]);
+		}
+		if (kind == 0)
+		{
+			agentTotal = staff + remaining + std::max(0, arriving);
+		}
+	}
+	const std::vector<std::pair<UString, UString>> specials = {
+	    {"ORG_MUTANT_ALLIANCE", "AGENTTYPE_X-COM_AGENT_HYBRID"},
+	    {"ORG_S_E_L_F_", "AGENTTYPE_X-COM_AGENT_ANDROID"}};
+	for (const auto &[orgId, typeId] : specials)
+	{
+		auto org = organisations.find(orgId);
+		if (org == organisations.end() || org->second->getRelationTo(player) < 0)
+		{
+			continue;
+		}
+		const int arriving = std::min(randBoundsInclusive(rng, 0, 1), 100 - agentTotal);
+		for (int i = 0; i < arriving; i++)
+		{
+			addApplicant(typeId, orgId);
+			agentTotal++;
+		}
+	}
+}
+
+void GameState::updatePoliceReplacement()
+{
+	// The original relaunches Megapol's police lost from the city, one per pending loss, from its
+	// stock, unless more than 10 Megapol vehicles of the kind are already out; then the pending
+	// count is cleared (doc/organisations-spec.md 7)
+	auto megapol = organisations.find("ORG_MEGAPOL");
+	if (megapol == organisations.end())
+	{
+		return;
+	}
+	StateRef<Organisation> megapolRef = {this, megapol->first};
+	StateRef<City> humanCity = {this, "CITYMAP_HUMAN"};
+	auto replace = [&](int &pending, const UString &typeId, bool flying)
+	{
+		int launched = 0;
+		for (int i = 0; i < pending; i++)
+		{
+			int out = 0;
+			sp<Vehicle> parked;
+			for (auto &[id, v] : vehicles)
+			{
+				if (v->owner != megapolRef || v->city != humanCity || v->crashed)
+				{
+					continue;
+				}
+				const bool isFlying = v->type->type != VehicleType::Type::Road &&
+				                      v->type->type != VehicleType::Type::ATV;
+				if (!v->currentBuilding && isFlying == flying)
+				{
+					out++;
+				}
+				else if (v->currentBuilding && v->type.id == typeId && !parked)
+				{
+					parked = v;
+				}
+			}
+			if (out > 10)
+			{
+				pending = 0;
+				return;
+			}
+			if (!parked)
+			{
+				break;
+			}
+			auto target = megapol->second->pickRandomBuilding(*this, humanCity);
+			if (target)
+			{
+				parked->setMission(*this, VehicleMission::gotoBuilding(*this, *parked, target));
+			}
+			launched++;
+		}
+		pending -= launched;
+	};
+	replace(policeHovercarsPending, "VEHICLETYPE_POLICE_HOVERCAR", true);
+	replace(policeCarsPending, "VEHICLETYPE_POLICE_CAR", false);
 }
 
 void GameState::startGame()
@@ -744,6 +976,11 @@ void GameState::startGame()
 		updateItemMarket();
 	}
 	updateUfoGrowth();
+	// The market then starts over: base prices and one restock (doc/organisations-spec.md 9)
+	for (auto &entry : economy)
+	{
+		entry.second.reset(*this);
+	}
 
 	newGame = true;
 	nextInvasion = gameTime.getTicks() + 10 * TICKS_PER_HOUR +
@@ -1684,6 +1921,11 @@ void GameState::updateDiplomacyCheck()
 void GameState::updateEndOfHour()
 {
 	updateDiplomacyCheck();
+	for (auto &o : this->organisations)
+	{
+		o.second->purchaseVehicles(*this);
+	}
+	updatePoliceReplacement();
 	for (auto &lab : this->research.labs)
 	{
 		Lab::update(TICKS_PER_HOUR, {this, lab.second}, shared_from_this());
@@ -1718,7 +1960,6 @@ void GameState::updateEndOfDay()
 	for (auto &o : this->organisations)
 	{
 		o.second->updateVehicleAgentPark(*this);
-		o.second->updateHirableAgents(*this);
 		o.second->updateDailyInfiltrationHistory();
 		if (o.second->initiatesDiplomacy)
 		{
@@ -1823,40 +2064,47 @@ void GameState::updateUfoGrowth()
 // and agent_equipment, updating stock and price per item via EconomyInfo::update.
 void GameState::updateItemMarket()
 {
-	std::vector<UString> newItems;
-
-	const auto processMap = [this, &newItems](const auto &map)
+	for (auto &entry : economy)
 	{
-		for (const auto &entry : map)
-		{
-			const UString &id = entry.first;
-			const auto &item = entry.second;
-			const auto econIt = this->economy.find(id);
-			if (econIt == this->economy.end())
-			{
-				continue;
-			}
-			const bool xcom = item->manufacturer == this->player;
-			if (econIt->second.update(*this, xcom))
-			{
-				newItems.push_back(id);
-			}
-		}
+		entry.second.update(*this);
+	}
+}
+
+std::vector<UString> GameState::getMarketAnnouncement()
+{
+	// The original lists the agent equipment (bar clips), vehicle equipment and vehicles that come
+	// on the market this week; vehicle ammunition is never announced
+	// (doc/organisations-spec.md 9)
+	std::vector<UString> items;
+	const int week = static_cast<int>(gameTime.getWeek());
+	auto announced = [&](const UString &id)
+	{
+		auto it = economy.find(id);
+		return it != economy.end() && it->second.weekAvailable == week && it->second.maxStock > 0 &&
+		       it->second.minStock <= it->second.maxStock;
 	};
-
-	processMap(this->vehicle_types);
-	processMap(this->vehicle_equipment);
-	processMap(this->vehicle_ammo);
-	processMap(this->agent_equipment);
-
-	if (!newItems.empty())
+	for (auto &[id, item] : agent_equipment)
 	{
-		LogInfo("New items available this week:");
-		for (const auto &id : newItems)
+		if (item->type != AEquipmentType::Type::Ammo && announced(id))
 		{
-			LogInfo("  {0}", id);
+			items.push_back(format("{0} ({1})", item->name, item->manufacturer->name));
 		}
 	}
+	for (auto &[id, item] : vehicle_equipment)
+	{
+		if (announced(id))
+		{
+			items.push_back(format("{0} ({1})", item->name, item->manufacturer->name));
+		}
+	}
+	for (auto &[id, item] : vehicle_types)
+	{
+		if (announced(id))
+		{
+			items.push_back(format("{0} ({1})", item->name, item->manufacturer->name));
+		}
+	}
+	return items;
 }
 
 void GameState::updateEndOfWeek()
@@ -1865,6 +2113,13 @@ void GameState::updateEndOfWeek()
 
 	updateUfoGrowth();
 	updateItemMarket();
+	auto announcement = getMarketAnnouncement();
+	if (!announcement.empty())
+	{
+		auto event = new GameMarketEvent();
+		event->items = announcement;
+		fw().pushEvent(event);
+	}
 
 	weeklyPlayerUpdate();
 	// Bad debts end the game after the weekly overheads (doc/game-sequence-spec.md 9). The event

@@ -17,9 +17,6 @@ namespace OpenApoc
 // this would provide the same frequency (and thus the same takeover chance) regardless
 // of how many orgs there are
 
-// Chance that hirable agent is gone by the end of the day
-static const int CHANGE_HIREE_GONE = 33;
-
 class Vehicle;
 class VehicleType;
 class Building;
@@ -141,17 +138,24 @@ class Organisation : public StateObject<Organisation>
 
 	std::map<StateRef<City>, std::list<RaidMission>> raid_missions;
 	std::map<StateRef<City>, std::list<RecurringMission>> recurring_missions;
+	// Unarmed vehicles kept topped up for free (service vehicles, Transtellar's transport)
 	std::map<StateRef<VehicleType>, int> vehiclePark;
-	// Hirable agent types, min and max growth per day
+	// Percent of funds spent on armed vehicles every hour (doc/organisations-spec.md 6)
+	int purchaseShare = 0;
+	// Unused since the applicant pool follows the original (GameState::updateApplicants); kept
+	// so the data loads
 	std::map<StateRef<AgentType>, std::pair<int, int>> hirableAgentTypes;
 
 	Organisation() = default;
 
 	void setRaidMissions(GameState &state, StateRef<City> city);
 	void updateMissions(GameState &state);
-	void updateHirableAgents(GameState &state);
 	void updateInfiltration(GameState &state);
 	void updateVehicleAgentPark(GameState &state);
+	// The original's hourly purchase of armed vehicles with a share of the funds
+	void purchaseVehicles(GameState &state);
+	// Places a new vehicle of this organisation at a random building it owns
+	sp<Vehicle> addVehicle(GameState &state, StateRef<VehicleType> type);
 	void updateDailyInfiltrationHistory();
 
 	int getGuardCount(GameState &state) const;

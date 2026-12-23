@@ -80,6 +80,8 @@
     <member>nextInvasion</member>
     <member>lastMessageId</member>
     <member>diplomacyCheckIndex</member>
+    <member>policeHovercarsPending</member>
+    <member>policeCarsPending</member>
     <member>detectionCursor</member>
     <member>takeOverCheckSlot</member>
   </object>
@@ -713,6 +715,7 @@
     <member>relationshipsBeforeSkirmish</member>
     <member>longTermRelationshipsBeforeSkirmish</member>
     <member>scoreBeforeSkirmish</member>
+    <member>mapPartsDamaged</member>
     <member>reinforcementsInterval</member>
     <member>ticksUntilNextReinforcement</member>
     <member>battleViewZLevel</member>
@@ -1392,6 +1395,7 @@
     <value>Storm</value>
     <value>UnauthorizedVehicle</value>
     <value>Treaty</value>
+    <value>Incite</value>
   </enum>
   <object>
     <name>OrganisationRaid</name>
@@ -1455,6 +1459,7 @@
     <member>takenOver</member>
     <member>militarized</member>
     <member>initiatesDiplomacy</member>
+    <member>purchaseShare</member>
     <member>providesTransportationServices</member>
     <member>tech_level</member>
     <member>average_guards</member>
