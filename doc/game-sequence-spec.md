@@ -611,12 +611,13 @@ Most important first. "Bug" marks OpenApoc code that does not do what it means t
    construction: fixed in 4a7f8fdc.)
 10. **Fixed (3e8508b6).** Bug: paying a bribe turned any positive relation into 100
     (`signTreatyWith`, `std::max`).
-11. Bribe offers are rolled daily for every organisation with another cost; the original rolls hourly
-    for one organisation in turn. No alliance offers.
-12. Organisation vehicles are free and topped up daily; the original spends a budget hourly. No
-    police replacement.
-13. Recruit pool, market announcement, relation amounts per cause and the Mutant Alliance release
-    after the Food Chamber differ or are missing.
+11. **Fixed (2a4143b4).** Bribe offers are rolled daily for every organisation with another cost; the
+    original rolls hourly for one organisation in turn. No alliance offers: the original's never
+    fire either (organisations-spec.md 3.3).
+12. **Fixed (119bc98d).** Organisation vehicles are free and topped up daily; the original spends a
+    budget hourly. No police replacement.
+13. **Fixed (2a4143b4, 119bc98d).** Recruit pool, market announcement, relation amounts per cause and the
+    Mutant Alliance release after the Food Chamber differ or are missing.
 14. **Fixed (af037fa1).** Healing and training are continuous hourly; the original heals once a day and
     trains in daily rolls.
 

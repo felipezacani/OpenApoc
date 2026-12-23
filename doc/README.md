@@ -441,9 +441,10 @@ texts, the bribe relation, the no-containment Destroy loop, the takeover notific
 missing weekly finance screen; the bad debts defeat, both end screens and videos, score category 7;
 the weekly funding order and the new game. Milestone 4: the alien dimension's day model (each
 date's alien part first, then the whole date in the human city), gates moved per incursion, and
-the city switch screens. The biggest still open: vehicle damage, repaired and agent rearmed
-messages never raised; no takeover screen; action music never played; the organisations' economy
-and diplomacy.
+the city switch screens. Milestone 5: the message log, toggles, texts and the damage, fuel and rearm
+messages. Milestone 6: healing, training and repair. Milestone 7: the organisations' relations,
+bribes, events, purchases, police, recruits, market and after-battle costs. The biggest still open:
+no takeover screen; action music never played.
 
 Deliberate differences (plan decision 2): the score screen shows the alien buildings destroyed row,
 which the original hides.

@@ -131,7 +131,7 @@ defence), illegal flyers, and nothing else (attack, incite and treaty are no-ops
 **Confidence/open:** sure (disassembly, both dispatch tables decoded). Open: what building flag
 +0xC9 is (headquarters is our reading).
 
-**OpenApoc today** (`Organisation::setRaidMissions`, `RaidMission::execute`): the same timer,
+**Fixed (119bc98d)**, except the headquarters (OpenApoc has no headquarters flag, so the source is a random building of the organisation) and the raiding-strength fallback for an organisation without buildings (it plans nothing). The base raid still destroys an empty base at once. Before: **OpenApoc** (`Organisation::setRaidMissions`, `RaidMission::execute`): the same timer,
 counter and drop rule; differences: source building random (original: headquarters first), no
 /100 truncation, its own probability tables with a "None" outcome (the original always picks a
 kind), no incite event, no 10-slot limit, "militarized" covers the same four organisations but not
@@ -160,7 +160,7 @@ After the battle (`0xB3FA0`):
 **Confidence/open:** sure for UFO2P; the TACP side was read from the two increments only (what
 exactly counts as a "part" was not traced further).
 
-**OpenApoc today:** no after-battle cost or relation change from damage.
+**Fixed (119bc98d):** OpenApoc counts each `BattleMapPart::die` once the battle has begun. Not done: the balance quirk and clearing the building's alien status. Before: no after-battle cost or relation change from damage.
 
 ## 3. Bribes, settlements and alliances (question 3)
 
@@ -222,7 +222,14 @@ known table, so the common enemies show up on the organisation screen.
 **Confidence/open:** sure. Open: what role 6 and agent +0x20 are exactly (leader/VIP and "alive"
 are our reading).
 
-**OpenApoc today:** bribe roll daily for every organisation with a daily delta; cost formula equal
+**Finding (2026-12-23): the alliance offer never fires in practice.** The leader test looks for a
+person record with role 6. Records are created by one routine (`0x79350`), whose role parameter is
+0 at all twelve call sites (recruits, new-game staff, hybrids, androids). After a battle, a person's
+role is copied from its battle unit only for X-COM's own staff (`0xB2F84`). No instruction writes 6
+to the role byte. So no organisation ever has a living leader, and the offer is never made. OpenApoc
+keeps having no alliance offer.
+
+**Fixed (2a4143b4):** the hourly check in turn (OpenApoc's turn order is that of the organisation ids, not the original's indices), the cost with |funds|, settlements in steps of 5, cancelling queued events, and the "not enough money" reply. Before: **OpenApoc** bribe roll daily for every organisation with a daily delta; cost formula equal
 except |funds| (OpenApoc uses the signed balance) and the "relation > 25" cut-off (original r < 25,
 so 25 is excluded too). `costOfBribeBy` raises exactly to the band edge (original: steps of 5,
 which overshoots, e.g. -60 needs +15 because -50 is still hostile), and its band edges are
@@ -267,7 +274,7 @@ An ordinary hit on a vehicle that neither destroys nor downs it changes no relat
 **Confidence/open:** sure for the amounts; "deliberate" is the shooter-order test just before `0x56170` in `0x54990`.
 Open: battle kind 4's origin.
 
-**OpenApoc today:** bands differ at the edges (OpenApoc: hostile below -50, unfriendly below -25;
+**Fixed (2a4143b4).** The "deliberate" test is OpenApoc's: manual fire, or an attack-building order (any building). The +2 back on a destroyed vehicle is from the attacker's owner. Before: **OpenApoc** bands differ at the edges (OpenApoc: hostile below -50, unfriendly below -25;
 original: hostile at -50 and below, unfriendly at -25 and below), so an organisation at exactly
 -50 is not hostile in OpenApoc. Vehicle downed: -5 if already hostile else -30
 (`vehicle.cpp:2029`); original -20 when downed, -10 more (+2 back) when destroyed. Scenery: -5 per
@@ -292,7 +299,7 @@ The starting table is at `0x12799C` (v1.0 file offset `0x189040`).
 
 **Confidence/open:** sure.
 
-**OpenApoc today** (`gamestate.cpp:667-715`): applies the difficulty step first and the ±10 after,
+**Fixed (2a4143b4).** Before: **OpenApoc** (`gamestate.cpp:667-715`) applied the difficulty step first and the ±10 after,
 and treats 0 as positive (original: the sign test is on the jittered value and 0 is worsened).
 
 ## 6. Organisation vehicle purchases `0x967E0` (question 6)
@@ -322,7 +329,7 @@ stock (`0x5F460`/`0x5F5E0`); unarmed traffic is simply removed.
 
 **Confidence/open:** sure. Open: who reads the fleet strength.
 
-**OpenApoc today:** vehicles are real objects topped up daily to a park size with no money spent
+**Fixed (119bc98d):** `Organisation::purchaseVehicles`, hourly and twice at new game after the starting fleets. OpenApoc's vehicles are real objects, so a stock is all of an organisation's vehicles of the type in the city, parked or flying. Its unarmed park (service vehicles, Transtellar's transport) is still topped up daily for free. The fleet strength is not kept. Before: **OpenApoc** vehicles are real objects topped up daily to a park size with no money spent
 (`updateVehicleAgentPark`); no budget, share, list or cap.
 
 ## 7. Police replacement `0x10390` (question 7)
@@ -343,7 +350,7 @@ that gets no route is removed again.
 
 **Confidence/open:** sure.
 
-**OpenApoc today:** none (the spec already notes it).
+**Fixed (119bc98d):** `GameState::updatePoliceReplacement`. A loss counts when a Megapol police vehicle is destroyed; landing home is not a loss, because OpenApoc keeps parked vehicles as objects. A relaunched vehicle leaves its own building for a random Megapol building; the original creates it at a random building of the city. Before: none.
 
 ## 8. Recruits `0x7A5D0` (question 8)
 
@@ -362,7 +369,7 @@ records in use with +0x21 (former organisation) != X-COM and the applicant flag 
 **Confidence/open:** sure; the agent-type numbers 14/15 come from the code and the "(Android)"
 naming, not from the type table itself.
 
-**OpenApoc today** (`updateHirableAgents`): 33 % daily leave chance per applicant, arrivals per
+**Fixed (119bc98d):** `GameState::updateApplicants`. The recruit screen now lists every applicant of the staff types, whatever their organisation. Before: **OpenApoc** (`updateHirableAgents`) had a 33 % daily leave chance per applicant, arrivals per
 organisation scaled by its relation; different.
 
 ## 9. Market (question 9)
@@ -394,7 +401,7 @@ hold data; 15-58 are all zero. OpenApoc's extractor reads exactly those 15, so n
 
 **Confidence/open:** sure.
 
-**OpenApoc today** (`EconomyInfo::update`): restock and pricing exist (not compared rule by rule
+**Fixed (119bc98d):** `EconomyInfo::update` follows the rules above, the market starts over at new game, and the announcement is shown. Before: **OpenApoc** (`EconomyInfo::update`): restock and pricing exist (not compared rule by rule
 here); new items are logged, not announced.
 
 ## 10. Mutant Alliance release (question 10)
@@ -407,7 +414,7 @@ only sets `0xF3C78` = 1 (no reader found).
 
 **Confidence/open:** sure. Open: the Control Chamber flag's use.
 
-**OpenApoc today:** missing.
+**Fixed (119bc98d).** Before: missing.
 
 ## Corrections to the game sequence spec
 

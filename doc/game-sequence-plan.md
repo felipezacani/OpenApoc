@@ -517,3 +517,13 @@ Milestones 5-9 are independent of each other after 3.
   occupant only staff whose +0x23 is clear (meaning unknown); OpenApoc counts every assigned
   agent.
 
+- 2026-12-23: upstream PR for milestone 6 opened: #1799 (`doc/healing-training-repair-spec.md`).
+- 2026-12-23: Milestone 7 done: 2a4143b4 (relations, bribes, settlements, hourly check) and 119bc98d (events,
+  purchases, police, recruits, market, after-battle costs, Mutant Alliance release), with
+  `test_organisations` and the updated `test_org_relations`. Step 1's reverse engineering was
+  already in `doc/organisations-spec.md`; one new finding: the alliance offer needs a "leader"
+  person that is never created, so it never fires, and OpenApoc keeps having none. The
+  simplifications are listed under each "Fixed" in that spec: no headquarters flag, stocks
+  counted as all of an organisation's vehicles, police losses only on destruction, ids in place of
+  the original's organisation order.
+
