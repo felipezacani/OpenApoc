@@ -26,3 +26,26 @@ Multiworm 1** instead of its table value 5.
 So a live Psimorph takes 12 (OpenApoc had 5) and a dead Multiworm 1 (OpenApoc had 5). The
 extractor now reads the table (`tools/extractors/extract_agent_types.cpp`) and applies the dead
 Multiworm exception. The Overspawn, which OpenApoc adds in `common_patch`, already takes 20.
+
+## 2. Facilities
+
+**The base grid.** Each base keeps an 8x8 grid of tile types. A facility's type is written on its
+top-left tile; the other three tiles of a size-2 facility hold markers that point back to it. So
+a count of tiles of a facility type is a count of facilities, built or still under construction.
+
+**Lab and workshop cap.** When the player picks a facility to build (`0x690F0`), the original
+first checks that its cost is *less than* the balance (otherwise "Funds exceeded", 37.360 and
+37.361). Then, for a lab or workshop, it counts the base's labs and workshops of the same size:
+
+- small ones (Biochemistry Lab, Quantum Physics Lab, Workshop, types 26, 28, 32) together;
+- large ones (the Advanced versions, types 27, 29, 33) together.
+
+A small one is refused when the base already has 6 small ones, a large one when it has 4 large
+ones, with "Building Regulations" (37.358) and "Regulation 44(1)(e) of the health and safety at
+work (labs and workshops) act (2074) prohibits the construction of more than 6 small or more
+than 4 large labs or workshops in any one basement. ..." (37.359). Other facilities are not
+capped. The Advanced types are never in the build list, so in play only the small cap matters.
+The starting base is placed without this check.
+
+OpenApoc: `Base::canBuildFacility` returns `TooManyLabs` for a paid build over the cap, and the
+base screen shows the original's title and text.

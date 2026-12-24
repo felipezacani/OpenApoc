@@ -70,6 +70,11 @@ matters is 6 small labs and workshops per base.
 
 How I know: decompile of `0x690F0` and the strings at those indices.
 
+**Fixed** (commit "Bases: Cap labs and workshops at 6 small and 4 large"). Checked again: the
+count reads the base's tile grid, where a size-2 facility marks only its top-left tile with its
+type, so it counts facilities, under construction included. Rule in
+[bases-spec.md](../bases-spec.md) section 2. Test: `tests/test_og_lab_cap.cpp`.
+
 ### 2.2 Manufacturing does not halt when stores are full (missing)
 
 Original: the hourly workshop step (`0xABEC0`, orders at `0x141668`, 16-byte records) checks,

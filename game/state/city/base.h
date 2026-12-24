@@ -41,6 +41,7 @@ class Base : public StateObject<Base>, public std::enable_shared_from_this<Base>
 		OutOfBounds,
 		NoMoney,
 		Indestructible,
+		TooManyLabs,
 	};
 
 	Base(GameState &state, StateRef<Building> building);

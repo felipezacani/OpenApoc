@@ -406,6 +406,19 @@ void BaseScreen::eventOccurred(Event *e)
 							                         "possible with your available funds."),
 							                      MessageBox::ButtonOptions::Ok)});
 							break;
+						case Base::BuildError::TooManyLabs:
+							fw().stageQueueCommand(
+							    {StageCmd::Command::PUSH,
+							     mksp<MessageBox>(
+							         tr("Building Regulations"),
+							         tr("Regulation 44(1)(e) of the health and safety at work "
+							            "(labs and workshops) act (2074) prohibits the "
+							            "construction of more than 6 small or more than 4 large "
+							            "labs or workshops in any one basement.  Contractors "
+							            "therefore refuse to carry out the proposed illegal "
+							            "construction work."),
+							         MessageBox::ButtonOptions::Ok)});
+							break;
 						case Base::BuildError::Indestructible:
 							// Indestructible facilities (IE the access lift) are just silently
 							// ignored

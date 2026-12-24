@@ -290,6 +290,28 @@ Base::BuildError Base::canBuildFacility(StateRef<FacilityType> type, Vec2<int> p
 		{
 			return BuildError::NoMoney;
 		}
+		// At most 6 small and 4 large labs and workshops per base, counting those still being
+		// built (doc/bases-spec.md, "Facilities")
+		if (type->capacityType == FacilityType::Capacity::Chemistry ||
+		    type->capacityType == FacilityType::Capacity::Physics ||
+		    type->capacityType == FacilityType::Capacity::Workshop)
+		{
+			int count = 0;
+			for (const auto &f : facilities)
+			{
+				if ((f->type->capacityType == FacilityType::Capacity::Chemistry ||
+				     f->type->capacityType == FacilityType::Capacity::Physics ||
+				     f->type->capacityType == FacilityType::Capacity::Workshop) &&
+				    f->type->size == type->size)
+				{
+					count++;
+				}
+			}
+			if (count >= (type->size > 1 ? 4 : 6))
+			{
+				return BuildError::TooManyLabs;
+			}
+		}
 	}
 	return BuildError::NoError;
 }
