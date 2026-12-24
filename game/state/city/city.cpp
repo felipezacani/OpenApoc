@@ -311,7 +311,12 @@ void City::dailyLoop(GameState &state)
 	// Alien city is never repaired
 	if (state.cities["CITYMAP_ALIEN"] != shared_from_this())
 	{
-		repairScenery(state);
+		// The original never repairs the city; nightly repair is an OpenApoc extra
+		// (doc/city-rules-spec.md 13)
+		if (config().getBool("OpenApoc.NewFeature.NightlySceneryRepair"))
+		{
+			repairScenery(state);
+		}
 		// check if employment situation changes in the building
 		for (auto &b : buildings)
 		{

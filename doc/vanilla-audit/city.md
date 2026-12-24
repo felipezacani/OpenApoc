@@ -294,6 +294,9 @@ night; the original's damage, building "destroyed" states and lost economy are p
 Confidence medium: "no repair" is a negative result (no restoring writer found among the tile-id
 writers and the clock's steps), not a read of every routine.
 
+**Fixed** on the fork (decision 2: an option, off by default): "City: Nightly building repair
+becomes an option, off by default" (doc/city-rules-spec.md 13).
+
 #### B2. Base lost below 10% intact (documented but still wrong)
 
 Original: projectile hit on a tile (`0x54990`, at `0x55EE8`-`0x55F89`): in the human city, when the

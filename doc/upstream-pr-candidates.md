@@ -159,6 +159,20 @@ Our upstream PRs already open are #1790-#1811; they are not repeated here.
 - **Depends on:** none.
 - **Status:** candidate, not opened.
 
+### opt/nightly-scenery-repair: Make nightly building repair an option
+
+- **Fork commits:** "City: Nightly building repair becomes an option, off by default"
+- **Scope:** `City::dailyLoop` runs `repairScenery` only with the new option
+  `OpenApoc.NewFeature.NightlySceneryRepair`. Upstream would likely want the option **on** by
+  default (it is upstream's own feature); the PR's point is the switch and the documentation that
+  the original never repairs the city.
+- **Spec file:** doc/scenery-repair-spec.md, from doc/city-rules-spec.md section 13
+- **Test:** the repair part of tests/test_og_city_extras.cpp (upstream: add to TEST_LIST or a
+  test_serialize-style block until ci/auto-register-tests merges)
+- **Upstream code:** same as the fork's (city.cpp `dailyLoop`, options.cpp/.h, moreoptions.cpp).
+- **Depends on:** none.
+- **Status:** candidate, not opened.
+
 ## Bases
 
 <!-- lane: bases. Entries below this line. -->

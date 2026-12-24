@@ -130,3 +130,16 @@ organisations with 0 < value < 200, highest first).
 OpenApoc: `infiltrationscreen.cpp` draws the same, in a graphic placed at the clip rectangle;
 `Organisation::updateDailyInfiltrationHistory` keeps the 55 past days (it kept every day, so
 saves grew).
+
+## 13. OpenApoc extras in the city (options, off by default)
+
+These are OpenApoc features the original does not have. They stay in the code as options, off
+by default (decision 2 of [vanilla-plan.md](vanilla-plan.md)); [openapoc-extras.md](openapoc-extras.md)
+lists them with the questions to ask about them.
+
+- **Nightly repair** (`OpenApoc.NewFeature.NightlySceneryRepair`). The original never repairs city
+  scenery: the map is loaded once with no pristine copy, the only tile writers in play destroy
+  tiles, and no periodic step restores them (vanilla-audit/city.md B1); the Construction Vehicle
+  is only traffic. With the option on, OpenApoc's `City::repairScenery` runs every night: damaged
+  tiles are restored at their value from the owner's funds, and destroyed ones are rebuilt by
+  construction vehicles.

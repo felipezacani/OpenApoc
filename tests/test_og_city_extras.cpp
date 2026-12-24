@@ -1,0 +1,109 @@
+// OpenApoc's city extras that the original does not have are options, off by default
+// (doc/city-rules-spec.md 13)
+#include "framework/configfile.h"
+#include "framework/framework.h"
+#include "framework/logger.h"
+#include "game/state/city/base.h"
+#include "game/state/city/building.h"
+#include "game/state/city/city.h"
+#include "game/state/city/scenery.h"
+#include "game/state/gamestate.h"
+#include "game/state/rules/city/scenerytiletype.h"
+#include "game/state/shared/organisation.h"
+#include <iostream>
+
+using namespace OpenApoc;
+
+namespace
+{
+
+UString commonName;
+UString gamestateName;
+bool failed = false;
+
+void check(bool condition, const UString &what)
+{
+	if (!condition)
+	{
+		LogError("FAILED: {0}", what);
+		failed = true;
+	}
+}
+
+sp<GameState> prepare()
+{
+	auto state = mksp<GameState>();
+	if (!state->loadGame(commonName) || !state->loadGame(gamestateName))
+	{
+		LogError("Failed to load the game state");
+		exit(EXIT_FAILURE);
+	}
+	state->startGame();
+	state->initState();
+	state->fillPlayerStartingProperty();
+	state->current_city = {state.get(), "CITYMAP_HUMAN"};
+	return state;
+}
+
+// The original never repairs the city
+void checkRepair()
+{
+	auto state = prepare();
+	check(!config().getBool("OpenApoc.NewFeature.NightlySceneryRepair"),
+	      "nightly repair is off by default");
+	sp<Scenery> tile;
+	for (auto &s : state->current_city->scenery)
+	{
+		if (s->tileObject && s->building && s->type->damagedTile &&
+		    s->type->tile_type == SceneryTileType::TileType::General && s->initialPosition.z > 1)
+		{
+			tile = s;
+			break;
+		}
+	}
+	check((bool)tile, "a tile with a damaged form");
+	if (!tile)
+	{
+		return;
+	}
+	tile->die(*state, false);
+	check(tile->damaged, "the tile is damaged");
+	state->current_city->dailyLoop(*state);
+	check(tile->damaged, "nothing repairs it overnight");
+	config().set("OpenApoc.NewFeature.NightlySceneryRepair", true);
+	tile->building->owner->balance = 1000000;
+	state->current_city->dailyLoop(*state);
+	check(!tile->damaged, "the option repairs it overnight");
+	config().set("OpenApoc.NewFeature.NightlySceneryRepair", false);
+}
+
+} // namespace
+
+int main(int argc, char **argv)
+{
+	config().addPositionalArgument("common", "Common gamestate to load");
+	config().addPositionalArgument("gamestate", "Gamestate to load");
+	if (config().parseOptions(argc, argv))
+	{
+		return EXIT_FAILURE;
+	}
+	commonName = config().getString("common");
+	gamestateName = config().getString("gamestate");
+	if (commonName.empty() || gamestateName.empty())
+	{
+		std::cerr << "Must provide common gamestate and gamestate\n";
+		config().showHelp();
+		return EXIT_FAILURE;
+	}
+
+	Framework fw("OpenApoc", false);
+
+	checkRepair();
+
+	if (failed)
+	{
+		return EXIT_FAILURE;
+	}
+	LogInfo("test_og_city_extras passed");
+	return EXIT_SUCCESS;
+}

@@ -123,6 +123,7 @@ extern ConfigOptionBool optionShowNonXCOMVehiclesPrefix;
 extern ConfigOptionBool isoOnlyFollow;
 extern ConfigOptionBool formatAsCurrency;
 extern ConfigOptionBool optionCrewQuartersCollapseKills;
+extern ConfigOptionBool optionNightlySceneryRepair;
 
 extern ConfigOptionBool optionStunHostileAction;
 extern ConfigOptionBool optionRaidHostileAction;
