@@ -235,10 +235,10 @@ int AEquipment::getAccuracy(BodyState bodyState, MovementState movementState,
 			woundDispersion = totalWounds;
 		}
 
-		// Health penalty
+		// Health penalty: the share of maximum health lost (doc/battle-rules-spec.md 1)
 		healthDispersion =
 		    (float)(ownerAgent->current_stats.health - ownerAgent->modified_stats.health) /
-		    (float)ownerAgent->modified_stats.health;
+		    (float)ownerAgent->current_stats.health;
 
 		// Berserk penalty
 		berserkDispersion = unit->moraleState == MoraleState::Berserk ? 2.0f : 0.0f;

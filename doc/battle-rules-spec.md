@@ -1,0 +1,53 @@
+# Battle rules: aiming, fire rate, time units, stamina, throwing
+
+How the original's battle program (TACP, final GOG build) handles a unit's aiming, the real-time
+fire rate, time unit (TU) costs and reserves, stamina, throw range and the related messages.
+Written from reading the GOG executable; the audit that led here is
+[vanilla-audit/battle-core.md](vanilla-audit/battle-core.md). Addresses are in `TACP_GOG.elf`.
+
+Conventions:
+
+- Unit record fields are offsets in the 0x49C-byte battle unit (array `0x109ED0`), as in the audit.
+- The original's `random(n)` is inclusive (0..n).
+- **Time.** The battle counts time in steps of the game-speed value `0xE6C24` (0 paused, 1 slow,
+  2 normal, 4 fast; the four speed buttons at `0xA6024`..`0xA60E4`). The main loop waits for the
+  next BIOS clock tick (18.2 a second, `0x11909`..`0x11959`) before each frame, so at normal speed
+  the battle clock advances about 36 units a second, the same 36 a second as the city clock. One
+  such unit is 4 OpenApoc ticks (`TICKS_MULTIPLIER`).
+- Stamina is kept on a 0..200 scale (+0x68 maximum, +0x69 current), twice what the screens show.
+  OpenApoc keeps it x10 (internal 2000 = original 200, shown as 100).
+
+## 1. Aiming error
+
+`0x63C90` returns the aiming error of a unit firing from one hand (0 right, 1 left) at a target
+(a unit or none). It is the square root of the sum of the squares of these terms, rounded:
+
+1. **Skill term**, starting from the unit's miss figure (+0x8E, 100 - accuracy), multiplied in
+   integer steps (each `x n / 100`, rounded down) by:
+   - 1.4 when both hands hold something and either item is larger than 4 inventory cells
+     (`0x63FB0`);
+   - movement, by the unit's current speed v (+0xF8) against its movement speed s (+0x100):
+     0.8 when not moving (v = 0), 0.95 when v < s / 5, 1.25 when v > 2s / 5, otherwise 1.0;
+   - 0.8 kneeling, 0.6 prone (+0x21C);
+   - 1.15 flying (+0x2BD);
+   - 2 for auto fire, 1/2 for an aimed shot, 1 for a snap shot (+0x226).
+2. **Weapon term:** half the payload's miss figure (payload record +6).
+3. **Injury term:** `(maximum health - health) x 100 / maximum health` (+0x62, +0x64). At half
+   health it is 50, at a quarter 75. It divides by the **maximum** health.
+4. **Wound term:** for humanoid units (+0x45 below 2), 150 for each fatal wound in the arm of the
+   firing hand; for other units, 100 for each fatal wound (`0x22140`).
+5. **Berserk:** 200 while berserk (+0x7C = 3).
+6. **Cloaked target:** `2000 / (d + 3)`, d the distance to the target (`0x49B00`), when the target
+   carries a working cloaking field (`0x75FA0`).
+7. **Brainsucker:** 1000 while a brainsucker sits on the firer. +0x2E holds the brainsucker on the
+   unit (-1 none): a brainsucker looking for a victim skips units with it set (`0x6BA0D`) and it is
+   cleared when the brainsucker comes off (`0x6BEC5`, `0x6C2B6`).
+
+The movement speeds behind the movement factor: the unit's target speed is its full movement
+speed when running, half when walking and a third when crawling (`0x90990`; `0x4A711` caps it at
+half while stamina is below 20 and at 1 when prone with stamina below 5), and the current speed
+accelerates towards it. So a unit walking or running at full pace gets 1.25, a crawling one 1.0,
+and only a unit still speeding up gets 0.95.
+
+**OpenApoc** (`AEquipment::getAccuracy`) keeps the same sum of squares on a 0..1 scale (accuracy
+= 100 - 100 x the root). It has no acceleration, so a moving unit is at full pace.

@@ -86,6 +86,9 @@ OpenApoc (`game/state/shared/aequipment.cpp:239`): `(current_stats.health - modi
 is 1.0 (100), at a quarter 3.0 (300, accuracy 0). Wounded soldiers shoot far worse than in the
 original.
 
+**Fixed** on the fork ("Battle: Aiming injury term divides by maximum health"); rule in
+[battle-rules-spec.md](../battle-rules-spec.md) section 1.
+
 ### 2.2 Real-time fire rate (high, confidence medium)
 
 Original: after a shot the hand's timer (+0x250 + 2 x hand) is set to F for snap, F / 2 for auto,
