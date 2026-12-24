@@ -163,6 +163,17 @@ ticks). Per step, in real time (game speed 1):
 - **stun** (kind 8) raises the target's stun by 8 and checks whether it falls unconscious;
 - **control** (kind 6) changes the target's side when it takes hold (section 6).
 
+Each step also costs the attacker the link's upkeep from the table; without enough psi energy the
+link ends. Cost and effect are multiplied by the game-speed value `0xE6C24`.
+
+**Turn based.** During a side's turn the game-speed value is 0, so link steps cost and do nothing
+(`0x116B0` calls `0x874F0` then only to keep links up to date). Between rounds `0xB6E50` runs 400
+original ticks with the value set to 1; each of them calls the link step `0x874F0`, so every link
+acts about 21 times a round (one step every 19 ticks, the count carried on), with the real-time
+cost and effect: a panic link takes 8 morale a step, a stun link adds 8 stun, and a control link
+pays its upkeep each step until the attacker's energy runs out. The same loop runs the per-second
+step (`0x65A10`), Entropy (`0x222A0`) and bleeding.
+
 ## 6. Changing sides (`0x6C2C0`)
 
 The same routine moves a unit to another side when mind control takes hold, when it ends and when
@@ -224,10 +235,11 @@ that panics or freezes drops what it holds half of the time.
 
 - **Link rate** (section 5): OpenApoc stepped links every 72 ticks and stunned by 7 a step; now
   every 76 ticks (19 original ticks) and by 8.
-
-Not changed: in turn-based play OpenApoc repeats a link's step until the attacker's energy runs
-out (the fork's turn-based psionics, [battle-ai-spec.md](battle-ai-spec.md)); the original runs its
-link steps during the 400 ticks it simulates between rounds.
+- **Turn-based links** (section 5): OpenApoc applied a panic or stun link at once, again and again
+  (4 a time) while the attacker could pay the attack's full cost, and then dropped the link; a
+  control link cost nothing after it took hold. Now links stay and step as in real time, 21 steps
+  between rounds (`updatePsi` with the 1600 ticks of `TICKS_SIMULATED_PER_TB_ROUND`, from
+  `updateTB`), paying the upkeep each step.
 
 Not followed, and why:
 

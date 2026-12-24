@@ -1142,7 +1142,6 @@ int BattleUnit::getPsiChanceForEquipment(StateRef<BattleUnit> target, PsiStatus 
 bool BattleUnit::startAttackPsi(GameState &state, StateRef<BattleUnit> target, PsiStatus status,
                                 StateRef<AEquipmentType> item)
 {
-	bool realTime = state.current_battle->mode == Battle::Mode::RealTime;
 	if (agent->modified_stats.psi_energy < getPsiCost(status))
 	{
 		return false;
@@ -1152,14 +1151,6 @@ bool BattleUnit::startAttackPsi(GameState &state, StateRef<BattleUnit> target, P
 	if (success)
 	{
 		fw().soundBackend->playSample(pickRandom(state.rng, *psiSuccessSounds), position);
-		if (!realTime)
-		{
-			psiTarget->applyPsiAttack(state, *this, psiStatus, psiItem, false);
-			if (psiStatus != PsiStatus::Control)
-			{
-				stopAttackPsi(state);
-			}
-		}
 		return true;
 	}
 	else
@@ -1205,7 +1196,6 @@ void BattleUnit::applyPsiAttack(GameState &state, BattleUnit &attacker, PsiStatu
                                 StateRef<AEquipmentType> item, bool impact)
 {
 	std::ignore = item;
-	bool realTime = state.current_battle->mode == Battle::Mode::RealTime;
 	if (impact)
 	{
 		sendAgentEvent(state,
@@ -1213,27 +1203,16 @@ void BattleUnit::applyPsiAttack(GameState &state, BattleUnit &attacker, PsiStatu
 		                                            : GameEventType::AgentPsiAttacked,
 		               true);
 	}
-	bool finished = false;
-	do
+	// A link acts once per step in both modes; in turn-based play the steps come between rounds
+	// (doc/morale-spec.md section 5)
 	{
-		// In turn based, you attack over an over until you're done, and each attack costs extra
-		if (!realTime && !impact && status != PsiStatus::Probe)
-		{
-			int cost = getPsiCost(status, true);
-			if (attacker.agent->modified_stats.psi_energy < cost)
-			{
-				finished = true;
-				continue;
-			}
-			attacker.agent->modified_stats.psi_energy -= cost;
-		}
 		// Actually apply attack
 		switch (status)
 		{
 			case PsiStatus::Panic:
 				if (!impact)
 				{
-					agent->modified_stats.loseMorale(realTime ? 8 : 4);
+					agent->modified_stats.loseMorale(8);
 					if (agent->modified_stats.morale == 0)
 					{
 						std::set<UString> panickers;
@@ -1255,7 +1234,7 @@ void BattleUnit::applyPsiAttack(GameState &state, BattleUnit &attacker, PsiStatu
 				if (!impact)
 				{
 					// doc/morale-spec.md section 5
-					applyDamageDirect(state, realTime ? 8 : 4, false, BodyPart::Body, 9001);
+					applyDamageDirect(state, 8, false, BodyPart::Body, 9001);
 				}
 				break;
 			case PsiStatus::Control:
@@ -1278,7 +1257,7 @@ void BattleUnit::applyPsiAttack(GameState &state, BattleUnit &attacker, PsiStatu
 				LogError("Invalid value NotEngaged for psiStatus in applyPsiAttack()");
 				return;
 		}
-	} while (!finished && !realTime && !impact && status != PsiStatus::Probe);
+	}
 }
 
 void BattleUnit::stopAttackPsi(GameState &state)
@@ -2271,6 +2250,9 @@ void BattleUnit::updateTB(GameState &state)
 	{
 		item->updateTB(state);
 	}
+
+	// Psionic links act between rounds (doc/morale-spec.md section 5)
+	updatePsi(state, TICKS_SIMULATED_PER_TB_ROUND);
 
 	// Miscellaneous state updates, as well as unit's stats
 	updateCloak(state, TICKS_PER_TURN);
@@ -4249,8 +4231,10 @@ void BattleUnit::updatePsi(GameState &state, unsigned int ticks)
 		{
 			stopAttackPsi(state);
 		}
-		else if (realTime)
+		else if (realTime || ticks == TICKS_SIMULATED_PER_TB_ROUND)
 		{
+			// Real time: every 76 ticks. Turn-based: the steps of the 400 original ticks the
+			// original runs between rounds (doc/morale-spec.md section 5)
 			ticksAccumulatedToNextPsiCheck += ticks;
 			while (ticksAccumulatedToNextPsiCheck >= TICKS_PER_PSI_CHECK)
 			{

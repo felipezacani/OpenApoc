@@ -947,3 +947,16 @@ its own. Upstream's hostility bands are `x < -50` (the fork's organisations work
   needs pr/og-morale-check first.
 - **Depends on:** pr/og-morale-check.
 - **Status:** candidate, not opened.
+
+### pr/og-psi-links-tb: Turn-based psionic links step between rounds
+
+- **Fork commits:** "Turn-based psionic links step between rounds"
+- **Scope:** `applyPsiAttack` no longer repeats in turn-based play (8 a step in both modes);
+  `startAttackPsi` keeps the link; `updatePsi` steps with `TICKS_SIMULATED_PER_TB_ROUND` from
+  `updateTB`.
+- **Spec file:** doc/morale-spec.md section 5.
+- **Test:** `checkTurnBased` in tests/test_og_psi_panic.cpp.
+- **Upstream code:** same as the fork's; upstream lacks `TICKS_SIMULATED_PER_TB_ROUND`
+  (pr/og-bleeding adds it).
+- **Depends on:** pr/og-psi-link-rate, pr/og-bleeding.
+- **Status:** candidate, not opened.
