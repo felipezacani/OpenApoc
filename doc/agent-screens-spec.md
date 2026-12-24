@@ -105,12 +105,41 @@ OpenApoc: `AgentAssignment` drew a box around selected and hovered items and all
 Since 2026-12-24 it draws the names with these colours (a copy of the font palette with the two ink
 colours replaced) and draws no boxes.
 
-## 6. Not compared yet
+## 6. Agent equipment screen
 
-- **Agent equipment screen.** The item panel (`0x86E00`-`0x873A0`) draws each stat as a label,
-  a value and a bar (`0x87450`): Weight (bar scale 500), then for a weapon with its clip Power,
-  Accuracy (100 - stored), Fire rate (1000 / reload) and Range (stored / 16), then "Ammo Type:"
-  or "Ammo types:", and for a clip Power and "Rounds" ("(Recharges)" when it recharges). It has
-  no storage-space line; OpenApoc's `AEquipmentSheet` adds "Storage" as its second line, and the
-  same sheet serves the buy and sell screen, so removing it there needs that screen checked
-  first. The armour lines, the slot layout and the total weight display were not compared.
+**Slots** (`0xDD31E`, 39 entries of 8 bytes: x, y, width, height in 16-pixel cells, what the slot
+takes, then flags): the two hands (1,6 and 12,6, 3x5), two 2x2 slots (3,14 and 11,14), the belts
+(1-3,12, 1,13, 12-14,12 and 14,13), the shoulders (5,2 and 10,2), a 4x5 backpack (12-15, 0-4)
+and the armour: right arm 5,5 and left arm 9,5 (2x5 each), body 7,5 (2x5), legs 5,10 (6x6),
+helmet 7,3 (2x2). OpenApoc's layout (`tools/extractors/extract_agent_types.cpp`, "FULL") had the
+same slots except the armour, which was wider (arms 2x6 at 4,5 and 10,5, body 4x4 at 6,5, legs
+4x7 at 6,9); since 2026-12-24 it uses the original's. The armour pictures do not move: they are
+drawn as the figure, not by slot.
+
+**Total weight:** neither game shows one. The stats panel's speed bar shows the loaded speed
+(`0x865C6` calls the speed routine of section 2); OpenApoc's does the same.
+
+**Item panel** (part of the agent panel `0x863F0`, `0x86E60`-`0x87450`). The same panel serves the
+buy and sell screen's item view (`0x8FA73`). Each line is a label at x 34 and a number
+right-aligned at x 160 (`0x87450`), 16 pixels apart; centred texts are centred on x 96:
+
+- the name (or "Alien Artifact" before research) and Weight (the item with its clip);
+- nothing more before research;
+- armour: Protection, the type's armour value;
+- thrown weapons (a weapon with its own payload): the damage type, then Power;
+- other weapons: Accuracy (100 - stored), Fire rate (1000 / the reload time, whole number) and
+  Range (stored range / 16) of the loaded clip, or of the first clip when unloaded; then
+  - a weapon with built-in ammunition: "Ammo Type:", the damage type, Power, Rounds (the
+    maximum) and "(Recharges)";
+  - unloaded: "Ammo types:" and the name of every researched clip it takes;
+  - loaded: "Ammo Type:", the damage type, Power, Rounds (those left) and Turn rate when the
+    payload has one;
+- a clip (a general item with a payload): "Ammo Type:", the damage type, Power, Rounds (those
+  left, or the full load in the buy and sell screen) and Turn rate when not 0;
+- other items: nothing more.
+
+There is no storage-space line. OpenApoc's `AEquipmentSheet` had a "Storage" line, showed
+armour as "current / maximum", fire rate in rounds per second, range in tiles, rounds as
+"left / maximum", clips with the weapon lines, an unloaded weapon with one clip type as if
+loaded, unresearched clips in the list and no Turn rate. Since 2026-12-24 it follows the list
+above.

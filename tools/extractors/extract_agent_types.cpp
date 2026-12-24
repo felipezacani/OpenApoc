@@ -1305,16 +1305,16 @@ void InitialGameStateExtractor::extractAgentTypes(GameState &state) const
 		// Can humanoids with inventory other than X-Com wear armor in vanilla? Probably not?
 		// But why not let them for fun? :)))) Armored flying anthropod FTW!
 
-		// Armor
+		// Armor, in the original's slots (doc/agent-screens-spec.md, section 6)
 		pushEquipmentSlot(a, 7, 3, 2, 2, EquipmentSlotType::ArmorHelmet, AlignmentX::Centre,
 		                  AlignmentY::Centre);
-		pushEquipmentSlot(a, 4, 5, 2, 6, EquipmentSlotType::ArmorRightHand, AlignmentX::Right,
+		pushEquipmentSlot(a, 5, 5, 2, 5, EquipmentSlotType::ArmorRightHand, AlignmentX::Right,
 		                  AlignmentY::Centre);
-		pushEquipmentSlot(a, 6, 5, 4, 4, EquipmentSlotType::ArmorBody, AlignmentX::Centre,
+		pushEquipmentSlot(a, 7, 5, 2, 5, EquipmentSlotType::ArmorBody, AlignmentX::Centre,
 		                  AlignmentY::Centre);
-		pushEquipmentSlot(a, 10, 5, 2, 6, EquipmentSlotType::ArmorLeftHand, AlignmentX::Left,
+		pushEquipmentSlot(a, 9, 5, 2, 5, EquipmentSlotType::ArmorLeftHand, AlignmentX::Left,
 		                  AlignmentY::Centre);
-		pushEquipmentSlot(a, 6, 9, 4, 7, EquipmentSlotType::ArmorLegs, AlignmentX::Centre,
+		pushEquipmentSlot(a, 5, 10, 6, 6, EquipmentSlotType::ArmorLegs, AlignmentX::Centre,
 		                  AlignmentY::Top);
 
 		// Belt #1

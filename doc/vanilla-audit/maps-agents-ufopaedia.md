@@ -34,7 +34,7 @@ Training, healing and the training texts are in screens-and-periodic-steps-spec 
 | - | Lighting, destructible terrain, civilian and staff placement | not checked | - | - | - |
 | - | Memorial, auto-equip and templates | checked (agent-screens-spec sections 3-4): no memorial in the original; templates are an OpenApoc extra | - | - | high |
 | - | Assign screen: names change colour, no boxes (#1201) | **Fixed** (agent-screens-spec section 5) | low | S | high |
-| - | Equipment screen slots | partly checked (agent-screens-spec section 6) | low | M | - |
+| - | Equipment screen slots and item panel | **Fixed** (agent-screens-spec section 6) | low | S | high |
 
 ## 2. Gaps in detail
 
@@ -206,7 +206,7 @@ the lines below and to U3a, found when re-reading the pages:
 - Not checked at all:
   - map lighting and which terrain is destructible;
   - civilian and building staff placement;
-  - the equipment screen (slots, weight display, armour) - still open, see [agent-screens-spec.md](../agent-screens-spec.md), section 6;
+  - the equipment screen (slots, weight display, armour) - **Fixed** 2026-12-24: armour slots and the item panel lines now match; no total weight in either game (agent-screens-spec section 6);
   - the assign screen - **Fixed** 2026-12-24: names in the original's selected / not selected / header colours, no boxes (agent-screens-spec section 5, #1201);
   - the memorial - checked 2026-12-24: strings 11.0/11.1 are never used; the original gives a "Unit killed:" city message per agent, as OpenApoc does (agent-screens-spec section 3);
   - auto-equip and equipment templates - checked 2026-12-24: the original has neither; it rearms agents at bases, as OpenApoc does (agent-screens-spec section 4);
