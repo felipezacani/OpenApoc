@@ -99,6 +99,15 @@ void checkEntries(GameState &state)
 	      "organisations start with X-COM, Alien, Government");
 }
 
+// The Bio-Transport Module page is open from the start (spec section 4)
+void checkBioTransport(GameState &state)
+{
+	check(state.ufopaedia_entries["PAEDIAENTRY_BIO_TRANSPORT_MODULE"]->isVisible(),
+	      "the Bio-Transport Module page is visible in a new game");
+	check(!state.ufopaedia_entries["PAEDIAENTRY_BIOTRANS"]->isVisible(),
+	      "the Biotrans vehicle page still needs research");
+}
+
 } // namespace
 
 int main(int argc, char **argv)
@@ -123,6 +132,7 @@ int main(int argc, char **argv)
 	auto state = prepare();
 	checkSections(*state);
 	checkEntries(*state);
+	checkBioTransport(*state);
 
 	if (failed)
 	{

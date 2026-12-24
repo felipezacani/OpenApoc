@@ -23,7 +23,7 @@ Training, healing and the training texts are in screens-and-periodic-steps-spec 
 | A6 | Encumbered speed formula | correct | - | - | high |
 | A6b | Cannot move when weight > 4 x strength (OpenApoc rule) | not checked in original | ? | - | low |
 | U1 | Ufopaedia entry set | correct (only never-unlocked entries absent) | - | - | high |
-| U1b | Bio-Transport Module (V32) visible from the start | wrong (needs research) | low | S | high |
+| U1b | Bio-Transport Module (V32) visible from the start | **Fixed** (ufopaedia-spec section 4) | low | S | high |
 | U2 | Section order and entry order | **Fixed** (ufopaedia-spec sections 1-2) | low | S | high |
 | U3a | Vehicle, facility, organisation stat pages | correct | - | - | high |
 | U3b | Vehicle equipment pages: Teleports / Dimension shifts lines | missing | low | S | high |
@@ -142,7 +142,10 @@ OpenApoc (`BattleMap::generateMap`, `battlemap.cpp:690` onward) uses its own alg
 
 Original (`0x863F0`, string 29.17 near `0x86CF0`): the service record shows days of service, missions, kills, and "Improvement", which is the sum of current stats x 100 / sum of initial stats - 100, then the medals. OpenApoc's `AgentSheet::displayHistory` (`game/ui/general/agentsheet.cpp`) has no Improvement line, and no form contains such a label.
 
-### U1b. Bio-Transport Module page (low)
+### U1b. Bio-Transport Module page (low) - Fixed
+
+**Fixed** 2026-12-24: the page no longer needs research ([ufopaedia-spec.md](../ufopaedia-spec.md),
+section 4).
 
 Original: entry 151 (V32) starts with its visible flag set (initial table `0x1302C6` + 151 = 1; the BETA build has 0). OpenApoc's PAEDIAENTRY_BIO_TRANSPORT_MODULE requires RESEARCH_BIO-TRANSPORT_MODULE (`data/mods/base` gamestate ufopaedia entries).
 

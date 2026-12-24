@@ -2710,12 +2710,6 @@
       <background>xcom3/ufopaedi/v32.pcx</background>
       <data_id>VEQUIPMENTTYPE_BIO-TRANSPORT_MODULE</data_id>
       <data_type>VehicleEquipment</data_type>
-      <dependency>
-        <type>Any</type>
-        <topics>
-          <entry>RESEARCH_BIO-TRANSPORT_MODULE</entry>
-        </topics>
-      </dependency>
     </value>
   </entry>
   <entry>
