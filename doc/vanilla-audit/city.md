@@ -103,6 +103,9 @@ How I know: decompile of `0x62780`, `0x62D00`, `0x772A0`, `0x5D210`; `[0xE7320]`
 code read. Note: game-sequence-spec.md line 169 says the step burns "engines' power / a global
 divisor"; it is the vehicle's **weight** / 50 ("documented but wrong" in the spec text).
 
+**Fixed** on the fork with 2.2 and 2.3: "City: Fuel burns and refuels as in the original"
+(doc/city-rules-spec.md 1).
+
 #### 2.2 Every owner burns fuel in OpenApoc (high)
 
 Original: the burn and the refuel are only for owner 0 (`0x62780` tests +0x12C = 0). UFOs and
@@ -115,6 +118,8 @@ vehicle.cpp:3739) and refuelling only runs at player bases (gamestate.cpp:1748-1
 hovercar or air taxi that flies ~37-55 minutes in total silently dies (`die(state, true)`,
 vehicle.cpp:2272-2280; no message for non-player owners), and each return to its home building
 costs a unit (vehicle.cpp:1396-1407). Confidence medium-high: from code reading, not seen in play.
+
+**Fixed** on the fork by 88dc7bd3 ("City: Only the player's vehicles use fuel", upstream 795eb522).
 
 #### 2.3 Smaller fuel differences
 
@@ -133,6 +138,8 @@ costs a unit (vehicle.cpp:1396-1407). Confidence medium-high: from code reading,
   (gamestate.cpp:1767-1797, vequipment.cpp:211-250) and says "not enough" only when the stores hit
   0 after taking some. Low.
 
+**Fixed** on the fork: "City: Fuel burns and refuels as in the original".
+
 #### 2.4 Weapons with no ammunition item never run dry (medium-high)
 
 Original: item table `0x1296A4` +8 is the ammunition item; -1 for lasers, the three Disruptor Beams
@@ -142,6 +149,9 @@ building / projectile variants) take a round only when rounds > 0. At creation o
 ammunition item get rounds (`0x5D9B2`-`0x5D9F0`). So Disruptor Beams (capacity 450 / 350 / 100) and
 the Plasma Defense Array (250) fire for ever, on UFOs and X-COM craft alike; capacity is unused.
 Rearm (`0x5E690`) skips them.
+
+**Fixed** on the fork: "City: Weapons with no ammunition item never run dry"
+(doc/city-rules-spec.md 2).
 
 OpenApoc: the extractor keeps capacity as max_ammo for them
 (tools/extractors/extract_vehicle_equipment.cpp:69-71; vehicle_equipment.xml: Light 450, Medium
@@ -167,6 +177,12 @@ Special on a light vehicle shows 100+). Note: the extractor field `dimension_tra
 is really the deceleration; using it as "can enter gates" gives the same set of types as +0x1A,
 so no effect.
 
+**Fixed**: "City: Vehicles speed up and slow down by their acceleration" (doc/city-rules-spec.md
+8). Correction: the impact is low, not medium: accelerations are 1 to 10 a step of 2 ticks, so
+even the slowest craft reaches its top speed in under a game second. The rate is the same at every
+game speed (per 2 game ticks). Also found: the top speed takes the first engine only, which
+OpenApoc summed over all engines.
+
 #### 2.6 Broken shield: full hit passes (medium)
 
 Original (`0x57A80`): damage = D/2 + random(D). If the shield (+0x17A) is larger than the hit it
@@ -178,6 +194,9 @@ crash constitution (+0x30) makes it fall.
 
 OpenApoc (vehicle.cpp:2552-2560): `damage -= shield` before armour. A shot that breaks a 200 shield
 does 200 less damage than in the original. Probably an original bug; worth a decision.
+
+**Decided: kept as a deliberate difference** (decision 1; doc/city-rules-spec.md 12, test
+tests/test_og_shield_shifter.cpp).
 
 #### 2.7 Dimension Shifter (medium)
 
@@ -192,6 +211,10 @@ fitted with a Dimension Shifter (item usable on air craft), so e.g. a Valkyrie w
 gates. Confidence medium-high (indirect calls through computed addresses cannot be ruled out
 completely, but there is no stored pointer).
 
+**Decided: kept as a deliberate difference** (decision 1; doc/city-rules-spec.md 12). Rechecked:
+OpenApoc's `canEnterDimensionGate` is set for exactly the 16 types with type +0x1A != 0, so
+without a Shifter both agree.
+
 #### 2.8 Smaller items
 
 - Equipment damage: the per-slot damage +0x214 is zeroed at creation (`0x5DA14`) and on docking
@@ -201,6 +224,8 @@ completely, but there is no stored pointer).
   in effect. Medium.
 - Weapon toggle: OpenApoc lets the player switch weapons off (game/ui/tileview/cityview.cpp:1170,
   `VEquipment::disabled`); the original's switch +0x126 is always on (vehicle-ai-spec.md 2). Extra.
+  **Fixed**: an option, off by default ("City: The vehicle weapon switches become an option, off
+  by default").
 - Jamming: `0x564E0` (from the projectile update at `0x54B31` / `0x551E4`, every other tick) skips a
   guided missile's homing step when a vehicle hostile to its firer, within 200 units, has a working
   jammer (best general +8: Missile Evasion Matrix 40, Cloaking Field 20) and random(100) < value. It
@@ -210,6 +235,9 @@ completely, but there is no stored pointer).
 - Altitude buttons (handlers `0x51F70`..`0x51FA0` via `0xE72E4`): set +0x54 of every selected flyer
   to 2 / 5 / 8 / 11 (table `0xE7238`) and re-route one that is holding still. OpenApoc uses 3 / 6 / 9
   / 12 (vehicle.h:221-227). Whether the z origins agree was not checked. Low.
+  **Not a difference**: OpenApoc's city z is the original's + 1 (`extract_city_map.cpp`, `z + 1`),
+  so 2 / 5 / 8 / 11 are OpenApoc's 3 / 6 / 9 / 12; the default at creation is 5 (`0x5D446`), i.e.
+  OpenApoc's Standard 6 (doc/city-rules-spec.md 14).
 - Rearm (`0x5E690`, every 5 minutes, X-COM craft at a base, `0x5E910`): per weapon with an
   ammunition item, fills completely if the stores have enough (message 45.11, type 11), otherwise
   takes all that is left and says 45.12 once per docking (flag +0x107 bit 2 of the high byte).
@@ -222,10 +250,13 @@ completely, but there is no stored pointer).
   were not compared.
 - What happens to passengers when OpenApoc's out-of-fuel `die` runs (the original kills every
   agent aboard via `0x58190` -> `0x7AED0`, from the agent-record test +0x7D = 3, +0x7E = vehicle;
-  `0x7AED0` taken as "agent dies", not traced).
+  `0x7AED0` taken as "agent dies", not traced). **Settled and fixed**: `0x7AED0` kills the person
+  and posts "Unit killed" (24.47) for an X-COM one; OpenApoc's out-of-fuel removal now adds the
+  explosion and `Vehicle::die` reports the player's agents ("City: Out of fuel, an explosion and
+  the crew reported killed"; doc/city-rules-spec.md 1).
 - Use of cargo and bio space (purchase deliveries, aliens kept on board, "Keep on board") and the
   manual-control mode (strings 39.7 / 38.74) were not checked.
-- Default altitude at creation not found.
+- Default altitude at creation not found. **Settled**: level 5 (`0x5D446`), OpenApoc's 6.
 - Whether OpenApoc organisation vehicles really vanish in play (2.2) was not seen in a run.
 
 ## City audit, part B: damage, scenery, buildings, crashes, ownership, roads
@@ -255,7 +286,7 @@ acquisition texts (unused), illegal flyer raids (organisations-spec.md 1, kind 6
 | B14 Unmanned UFO recovery (types 1, 2) | correct (research-spec covers) | - | - | high |
 | B15 Crash in the alien dimension: destroyed at once | correct | - | - | high |
 | B16 Road vehicle on a destroyed road | correct (destroyed; collapse wording missing, known) | low | - | medium |
-| B17 Towing crashed non-UFO vehicles home (rescue vehicles) | OpenApoc extra; not found in the original | low | - | low |
+| B17 Towing crashed non-UFO vehicles home (rescue vehicles) | OpenApoc extra; not found in the original. **Fixed**: an option, off by default ("City: Towing wrecks home becomes an option, off by default") | low | - | low |
 | B18 Fire in the city | correct (none in either) | - | - | medium |
 | B19 Civilian traffic spawning / density | covered by organisations-spec.md 6 (purchases) | - | - | - |
 | B20 "Illegal vehicle" label (37.91) | not checked (use site not found) | low | - | - |
@@ -284,6 +315,9 @@ night; the original's damage, building "destroyed" states and lost economy are p
 Confidence medium: "no repair" is a negative result (no restoring writer found among the tile-id
 writers and the clock's steps), not a read of every routine.
 
+**Fixed** on the fork (decision 2: an option, off by default): "City: Nightly building repair
+becomes an option, off by default" (doc/city-rules-spec.md 13).
+
 #### B2. Base lost below 10% intact (documented but still wrong)
 
 Original: projectile hit on a tile (`0x54990`, at `0x55EE8`-`0x55F89`): in the human city, when the
@@ -298,6 +332,9 @@ only when `isAlive()` is false, i.e. no building-part tile is left (`building.cp
 alien movement (`building.cpp:913`). game-sequence-spec.md's message table marks the message
 "Same (6517c0f6)"; the text is, the trigger is not. Bases survive far more damage in OpenApoc.
 
+**Fixed** on the fork with B8: "City: Lose a base as the original does" (doc/city-rules-spec.md
+3).
+
 #### B3. Investigate / Raid refused below 10% intact
 
 Original: the building screen's Investigate button (`0x714B6`) and Raid button (`0x717E1`) test
@@ -306,6 +343,9 @@ Original: the building screen's Investigate button (`0x714B6`) and Raid button (
 
 OpenApoc: `game/ui/city/buildingscreen.cpp:101-110` refuses both buttons only when
 `!building->isAlive()` (no part left), always with the raid text.
+
+**Fixed** on the fork: "City: Refuse to investigate or raid a destroyed building"
+(doc/city-rules-spec.md 4).
 
 #### B4. Buying a building for a base
 
@@ -344,6 +384,9 @@ outside the alien city; nothing for hits that only damage or do not damage.
 Confidence medium: the branch structure is read from the disassembly; the identity of the record
 in `[esp+0x58]` as the hit tile comes from `0x5C940` at `0x55D8F` (tile type lookup).
 
+**Fixed** on the fork: "City: Score damage to the city per hit, as the original does"
+(doc/city-rules-spec.md 5).
+
 #### B6. Crash-landing of non-UFO flyers
 
 Original: `0x57A80` (vehicle damage), when health drops below the type's crash threshold
@@ -359,6 +402,12 @@ mission (similar) but sends every other vehicle into `startFalling` (`vehicle.cp
 fall that ploughs through scenery (`vehicle.cpp:972-1000`: tiles die, collision damage that may
 destroy the craft), then `crash` -> SelfDestruct. So OpenApoc's downed craft wreck buildings and
 often leave no wreck. `UfoCrashed` is raised only for UFOs (`vehiclemission.cpp:1319`).
+
+**Fixed**: "City: Craft glide down below the crash constitution; wrecks last 12-29 minutes"
+(doc/city-rules-spec.md 9). Corrections: +0x54 is the wanted altitude, not the speed (the craft
+keeps its speed); the spot is a General tile, not a road; `UfoCrashed` was already raised for every
+type on landing; only the UFO types have a crash constitution in the data, so in play the change
+is the strict threshold and the landing search.
 
 #### B7. Wreck lifetime
 
@@ -376,6 +425,9 @@ way how to extract"), 1 hour for others. Crashed UFOs are much easier to reach i
 Confidence medium: the per-tick rate of +0x70 depends on reading the speed switch right; the
 ultra speed (600) has no case and was not followed.
 
+**Fixed** in the same commit as B6 (doc/city-rules-spec.md 9). The speed switch was read again:
+every speed takes one step per 2 game ticks; ultra speed uses the time skip (not copied).
+
 #### B8. Base loss: the building
 
 Original `0xB3DE0`: building owner +0xC8 = 2 (Government), +0xC9 = 0, base record cleared, base
@@ -385,6 +437,10 @@ OpenApoc `Base::die` (`game/state/city/base.cpp:81-145`): kills every agent and 
 building (`base.cpp:127-136`), owner = Government, then `building->collapse(state)`
 (`base.cpp:140`, every part made to fall). Not checked: whether the original's agents and craft at
 the lost base die elsewhere (after a lost base defence they are dead anyway).
+
+Settled 2026-12-24: nobody dies and no tile is touched; the routine also rehomes craft and people
+and releases research and manufacturing (doc/city-rules-spec.md 3). **Fixed** on the fork: "City:
+Lose a base as the original does".
 
 #### B9. Collapse and falling debris
 
@@ -409,6 +465,11 @@ Original `0x5B840`: damage = weapon damage / 2 + random(weapon damage); destroy 
 constitution (+0xB) and constitution != 255. OpenApoc `Scenery::applyDamage`
 (`scenery.cpp:1224-1243`): 50-150% of the projectile's damage, destroy when damage > constitution,
 one damaged step, landing pads immune (original: not checked; likely constitution 255).
+
+**Fixed** (the threshold and 255): "City: A tile breaks when the damage reaches its constitution"
+(doc/city-rules-spec.md 14). Correction: landing pads are not 255; the human city's two pad tile
+types have constitution 30, and `0x5B840` and its caller (`0x55E59`) have no pad test, so pads can
+be destroyed in the original. OpenApoc keeps them immune (left as a difference).
 
 #### Correct items, evidence
 
@@ -439,7 +500,8 @@ one damaged step, landing pads immune (original: not checked; likely constitutio
 - 37.91 "Illegal vehicle" use site not found.
 - Road traffic density and spawning were left to organisations-spec.md 6; road route planner to
   vehicle-ai-spec.md.
-- Whether agents at a lost base die in the original (B8).
+- Whether agents at a lost base die in the original (B8). Settled: they do not
+  (doc/city-rules-spec.md 3).
 
 ## Part C: people, travel, gates, screens, lighting (UFO2P_GOG vs fork master 400d4878)
 
@@ -503,6 +565,21 @@ road taxis carrying agents (which other organisations' vehicles spare, vehicle-a
 exist. How I know: decompile of 0x32DD0 and 0x7A890; OpenApoc read. Not checked: what `0x30540`
 does exactly (I read only its use as "route found or not"), whether walking speed matches.
 
+**Fixed** on the fork: "City: People walk first and call a taxi only when no tube leads there"
+(doc/city-rules-spec.md 10). Corrections, from a second reading:
+- Rank 6 is the same field for every person: an organisation's leader **and an X-COM
+  Commander** get the Airtaxi.
+- There is no 3-hour timeout in OpenApoc either: `PICKUP_TIMEOUT` is counted down but nothing ends
+  the wait on it; agents waited for ever.
+- OpenApoc's in-building "unable to reach" branch was dead (the agent left the building before
+  the route was tried), and its closest-building fallback picked the last building of the list
+  (the loop assigned the distance the wrong way round).
+- `0x30540` is a search over the building graph (tube links, at most 10 buildings deep, partial
+  routes allowed), with no owner test, like OpenApoc's tile search; the walking speed matches
+  (1/32 tile a step, about 1.8 game seconds a tile).
+- The taxi is called only from a building; a person who meets a destroyed tube while walking turns
+  back first and calls one from the building it reaches.
+
 #### C5-C6 Alien infiltration graph
 
 Original (`0x99DB0`, drawing; the screen is around `0x9A11B`). Each organisation has 56 int32
@@ -520,6 +597,9 @@ segments (`// TODO: Make curved lines`). `Organisation::updateDailyInfiltrationH
 The top-ten button matches (`0x99880`: organisations 2..26 with 0 < value < 200, sorted,
 200 treated as 0; OpenApoc `reset_shown_orgs`).
 
+**Fixed** on the fork: "City: Draw the infiltration graph as the original does"
+(doc/city-rules-spec.md 6).
+
 #### C10-C11 Dimension gates
 
 Original. Gates are kept per city in `0x1439E0` (0x2D4 per city, 10 slots: x +4, y +0x18,
@@ -536,6 +616,10 @@ uniform in OpenApoc terms), and the clearance test is a different shape (`canPla
 tries). Initial human gates come from a normal distribution around tile 70 (original 50), sd 25,
 so they start near the centre instead of anywhere. Impact low: it changes where UFOs come from.
 
+**Fixed**: "City: Dimension gates placed and moved as in the original" (doc/city-rules-spec.md
+11). Rechecked: the original's box test counts only map tiles (3 x 3 x 3 around the gate), and a
+new game's gates are drawn with no try limit.
+
 #### C12 Building workforce after damage
 
 Original new game (`0x14FC0`, per building): maximum workforce +0xC0 = function workers per tile
@@ -549,6 +633,10 @@ OpenApoc (`building.cpp:110-118`, run daily from `city.cpp:318`) recomputes the 
 intact building tiles every day and sacks the excess, so damaged buildings lose workers and
 income. Confidence medium: I listed the writers of +0xC0 by offset only; a write through another
 base register would be missed. OpenApoc's new-game numbers (`building.cpp:102-103`, 70%) match.
+
+**Fixed**: "City: Damage no longer lowers a building's workforce" (doc/city-rules-spec.md 14). The
+writers of +0xC0 were listed again over the whole program: besides `0x15184` (new game) and the
+debug field, only three zeroings when X-COM takes a building (`0x1574F`, `0x66B56`, `0x9483C`).
 
 ### Correct (short)
 

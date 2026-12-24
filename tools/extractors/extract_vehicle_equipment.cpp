@@ -16,6 +16,186 @@
 namespace OpenApoc
 {
 
+// Fills a weapon type from a record of the original's weapon table
+static void fillWeapon(GameState &state, const UFO2P &data, sp<VEquipmentType> e,
+                       const VehicleWeaponData &wData)
+{
+	e->type = EquipmentSlotType::VehicleWeapon;
+	e->speed = wData.speed;
+	e->damage = wData.damage;
+	e->accuracy = 100 - wData.accuracy;
+	e->fire_delay = wData.fire_delay * VEQUIPMENT_RELOAD_TIME_MULTIPLIER * TICKS_MULTIPLIER;
+	e->tail_size = wData.tail_size;
+	e->guided = wData.guided != 0 ? true : false;
+	e->turn_rate = wData.turn_rate;
+	e->range = wData.range;
+	e->ttl = wData.ttl;
+	e->firing_arc_1 = wData.firing_arc_1;
+	e->firing_arc_2 = wData.firing_arc_2;
+	e->point_defence = wData.point_defence != 0 ? true : false;
+	UString sfx_path = "";
+	switch (wData.fire_sfx)
+	{
+		case 71:
+			sfx_path = "strategc/weapons/airguard";
+			break;
+		case 72:
+			sfx_path = "strategc/weapons/bolter";
+			break;
+		case 73:
+			sfx_path = "strategc/weapons/dinvrsn1";
+			break;
+		case 74:
+			sfx_path = "strategc/weapons/disrupt1";
+			break;
+		case 75:
+			sfx_path = "strategc/weapons/disrupt2";
+			break;
+		case 76:
+			sfx_path = "strategc/weapons/disrupt3";
+			break;
+		case 77:
+			sfx_path = "strategc/weapons/gr_missl";
+			break;
+		case 78:
+			sfx_path = "strategc/weapons/hellfire";
+			break;
+		case 79:
+			sfx_path = "strategc/weapons/janitor";
+			break;
+		case 80:
+			sfx_path = "strategc/weapons/justice";
+			break;
+		case 81:
+			sfx_path = "strategc/weapons/lancer";
+			break;
+		case 82:
+			sfx_path = "strategc/weapons/mars_glm";
+			break;
+		case 83:
+			sfx_path = "strategc/weapons/marsdef";
+			break;
+		case 84:
+			sfx_path = "strategc/weapons/marsplas";
+			break;
+		case 85:
+			sfx_path = "strategc/weapons/mcannon";
+			break;
+		case 86:
+			sfx_path = "strategc/weapons/meglaser";
+			break;
+		case 87:
+			sfx_path = "strategc/weapons/mplasma1";
+			break;
+		case 88:
+			sfx_path = "strategc/weapons/mplasma2";
+			break;
+		case 89:
+			sfx_path = "strategc/weapons/multplas";
+			break;
+		case 90:
+			sfx_path = "strategc/weapons/repeater";
+			break;
+		case 91:
+			sfx_path = "strategc/weapons/retrib";
+			break;
+		case 92:
+			sfx_path = "strategc/weapons/ruptmult";
+			break;
+		case 93:
+			sfx_path = "strategc/weapons/stasis";
+			break;
+		case 94:
+			sfx_path = "strategc/weapons/tnkcanon";
+			break;
+	}
+	if (sfx_path != "")
+		e->fire_sfx = fw().data->loadSample("RAWSOUND:xcom3/rawsound/" + sfx_path + ".raw:22050");
+	// FIXME: I think this is correct? All non-guided attacks sound like expl1, all
+	// missiles as expl2? Confirm!
+	if (wData.guided == 0)
+	{
+		e->impact_sfx =
+		    fw().data->loadSample("RAWSOUND:xcom3/rawsound/strategc/explosns/explosn1.raw:22050");
+	}
+	else
+	{
+		e->impact_sfx =
+		    fw().data->loadSample("RAWSOUND:xcom3/rawsound/strategc/explosns/explosn2.raw:22050");
+	}
+
+	UString doodad_id = "";
+	switch (wData.explosion_graphic)
+	{
+		case UFO_DOODAD_1:
+			doodad_id = "DOODAD_1_AUTOCANNON";
+			break;
+		case UFO_DOODAD_2:
+			doodad_id = "DOODAD_2_AIRGUARD";
+			break;
+		case UFO_DOODAD_0: // same as 3
+		case UFO_DOODAD_3:
+			doodad_id = "DOODAD_3_EXPLOSION";
+			break;
+		case UFO_DOODAD_4:
+			doodad_id = "DOODAD_4_BLUEDOT";
+			break;
+		case UFO_DOODAD_5:
+			doodad_id = "DOODAD_5_SMOKE_EXPLOSION";
+			break;
+		case UFO_DOODAD_6:
+			doodad_id = "DOODAD_6_DIMENSION_GATE";
+			break;
+		case UFO_DOODAD_7:
+			doodad_id = "DOODAD_7_JANITOR";
+			break;
+		case UFO_DOODAD_8:
+			doodad_id = "DOODAD_8_LASER";
+			break;
+		case UFO_DOODAD_9:
+			doodad_id = "DOODAD_9_PLASMA";
+			break;
+		case UFO_DOODAD_10:
+			doodad_id = "DOODAD_10_DISRUPTOR";
+			break;
+		case UFO_DOODAD_11:
+			doodad_id = "DOODAD_11_SUBVERSION_BIG";
+			break;
+		case UFO_DOODAD_12:
+			doodad_id = "DOODAD_12_SUBVERSION_SMALL";
+			break;
+		case UFO_DOODAD_13:
+			doodad_id = "DOODAD_13_SMOKE_FUME";
+			break;
+		case UFO_DOODAD_14:
+			doodad_id = "DOODAD_14_INFILTRATION_BIG";
+			break;
+		case UFO_DOODAD_15:
+			doodad_id = "DOODAD_15_INFILTRATION_SMALL";
+			break;
+	}
+	if (doodad_id != "")
+	{
+		e->explosion_graphic = {&state, doodad_id};
+	}
+
+	auto projectile_sprites = data.projectile_sprites->get(wData.projectile_image);
+	for (int i = 0; i < e->tail_size; i++)
+	{
+		UString sprite_path = "";
+		if (projectile_sprites.sprites[i] != 255)
+		{
+			sprite_path =
+			    format("bulletsprites/city/{0:02}.png", (unsigned)projectile_sprites.sprites[i]);
+		}
+		else
+		{
+			sprite_path = ""; // a 'gap' in the projectile trail
+		}
+		e->projectile_sprites.push_back(fw().data->loadImage(sprite_path));
+	}
+}
+
 void InitialGameStateExtractor::extractVehicleEquipment(GameState &state) const
 {
 	auto &data = this->ufo2p;
@@ -69,6 +249,12 @@ void InitialGameStateExtractor::extractVehicleEquipment(GameState &state) const
 		// FIXME: max_ammo 0xffff is used for 'no ammo' (IE automatically-recharging stuff)
 
 		e->max_ammo = edata.max_ammo;
+		// Weapons with no ammunition item (the Disruptor Beams, the Plasma Defense Array) never
+		// run dry in the original: their capacity is unused (doc/city-rules-spec.md 2)
+		if (edata.type == VEHICLE_EQUIPMENT_TYPE_WEAPON && edata.ammo_type == 0xffff)
+		{
+			e->max_ammo = 0;
+		}
 		// This is wrong!?
 		// e->ammo_type = format("{0}", (int)edata.ammo_type);
 		// Force all sprites into the correct palette by using A_RANDOM_VEHICLES_BACKGROUND pcx
@@ -94,194 +280,23 @@ void InitialGameStateExtractor::extractVehicleEquipment(GameState &state) const
 			case VEHICLE_EQUIPMENT_TYPE_WEAPON:
 			{
 				auto wData = data.vehicle_weapons->get(edata.data_idx);
-				e->type = EquipmentSlotType::VehicleWeapon;
-				e->speed = wData.speed;
-				e->damage = wData.damage;
-				e->accuracy = 100 - wData.accuracy;
-				e->fire_delay =
-				    wData.fire_delay * VEQUIPMENT_RELOAD_TIME_MULTIPLIER * TICKS_MULTIPLIER;
-				e->tail_size = wData.tail_size;
-				e->guided = wData.guided != 0 ? true : false;
-				e->turn_rate = wData.turn_rate;
-				e->range = wData.range;
-				e->ttl = wData.ttl;
-				e->firing_arc_1 = wData.firing_arc_1;
-				e->firing_arc_2 = wData.firing_arc_2;
-				e->point_defence = wData.point_defence != 0 ? true : false;
-				UString sfx_path = "";
-				switch (wData.fire_sfx)
-				{
-					case 71:
-						sfx_path = "strategc/weapons/airguard";
-						break;
-					case 72:
-						sfx_path = "strategc/weapons/bolter";
-						break;
-					case 73:
-						sfx_path = "strategc/weapons/dinvrsn1";
-						break;
-					case 74:
-						sfx_path = "strategc/weapons/disrupt1";
-						break;
-					case 75:
-						sfx_path = "strategc/weapons/disrupt2";
-						break;
-					case 76:
-						sfx_path = "strategc/weapons/disrupt3";
-						break;
-					case 77:
-						sfx_path = "strategc/weapons/gr_missl";
-						break;
-					case 78:
-						sfx_path = "strategc/weapons/hellfire";
-						break;
-					case 79:
-						sfx_path = "strategc/weapons/janitor";
-						break;
-					case 80:
-						sfx_path = "strategc/weapons/justice";
-						break;
-					case 81:
-						sfx_path = "strategc/weapons/lancer";
-						break;
-					case 82:
-						sfx_path = "strategc/weapons/mars_glm";
-						break;
-					case 83:
-						sfx_path = "strategc/weapons/marsdef";
-						break;
-					case 84:
-						sfx_path = "strategc/weapons/marsplas";
-						break;
-					case 85:
-						sfx_path = "strategc/weapons/mcannon";
-						break;
-					case 86:
-						sfx_path = "strategc/weapons/meglaser";
-						break;
-					case 87:
-						sfx_path = "strategc/weapons/mplasma1";
-						break;
-					case 88:
-						sfx_path = "strategc/weapons/mplasma2";
-						break;
-					case 89:
-						sfx_path = "strategc/weapons/multplas";
-						break;
-					case 90:
-						sfx_path = "strategc/weapons/repeater";
-						break;
-					case 91:
-						sfx_path = "strategc/weapons/retrib";
-						break;
-					case 92:
-						sfx_path = "strategc/weapons/ruptmult";
-						break;
-					case 93:
-						sfx_path = "strategc/weapons/stasis";
-						break;
-					case 94:
-						sfx_path = "strategc/weapons/tnkcanon";
-						break;
-				}
-				if (sfx_path != "")
-					e->fire_sfx =
-					    fw().data->loadSample("RAWSOUND:xcom3/rawsound/" + sfx_path + ".raw:22050");
-				// FIXME: I think this is correct? All non-guided attacks sound like expl1, all
-				// missiles as expl2? Confirm!
-				if (wData.guided == 0)
-				{
-					e->impact_sfx = fw().data->loadSample(
-					    "RAWSOUND:xcom3/rawsound/strategc/explosns/explosn1.raw:22050");
-				}
-				else
-				{
-					e->impact_sfx = fw().data->loadSample(
-					    "RAWSOUND:xcom3/rawsound/strategc/explosns/explosn2.raw:22050");
-				}
-
-				UString doodad_id = "";
-				switch (wData.explosion_graphic)
-				{
-					case UFO_DOODAD_1:
-						doodad_id = "DOODAD_1_AUTOCANNON";
-						break;
-					case UFO_DOODAD_2:
-						doodad_id = "DOODAD_2_AIRGUARD";
-						break;
-					case UFO_DOODAD_0: // same as 3
-					case UFO_DOODAD_3:
-						doodad_id = "DOODAD_3_EXPLOSION";
-						break;
-					case UFO_DOODAD_4:
-						doodad_id = "DOODAD_4_BLUEDOT";
-						break;
-					case UFO_DOODAD_5:
-						doodad_id = "DOODAD_5_SMOKE_EXPLOSION";
-						break;
-					case UFO_DOODAD_6:
-						doodad_id = "DOODAD_6_DIMENSION_GATE";
-						break;
-					case UFO_DOODAD_7:
-						doodad_id = "DOODAD_7_JANITOR";
-						break;
-					case UFO_DOODAD_8:
-						doodad_id = "DOODAD_8_LASER";
-						break;
-					case UFO_DOODAD_9:
-						doodad_id = "DOODAD_9_PLASMA";
-						break;
-					case UFO_DOODAD_10:
-						doodad_id = "DOODAD_10_DISRUPTOR";
-						break;
-					case UFO_DOODAD_11:
-						doodad_id = "DOODAD_11_SUBVERSION_BIG";
-						break;
-					case UFO_DOODAD_12:
-						doodad_id = "DOODAD_12_SUBVERSION_SMALL";
-						break;
-					case UFO_DOODAD_13:
-						doodad_id = "DOODAD_13_SMOKE_FUME";
-						break;
-					case UFO_DOODAD_14:
-						doodad_id = "DOODAD_14_INFILTRATION_BIG";
-						break;
-					case UFO_DOODAD_15:
-						doodad_id = "DOODAD_15_INFILTRATION_SMALL";
-						break;
-				}
-				if (doodad_id != "")
-				{
-					e->explosion_graphic = {&state, doodad_id};
-				}
-
+				fillWeapon(state, data, e, wData);
 				e->icon = fw().data->loadImage(format(
 				    "PCK:xcom3/ufodata/vs_obs.pck:xcom3/ufodata/vs_obs.tab:{0}", weapon_count));
-
-				auto projectile_sprites = data.projectile_sprites->get(wData.projectile_image);
-				for (int i = 0; i < e->tail_size; i++)
-				{
-					UString sprite_path = "";
-					if (projectile_sprites.sprites[i] != 255)
-					{
-						sprite_path = format("bulletsprites/city/{0:02}.png",
-						                     (unsigned)projectile_sprites.sprites[i]);
-					}
-					else
-					{
-						sprite_path = ""; // a 'gap' in the projectile trail
-					}
-					e->projectile_sprites.push_back(fw().data->loadImage(sprite_path));
-				}
+				// The Disruptor Multi-Bomb splits into one fragment per target, of the weapon
+				// record it names (doc/city-rules-spec.md 7)
 				if (wData.split_idx != -1)
 				{
-					for (int j = 0; j < 4; j++)
-					{
-						e->splitIntoTypes.push_back(StateRef<VEquipmentType>{
-						    &state, "VEQUIPMENTTYPE_DISRUPTOR_MULTI-BOMB_FRAGMENT"});
-					}
+					auto fragment = mksp<VEquipmentType>();
+					fragment->name = "Disruptor Multi-Bomb Fragment";
+					fragment->id =
+					    format("{0}{1}", VEquipmentType::getPrefix(), canon_string(fragment->name));
+					fragment->manufacturer = e->manufacturer;
+					fragment->users = e->users;
+					fillWeapon(state, data, fragment, data.vehicle_weapons->get(wData.split_idx));
+					state.vehicle_equipment[fragment->id] = fragment;
+					e->splitIntoTypes.push_back({&state, fragment->id});
 				}
-
 				weapon_count++;
 				break;
 			}

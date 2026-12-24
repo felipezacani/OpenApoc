@@ -232,6 +232,9 @@ class VehicleMission
 	static VehicleMission gotoLocation(GameState &state, Vehicle &v, Vec3<int> target,
 	                                   bool allowTeleporter = false, bool pickNearest = false,
 	                                   int attemptsToGiveUpAfter = 20);
+	// The alien building a craft arriving in the alien dimension flies to (doc/city-rules-spec.md
+	// 11), or none
+	static StateRef<Building> nextRaidableAlienBuilding(const City &city);
 	static VehicleMission gotoPortal(GameState &state, Vehicle &v);
 	static VehicleMission gotoPortal(GameState &state, Vehicle &v, Vec3<int> target);
 	static VehicleMission departToSpace(GameState &state, Vehicle &v);

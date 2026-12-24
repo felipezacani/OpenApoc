@@ -1078,7 +1078,9 @@ void CityView::orderAttack(StateRef<Vehicle> vehicle, bool forced)
 							break;
 						}
 					}
-					if (vehicle->owner != state->getAliens() && !v->type->canRescueCrashed)
+					if (vehicle->owner != state->getAliens() &&
+					    (!v->type->canRescueCrashed ||
+					     !config().getBool("OpenApoc.NewFeature.RescueWreckTowing")))
 					{
 						foundSoldier = false;
 					}
@@ -2443,7 +2445,7 @@ void CityView::update()
 					    ->ToolTipText = weaponType[i]->name;
 					uiTabs[1]
 					    ->findControlTyped<CheckBox>(format("VEHICLE_WEAPON_{0}_DISABLED", i + 1))
-					    ->setVisible(true);
+					    ->setVisible(config().getBool("OpenApoc.NewFeature.VehicleWeaponToggle"));
 				}
 				else
 				{
@@ -3047,12 +3049,9 @@ void CityView::update()
 			}
 			else
 			{
-				const auto selectedVehicleIsUnresearchedUfo =
-				    selectedVehicle->owner == state->getAliens() &&
-				    !selectedVehicle->type->ufopaedia_entry->dependency.satisfied();
-
-				const auto vehicleDisplayName =
-				    selectedVehicleIsUnresearchedUfo ? tr("UFO") : selectedVehicle->name;
+				// The name is fixed when the vehicle is made: "UFO n" for a type not yet
+				// researched then (doc/city-rules-spec.md 14)
+				const auto vehicleDisplayName = selectedVehicle->name;
 
 				uiTabs[6]
 				    ->findControlTyped<Label>("TEXT_VEHICLE_NAME")

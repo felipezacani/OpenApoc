@@ -143,6 +143,10 @@ void dumpOptionsToLog()
 	dumpOption(optionShowNonXCOMVehiclesPrefix);
 	dumpOption(isoOnlyFollow);
 	dumpOption(formatAsCurrency);
+	dumpOption(optionCrewQuartersCollapseKills);
+	dumpOption(optionNightlySceneryRepair);
+	dumpOption(optionRescueWreckTowing);
+	dumpOption(optionVehicleWeaponToggle);
 
 	dumpOption(optionStunHostileAction);
 	dumpOption(optionRaidHostileAction);
@@ -461,6 +465,19 @@ ConfigOptionBool isoOnlyFollow("OpenApoc.NewFeature", "IsoOnlyFollow",
                                tr("Don't follow vehicles in strategy view"), false);
 ConfigOptionBool formatAsCurrency("OpenApoc.NewFeature", "formatAsCurrency",
                                   tr("Use currency formatting"), true);
+// City extras that the original does not have; off by default (doc/openapoc-extras.md)
+ConfigOptionBool
+    optionCrewQuartersCollapseKills("OpenApoc.NewFeature", "CrewQuartersCollapseKills",
+                                    tr("Agents in a building die when its crew quarters collapse"),
+                                    false);
+ConfigOptionBool
+    optionNightlySceneryRepair("OpenApoc.NewFeature", "NightlySceneryRepair",
+                               tr("Buildings are repaired every night at their owners' cost"),
+                               false);
+ConfigOptionBool optionRescueWreckTowing("OpenApoc.NewFeature", "RescueWreckTowing",
+                                         tr("Rescue craft tow crashed vehicles home"), false);
+ConfigOptionBool optionVehicleWeaponToggle("OpenApoc.NewFeature", "VehicleWeaponToggle",
+                                           tr("Vehicle weapons can be switched off"), false);
 ConfigOptionBool optionStunHostileAction("OpenApoc.Mod", "StunHostileAction",
                                          tr("Stunning hurts relationships"), false);
 ConfigOptionBool optionRaidHostileAction("OpenApoc.Mod", "RaidHostileAction",

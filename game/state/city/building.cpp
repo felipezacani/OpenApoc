@@ -97,7 +97,8 @@ bool Building::hasAliens() const
 void Building::initBuilding(GameState &state)
 {
 	// Initialize economy data, done in the map/city editor or when game starts for the first time
-	// Not on save/load, that's why values are serialized
+	// Not on save/load, that's why values are serialized. The maximum workforce stays fixed
+	// afterwards, however the building is damaged (doc/city-rules-spec.md 14)
 	currentWage = city->civilianSalary;
 	maximumWorkforce = countActiveTiles() * function->workersPerTile / 2;
 	currentWorkforce = maximumWorkforce * 70 / 100;
@@ -105,16 +106,6 @@ void Building::initBuilding(GameState &state)
 	incomePerCapita = randBoundsInclusive(state.rng, 90, 110) * function->baseIncome / 100;
 	investment = function->investmentValue;
 	prestige = function->prestige;
-}
-
-void Building::updateWorkforce()
-{
-	maximumWorkforce = countActiveTiles() * function->workersPerTile / 2;
-	if (maximumWorkforce < currentWorkforce)
-	{
-		city->populationUnemployed -= currentWorkforce - maximumWorkforce;
-		currentWorkforce = maximumWorkforce;
-	}
 }
 
 int Building::calculateIncome() const
@@ -167,6 +158,11 @@ Vec2<int> Building::getOriginalCentre() const
 bool Building::isAtLeastTenPercentIntact() const
 {
 	return currentStructure() * 10 >= originalStructure;
+}
+
+bool Building::isDestroyed() const
+{
+	return city.id == "CITYMAP_HUMAN" && !isAtLeastTenPercentIntact();
 }
 
 void Building::countDownDetectionTimeOut(unsigned int ticks)
@@ -234,24 +230,9 @@ void Building::updateCargo(GameState &state)
 		bool spawnedFerry = false;
 		do
 		{
-			// See if cargo or passengers exist
-			bool needCallFerry = false;
+			// See if cargo exists; agents call their own taxis (AgentMission::callTaxi)
+			bool needCallFerry = !cargo.empty();
 			spawnedFerry = false;
-			if (!cargo.empty())
-			{
-				needCallFerry = true;
-			}
-			else
-				for (auto &a : currentAgents)
-				{
-					if (a->missions.empty() ||
-					    a->missions.front().type != AgentMission::MissionType::AwaitPickup)
-					{
-						continue;
-					}
-					needCallFerry = true;
-					break;
-				}
 			if (!needCallFerry)
 			{
 				break;
@@ -325,55 +306,6 @@ void Building::updateCargo(GameState &state)
 #endif
 				break;
 			}
-			// Ferry for agents
-			for (auto &a : currentAgents)
-			{
-				if (a->missions.empty() ||
-				    a->missions.front().type != AgentMission::MissionType::AwaitPickup)
-				{
-					continue;
-				}
-				// Find org that will ferry for us
-				StateRef<Organisation> ferryCompany;
-				for (auto &o : ferryCompanies)
-				{
-					if (o->isRelatedTo(a->owner) == Organisation::Relation::Hostile)
-					{
-						continue;
-					}
-					ferryCompany = o;
-					break;
-				}
-				// Noone wants to ferry for us
-				if (!ferryCompany)
-				{
-					continue;
-				}
-				// Find a vehicle type that will work for agents
-				std::list<StateRef<VehicleType>> ferries;
-				for (auto &t : state.vehicle_types)
-				{
-					if (t.second->provideFreightAgent)
-					{
-						ferries.emplace_back(&state, t.first);
-					}
-				}
-				if (ferries.empty())
-				{
-					LogError("There is no ferry type for agents in the game!?");
-					return;
-				}
-				// Spawn a random vehicle type and provide service
-				auto v = city->placeVehicle(state, pickRandom(state.rng, ferries), ferryCompany);
-				v->enterBuilding(state, thisRef);
-				v->provideService(state, true);
-				spawnedFerry = true;
-#ifdef DEBUG_VERBOSE_CARGO_SYSTEM
-				LogWarning("Spawned passenger ferry {0} owned by {1} at {2}", v->type.id,
-				           ferryCompany.id, thisRef.id);
-#endif
-				break;
-			}
 			// Finally clear empty cargo
 			for (auto it = cargo.begin(); it != cargo.end();)
 			{
@@ -424,20 +356,6 @@ void Building::updateCargo(GameState &state)
 		{
 			containsPurchase.insert(c.destination);
 		}
-	}
-	for (auto &a : currentAgents)
-	{
-		if (a->missions.empty() ||
-		    a->missions.front().type != AgentMission::MissionType::AwaitPickup)
-		{
-			continue;
-		}
-#ifdef DEBUG_VERBOSE_CARGO_SYSTEM
-		LogWarning("AGENT: {0} needs to deliver to {1}", thisRef.id,
-		           a->missions.front().targetBuilding.id);
-#endif
-		spaceNeeded[a->missions.front().targetBuilding][a->owner].resize(3);
-		spaceNeeded[a->missions.front().targetBuilding][a->owner][2]++;
 	}
 
 	// Step 04: Find if carrying capacity is satisfied by incoming ferries
@@ -1014,19 +932,23 @@ void Building::alienMovement(GameState &state)
 
 void Building::underAttack(GameState &state, StateRef<Organisation> attacker)
 {
-	// The owner's defence is the original's (doc/vehicle-ai-spec.md section 10)
-	VehicleAI::defendBuilding(state, {&state, shared_from_this()}, attacker);
-	// The original reports attacks in the human city only (doc/game-sequence-spec.md 6)
-	if (owner->isRelatedTo(attacker) == Organisation::Relation::Hostile &&
-	    state.current_city.id == "CITYMAP_HUMAN")
+	// The original reports attacks in the human city only, at most once every 30 seconds
+	// (doc/game-sequence-spec.md 6), and the owner's defenders launch only with the report
+	// (doc/vehicle-ai-spec.md section 10)
+	if (owner->isRelatedTo(attacker) != Organisation::Relation::Hostile ||
+	    state.current_city.id != "CITYMAP_HUMAN")
 	{
-		if (timeOfLastAttackEvent + TICKS_ATTACK_EVENT_TIMEOUT < state.gameTime.getTicks())
-		{
-			timeOfLastAttackEvent = state.gameTime.getTicks();
-			fw().pushEvent(new GameBuildingEvent(GameEventType::BuildingAttacked,
-			                                     {&state, shared_from_this()}, attacker));
-		}
+		return;
 	}
+	if (timeOfLastAttackEvent != 0 &&
+	    state.gameTime.getTicks() < timeOfLastAttackEvent + TICKS_ATTACK_EVENT_TIMEOUT)
+	{
+		return;
+	}
+	timeOfLastAttackEvent = state.gameTime.getTicks();
+	fw().pushEvent(new GameBuildingEvent(GameEventType::BuildingAttacked,
+	                                     {&state, shared_from_this()}, attacker));
+	VehicleAI::defendBuilding(state, {&state, shared_from_this()}, attacker);
 }
 
 void Building::collapse(GameState &state)
@@ -1048,8 +970,6 @@ void Building::collapse(GameState &state)
 
 void Building::buildingPartChange(GameState &state, Vec3<int> part, bool intact)
 {
-	// FIXME: Implement proper base / building dying when enough is destroyed
-	// Implement agents dying when building dies
 	if (intact)
 	{
 		buildingParts.insert(part);
@@ -1057,7 +977,9 @@ void Building::buildingPartChange(GameState &state, Vec3<int> part, bool intact)
 	else
 	{
 		buildingParts.erase(part);
-		if (buildingParts.find(crewQuarters) == buildingParts.end())
+		// An OpenApoc extra: the original kills nobody when a building is damaged
+		if (config().getBool("OpenApoc.NewFeature.CrewQuartersCollapseKills") &&
+		    buildingParts.find(crewQuarters) == buildingParts.end())
 		{
 			// Copy the list before iterating since die() modifies currentAgents
 			auto agentsCopy = currentAgents;
@@ -1066,12 +988,10 @@ void Building::buildingPartChange(GameState &state, Vec3<int> part, bool intact)
 				agent->die(state, true);
 			}
 		}
-		if (!isAlive())
+		// The base is lost once its building is below 10% intact (doc/city-rules-spec.md 3)
+		if (base && (isDestroyed() || !isAlive()))
 		{
-			if (base)
-			{
-				base->die(state, true);
-			}
+			base->die(state, true);
 		}
 	}
 }

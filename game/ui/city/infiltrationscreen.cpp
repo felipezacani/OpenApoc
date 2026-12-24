@@ -17,63 +17,75 @@
 namespace OpenApoc
 {
 
-// The image seems to have 6 segments, each split into 7, so it's meant to be 6 weeks of values?
-constexpr int num_steps = 6 * 7;
+// The original plots 56 days, oldest on the left, 6 pixels a day, as a smooth curve, with 1.5
+// pixels per point of infiltration so that the full scale is 0..200 (doc/city-rules-spec.md 6)
+constexpr int num_steps = INFILTRATION_HISTORY_DAYS + 1;
+constexpr float day_width = 6.0f;
+constexpr float value_height = 1.5f;
+// Height of value 0 in the graph, which starts at the original's clip rectangle (21, 51)
+constexpr float graph_zero_y = 296.0f;
 
 static void drawOrgLine(sp<RGBImage> image, const Organisation &org, const Colour &colour,
                         int steps)
 {
-	const float step_width = static_cast<float>(image->size.x - 1) / static_cast<float>(steps);
-	constexpr int max_infiltration_value = 100;
-	float infiltration_y_scale =
-	    static_cast<float>(image->size.y - 1) / static_cast<float>(max_infiltration_value);
-
-	// Initialise all steps to zero, in case there's not enough history (we assume anything
-	// pre-game-start has 0 infilation anyway)
-	auto step_values = std::vector<float>(steps, 0.0f);
-	// First is always current infiltration value
-	step_values[0] = static_cast<float>(std::min(max_infiltration_value, org.infiltrationValue));
-	int step = 1;
-	for (const auto step_value : org.infiltrationHistory)
+	// Oldest first; days before the history began count as 0
+	auto values = std::vector<float>(steps, 0.0f);
+	values[steps - 1] = static_cast<float>(org.infiltrationValue);
+	int step = steps - 2;
+	for (const auto value : org.infiltrationHistory)
 	{
-		if (step > steps)
+		if (step < 0)
+		{
 			break;
-		step_values[step] = static_cast<float>(std::min(max_infiltration_value, step_value));
-		step++;
+		}
+		values[step--] = static_cast<float>(value);
 	}
+	auto point = [&](int i)
+	{
+		i = clamp(i, 0, steps - 1);
+		return Vec2<float>{static_cast<float>(i) * day_width,
+		                   graph_zero_y - values[i] * value_height};
+	};
 
 	auto image_lock = RGBImageLock(image);
-
-	float x_offset = step_width;
-
-	// TODO: Make curved lines
-	for (step = 0; step < steps - 1; step++)
+	auto plot = [&](Vec2<int> from, Vec2<int> to)
 	{
-		const Vec3<float> start_point = {
-		    static_cast<float>(image->size.x - 1) - static_cast<float>(step) * step_width -
-		        x_offset,
-		    static_cast<float>(image->size.y - 1) - step_values[step] * infiltration_y_scale, 0};
-		const Vec3<float> end_point = {static_cast<float>(image->size.x - 1) -
-		                                   static_cast<float>(step + 1) * step_width - x_offset,
-		                               static_cast<float>(image->size.y - 1) -
-		                                   step_values[step + 1] * infiltration_y_scale,
-		                               0};
-
-		const auto start_point_int = Vec3<int>(start_point);
-		const auto end_point_int = Vec3<int>(end_point);
-
-		const auto line = LineSegment<int, false>(start_point_int, end_point_int);
-		for (auto point : line)
+		const auto line = LineSegment<int, false>({from.x, from.y, 0}, {to.x, to.y, 0});
+		for (auto p : line)
 		{
-			if (point.x < 0 || point.y < 0 || point.x >= image->size.x || point.y >= image->size.y)
+			if (p.x >= 0 && p.y >= 0 && p.x < static_cast<int>(image->size.x) &&
+			    p.y < static_cast<int>(image->size.y))
 			{
-				LogWarning("Point {0} out of bounds for image of size {1}", point, image->size);
-				point.x = clamp(point.x, 0, static_cast<int>(image->size.x - 1));
-				point.y = clamp(point.y, 0, static_cast<int>(image->size.y - 1));
+				image_lock.set(Vec2<unsigned int>{static_cast<unsigned int>(p.x),
+				                                  static_cast<unsigned int>(p.y)},
+				               colour);
 			}
-			image_lock.set(Vec2<unsigned int>{static_cast<unsigned int>(point.x),
-			                                  static_cast<unsigned int>(point.y)},
-			               colour);
+		}
+	};
+
+	// A uniform cubic B-spline over the points, 31 lines a segment, as the original draws it
+	constexpr int segment_steps = 31;
+	bool first = true;
+	Vec2<int> last;
+	for (int i = -1; i < steps; i++)
+	{
+		const auto p0 = point(i - 1), p1 = point(i), p2 = point(i + 1), p3 = point(i + 2);
+		for (int j = 0; j <= segment_steps; j++)
+		{
+			const float t = static_cast<float>(j) / segment_steps;
+			const float b0 = (1 - t) * (1 - t) * (1 - t) / 6.0f;
+			const float b1 = (3 * t * t * t - 6 * t * t + 4) / 6.0f;
+			const float b2 = (-3 * t * t * t + 3 * t * t + 3 * t + 1) / 6.0f;
+			const float b3 = t * t * t / 6.0f;
+			const auto p = p0 * b0 + p1 * b1 + p2 * b2 + p3 * b3;
+			const Vec2<int> current{static_cast<int>(std::round(p.x)),
+			                        static_cast<int>(std::round(p.y))};
+			if (!first)
+			{
+				plot(last, current);
+			}
+			first = false;
+			last = current;
 		}
 	}
 }

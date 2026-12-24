@@ -190,10 +190,10 @@ void checkLaunch()
 			break;
 		}
 	}
-	craft->getEngine()->ammo = 1;
+	craft->getEngine()->ammo = craft->getFuelStep();
 	check(!craft->setMission(*state, VehicleMission::gotoBuilding(*state, *craft, target)),
 	      "a craft with one step of fuel does not launch");
-	craft->getEngine()->ammo = 2;
+	craft->getEngine()->ammo = craft->getFuelStep() + 1;
 	check(craft->setMission(*state, VehicleMission::gotoBuilding(*state, *craft, target)),
 	      "a craft with more fuel launches");
 }

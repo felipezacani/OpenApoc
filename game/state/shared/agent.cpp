@@ -404,7 +404,7 @@ void Agent::hire(GameState &state, StateRef<Building> newHome)
 	homeBuilding = newHome;
 	recentlyHired = true;
 	hiredOn = state.gameTime;
-	setMission(state, AgentMission::gotoBuilding(state, *this, newHome, false, true));
+	setMission(state, AgentMission::gotoBuilding(state, *this, newHome));
 }
 
 void Agent::transfer(GameState &state, StateRef<Building> newHome)
@@ -418,7 +418,7 @@ void Agent::transfer(GameState &state, StateRef<Building> newHome)
 		lab_assigned->assigned_agents.remove(thisRef);
 		lab_assigned = nullptr;
 	}
-	setMission(state, AgentMission::gotoBuilding(state, *this, newHome, false, true));
+	setMission(state, AgentMission::gotoBuilding(state, *this, newHome));
 }
 
 sp<AEquipment> Agent::getArmor(BodyPart bodyPart) const
@@ -1101,8 +1101,22 @@ void Agent::updateEachSecond(GameState &state)
 	if (type->role != AgentType::Role::Soldier && currentBuilding != homeBuilding &&
 	    missions.empty())
 	{
-		setMission(state, AgentMission::gotoBuilding(state, *this));
+		// The original's people stop trying after a refused taxi: no automatic return while
+		// Transtellar refuses and no tube leads home
+		bool stuck = false;
+		if (currentBuilding && homeBuilding && AgentMission::taxiRefused(state, *this))
+		{
+			auto probe = AgentMission::gotoBuilding(state, *this);
+			probe.setPathTo(state, *this, homeBuilding);
+			stuck = probe.cancelled;
+		}
+		if (!stuck)
+		{
+			setMission(state, AgentMission::gotoBuilding(state, *this));
+		}
 	}
+	// A taxi for each agent waiting in a building (doc/city-rules-spec.md 10)
+	AgentMission::callTaxi(state, *this);
 }
 
 void Agent::updateDaily(GameState &state)

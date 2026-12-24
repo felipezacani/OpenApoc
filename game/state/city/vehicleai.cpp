@@ -1395,7 +1395,7 @@ int VehicleAI::boxDistance(const Vehicle &a, const Vehicle &b)
 bool VehicleAI::canBeTargeted(const Vehicle &v)
 {
 	return v.tileObject && !v.isDead() && !v.crashed && !v.falling && !v.sliding &&
-	       v.health > v.type->crash_health;
+	       v.health >= v.type->crash_health;
 }
 
 StateRef<Vehicle> VehicleAI::orderedVehicle(const Vehicle &v)

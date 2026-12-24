@@ -100,6 +100,13 @@ Each line is detailed in the section given. "d" is the difficulty, 0..4.
   - Week 1 production: 9 Probes, 9 Scouts, nothing else. Later weeks add larger types (table at
     data 0xF3980, 16 weeks x 10 types).
 - So the first incursion of a new game draws on a stock of exactly 9 Probes and 9 Scouts.
+- **Production stops for good once X-COM wins the Control Chamber** (building function 7). The
+  weekly step (`0x6EDD0`) does nothing while the Control Chamber's "won" research record (89,
+  byte `0xDE62A`) is open; its only writer is the after-battle step (`0xB52A0` from `0xB40AD`),
+  on a win in that building, which also starts the all-out attack (organisations-spec.md 10.1).
+  The stock left over is still spent by incursions. No other alien building, the Organic Factory
+  included, changes production, and the buildings' tiles are never read. (Upstream's #1730 /
+  #1786 stop it when the Organic Factory is destroyed; that is not the original's rule.)
 
 ## 3. Incursion timing and choice
 

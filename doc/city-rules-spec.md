@@ -1,0 +1,373 @@
+# City rules: behaviour of the original game
+
+Reverse-engineered behaviour notes for the city outside the vehicle AI (which is in
+[vehicle-ai-spec.md](vehicle-ai-spec.md)), written from reading the original's final (GOG) city
+program, `UFO2P`. They contain no original code, decompiler output or disassembly; addresses are
+given as evidence only. Written 2026-12-24 for milestone 2 of [vanilla-plan.md](vanilla-plan.md);
+the gaps they close are in [vanilla-audit/city.md](vanilla-audit/city.md).
+
+Units: the original's clock runs at 36 ticks a second, OpenApoc's at 144, so one original tick is
+4 OpenApoc ticks. The original's `random(n)` returns 0 to n inclusive.
+
+## 1. Fuel
+
+**Burning.** Every 5 game minutes (`0x62780`, from the 5-minute step `0x4A9D0`) each X-COM craft
+that is out in the city (not docked) and in the current city burns **its weight / 50** fuel
+points from its first engine (`0x62D00` finds it; the divisor `[0xE7320]` is 50). The weight is
+the type's plus every fitted item's (`0x772A0`). Moving, hovering or parked on the ground makes
+no difference. Only X-COM craft burn fuel; nothing is spent on entering a building.
+
+**The tank** of an engine holds its item capacity x 1000 points (filled at creation,
+`0x5D9CC`). A Hawk with its standard fit weighs about 5,450 and burns 109 a step from 16,000:
+about 12 hours aloft. A Phoenix Hovercar flies about 52 hours.
+
+**Low and out of fuel.** After the burn:
+- at 0 or less, the craft explodes (an explosion effect at it) and is lost, "Vehicle out of fuel"
+  (24.30, message type 5). Nothing lands. The removal (`0x58040`) kills everyone aboard, with
+  "Unit killed" (24.47) for each X-COM person (`0x58190` -> `0x7AED0`); every removal of a
+  vehicle does this, not only this one;
+- with one step (weight / 50) or less left, and a home base, the craft is ordered home; the
+  "Vehicle low on fuel" message (24.29, type 8) is posted unless its order already was its home.
+
+A docked X-COM craft with one step or less of fuel is not allowed to launch (`0x62DB0`), with the
+same low fuel message.
+
+**Refuelling** (`0x629E0`, the 5-minute step for a docked craft): at a building with an X-COM
+base, an engine that is not full takes **one unit** of its ammunition item (Fusion Powerfuel or
+Elerium) from the stores and gains up to 1000 points (`[0xE7324]`), never more than it is
+missing. "Vehicle refuelled" (45.13, type 13) is posted when the tank becomes full. "Not enough
+fuel to refuel vehicle" (45.14, type 14) is posted when the stores are empty, once per stay
+(a flag in the craft), and when they run out before the tank is full. The original says nothing
+in two corner cases (exactly one unit left that fills the tank, or a step with one unit left
+that does not finish it); OpenApoc posts the obvious message there.
+
+**Display.** The vehicle stats screen shows the fuel as a percentage of the tank (`0x62D40`).
+
+**OpenApoc.** Engines hold their fuel in points (`VEquipment::getMaxAmmo`), stores count units;
+part units go back to the stores rounded down when an engine is taken out, and fitting an
+engine at a base fills it from whole units. Saves from before this rule held units; they are
+multiplied by 1000 on load (`GameState::fuelInPoints`). The "crash when out of fuel" option
+(`OpenApoc.NewFeature.CrashingOutOfFuel`) still decides between a crash and the original's
+explosion. `Vehicle::die` reports each of the player's agents killed aboard, whatever removed the
+craft.
+
+## 2. Weapons with no ammunition item
+
+Every vehicle equipment record (table `0x1296A4`, 24 bytes each) names its ammunition item at
++8, or -1 for none. The weapons with none are the two lasers that carry no capacity, the Light,
+Medium and Heavy Disruptor Beams (capacity 450, 350, 100), the Plasma Defense Array (250) and one
+ground weapon with no capacity. A weapon may fire when it has rounds left **or** has no
+ammunition item (`0x59B70`); a shot takes a round only when there are rounds (`0x5A35F`). At
+creation only items with an ammunition item get rounds (`0x5D9B2`-`0x5D9F0`), and the rearm step
+(`0x5E690`) skips the rest. So those weapons never run dry, on UFOs and X-COM craft alike, and
+their capacity is never used.
+
+OpenApoc treats a weapon with `max_ammo` 0 as one that never runs dry, so the extractor gives
+these weapons `max_ammo` 0. Saves made before the change keep the old rules data.
+
+## 3. Losing a base
+
+**When.** A base is lost (`0xB3DE0`):
+- when its building counts as destroyed (section 4: human city, below 10% intact) after a
+  projectile destroys one of its tiles (`0x55EE8`), after the Overspawn's step (`0x41580`), or
+  when an alien craft firing at the building finds no solid part left (`0x5A5A0`); each posts
+  "X-COM Base destroyed due to collapsing building." (24.36);
+- when an attack on it finds no defenders (`0xACB00`, "X-COM base destroyed by hostile
+  forces.", 24.44), or a base defence is lost (`0xB3FA0`).
+Falling debris does not test the base itself; the next hit does. OpenApoc tests it whenever the
+building loses a part (`Building::buildingPartChange`), which comes to the same.
+
+**What happens** (`0xB3DE0`, helper `0xB3F60`):
+1. The building goes to the Government; the base record is cleared, so its stores and its
+   contained aliens are lost.
+2. If no base is left the game is lost (`0x60BD0`). Otherwise:
+   - research topics at the base are unassigned and keep their progress;
+   - manufacturing orders at the base are cancelled, progress lost, nothing refunded;
+   - every X-COM craft, then every X-COM person, whose home is the lost base gets a new home,
+     handing out the remaining bases in turn (a round robin over the base slots).
+3. **Nobody is killed and no tile is touched.** Craft and people inside stay where they are, in
+   what is now a Government building, until the player moves them; nobody is ordered anywhere.
+
+Not followed in the original: deliveries and transfers still on their way to the lost base.
+OpenApoc keeps its own handling: purchases are refunded, transfers go to another base.
+
+**OpenApoc extra.** OpenApoc also killed every agent in a building when its crew-quarters tile
+was destroyed; the original has nothing like it. It is now the option
+`OpenApoc.NewFeature.CrewQuartersCollapseKills`, off by default.
+
+## 4. Investigate and Raid refused for a destroyed building
+
+A building counts as **destroyed** when it is in the human city and below 10% intact: 10 x the
+value of its general tiles still standing (levels 0-9 of its footprint) is below the total it
+had at new game (`0x70B70`; the same measure as doc/first-infestation-spec.md 4). The building
+screen's Investigate button (`0x714B6`) and Raid button (`0x717E1`) test it before anything else
+and refuse with "Cannot investigate as building destroyed" (37.371) and "Cannot raid as building
+destroyed" (37.372), each in a box with an OK button. Buildings in the alien dimension are never
+refused this way.
+
+OpenApoc: `Building::isDestroyed`; the building screen uses it for both buttons.
+
+## 5. Score: "Damage to city"
+
+When a projectile hits a tile (`0x54990`), in the human city, and the tile lies inside a
+building's footprint, and the shooter is an X-COM or an alien craft, score category 6 ("Damage to
+city") loses the hit tile's value (tile record +0xC, read before the damage is applied;
+`0x56293`-`0x562AE`). It happens on **every** such hit, whether or not the tile was damaged or
+destroyed. Hits by organisations, falling debris, tiles destroyed by collapse, and tiles outside
+buildings (roads between them) score nothing.
+
+OpenApoc: `Scenery::scoreHit`, from `Scenery::handleCollision`. Destroying a tile no longer
+scores by itself.
+
+## 6. The alien infiltration graph
+
+Each organisation keeps 56 infiltration values (`0x13F4C8` + organisation x 0xE0): the current
+value first, then one for each of the 55 days before; the list is shifted once a day (`0x6FDD0`).
+The graph (`0x99DB0`) plots all 56, oldest on the left, 6 pixels a day, at y = 347 - 1.5 x
+value, so the full scale is 0 to 200 (the infiltration cap) over 300 pixels, and the background's
+middle line is 100. It is clipped to the rectangle (21, 51)-(357, 348) of the 640 x 480 screen.
+The line is a smooth curve: a uniform cubic B-spline over the points (`0x46840`, the 1/6
+(1, 4, 1) weights), each span drawn as 31 short lines, with the first and last points repeated
+at the ends. Up to ten organisations are shown, chosen as before (the "top ten" button:
+organisations with 0 < value < 200, highest first).
+
+OpenApoc: `infiltrationscreen.cpp` draws the same, in a graphic placed at the clip rectangle;
+`Organisation::updateDailyInfiltrationHistory` keeps the 55 past days (it kept every day, so
+saves grew).
+
+## 7. The Disruptor Multi-Bomb
+
+The bomb (weapon record 15: speed 12, damage 98, range 500, lifetime 1600) names record 24 as
+the weapon it splits into. It splits only when its lifetime runs out (UFO2P `0x54990`); a hit
+before that is an ordinary hit. The split (`0x5C1B0`) makes nothing if the firing craft is gone.
+Otherwise it walks the vehicle list in order and gives one fragment to each vehicle in the city
+that the firer's owner is hostile to (relation -50 or less) and that is within the fragment's
+range of the bomb (400 units, 12.5 tiles), until six are made; with fewer craft in reach there
+are fewer fragments, and none when no craft is in reach. Each fragment starts at the bomb,
+heading the bomb's way, and steers to its own target (a guided missile: record 24, speed 22,
+damage 65, turn rate 28, range 400, lifetime 2400). No sound is played. OpenApoc made four
+fragments of a hand-typed type (speed 12), in random directions, all after the bomb's own target,
+with an added sound; the fragment type is now extracted from record 24 (the extractor read only
+the first 24 records) and `City::handleProjectileHit` does the split as above, in OpenApoc's
+vehicle list order.
+
+## 8. Acceleration and top speed
+
+**Values** (UFO2P `0x772A0`, whenever a craft's fit changes). For the human-built types, the
+**first** engine in the craft's slots, and only it, gives the top speed (the engine's, + 4 when
+the craft weighs under 350) and the acceleration (the engine's power / the craft's weight,
+rounded down, then 1 to 10; the deceleration is the same). With no engine all three are 0. The
+UFOs, the alien-tech craft and the Overspawn keep their type's values (top speed, acceleration
+and deceleration from the type record; deceleration always equals acceleration in the data).
+OpenApoc summed every engine and added the type's value to the acceleration without a cap.
+
+**The ramp** (`0x39BEE`-`0x39CAD` for flyers and the Overspawn, `0x34220` for road vehicles).
+The current speed moves towards the speed the vehicle's behaviour wants (vehicle-ai-spec.md 5) by
+the acceleration every 2 game ticks (8 OpenApoc ticks), up or down, and never past it. It is 0
+when a vehicle is made and when stasis stops it, and min(4, top speed) when it leaves a building.
+No slowing near a destination. Heavy craft take longest: acceleration 1 from 4 to 20 takes 32
+game ticks, under a game second, so the effect is small. OpenApoc moved at the wanted speed at
+once; `Vehicle::updateSpeed` now ramps `currentSpeed` (saved), the movers use it, and at turbo
+speed it is set at once.
+
+**Found, not changed: the speed scale.** The original moves a flyer through a tile step by 3 x
+speed a game tick (2 x speed on a diagonal), and a step is one tile at 384 (`0x39960`,
+`0x39D4F`-`0x39DB8`); a road vehicle by speed a tick against 128 for a straight road piece
+(`0x33CF0`, table `0xD6A04`). That is speed / 128 tiles a game tick, 36 ticks a game second
+(clock `0x4AB30`). OpenApoc's flying and road movers move speed / 8 tiles a game second. So
+OpenApoc's craft are **2.25 times slower** straight on (2.12 on diagonals, 1.125 climbing): a Hawk
+(speed 14) crosses the 100-tile map in about 25 game seconds in the original and 57 in OpenApoc,
+and flies 2.25 times less far on a tank (fuel burns by time). Not changed here: projectile speeds
+were not compared (the original steps them in 1/16 units and counts their range in its own
+steps), and making craft faster without settling projectiles would change hit rates as well as
+travel; both belong in one item. The fix would be a per-step speed factor in the flying and
+ground movers (each step lasting 1536 / (3 x speed) OpenApoc ticks, 1536 / (2 x speed) on a
+diagonal) and the same factor in their turbo tiles-per-tick; the Overspawn's walker keeps its own
+rules.
+
+## 9. Going down and wrecks
+
+**Going down** (UFO2P `0x57A80`, at `0x57FC6`). When a hit leaves a vehicle's health **below**
+its type's crash constitution (strictly below; at it the craft still flies and can be targeted),
+the vehicle, whatever its type or owner, gets a wanted altitude of 0 and is sent to a landing
+spot (`0x409C0`): the first column, on a square spiral out from it up to the edge of the map,
+where its footprint fits on open ground or a roof (a General tile, not a road, not a landing pad;
+`0x40860`) and no other vehicle stands (`0x40D20`). It keeps its speed, does not fire and is not
+chosen as a target. On the way it lands wherever its footprint first fits (`0x39E06`). In the
+alien dimension it then explodes and is gone; in the human city it becomes a wreck, with a smoke
+effect and "UFO crash landed: name" (24.40, for every type, the text says UFO). Nobody aboard is
+hurt and no scenery is damaged on the way down. In the original's data only the ten UFO types
+have a crash constitution (15 to 350), so in practice only UFOs go down; every other vehicle is
+simply destroyed at 0.
+
+OpenApoc used `<=` and sent every non-UFO into a physics fall that ploughs through buildings;
+`Vehicle::crash` now gives every flying type the glide (the Crash mission) and the wreck timer,
+and the landing search covers the whole map instead of 10 tiles. Ground vehicles stop where they
+are.
+
+**Wrecks** (`0x39E84`, `0x39A41`-`0x39B84`). A wreck's timer is 50 + random(75) steps of 500
+original ticks (a step counter that falls by one every 2 game ticks, at every game speed), so it
+lasts 11.6 to 28.9 game minutes, the same for every type; then it explodes and is removed, and
+anyone still aboard dies with it (section 1). OpenApoc's guessed per-type table (10 minutes to 4
+hours) is replaced. Not copied: at the ultra speed the original's time skip takes 9 steps a
+minute off wrecks, about twice the normal rate.
+
+## 10. People and taxis
+
+**Walking first** (UFO2P `0x32DD0`, `0x30540`). Everyone, X-COM soldiers and staff and
+organisation people alike, walks through the people tubes. A person in a building looks for a
+route first; only with a route does it leave. With none, or when a tube ahead is gone, it calls a
+taxi from the building it is in (a person stopped in the tubes first goes back into a building).
+
+**The taxi** (`0x7A890`). Refused when Transtellar is hostile to the person's organisation or
+that organisation is hostile to Transtellar (relation -50 or less, either way). Refused, an X-COM
+person gets "Unable to reach destination due to damaged people tube network and / or poor
+diplomatic relations with Transtellar." and stays where it is (it stops trying); others just stay.
+Otherwise Transtellar makes a taxi at the building for that person alone: an Airtaxi for rank 6
+(an organisation's leader or an X-COM Commander), an Autotaxi for everyone else. An Autotaxi needs
+a road route to the destination and an Airtaxi a landing pad; without one, the person tries again
+later. The taxi takes the person to the destination; there is no waiting time limit. A destroyed
+taxi kills the people aboard ("Unit killed" for X-COM people, section 1).
+
+**In OpenApoc.** `AgentMission::start` now finds the route before leaving the building and asks
+for a taxi when there is none (`AgentMission::requestTaxi`, with the two-way Transtellar test);
+`AgentMission::callTaxi`, each second from `Agent::updateEachSecond`, makes the taxi and puts the
+agent aboard. Staff no longer go straight to a taxi, hired and transferred agents walk too, and
+`Building::updateCargo` no longer sends ferries for agents. A staff member refused a taxi with no
+tube home is no longer sent home every second. The closest-building fallback in the tubes now
+takes the closest building. Soldiers waiting for a taxi at once instead of walking is an extra:
+`OpenApoc.NewFeature.AllowSoldierTaxiUse`, off by default.
+
+**Remaining differences** (small, not changed): people in transit do not arrive at once when time
+is skipped at the highest speed (the original puts them straight into their destination); a
+person stopped in the tubes enters the closest building instead of walking back; OpenApoc's tile
+route search (2000 steps) may give up on long routes where the original's 10-building search finds
+one (not measured).
+
+## 11. Dimension gates
+
+**Where the gates are** (UFO2P `0x6EB10` at the new game, `0x70790` at each incursion; the
+original's map is 100 x 100 x 10, OpenApoc's tiles are its + 20 in x and y and + 1 in z). A gate
+needs the 3 x 3 x 3 box around it free of scenery; cells outside the map count as free.
+- New game: each of the three human-city gates is drawn at x, y = random(99), level 2 +
+  random(6), and drawn again (no limit) until x and y are at most 97, the level at most 7 and the
+  box is free. So gates start anywhere on the map, evenly.
+- At each incursion every gate tries up to 5 times a spot within 2 x week + 15 tiles of where it
+  was (x and y each old - (2w + 15) + random(4w + 30), each drawn again until it is no more than
+  10 tiles outside the map) at level 2 + random(6); the first free spot is taken, else the gate
+  stays. The spread grows by 2 tiles a week.
+OpenApoc drew the first gates around the centre (a normal distribution), clamped moved gates to
+the map's edge, weighted the levels to the top and used a larger clearance test with 1000 tries.
+
+**A craft that cannot pass** (UFO2P `0x3AC90`, test at `0x3AD45`). A craft tries to pass when it
+stands on a gate cell of the shown city: an X-COM craft with a move order, or an alien craft that
+is giving up. Whether it may pass is the type's rule (section 12). If it may not, nothing happens:
+no crash, no damage, no message and no move; its order is done and it waits on the gate. OpenApoc
+moved it to a random point within 2 tiles; now it stays. Crashing on the gate stays an OpenApoc
+option (`OpenApoc.NewFeature.CrashingDimensionGate`).
+
+**Where a craft goes after a gate** (`0x6EEF0`, for each X-COM craft arriving in the city now
+shown; only X-COM craft travel between the cities as vehicles). It comes out of a gate with no
+order, then:
+- in the human city, it is sent home (`0x51250`; OpenApoc already did this);
+- in the alien dimension, it is ordered to the first alien building, in the map's building order
+  (Sleeping Chamber, Food Chamber, Farm, Maintenance, Incubator, Control, Spawning, Organic
+  Factory, Megapod, Gate Generator), whose access topic is researched and which has not been won
+  (`0x4A1E0`: its unlock topic not yet complete; the Gate Generator has none). The research chain
+  opens them one at a time, so this is the building to raid next. If there is none, it moves to
+  a random point up to 5 tiles from the gate (x and y each - 5 + random(10)).
+OpenApoc only moved it up to 2 tiles in the alien dimension (#761).
+
+**The alien fleet between visits** (#1317). The original keeps a count of UFOs per type for each
+city (`0x143A6C`); a UFO that goes through a gate is added to the destination's count, one
+destroyed is taken off. When the view leaves the alien dimension, every alien craft there is
+deleted without a trace (`0x70710`); when it is entered again (`0x6E080`), as many are made as the
+counts say (`0x6DE50`): new craft at full health, shield and ammunition, with the organisation
+fighters' behaviour (hunt hostiles within 15 tiles, then return), each at a random spot
+(x, y = random(99), z = 1 + random(8) in the original's coordinates) whose cells hold no scenery
+and no craft (`0x60140`). So every visit meets the whole fleet, undamaged, in new places.
+OpenApoc keeps the alien fleet as persistent craft (the counts behave the same), so
+`GameState::remakeAlienFleet`, run when the alien dimension is shown, restores each one in place
+of making it again: full strength, orders and targets cleared, the fighters' profile, a new
+random free spot.
+
+## 12. Deliberate differences: the shield and the Dimension Shifter
+
+Decided (vanilla-plan.md decision 1): the fork does not copy these two original bugs. They are
+listed here so they can be raised with others.
+
+- **A hit that breaks the shield** (UFO2P `0x57A80`). The hit is half the weapon's damage plus a
+  random 0 to the full damage. A shield larger than the hit takes it all. Otherwise the original
+  sets the shield to 0 *before* subtracting it, so the whole hit goes on to armour and health, and
+  every shield generator is removed from the craft. OpenApoc subtracts the shield first, so only
+  the excess goes on (the generators are removed the same way). With a 200 shield and a 250 hit,
+  the original does 250 (minus armour), OpenApoc 50.
+- **Who passes a dimension gate** (`0x3AC90`, test `0x60BA0`: the type's built-in speed, type
+  record +0x1A, is not zero). That is the UFO types 0-9, the Dimension Probe, Biotrans, Explorer,
+  Retaliator, Annihilator and the Overspawn; OpenApoc's extracted `canEnterDimensionGate` is set
+  for exactly these 16 types. The routine that would read a fitted Dimension Shifter (`0x5EA90`)
+  is never called, so in the original the item does nothing. OpenApoc's
+  `Vehicle::hasDimensionShifter` also lets any craft fitted with one through, which the fork keeps.
+
+## 13. OpenApoc extras in the city (options, off by default)
+
+These are OpenApoc features the original does not have. They stay in the code as options, off
+by default (decision 2 of [vanilla-plan.md](vanilla-plan.md)); [openapoc-extras.md](openapoc-extras.md)
+lists them with the questions to ask about them.
+
+- **Nightly repair** (`OpenApoc.NewFeature.NightlySceneryRepair`). The original never repairs city
+  scenery: the map is loaded once with no pristine copy, the only tile writers in play destroy
+  tiles, and no periodic step restores them (vanilla-audit/city.md B1); the Construction Vehicle
+  is only traffic. With the option on, OpenApoc's `City::repairScenery` runs every night: damaged
+  tiles are restored at their value from the owner's funds, and destroyed ones are rebuilt by
+  construction vehicles.
+- **Towing wrecks** (`OpenApoc.NewFeature.RescueWreckTowing`). OpenApoc lets rescue-capable craft
+  (Hawk, Valkyrie, Rescue Transport, Construction Vehicle, the alien-tech craft) pick up a crashed
+  non-alien vehicle and carry it to its home building. Nothing like it was found in the original
+  (vanilla-audit/city.md B17); a crashed craft there stays a wreck until its timer ends
+  (section 9). With the option off, only crashed UFOs can be recovered (by a battle).
+- **Weapon on/off switches** (`OpenApoc.NewFeature.VehicleWeaponToggle`). OpenApoc's vehicle panel
+  lets the player switch each weapon of a craft off. The original's per-weapon switch is always
+  on: nothing in the program turns it off (vehicle-ai-spec.md 2, vanilla-audit/city.md A2.8).
+  With the option off the switches are hidden and ignored.
+
+## 14. Small rules
+
+- **Tile damage** (UFO2P `0x5B840`, called once per projectile that hits a tile). The damage is
+  half the weapon's damage plus a random 0 to the full damage (OpenApoc's 50-150%). The tile is
+  destroyed when that reaches its constitution; a constitution of 255 never breaks. OpenApoc
+  destroyed it only above the constitution and did not know 255. The routine has no landing-pad
+  test: the human city's pad tiles have constitution 30 and can be destroyed in the original,
+  while OpenApoc keeps pads immune (a remaining difference; destroying a base's pads would need
+  OpenApoc's landing code to cope with it).
+- **Building workforce** (UFO2P `0x14FC0`, new game only). Each building's maximum workforce is
+  workers per tile x building tiles / 2; 70% of it is staffed and 30% joins the city's unemployed.
+  The maximum is never lowered afterwards: the only other writers are the debug editor and the
+  steps that zero a building X-COM takes over (`0x1574F`, `0x66B56`, `0x9483C`). A damaged
+  building keeps its staff and income. OpenApoc recounted the intact tiles every day and sacked
+  the excess; that daily step is gone.
+- **Altitude levels** (`0x51F70`-`0x51FA0`, table `0xE7238`). The four buttons set a flyer's wanted
+  level to 2, 5, 8 or 11 (11 is above the 10-level map, so the planner treats it as empty), and a
+  new vehicle gets 5 (`0x5D446`). OpenApoc's city levels are the original's + 1
+  (`extract_city_map.cpp`, `z + 1`), so these are OpenApoc's 3, 6, 9, 12 and the default 6
+  (`Vehicle::Altitude`): the same. No change.
+- **A road vehicle off the road** (UFO2P `0x33CF0` -> `0x34B90`, every tick). Every road vehicle
+  of any owner that is out in the shown city and not held is destroyed when the tile at its own
+  position is not a road tile (an empty tile counts too): "Vehicle destroyed" (24.39), everyone
+  aboard killed, an explosion. Nothing falls. Most road tiles become nothing or a non-road tile
+  when destroyed (78 of 85 in `CITYMAP.DAT`), so destroying a road under a car destroys it.
+  OpenApoc only noticed a tile with no scenery left (and also needed the goal tiles empty); the
+  fall instead of the explosion stays an option (`OpenApoc.NewFeature.CrashingGroundVehicles`)
+  for that case. Checked in a 20-minute run of the new-game traffic: no road vehicle was ever on a
+  non-road tile, so no car is lost without a cause.
+- **Vehicle numbers and names** (#1404; UFO2P `0x5D210`). Every vehicle made takes the next
+  number of one serial shared by all owners (`0xD4D3E`, from 0). An X-COM craft is numbered by its
+  own per-type counter instead (`0x13F440` + type x 4, counted up first, so the first Hawk is
+  "Hawk Air Warrior 1"), but still uses up a serial; every other owner's vehicle is numbered by the
+  serial. The name is the base, a space and the number, written once when the vehicle is made.
+  The base is the type name, except for an alien UFO of a type whose "UFO type N" research is not
+  complete at that moment: "UFO" (37.398), so it stays "UFO 12" after the type is researched (the
+  Overspawn's base is "Overspawn", its type name). OpenApoc numbered every owner's vehicles by one
+  counter per type, so a new X-COM craft could be "Valkyrie Interceptor 91", and showed an
+  unresearched UFO as "UFO" with no number; `Vehicle::newName` and `GameState::vehicleSerial` (saved)
+  now do as the original, and the city view shows the stored name.

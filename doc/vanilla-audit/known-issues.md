@@ -48,7 +48,7 @@ difference from the original.
 | 22 | Stunned last enemy can wake during the end countdown and cancel the win; countdown counted in frames | Battle end | #1772 (PR #1773), #1765 (PR #1767) | #1772 part **fixed** (battle-end-spec.md 7); #1765 countdown not in this lane | L-M | medium |
 | 23 | Right-click on an item in the equip screens should open its Ufopaedia entry | UI | #1571; no Ufopaedia call in `game/ui/general/aequipscreen.cpp` | **yes** | L | high |
 | 24 | Ufopaedia armour entries show no armour values/weight; building entries not implemented | Ufopaedia | #428; `game/ui/ufopaedia/ufopaediacategoryview.cpp:506`, `:530` | **yes** | L | high |
-| 25 | Vehicle numbers come from one global counter per vehicle type (all owners), so a new X-COM Valkyrie can be "91" | City | #1404; `game/state/city/city.cpp:841` | **yes** | L | high (code), original not checked |
+| 25 | Vehicle numbers come from one global counter per vehicle type (all owners), so a new X-COM Valkyrie can be "91" | City | #1404; `game/state/city/city.cpp:841` | **yes** (UFO2P `0x5D210`: X-COM per type, others one shared serial; unknown UFOs "UFO n"). **Fixed**: "City: Vehicle numbers and UFO names as in the original" (doc/city-rules-spec.md 14) | L | high |
 | 26 | Agents in the field who cannot path to a building just report "unable to reach" (no walk to nearest building) | City agents | `game/state/city/agentmission.cpp:423`; #1195 (taxi) | **yes** | L-M | high (code) |
 | 27 | Player agents auto-fire on chrysalises and eggs; target choice for automatic fire is OpenApoc's | Battle | #777, #778; README "Engine's automatic fire target choice (0x614C0)" | yes (documented in battle-ai-plan Phase 3) | M | medium |
 | 28 | Panic/berserk still OpenApoc's; guards never panic-fire or re-arm from the floor | Battle AI | #611, #359; README "Morale" | yes (documented) | M | medium |
@@ -71,8 +71,8 @@ difference from the original.
 | 40 | Fire-mode buttons and "Do not fire": radio behaviour, not applied at once | Battle UI | #1213, #734 | unknown | L-M | medium |
 | 41 | Brainsuckers jump higher in the original (3-4 levels) | Battle | #1384 | unknown | L | low |
 | 42 | Ammunition: partial clips refilled at mission end, guns start half empty, MAC preloaded with random ammo, HE size and wall hits | Battle / base | #738, #519, #1216, #685, #1336, #767, #637 | unknown | L-M | medium |
-| 43 | UFO damage and shields kept between alien-dimension visits | Alien dimension | #1317 | unknown | M | low (original rule not known) |
-| 44 | Craft entering the alien dimension should auto-route to the next building (first visit: Sleeping Chamber) | Alien dimension | #761 | unknown (no code found) | M | low |
+| 43 | UFO damage and shields kept between alien-dimension visits | Alien dimension | #1317 | **yes** (UFO2P `0x70710` deletes the fleet on leaving, `0x6DE50` makes it new on entering). **Fixed**: "City: The alien fleet is back at full strength on each visit" (doc/city-rules-spec.md 11) | M | high |
+| 44 | Craft entering the alien dimension should auto-route to the next building (first visit: Sleeping Chamber) | Alien dimension | #761 | **yes** (UFO2P `0x6EEF0`: the first researched, unwon alien building; the human city sends it home, which OpenApoc did). **Fixed**: "City: Craft arriving in the alien dimension fly to the next building" (doc/city-rules-spec.md 11) | M | high |
 | 45 | Gate generator: opposite pillar disabled with its pair, lasers removed; alien building collapse incomplete | Alien dimension | #764, #765, #763, #264.11 | unknown | L | low |
 | 46 | Battle message log names unit types (e.g. "Building Security") instead of the organisation | Battle UI | #1751 | unknown | L | medium |
 | 47 | Civilian deaths and X-COM's mission rating; civilian hostility by relation | Battle score | #410 | unknown | M | low |
@@ -136,6 +136,10 @@ destroyed (#1730, plus #1786 for the first week). The fork has neither; its week
 only and leaves 0xF3C78 (set after winning a function-7 building) and the production routine
 0x6EDD0 unread, so whether the original stops production is open. This is the most valuable item
 to settle in UFO2P.
+
+Settled 2026-12-24: the original stops production for good when X-COM wins the **Control
+Chamber**, not when the Organic Factory falls (doc/first-infestation-spec.md 2); upstream's rule
+is not taken. **Fixed** on the fork: "City: Stop UFO production once the Control Chamber is won".
 
 **4-5. Alien building objectives.** `Battle::checkMissionEnd` declares a win once no hostile
 organisation has a conscious unit able to move; `buildingDisabled` only changes the end message.

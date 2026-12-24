@@ -427,17 +427,17 @@ the original posts it under toggle 11 (a bug not reproduced).
 | v destroyed by s / Vehicle destroyed: v / v destroyed by collapsing building | Any vehicle reaches 0 health; road vehicle on a destroyed road | 5 | Same text (6517c0f6); no collapse form |
 | Vehicle returning to base as damaged: v | Below the retreat threshold (`0x586C0`) | 6 | Same |
 | v: Weapon out of ammo: w | An X-COM weapon's ammo reaches 0 | 7 | Same (6517c0f6) |
-| Vehicle low on fuel: v | One step of fuel left, flying in the current city; also at launch, which cancels the order; **the craft is sent home** | 8 | Same (6517c0f6): one step is one of OpenApoc's fuel units |
+| Vehicle low on fuel: v | One step of fuel left, flying in the current city; also at launch, which cancels the order; **the craft is sent home** | 8 | Same; one step is the craft's weight / 50 points (city-rules-spec.md 1) |
 | Vehicle out of fuel: v | Fuel gone: explosion, craft lost | 5 | Same (6517c0f6) |
 | Cargo arrived: b  Supplier: o / Transferred goods have arrived: b / Items from tactical combat zone have arrived: b (and three alien specimen forms) | Cargo vehicle reaches a base (`0x91AF0`) | 9 | Three events; separators fixed (6517c0f6); battle and supplier specimen forms missing |
 | Vehicle Repaired: v | Docked craft reaches full health (`0x6CB90`) | 10 | Same (af037fa1) |
 | v: Vehicle rearmed / v: Not enough ammo to rearm vehicle | Every 5 minutes at base (the second once per craft) | 11 for both (toggle 12 is never used: an original bug) | Same text (6517c0f6); shortage on toggle 12 |
-| v: Vehicle refuelled / v: Not enough fuel to refuel vehicle | Docked at base, up to 1,000 a step | 13 / 14 | Same (6517c0f6) |
+| v: Vehicle refuelled / v: Not enough fuel to refuel vehicle | Docked at base, one unit of stores (1,000) a step | 13 / 14 | Same (city-rules-spec.md 1) |
 | An illegal flyer has been detected. | Organisation raid flyers launched; drops ultra speed to fast | 15 | Same speed drop (6517c0f6); also uses the unused road vehicle text |
 | Vehicle has no engine: v | Launch check | 0 | Same |
 | UFO crash landed: v | Shot down onto ground in the human city | 0 | Same |
 | Unmanned UFO recovered: u | Reaching a crashed UFO that needs no battle | 0 | Same text (research effect: see research-spec) |
-| Building under attack: b  Attacked by: o | Shot by a craft on an attack order (or the selected X-COM craft in attack mode), owner already hostile, cooldown 1,080, human city | 0 | Any hostile attack, cooldown one hour; text and human city fixed (6517c0f6) |
+| Building under attack: b  Attacked by: o | Shot by a craft on an attack order (or the selected X-COM craft in attack mode), owner already hostile, cooldown 1,080, human city | 0 | Deliberate hostile hits; text and human city fixed (6517c0f6); the cooldown is 30 game seconds (1,080 game ticks) and the owner's defenders launch only with the message ("City: Building defenders launch only with the attack report") |
 | X-COM Base destroyed due to collapsing building. / X-COM base destroyed by hostile forces. | Base building below 10% intact / base assault with no defenders | 0 | Same (6517c0f6) |
 | Live Alien spotted. | After the alien alert screen | 0 | Same speeds (6517c0f6): slow if units were sent, paused otherwise |
 | a: Unable to reach destination due to damaged people tube network and / or poor diplomatic relations with Transtellar. | X-COM agent travels while X-COM and Transtellar are hostile | 0 | Raised on path failure |

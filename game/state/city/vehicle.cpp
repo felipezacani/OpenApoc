@@ -22,6 +22,7 @@
 #include "game/state/rules/aequipmenttype.h"
 #include "game/state/rules/city/citycommonsamplelist.h"
 #include "game/state/rules/city/scenerytiletype.h"
+#include "game/state/rules/city/ufopaedia.h"
 #include "game/state/rules/city/vammotype.h"
 #include "game/state/rules/city/vehicletype.h"
 #include "game/state/rules/city/vequipmenttype.h"
@@ -271,6 +272,11 @@ class FlyingVehicleMover : public VehicleMover
 			{
 				updateSprite = true;
 				Vec3<float> vectorToGoal = vehicle.goalPosition - vehicle.position;
+				// The speed changes while moving (doc/city-rules-spec.md 8)
+				if (vehicle.velocity != Vec3<float>{0.0f, 0.0f, 0.0f})
+				{
+					vehicle.velocity = glm::normalize(vehicle.velocity) * vehicle.getMoveSpeed();
+				}
 				int distanceToGoal =
 				    glm::length(vectorToGoal * VELOCITY_SCALE_CITY) /
 				    std::max(0.00001f, glm::length(vehicle.velocity / (float)TICK_SCALE));
@@ -438,6 +444,24 @@ class GroundVehicleMover : public VehicleMover
 
 		unsigned lastTicksToMove = 0;
 
+		// A road vehicle whose tile is no longer a road is destroyed (doc/city-rules-spec.md 14);
+		// falling when the tile is gone is an OpenApoc extra
+		if (vehicle.tileObject && vehicle.type->type == VehicleType::Type::Road)
+		{
+			auto scenery = vehicle.tileObject->getOwningTile()->presentScenery;
+			if (!scenery || scenery->type->tile_type != SceneryTileType::TileType::Road)
+			{
+				if (!scenery && config().getBool("OpenApoc.NewFeature.CrashingGroundVehicles"))
+				{
+					vehicle.startFalling(state);
+				}
+				else
+				{
+					vehicle.die(state);
+				}
+				return;
+			}
+		}
 		// See that we're not in the air
 		if (vehicle.tileObject && !vehicle.tileObject->getOwningTile()->presentScenery &&
 		    !vehicle.city->map->getTile(vehicle.goalPosition)->presentScenery &&
@@ -474,6 +498,11 @@ class GroundVehicleMover : public VehicleMover
 			{
 				updateSprite = true;
 				Vec3<float> vectorToGoal = vehicle.goalPosition - vehicle.position;
+				// The speed changes while moving (doc/city-rules-spec.md 8)
+				if (vehicle.velocity != Vec3<float>{0.0f, 0.0f, 0.0f})
+				{
+					vehicle.velocity = glm::normalize(vehicle.velocity) * vehicle.getMoveSpeed();
+				}
 				int distanceToGoal =
 				    glm::length(vectorToGoal * VELOCITY_SCALE_CITY) /
 				    std::max(0.00001f, glm::length(vehicle.velocity / (float)TICK_SCALE));
@@ -1360,6 +1389,9 @@ void Vehicle::leaveBuilding(GameState &state, Vec3<float> initialPosition, float
 	this->goalPosition = initialPosition;
 	this->facing = initialFacing;
 	this->goalFacing = initialFacing;
+	// A craft leaves a building at speed 4 at most (doc/city-rules-spec.md 8)
+	this->currentSpeed = std::min(4, static_cast<int>(getSpeed()));
+	this->speedTicks = 0;
 	if (city->map)
 	{
 		city->map->addObjectToMap(state, shared_from_this());
@@ -1393,19 +1425,7 @@ void Vehicle::enterBuilding(GameState &state, StateRef<Building> b)
 	this->goalFacing = 0.0f;
 	this->ticksToTurn = 0;
 	this->angularVelocity = 0.0f;
-	// If spent some time outside then spend a unit of fuel
-	if (fuelSpentTicks > 0 && currentBuilding == homeBuilding)
-	{
-		fuelSpentTicks = 0;
-		auto engine = getEngine();
-		if (engine && engine->type->max_ammo > 0)
-		{
-			if (engine->ammo > 0)
-			{
-				engine->ammo--;
-			}
-		}
-	}
+	fuelShortageReported = false;
 }
 
 void Vehicle::setupMover()
@@ -1493,7 +1513,8 @@ void Vehicle::processRecoveredVehicle(GameState &state)
 		    state.economy.find(e->type->ammo_type.id) != state.economy.end())
 		{
 			auto &economy = state.economy[e->type->ammo_type.id];
-			owner->balance += e->ammo * economy.currentPrice * FV_SCRAPPED_COST_PERCENT / 100;
+			owner->balance +=
+			    e->getAmmoStoreUnits() * economy.currentPrice * FV_SCRAPPED_COST_PERCENT / 100;
 		}
 		if (owner == state.getPlayer())
 		{
@@ -1538,7 +1559,8 @@ void Vehicle::processRecoveredVehicle(GameState &state)
 						auto &economy = state.economy[e->type->ammo_type.id];
 						price = economy.currentPrice;
 					}
-					owner->balance += e->ammo * price * FV_SCRAPPED_COST_PERCENT / 100;
+					owner->balance +=
+					    e->getAmmoStoreUnits() * price * FV_SCRAPPED_COST_PERCENT / 100;
 				}
 			}
 		}
@@ -1920,11 +1942,12 @@ void Vehicle::die(GameState &state, bool silent, StateRef<Vehicle> attacker)
 		currentBuilding->currentVehicles.erase(StateRef<Vehicle>(&state, shared_from_this()));
 	}
 
+	// Everyone aboard dies; the player hears of each (doc/city-rules-spec.md 1).
 	// Copy the list before iterating since die() modifies currentAgents
 	auto agentsCopy = currentAgents;
 	for (auto agent : agentsCopy)
 	{
-		agent->die(state, true);
+		agent->die(state, false);
 	}
 
 	// Adjust relationships: brought down (unless it already was), then destroyed: the victim's
@@ -1978,16 +2001,18 @@ void Vehicle::crash(GameState &state, StateRef<Vehicle> attacker)
 	}
 	// Actually crash
 	crashed = true;
-	health = std::min(health, (type->crash_health > 0) ? type->crash_health : type->health / 10);
+	health = std::min(
+	    health, std::max(1, (type->crash_health > 0) ? type->crash_health - 1 : type->health / 10));
 	switch (type->type)
 	{
+		// Every craft glides down to open ground (doc/city-rules-spec.md 9)
 		case VehicleType::Type::UFO:
+		case VehicleType::Type::Flying:
 		{
 			setMission(state, VehicleMission::crashLand(state, *this));
 			addMission(state, VehicleMission::selfDestruct(state, *this), true);
 			break;
 		}
-		case VehicleType::Type::Flying:
 		case VehicleType::Type::ATV:
 		case VehicleType::Type::Road:
 		case VehicleType::Type::Walker:
@@ -2123,6 +2148,10 @@ void Vehicle::update(GameState &state, unsigned int ticks)
 	{
 		VehicleAI::update(state, *this, ticks);
 	}
+	if (tileObject && !currentBuilding)
+	{
+		updateSpeed(ticks);
+	}
 
 	if (cloakTicksAccumulated < CLOAK_TICKS_REQUIRED_VEHICLE)
 	{
@@ -2224,75 +2253,70 @@ void Vehicle::update(GameState &state, unsigned int ticks)
 	manualFire = false;
 }
 
-void Vehicle::updateEachSecond(GameState &state)
+void Vehicle::burnFuel(GameState &state)
 {
-	// Consume fuel if out in city
-	if (tileObject && !crashed && !falling && !sliding)
+	// Only X-COM craft out in the city burn fuel, moving or not (city-rules-spec.md 1)
+	if (owner != state.getPlayer() || !tileObject || currentBuilding || crashed || falling ||
+	    sliding)
 	{
-		// Only consume fuel if flying or moving (parked ground vehicles don't consume fuel)
-		// Only the player's vehicles use fuel, as only they are refuelled
-		if (owner == state.getPlayer() && (!this->isIdle() || !this->type->isGround()))
+		return;
+	}
+	sp<VEquipment> engine = getEngine();
+	if (!engine || engine->type->max_ammo <= 0)
+	{
+		return;
+	}
+	const int step = getFuelStep();
+	engine->ammo = std::max(0, engine->ammo - step);
+	if (engine->ammo > 0)
+	{
+		// One step or less left: the craft is sent home, with the message unless it is already
+		// on its way there (doc/game-sequence-spec.md 6)
+		if (engine->ammo <= step && homeBuilding && homeBuilding->base)
 		{
-			fuelSpentTicks += FUEL_TICKS_PER_SECOND;
-		}
-		if (fuelSpentTicks > FUEL_TICKS_PER_UNIT)
-		{
-			fuelSpentTicks -= FUEL_TICKS_PER_UNIT;
-			sp<VEquipment> engine = getEngine();
-			if (engine && engine->type->max_ammo > 0)
+			bool goingHome = false;
+			for (auto &m : missions)
 			{
-				if (engine->ammo > 0)
-				{
-					engine->ammo--;
-				}
-				// Low fuel at one step left: the original sends the craft home, and says so unless
-				// it is already on its way there (doc/game-sequence-spec.md 6)
-				if (engine->ammo == 1 && owner == state.getPlayer() && homeBuilding)
-				{
-					const bool goingHome =
-					    !missions.empty() &&
-					    missions.front().type == VehicleMission::MissionType::GotoBuilding &&
-					    missions.front().targetBuilding == homeBuilding;
-					if (!goingHome)
-					{
-						fw().pushEvent(new GameVehicleEvent(GameEventType::VehicleLowFuel,
-						                                    {&state, shared_from_this()}));
-						setMission(state, VehicleMission::gotoBuilding(state, *this, homeBuilding));
-					}
-				}
-				// Out of fuel, drop
-				if (engine->ammo == 0)
-				{
-					if (config().getBool("OpenApoc.NewFeature.CrashingOutOfFuel"))
-					{
-						if (owner == state.getPlayer())
-						{
-							fw().pushEvent(new GameVehicleEvent(GameEventType::VehicleNoFuel,
-							                                    {&state, shared_from_this()}));
-						}
-						if (type->isGround())
-						{
-							crash(state, nullptr);
-						}
-						else
-						{
-							startFalling(state);
-						}
-					}
-					else
-					{
-						if (owner == state.getPlayer())
-						{
-							fw().pushEvent(new GameSomethingDiedEvent(
-							    GameEventType::VehicleNoFuel,
-							    getFormattedVehicleNameForEventMessage(state), "", position));
-						}
-						die(state, true);
-					}
-				}
+				goingHome = goingHome || (m.type == VehicleMission::MissionType::GotoBuilding &&
+				                          m.targetBuilding == homeBuilding);
+			}
+			if (!goingHome)
+			{
+				fw().pushEvent(new GameVehicleEvent(GameEventType::VehicleLowFuel,
+				                                    {&state, shared_from_this()}));
+				setMission(state, VehicleMission::gotoBuilding(state, *this, homeBuilding));
 			}
 		}
+		return;
 	}
+	// Out of fuel
+	if (config().getBool("OpenApoc.NewFeature.CrashingOutOfFuel"))
+	{
+		fw().pushEvent(
+		    new GameVehicleEvent(GameEventType::VehicleNoFuel, {&state, shared_from_this()}));
+		if (type->isGround())
+		{
+			crash(state, nullptr);
+		}
+		else
+		{
+			startFalling(state);
+		}
+	}
+	else
+	{
+		fw().pushEvent(new GameSomethingDiedEvent(GameEventType::VehicleNoFuel,
+		                                          getFormattedVehicleNameForEventMessage(state), "",
+		                                          position));
+		// An explosion, but no "Vehicle destroyed" message
+		city->placeDoodad({&state, "DOODAD_3_EXPLOSION"}, tileObject->getCenter());
+		fw().soundBackend->playSample(state.city_common_sample_list->vehicleExplosion, position);
+		die(state, true);
+	}
+}
+
+void Vehicle::updateEachSecond(GameState &state)
+{
 	// Update cargo
 	updateCargo(state);
 	// Automated missions
@@ -2585,7 +2609,8 @@ bool Vehicle::applyDamage(GameState &state, int damage, float armour, bool &soun
 		damage -= (int)armour;
 		if (damage > 0)
 		{
-			bool wasBelowCrashThreshold = health <= type->crash_health;
+			// Below the crash constitution a craft goes down (doc/city-rules-spec.md 9)
+			bool wasBelowCrashThreshold = health < type->crash_health;
 			const int healthBefore = health;
 			this->health -= damage;
 			VehicleAI::recordDamage(*this, damage);
@@ -2605,19 +2630,9 @@ bool Vehicle::applyDamage(GameState &state, int damage, float armour, bool &soun
 				soundHandled = true;
 				return true;
 			}
-			else if (!wasBelowCrashThreshold && health <= type->crash_health && !crashed)
+			else if (!wasBelowCrashThreshold && health < type->crash_health && !crashed && !falling)
 			{
-				if (type->type == VehicleType::Type::UFO)
-				{
-					crash(state, attacker);
-				}
-				else
-				{
-					if (!falling)
-					{
-						startFalling(state, attacker);
-					}
-				}
+				crash(state, attacker);
 				return false;
 			}
 		}
@@ -2675,6 +2690,7 @@ bool Vehicle::handleCollision(GameState &state, Collision &c, bool &soundHandled
 		if (projectile->stunTicks > 0)
 		{
 			stunTicksRemaining = VehicleAI::STASIS_TICKS;
+			currentSpeed = 0;
 		}
 		auto vehicleDir = glm::round(type->directionToVector(direction));
 		auto projectileDir = glm::normalize(projectile->velocity);
@@ -3096,7 +3112,7 @@ bool Vehicle::setMission(GameState &state, VehicleMission mission)
 	if (owner == state.getPlayer() && currentBuilding && launches(mission))
 	{
 		auto engine = getEngine();
-		if (engine && engine->type->max_ammo > 0 && engine->ammo <= 1)
+		if (engine && engine->type->max_ammo > 0 && engine->ammo <= getFuelStep())
 		{
 			fw().pushEvent(
 			    new GameVehicleEvent(GameEventType::VehicleLowFuel, {&state, shared_from_this()}));
@@ -3247,14 +3263,28 @@ float Vehicle::getSpeed() const
 	auto et = getEquipmentTypes();
 	return this->type->getSpeed(et.begin(), et.end());
 }
-float Vehicle::getMoveSpeed() const
+float Vehicle::getMoveSpeed() const { return std::max(1.0f, static_cast<float>(currentSpeed)); }
+
+void Vehicle::updateSpeed(unsigned int ticks)
 {
-	const float top = getSpeed();
-	if (wantedSpeed <= 0 || top <= 0.0f)
+	const int top = static_cast<int>(getSpeed());
+	const int target = (wantedSpeed <= 0 || top <= 0) ? top : std::clamp(wantedSpeed, 1, top);
+	// One step every 2 original ticks, by the acceleration, never past the target
+	static const unsigned STEP_TICKS = 2 * TICKS_MULTIPLIER;
+	if (ticks > TICKS_PER_SECOND)
 	{
-		return top;
+		currentSpeed = target;
+		speedTicks = 0;
+		return;
 	}
-	return std::max(1.0f, std::min(top, static_cast<float>(wantedSpeed)));
+	const int step = std::max(1, getAcceleration());
+	speedTicks += ticks;
+	while (speedTicks >= STEP_TICKS)
+	{
+		speedTicks -= STEP_TICKS;
+		currentSpeed = currentSpeed < target ? std::min(target, currentSpeed + step)
+		                                     : std::max(target, currentSpeed - step);
+	}
 }
 
 float Vehicle::getAngularSpeed() const
@@ -3428,8 +3458,10 @@ int Vehicle::getWeight() const
 int Vehicle::getMaxFuel() const
 {
 	auto et = getEquipmentTypes();
-	return this->type->getMaxFuel(et.begin(), et.end());
+	return this->type->getMaxFuel(et.begin(), et.end()) * FUEL_POINTS_PER_UNIT;
 }
+
+int Vehicle::getFuelStep() const { return getWeight() / FUEL_WEIGHT_DIVISOR; }
 
 int Vehicle::getFuel() const
 {
@@ -3767,7 +3799,7 @@ void Vehicle::equipDefaultEquipment(GameState &state)
 		}
 		loot.push_back(etype);
 		auto eq = this->addEquipment(state, pos, etype);
-		eq->ammo = eq->type->max_ammo;
+		eq->ammo = eq->getMaxAmmo();
 	}
 	shield = getMaxShield();
 	health = getMaxHealth();
@@ -3850,6 +3882,24 @@ std::list<std::pair<Vec2<int>, sp<Equipment>>> Vehicle::getEquipment() const
 	}
 
 	return equipmentList;
+}
+
+UString Vehicle::newName(GameState &state, const StateRef<VehicleType> &type,
+                         const StateRef<Organisation> &owner)
+{
+	unsigned number = state.vehicleSerial;
+	if (owner == state.getPlayer())
+	{
+		number = ++type->numCreated;
+	}
+	state.vehicleSerial++;
+	UString base = type->name;
+	if (owner == state.getAliens() && type->type == VehicleType::Type::UFO &&
+	    type->ufopaedia_entry && !type->ufopaedia_entry->dependency.satisfied())
+	{
+		base = tr("UFO");
+	}
+	return format("{0} {1}", base, number);
 }
 
 const UString Vehicle::getFormattedVehicleNameForEventMessage(GameState &state) const

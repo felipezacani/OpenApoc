@@ -92,7 +92,6 @@ class City : public StateObject<City>, public std::enable_shared_from_this<City>
 	std::vector<sp<Scenery>> scenery;
 	std::list<sp<Doodad>> doodads;
 	std::vector<sp<Doodad>> portals;
-	std::list<Vec3<float>> curPortalPosList;
 
 	std::set<sp<Projectile>> projectiles;
 

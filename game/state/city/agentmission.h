@@ -63,10 +63,17 @@ class AgentMission
 	void start(GameState &state, Agent &a);
 	void setPathTo(GameState &state, Agent &a, StateRef<Building> target);
 	bool advanceAlongPath(GameState &state, Agent &a, Vec3<float> &destPos);
+	// Waits for a taxi to the target, unless Transtellar refuses (doc/city-rules-spec.md 10)
+	void requestTaxi(GameState &state, Agent &a);
+
+	// Transtellar is hostile to the agent's owner, or the owner to Transtellar
+	static bool taxiRefused(GameState &state, const Agent &a);
+	// Sends a Transtellar taxi for an agent waiting in a building; false when none can come now
+	static bool callTaxi(GameState &state, Agent &a);
 
 	// Methods to create new missions
 
-	// With no building goes home, allowTaxi auto set to true for non-soldiers
+	// With no building goes home; everyone walks first (allowTaxi: wait for a taxi at once)
 	static AgentMission gotoBuilding(GameState &state, Agent &a,
 	                                 StateRef<Building> target = nullptr,
 	                                 bool allowTeleporter = false, bool allowTaxi = false);
