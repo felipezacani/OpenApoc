@@ -282,7 +282,22 @@ void AEquipment::startFiring(WeaponAimingMode fireMode, bool instant)
 	}
 	else
 	{
-		weapon_fire_ticks_remaining = getPayloadType()->fire_delay / (int)fireMode;
+		// The original's hand timer, in its time units: F for a snap shot, F / 2 for auto fire,
+		// 2F for an aimed shot (doc/battle-rules-spec.md 2)
+		const int delay = getPayloadType()->fire_delay / TICKS_MULTIPLIER;
+		int interval = delay;
+		switch (fireMode)
+		{
+			case WeaponAimingMode::Auto:
+				interval = delay / 2;
+				break;
+			case WeaponAimingMode::Aimed:
+				interval = delay * 2;
+				break;
+			default:
+				break;
+		}
+		weapon_fire_ticks_remaining = interval * TICKS_MULTIPLIER;
 	}
 	readyToFire = false;
 	aimingMode = fireMode;

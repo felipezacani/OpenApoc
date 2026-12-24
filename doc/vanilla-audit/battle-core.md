@@ -103,6 +103,11 @@ shot is right; only the real-time interval differs. Confidence is medium because
 convention is an assumption shared with the AI port, not checked against the original's frame
 rate.
 
+Checked 2026-12-24: the main loop waits for the next BIOS clock tick (18.2 a second) before each
+frame and normal speed steps the timers by 2, so the battle clock runs at about 36 units a second
+and the claim stands. **Fixed** on the fork ("Battle: Real-time fire rate follows the original's
+hand timers"); rule in [battle-rules-spec.md](../battle-rules-spec.md) section 2.
+
 ### 2.3 Behaviour setting and reactions (high, confidence medium)
 
 Original:

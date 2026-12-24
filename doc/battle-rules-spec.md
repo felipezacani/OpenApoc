@@ -51,3 +51,19 @@ and only a unit still speeding up gets 0.95.
 
 **OpenApoc** (`AEquipment::getAccuracy`) keeps the same sum of squares on a 0..1 scale (accuracy
 = 100 - 100 x the root). It has no acceleration, so a moving unit is at full pace.
+
+## 2. Real-time fire rate
+
+Each hand has a timer (+0x250 right, +0x252 left). After a shot the fire routine `0x615A0` sets
+the hand's timer (`0x61EDC`) to F for a snap shot, F / 2 (rounded down) for auto fire and 2F for
+an aimed shot, F being the payload's fire delay (payload record +8). Every frame the timers count
+down by the game-speed value (`0x63560`); the hand fires again when its timer is 0. So the time
+between two shots is F, F / 2 or 2F battle time units (1/36 s each at normal speed).
+
+The TU cost of a shot in turn-based play is a separate rule (aimed F%, snap F/2 %, auto F/4 % of
+the turn's TUs, at least 1).
+
+**OpenApoc** stores F x 4 as the payload's `fire_delay`, in its own ticks (144 a second). The
+interval is therefore F, F / 2 or 2F times 4 ticks (`AEquipment::startFiring`); OpenApoc used
+`fire_delay / mode` (aimed F, snap F / 2, auto F / 4 in the original's units), twice the
+original's rate in every mode.
