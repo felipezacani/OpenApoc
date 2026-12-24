@@ -124,7 +124,7 @@ The 15 profiles (all "fire at type" entries are 1 unless said):
 | 6 | Organisation fighters (hourly purchases, building defence, alien-dimension defenders) | yes | 5 all | yes | yes, all | all | 15 | 0 | 10% |
 | 7 | UFO, infiltration (wave code 7) | yes | X-COM craft only: Phoenix 4, Hoverbike 4, Valkyrie 5, Hawk 6, Dimension Probe 2, Biotrans 2, Explorer 7, Retaliator 8, Annihilator 9 | yes | no | Explorer, Retaliator, Annihilator | 7 | 3 | 30% |
 | 8 | UFO, attack an X-COM base (wave code 8) | no | 5 all | yes | no | all | 7 | 2 | 20% |
-| 9 | unused | yes | 8 all | yes | no | all | 5 | 4 | 10% |
+| 9 | UFO, the all-out attack after the Control Chamber (organisations-spec.md 10.1) | yes | 8 all | yes | no | all | 5 | 4 | 10% |
 | 10 | UFO, wave code 10 | no | 10 all | yes | no | all | 5 | 5 | 25% |
 | 11 | UFO escort (wave code 11) | yes | 3 all | yes | yes, all | Explorer, Retaliator, Annihilator | 16 | 0 | 10% |
 | 12-14 | unused | yes | 5 all | yes | yes, all | all | 15 | 0 | 10% |

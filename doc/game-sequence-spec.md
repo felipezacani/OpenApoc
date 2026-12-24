@@ -162,7 +162,7 @@ time, without the switch and its random time.
 
 | When | Routine | What it does |
 |---|---|---|
-| Every second | `0x78540` | Agent movement and state; not analysed |
+| Every second | `0x78540` | X-COM people inside a building of the current city who have reached their destination: "Returning to base" (activity 1) and the cut espionage activities 2, 3 and 5 become "At" (0); "Tailing" (4) follows the tailed person into a building. Only 0 and 1 occur in play: activities 2 to 5 are set only by a routine nothing calls (`0x78660`), and the branch that would send a tailing agent off by vehicle can never run. Nothing to reimplement beyond the arrival |
 | Every minute | `0x49A10` | Building detection cooldown |
 | | `0x9A420` | Starts a queued organisation raid on an X-COM base as a base defence |
 | Every 30 minutes | `0x6BD50`, `0x6BEC0`, each called twice | Per base, count medical, training and psi capacity; add healing and training progress to each agent there, min(10, 10 x capacity / occupants) per call |
@@ -184,7 +184,7 @@ time, without the switch and its random time.
 | | `0x6C020` | Agents: days-in-service counters; health += healing progress / 48 (capped at maximum), progress reset; training progress of 160 or more gives one set of random stat rises and resets |
 | | `0x92550` | Organisation raid planner (5.6) |
 | | `0x97E80` | Alliance offers (5.5) |
-| | `0x706E0` | Ten countdowns of unknown use |
+| | `0x706E0` | Ten day countdowns (`0xF3C50`, fixed starting values 0, 0, 0, 5, 5, 10, 5, 15, 25, 35, not reset at new game), each above 0 lowered by 1. Only the save and the load touch them otherwise: unused (v1.0 and the beta alike) |
 | | `0x7A5D0` | Applicant pool (5.8) |
 | | `0x6FDD0` | Infiltration history |
 | | `0x98180` | On Mondays, move each score category's week value into its total; every day show the score screen |
@@ -566,6 +566,14 @@ GASEXPLS in the original too); PSIMORPH is in the alien sound table but never pl
 plays BUTTNDRP for buttons in the battle as well. Also found: the Multiworm and Hyperworm cries and
 the Multiworm's silent death. **Fixed (05302d33).**
 
+**Further (music-spec.md 1 and 3, 2026-12-24):** the original fades a track out before a change of
+group and every new track in; the aliens' WORMSPIT, WRMATTAK, QUEENWHP and SPITTER are played as
+the fire sounds of their own weapons; each alien plays only the first of its walk sounds, five
+types step once a tile, and cries come 1 time in 151 every half second of game time. PSIGRNAD is
+never played (the Psi-Grenade's damage type makes no sound, and the item is never on sale); door
+sounds other than DOORWHSH, ALERT, GRAVLIFT and HIT have no play site. **Fixed (b31b62e4):** the
+fades, the steps and the cries.
+
 ## 11. CD files OpenApoc does not use
 
 Only those that matter for the sequence; the full per-file list is kept in the reverse engineering
@@ -665,16 +673,25 @@ Most important first. "Bug" marks OpenApoc code that does not do what it means t
     the form, so it is never shown, and the original's main menu has no Options entry.)
 30. **Fixed (28a95ac9).** Bug: the weekly finance screen never showed after the funding screen
     (a stage pushed from `WeeklyFundingScreen::finish` was dropped by the framework).
+31. Missing: winning the Control Chamber brings the aliens' all-out attack at the next incursion,
+    up to 20 UFOs of types 1 to 9 against the buildings of the organisations they do not hold
+    (organisations-spec.md 10.1). OpenApoc's Control Chamber win does nothing.
 
 ## Open questions
 
-- The organisation event types (attacks, raids, storms, treaty) and their exact relation amounts;
-  what D, the after-battle damage measure, counts.
-- What the Control Chamber flag and the ten daily countdowns are for.
-- The every-second agent routine.
-- The original's relation spread at new game in detail.
+Settled since the first version of this spec (2026-12-24):
+
+- Organisation event types and amounts, relation per cause, the new-game spread:
+  organisations-spec.md sections 1, 4 and 5.
+- D, the after-battle damage measure: organisations-spec.md 2 (damage steps, fire and collapses).
+- The Control Chamber flag: the aliens' all-out attack at the next incursion (organisations-spec.md
+  10.1); **missing in OpenApoc**. The ten daily countdowns are unused (section 4's table).
+- The every-second agent routine: activity reset on arrival (section 4's table).
+- Door sounds: DOORWHSH when a door opens; the other door sounds are never played (music-spec.md 3).
+
+Still open:
+
 - Whether the 19 unused Ufopaedia pictures are shown by the original.
-- Whether door sounds come from map data (they have no play site in either program).
 
 ## Addresses (GOG city program)
 

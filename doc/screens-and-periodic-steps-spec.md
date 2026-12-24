@@ -146,8 +146,9 @@ changed**: play continues at the previous speed afterwards. It is not logged as 
 **Fixed (f2d04ee2):** `TakeoverScreen` shows the picture and texts above, over the city view, and
 closes on OK, Enter or Escape. Play goes on at the same speed.
 
-Confidence: high. Open: whether the Aliens organisation's own +0x11 flag is set (if it is, the
-+90 loop overwrites the +100 towards the Aliens).
+Confidence: high. The Aliens organisation's own +0x11 flag is never set (settled 2026-12-24): only
+new game (0 for all, `0x1522F`), the takeover (indices 2 to 26 only) and a routine nothing calls
+(`0x7AD50`) write it, so the +90 loop never overwrites the +100 towards the Aliens.
 
 ## 4. Score category 7 table
 
@@ -210,7 +211,7 @@ Maximum: 10 per call, 2 calls per half hour = 40 an hour = 960 a day.
 ### Daily (`0x6C020`, from the daily construction step `0x6BC00`; all 180 records, no location test)
 
 1. Records with +0x21 = 0: **+0x26 "Days service"** (shown on the service record screen with 29.14)
-   and **+0x2C** (a second day counter, not shown there; meaning unknown) each +1.
+   and **+0x2C**, the commendation points, each +1.
 2. **Healing**: current health = min(current + healing / 48, maximum), integer division (the rest
    is lost); healing progress reset to 0. Full capacity gives 960 / 48 = 20 health a day.
 3. Records whose +0xB3 is 2 (the Android agent type; +0xB3 is the gender byte, 2 for androids)
@@ -237,9 +238,23 @@ OpenApoc (af037fa1) follows this: `GameState::updateAgentFacilities` every half 
 `Agent::updateDaily` at midnight. It keeps stamina x 10, so the stamina roll is against stamina / 10
 and adds 10; accuracy is stored as displayed, so the roll is r < 96 - accuracy.
 
-Confidence: high for formulas, thresholds, rolls and caps. Open: the meaning of +0x21, +0x23 and
-+0x2C (+0x21 = 0 is also the "employed" test of the finance screen); the minute counter passed to
-`0x4A940` assumed to be the minute of the hour.
+The record fields (settled 2026-12-24):
+
+- **+0x21** is the organisation the person belongs to, 0 = X-COM: set at creation (`0x79350`), 0 on
+  hiring (`0x7ED3A`), and 1 just before a record is freed (`0x7AED0`: sacked, a failed hire, lost
+  in battle, new game), which only keeps the "agent lost" message, posted for X-COM members, away.
+- **+0x23** is the staff type: 0 agent, 1 to 3 the three kinds of scientist (`0x79350`; hybrids
+  and androids reset to 0 by `0x7A5D0`). So training counts agents only.
+- **+0x2C** is the commendation points: 0 at creation, +1 a day, +10 per battle survived
+  (`0xB2E80`). In battle it is the unit's +0x40, which grows by the damage the unit takes on every
+  hit (`0x5F240`) and by the victim's +0x44 for each hostile unit it kills (`0x6025D`). The service
+  record shows one medal per threshold reached, 200, 400, 700, 1000 and 1500 (`0x86D02`; the
+  battle screen the same, `0x55A15`). +0x28 is the kills and +0x2A the missions (+1 per battle
+  survived). OpenApoc has the same thresholds (`Agent::getMedalTier`), but a kill adds 1 point, not
+  the victim's value, which was not traced further.
+
+Confidence: high for formulas, thresholds, rolls, caps and the fields. Open: the minute counter
+passed to `0x4A940` assumed to be the minute of the hour; the victim's value +0x44.
 
 ## 6. Repair (`0x6CA40`, hourly, human city only)
 
@@ -265,9 +280,11 @@ is not read; 12 is a constant in the code.
 OpenApoc (af037fa1) follows this in `City::repairVehicles`; its repair bay has capacity 12, so the
 bays' total capacity is B x 12.
 
-Confidence: high for the formula and the message. Open: what +0x174 is (probably a "destroyed /
-leaving" state); I did not search the whole program for other writers of organisation vehicle
-health, only the repair routine and the hourly step.
+Confidence: high for the formula and the message. +0x174 is the city the vehicle is in (settled
+2026-12-24): 0 the human city, 1 the alien dimension, 0xFF while crossing a gate (+0x172 then holds
+the city it is going to); so only craft in the human city are repaired. I did not search the whole
+program for other writers of organisation vehicle health, only the repair routine and the hourly
+step.
 
 ## 7. Music
 
@@ -319,9 +336,10 @@ buffers or the track end; the battle's Action music option (`0xE4B75`) turns gro
 the group is never below 2 (no calm group 1, and group 4 is not reachable in battle).
 
 Confidence: high for thresholds, counters, the option, cut versus wait, and the battle test.
-Medium for the "about 28 seconds" (depends on the stream format) and the fade unit (not resolved).
-Open: the fade length unit; what sets the battle's own "alien dimension" flag `0x2ACA04` (it can
-only turn group 1 into 4, and battle never asks for group 1).
+Medium for the "about 28 seconds" (depends on the stream format).
+The fade unit is settled in music-spec.md 1: 2000 x the group, of a full 32767, per pass of the main
+loop, which runs at most once per BIOS clock tick (18.2 a second). Nothing sets the battle's own
+"alien dimension" flag `0x2ACA04` (one read, no write, built-in value 0): dead code.
 
-**Fixed (e9194594):** OpenApoc follows these rules, and the original's track choice; music-spec.md
-has the details and what is not done (the fades).
+**Fixed (e9194594, b31b62e4):** OpenApoc follows these rules, the original's track choice and its
+fades; music-spec.md has the details.

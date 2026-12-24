@@ -143,7 +143,7 @@ Each line is detailed in the section given. "d" is the difficulty, 0..4.
   type 10, code 9 becomes 10 on a `random(100)` roll above 50.
 - When a UFO spawns (0x6DA88), its target is set by mission type: 1 -> the building precomputed for
   its gate (0xD5072), 2 -> 0x702E4 (an X-COM base known to the aliens, 10), 3 -> 0x70140 (the
-  infiltration target below; none found -> type 0), 4 -> 0x70A2C, 5 -> 0x70E6C, anything else ->
+  infiltration target below; none found -> type 0), 4 -> 0x70AD0, 5 -> 0x70E6C, anything else ->
   the default flight 0x3B724 (escorts).
 - So in OpenApoc's terms: Attack waves (code 5) go for a per-gate building, the waves OpenApoc calls
   Subversion (code 8) attack an X-COM base the aliens know about, and Overspawn waves (code 10) use
@@ -552,7 +552,8 @@ either (7). Where difficulty is used:
 - How code 5's per-gate building is precomputed when a wave is chosen (0x6CFB4): it involves the
   building owner not being taken over and a relation check, but the exact rule was not worked out.
 - What a code-8 (attack a known base) UFO does when no base is known, and what 0x70E6C (code 10)
-  and 0x70A2C (type 4, no known code) pick.
+  picks. (Type 4 has no wave code: it is the all-out attack after the Control Chamber, whose target
+  routine is `0x70AD0`, organisations-spec.md 10.1.)
 - Whether a UFO that returns to the alien dimension goes back into the stock (2); OpenApoc counts
   the UFOs physically present in the alien city, so for it a returning UFO is available again.
 - Detection (9): what the per-building table at 0x170EBC means beyond "state 2 = detected", what

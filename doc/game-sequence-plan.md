@@ -426,6 +426,9 @@ No reverse engineering needed. Each fix is its own commit and its own upstream P
   [first-mission-plan.md](first-mission-plan.md) Phase 3, not this plan.
 - **[28] Autosave and quicksave** are not in the original. They are an OpenApoc feature to
   finish or remove, outside this plan.
+- **[31] The all-out attack after the Control Chamber** (found 2026-12-24,
+  organisations-spec.md 10.1) is not in any milestone yet. It needs the incursion code to deal
+  the UFOs, launch them one at a time and give them a target building (mission type 4).
 
 ## Order and coverage
 

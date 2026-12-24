@@ -279,7 +279,8 @@ checking in OpenApoc.
 
 **OpenApoc:** one battle palette, as the original. Index 251 (OpenApoc's "lift colour") pulses in
 16 steps back and forth from (0,95,159) to (0,255,127); the original steps through the 12 colours
-above once per main loop pass, which has no fixed rate. Left as it is.
+above once per main loop pass, at most 18.2 a second (the BIOS clock, music-spec.md 1). Left as it
+is.
 
 **Confidence/open:** high that play never loads the per-map palette (single reference, in a
 routine nothing calls). Open: what is drawn in colour 251 (the pulsing green-cyan).

@@ -70,8 +70,9 @@ stock changes ("last stock" in OpenApoc).
 Called once a day from the facility/day step (`0x6BC00`). For each organisation s = 2..26 and each
 target c = 0..26 except the Aliens:
 
-1. **Own strength A.** The organisation's headquarters: the first building it owns whose
+1. **Own strength A.** The organisation's main building: the first building it owns whose
    +0xC9 byte is set (`0x92460` with flag `0x1277E8`). If it has none, a random building it owns.
+   No organisation 2..26 ever has one (see below), so it is always a random building.
    A = (that building's current workforce +0xC2 / 100, integer) x guards² (org +7). An
    organisation with no building at all uses its raiding strength (+2) / 100 instead of the
    workforce term. Computed once per s.
@@ -128,8 +129,14 @@ at X-COM (`0x970F0`: kinds 1-7 by the target building's owner, 8-10 by the targe
 Against X-COM only three things matter: raids and storms that hit a building with a base (base
 defence), illegal flyers, and nothing else (attack, incite and treaty are no-ops or excluded).
 
-**Confidence/open:** sure (disassembly, both dispatch tables decoded). Open: what building flag
-+0xC9 is (headquarters is our reading).
+**Building +0xC9, the "main building" flag** (settled 2026-12-24): the high byte of the owner word
+in the `.bld` files, 0 in every building of `CITYMAP1..5.BLD` and `ALBUILD.BLD`. The program sets it
+only on X-COM's first base at new game (`0x15766`) and clears it when a base is bought (`0x66B76`)
+or lost (`0xB3E29`); a developer editor can toggle it (`0x24D77`). Besides the planner it is read
+when a person is created (`0x7946B`, `0x794AC`): the person's first home is the organisation's
+flagged building. So only X-COM ever has a main building.
+
+**Confidence/open:** sure (disassembly, both dispatch tables decoded).
 
 **Fixed (119bc98d)**, except the headquarters (OpenApoc has no headquarters flag, so the source is a random building of the organisation) and the raiding-strength fallback for an organisation without buildings (it plans nothing). The base raid still destroys an empty base at once. Before: **OpenApoc** (`Organisation::setRaidMissions`, `RaidMission::execute`): the same timer,
 counter and drop rule; differences: source building random (original: headquarters first), no
@@ -157,8 +164,26 @@ After the battle (`0xB3FA0`):
 - Base defence won: X-COM pays 50 x D. Lost: the base is lost (`0xB3DE0`).
 - Alien-dimension building won: see section 10; no D cost.
 
-**Confidence/open:** sure for UFO2P; the TACP side was read from the two increments only (what
-exactly counts as a "part" was not traced further).
+**What D counts in the battle program** (settled 2026-12-24). The block travels as a file: TACP
+reads `scenario/scenario.dat` (`0x1406C`) and writes it back as `scenario/scenarir.dat`
+(`0x15AB8`), which UFO2P reads (`0xB2A60`). `0x627C0` adds 1 whenever a part of a tile (ground,
+left wall, right wall, feature) turns into its damaged form; a damaged form of 0 means the part is
+gone. It is reached from:
+
+- Damage (`0x62B80`): damage x the damage type's terrain percent / 100; nothing if that is below
+  the part's constitution or the constitution is 255 (indestructible); otherwise +1, and +1 more if
+  what is left is at least the damaged form's constitution, so one hit counts at most 2. Projectile
+  hits (`0x5DE6F`), blasts (`0x7C9C0`, every part of each tile in the blast) and falling debris
+  (`0x84400`) all damage through it.
+- Fire (`0x7A6B0`): +1 when the fire reaches the burning part's burn time.
+- Four special features of the alien buildings of function 9 (types 0x4C, 0x4D, 0x4E, 0x8A) clear
+  their whole tile stack at once (`0x256D0`), +1.
+- Collapse (`0x86CA0`, at `0x86FAA`): +1 for each part removed for lack of support, cascading.
+
+Who caused the damage is not checked: any side, any cause. So D is the number of damage steps and
+collapses, not of distinct parts.
+
+**Confidence/open:** sure.
 
 **Fixed (119bc98d):** OpenApoc counts each `BattleMapPart::die` once the battle has begun. Not done: the balance quirk and clearing the building's alien status. Before: no after-battle cost or relation change from damage.
 
@@ -219,8 +244,17 @@ Called after an accepted alliance with (X-COM, i). It changes no relation: for e
 s that both X-COM and i are hostile to, it copies relation[X-COM][s] and relation[i][s] into the
 known table, so the common enemies show up on the organisation screen.
 
-**Confidence/open:** sure. Open: what role 6 and agent +0x20 are exactly (leader/VIP and "alive"
-are our reading).
+**Confidence/open:** sure. Settled 2026-12-24: the person's +0x22 is a rank, 5 or more a VIP (the
+UFOpaedia's VIP list, 'VIPTTL', shows non-X-COM people of rank 5 or more, `0x89240`) and 6 the
+organisation's leader, who also travels by vehicle type 11 instead of 25 (`0x7A890`). `0x7AD00`
+tests only in use, organisation and rank 6; it does not test +0x20. +0x20 is an alien subversion
+count, raised only by `0x7AE80`, which nothing calls; its takeover test (`0x7AD50`) is dead with it.
+
+The leader test has one other user, a building auction (`0x94F70`, strings 37.110-37.129:
+"Bidding", "Building up for auction:", "Going...", "Gone!!", "Sold!", "No buyers"), in which an
+organisation stays in the bidding while its leader's +0xC3 x 10 beats its roll. Nothing calls the
+auction (no call, jump or stored pointer to it, and its strings are used nowhere else); X-COM's
+base purchase is a separate path (`0x66B3A`). An unused feature, not a difference.
 
 **Finding (2026-12-23): the alliance offer never fires in practice.** The leader test looks for a
 person record with role 6. Records are created by one routine (`0x79350`), whose role parameter is
@@ -272,7 +306,11 @@ the organisation screen's attitude button (`0x93741`) cycles X-COM's own stance 
 An ordinary hit on a vehicle that neither destroys nor downs it changes no relation.
 
 **Confidence/open:** sure for the amounts; "deliberate" is the shooter-order test just before `0x56170` in `0x54990`.
-Open: battle kind 4's origin.
+Battle kind 4 (settled 2026-12-24) never occurs: it comes only from `0xACB00` (`0xACC08`), when
+X-COM investigates a building whose status byte (per-building array at `[0x170EBC]`, 10 bytes each)
+is 3, but only 0 and 2 are ever written there (2 by the alien sighting `0x6F9B0`). Its unused
+set-up would drop the stored organisation's attitude to X-COM to -60 and play an ordinary building
+battle.
 
 **Fixed (2a4143b4).** The "deliberate" test is OpenApoc's: manual fire, or an attack-building order (any building). The +2 back on a destroyed vehicle is from the attacker's owner. Before: **OpenApoc** bands differ at the edges (OpenApoc: hostile below -50, unfriendly below -25;
 original: hostile at -50 and below, unfriendly at -25 and below), so an organisation at exactly
@@ -327,7 +365,9 @@ City set-up (`0x922F0`) gives Megapol 5 police hovercars and 5 police cars, and 
 Osiron 3 Stormdogs and 1 Valkyrie each. Armed non-X-COM vehicles that arrive home go back into
 stock (`0x5F460`/`0x5F5E0`); unarmed traffic is simply removed.
 
-**Confidence/open:** sure. Open: who reads the fleet strength.
+**Confidence/open:** sure. The fleet strength has no gameplay reader (settled 2026-12-24): besides
+city set-up (`0x15233`) and the hourly purchases, only the developer "ORGANISATION DATA" editor
+(`0x22A90`) touches it, so OpenApoc is right not to keep it.
 
 **Fixed (119bc98d):** `Organisation::purchaseVehicles`, hourly and twice at new game after the starting fleets. OpenApoc's vehicles are real objects, so a stock is all of an organisation's vehicles of the type in the city, parked or flying. Its unarmed park (service vehicles, Transtellar's transport) is still topped up daily for free. The fleet strength is not kept. Before: **OpenApoc** vehicles are real objects topped up daily to a park size with no money spent
 (`updateVehicleAgentPark`); no budget, share, list or cap.
@@ -410,11 +450,36 @@ After-battle step `0xB3FA0`, alien dimension, battle won, building function 2 (F
 the Mutant Alliance's alien-control flag is cleared; its attitude to X-COM is raised to 100 if
 lower and X-COM's to it copied; its attitude to the Aliens drops by 50 with ripple, then is
 forced to -100; its infiltration value (`0x1409C8`) is set to 0. Function 7 (Control Chamber)
-only sets `0xF3C78` = 1 (no reader found).
+sets `0xF3C78` = 1 (`0xB409E`): the aliens' all-out attack below.
 
-**Confidence/open:** sure. Open: the Control Chamber flag's use.
+**Confidence/open:** sure.
 
 **Fixed (119bc98d).** Before: missing.
+
+### 10.1 The all-out attack after the Control Chamber (settled 2026-12-24)
+
+The earlier "no reader found" was wrong: the flag has six readers in the incursion code, and it is
+saved with the game (`0xA4811` / `0xA563A`; not passed to the battle program).
+
+- At the next incursion (the incursion timer is not shortened), the planner (`0x6D000`) calls
+  `0x709D0` instead of choosing a wave: it deals up to 20 UFOs round robin over UFO types 1 to 9
+  (never the probe), each type only while its count stays below the alien dimension's stock of that
+  type (`0x143D40`). With fewer than 10, the flag is cleared and a normal wave runs instead.
+- Otherwise no normal wave comes. The launcher (`0x6D3F0`) sends the UFOs out one at a time, the
+  lowest type left first, each from a random one of the two gates (`0xF3C84`), with behaviour
+  profile 9 (looks for targets, keeps 8 tiles, fires, vehicle mission type 4); a type-9 UFO gets
+  profile 10, the Overspawn drop, half the time (random(100) > 50). Each gets 20 legs, flight
+  radius 50 around the centre of the city and no escort (`0x6DAA0`); the stock is not lowered.
+- Mission type 4 picks its target building at launch (`0x70AD0`): starting from a random building,
+  the first that passes the building test `0x922B0` and whose owner the aliens do not control.
+- When all have launched the flag is cleared. `0xF3C7C` is set to 1 at the start and never read;
+  `0x70C40`, which would also set the flag, is called by nothing.
+
+So winning the Control Chamber brings the aliens' biggest raid of the game, against the buildings
+of the organisations they do not hold. **OpenApoc:** missing; the Control Chamber win does nothing.
+
+**Confidence/open:** high for the flag, the deal, the launch and the clearing; medium for what
+`0x922B0` tests (not traced).
 
 ## Corrections to the game sequence spec
 
