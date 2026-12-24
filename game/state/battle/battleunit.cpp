@@ -2232,10 +2232,14 @@ void BattleUnit::updateStateAndStats(GameState &state, unsigned int ticks)
 		updateMorale(state, ticks);
 	}
 
-	// Fatal wounds / healing
+	// Medikits heal in real time, bleeding goes on in both modes
+	if (realTime && isConscious())
+	{
+		updateMedikitHealing(state, ticks);
+	}
 	if (isFatallyWounded() && !isDead())
 	{
-		updateWoundsAndHealing(state, ticks);
+		updateWoundsAndHealing(state, realTime ? ticks : TICKS_SIMULATED_PER_TB_ROUND);
 	}
 
 	// Process enzyme
@@ -2374,23 +2378,7 @@ void BattleUnit::startLowMorale(GameState &state)
 
 void BattleUnit::updateWoundsAndHealing(GameState &state, unsigned int ticks)
 {
-	auto e1 = agent->getFirstItemInSlot(EquipmentSlotType::LeftHand);
-	auto e2 = agent->getFirstItemInSlot(EquipmentSlotType::RightHand);
-
-	// Ensure still have item if healing
-	if (isHealing)
-	{
-		isHealing = false;
-		if (e1 && e1->type->type == AEquipmentType::Type::MediKit)
-		{
-			isHealing = true;
-		}
-		else if (e2 && e2->type->type == AEquipmentType::Type::MediKit)
-		{
-			isHealing = true;
-		}
-	}
-
+	// doc/wounds-spec.md section 1
 	bool unconscious = isUnconscious();
 	woundTicksAccumulated += ticks;
 	while (woundTicksAccumulated >= TICKS_PER_WOUND_EFFECT)
@@ -2406,21 +2394,8 @@ void BattleUnit::updateWoundsAndHealing(GameState &state, unsigned int ticks)
 					    std::min(w.second, std::max(0, agent->modified_stats.health)));
 				}
 				agent->modified_stats.health -= w.second;
-				if (isHealing && healingBodyPart == w.first)
-				{
-					w.second--;
-					// healing fatal wound heals 5hp, as well as 1hp we just dealt in damage
-					agent->modified_stats.health += 6;
-					agent->modified_stats.health =
-					    std::min(agent->modified_stats.health, agent->current_stats.health);
-				}
 			}
 		}
-	}
-	// If fully healed the body part
-	if (isHealing && fatalWounds[healingBodyPart] == 0)
-	{
-		isHealing = false;
 	}
 	// If died or went unconscious due to wounds
 	if (isDead())
@@ -2432,6 +2407,46 @@ void BattleUnit::updateWoundsAndHealing(GameState &state, unsigned int ticks)
 	{
 		fallUnconscious(state);
 	}
+}
+
+void BattleUnit::updateMedikitHealing(GameState &state [[maybe_unused]], unsigned int ticks)
+{
+	// doc/wounds-spec.md section 2
+	auto heal = [&](bool right)
+	{
+		auto &healing = right ? isHealing : isHealingLeft;
+		auto &part = right ? healingBodyPart : healingBodyPartLeft;
+		auto &remaining = right ? healingTicksRemaining : healingTicksRemainingLeft;
+		auto item = agent->getFirstItemInSlot(right ? EquipmentSlotType::RightHand
+		                                            : EquipmentSlotType::LeftHand);
+		if (healing &&
+		    (fatalWounds[part] == 0 || !item || item->type->type != AEquipmentType::Type::MediKit ||
+		     (!right && isHealing && healingBodyPart == part)))
+		{
+			healing = false;
+		}
+		if (!healing)
+		{
+			return;
+		}
+		if (isMoving() || isAttacking() || isThrowing())
+		{
+			remaining = TICKS_PER_MEDIKIT_HEAL;
+			return;
+		}
+		if (remaining > ticks)
+		{
+			remaining -= ticks;
+			return;
+		}
+		fatalWounds[part]--;
+		agent->modified_stats.health =
+		    std::min(agent->modified_stats.health + 5, agent->current_stats.health);
+		remaining = TICKS_PER_MEDIKIT_HEAL;
+		healing = fatalWounds[part] > 0;
+	};
+	heal(true);
+	heal(false);
 }
 
 void BattleUnit::updateRegen(GameState &state, unsigned int ticks)
@@ -5355,13 +5370,14 @@ bool BattleUnit::useItem(GameState &state, sp<AEquipment> item)
 	return false;
 }
 
-bool BattleUnit::useMedikit(GameState &state, BodyPart part)
+bool BattleUnit::useMedikit(GameState &state, BodyPart part, bool right)
 {
 	if (fatalWounds[part] == 0)
 	{
 		return false;
 	}
 
+	// doc/wounds-spec.md sections 2 and 3
 	if (state.current_battle->mode == Battle::Mode::TurnBased)
 	{
 		// 37.5% of max TUs
@@ -5371,14 +5387,26 @@ bool BattleUnit::useMedikit(GameState &state, BodyPart part)
 			return false;
 		}
 		fatalWounds[part]--;
-		agent->modified_stats.health += 5;
 	}
 	else
 	{
-		isHealing = true;
-		healingBodyPart = part;
+		// The other hand's medikit is already on it
+		if (right ? (isHealingLeft && healingBodyPartLeft == part)
+		          : (isHealing && healingBodyPart == part))
+		{
+			return false;
+		}
+		(right ? isHealing : isHealingLeft) = true;
+		(right ? healingBodyPart : healingBodyPartLeft) = part;
+		(right ? healingTicksRemaining : healingTicksRemainingLeft) = TICKS_PER_MEDIKIT_HEAL;
 	}
 	return true;
+}
+
+bool BattleUnit::isHealingPart(std::optional<BodyPart> part) const
+{
+	return (isHealing && (!part || healingBodyPart == *part)) ||
+	       (isHealingLeft && (!part || healingBodyPartLeft == *part));
 }
 
 unsigned int BattleUnit::getBodyAnimationFrame() const

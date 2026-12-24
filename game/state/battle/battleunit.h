@@ -12,6 +12,7 @@
 #include "library/vec.h"
 #include <list>
 #include <map>
+#include <optional>
 #include <vector>
 
 // How many in-game ticks are required to travel one in-game unit for battleunits
@@ -43,7 +44,12 @@ namespace OpenApoc
 static const unsigned TICKS_REGEN_PER_TURN = TICKS_PER_TURN * 3;
 static const unsigned TICKS_PER_PSI_CHECK = TICKS_PER_SECOND / 2;
 // FIXME: Seems to correspond to vanilla behavior, but ensure it's right
-static const unsigned TICKS_PER_WOUND_EFFECT = TICKS_PER_TURN;
+// Bleeding: every 100 original ticks (doc/wounds-spec.md section 1)
+static const unsigned TICKS_PER_WOUND_EFFECT = 400;
+// A medikit heals a wound every 150 original ticks (doc/wounds-spec.md section 2)
+static const unsigned TICKS_PER_MEDIKIT_HEAL = 600;
+// The original simulates 400 of its ticks between turn-based rounds (doc/wounds-spec.md section 1)
+static const unsigned TICKS_SIMULATED_PER_TB_ROUND = 1600;
 static const unsigned TICKS_PER_ENZYME_EFFECT = TICKS_PER_SECOND / 9;
 static const unsigned TICKS_PER_FIRE_EFFECT = TICKS_PER_SECOND;
 // Real-time morale check: every 100 original ticks (doc/morale-spec.md section 3.1)
@@ -240,11 +246,17 @@ class BattleUnit : public StateObject<BattleUnit>, public std::enable_shared_fro
 	int combatRating = 0;
 	// Fatal wounds for each body part
 	std::map<BodyPart, int> fatalWounds;
-	// Which body part is medikit used on
+	// Which body part the right hand's medikit heals
 	BodyPart healingBodyPart = BodyPart::Body;
-	// Is using a medikit
+	// Is using a medikit in the right hand
 	bool isHealing = false;
-	// Ticks towards next wound damage or medikit heal application
+	// Ticks until the right hand's medikit heals a wound
+	unsigned int healingTicksRemaining = 0;
+	// The same for the left hand (doc/wounds-spec.md section 2)
+	BodyPart healingBodyPartLeft = BodyPart::Body;
+	bool isHealingLeft = false;
+	unsigned int healingTicksRemainingLeft = 0;
+	// Ticks towards next wound damage
 	unsigned int woundTicksAccumulated = 0;
 	// Ticks towards next regeneration of stats (psi, stamina, stun)
 	unsigned int regenTicksAccumulated = 0;
@@ -445,7 +457,10 @@ class BattleUnit : public StateObject<BattleUnit>, public std::enable_shared_fro
 	// Attempts to use item, returns if success
 	bool useItem(GameState &state, sp<AEquipment> item);
 	// Use medikit on bodypart
-	bool useMedikit(GameState &state, BodyPart part);
+	// Heal a body part with the medikit in the right or left hand
+	bool useMedikit(GameState &state, BodyPart part, bool right = true);
+	// Is either hand's medikit healing this body part (any part if none is given)
+	bool isHealingPart(std::optional<BodyPart> part = std::nullopt) const;
 	// Use brainsucker ability
 	bool useBrainsucker(GameState &state);
 	// Use unit spawner (suicide)
@@ -766,8 +781,10 @@ class BattleUnit : public StateObject<BattleUnit>, public std::enable_shared_fro
 	void checkMorale(GameState &state, bool turnBased);
 	// Breaks the unit's morale, choosing the low morale state
 	void startLowMorale(GameState &state);
-	// Updates unit's wounds and healing
+	// Updates unit's wounds (bleeding)
 	void updateWoundsAndHealing(GameState &state, unsigned int ticks);
+	// Real-time medikit healing (doc/wounds-spec.md section 2)
+	void updateMedikitHealing(GameState &state, unsigned int ticks);
 	// Updates unit's regeneration
 	void updateRegen(GameState &state, unsigned int ticks);
 	// Updates unit give way request and events

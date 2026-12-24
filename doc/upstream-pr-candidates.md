@@ -179,3 +179,29 @@ Our upstream PRs already open are #1790-#1811; they are not repeated here.
 - **Upstream code:** same as the fork's.
 - **Depends on:** none.
 - **Status:** candidate, not opened.
+
+### pr/og-bleeding: Bleeding follows the original's rate
+
+- **Fork commits:** "Bleeding and medikits follow the original" (the bleeding part:
+  `TICKS_PER_WOUND_EFFECT` = 400, `TICKS_SIMULATED_PER_TB_ROUND` and its use in
+  `updateStateAndStats`)
+- **Scope:** bleeding every 400 OpenApoc ticks in real time and 4 times per turn-based round.
+- **Spec file:** doc/wounds-spec.md section 1.
+- **Test:** `checkBleeding` in tests/test_og_wounds.cpp.
+- **Upstream code:** same as the fork's.
+- **Depends on:** none.
+- **Status:** candidate, not opened.
+
+### pr/og-medikit: Two medikits heal two body parts, as in the original
+
+- **Fork commits:** "Bleeding and medikits follow the original" (the medikit part)
+- **Scope:** one healing slot per hand (new serialized members `healingBodyPartLeft`,
+  `isHealingLeft`, `healingTicksRemaining`, `healingTicksRemainingLeft`); a wound healed every
+  600 ticks with +5 health, the timer restarted while the unit moves, fires or throws; turn-based
+  healing gives no health. `BattleView::orderHeal` passes the hand; the medikit screen and the
+  healing icon read both hands.
+- **Spec file:** doc/wounds-spec.md sections 2 and 3.
+- **Test:** `checkMedikit` in tests/test_og_wounds.cpp.
+- **Upstream code:** same as the fork's.
+- **Depends on:** pr/og-bleeding (the same function; the old +6 offset assumed the old bleed tick).
+- **Status:** candidate, not opened.

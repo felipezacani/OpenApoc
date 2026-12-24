@@ -1169,7 +1169,7 @@ void BattleTileView::render()
 				}
 				if (obj.first->isFatallyWounded())
 				{
-					if (obj.first->isHealing)
+					if (obj.first->isHealingPart())
 					{
 						r.draw(healingIcons[healingIconTicksAccumulated /
 						                    HEALING_ICON_ANIMATION_DELAY],

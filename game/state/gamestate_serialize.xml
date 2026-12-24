@@ -888,6 +888,10 @@
     <member>fatalWounds</member>
     <member>healingBodyPart</member>
     <member>isHealing</member>
+    <member>healingTicksRemaining</member>
+    <member>healingBodyPartLeft</member>
+    <member>isHealingLeft</member>
+    <member>healingTicksRemainingLeft</member>
     <member>woundTicksAccumulated</member>
     <member>regenTicksAccumulated</member>
     <member>stunDamage</member>

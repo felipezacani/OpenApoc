@@ -186,12 +186,20 @@ OpenApoc: `Agent::updatePsiDefence` (`shared/agent.cpp:850`): +20 per shield tha
 
 ### 2.10 Bleeding rate (medium)
 
+**Fixed** in the fork ("Bleeding and medikits follow the original"); rule in
+[wounds-spec.md](../wounds-spec.md) section 1. Correction: in turn-based play the original bleeds 4
+times per round (it simulates 400 of its ticks between rounds), not once.
+
 Original (`0x22210` from `0x64B60`): every 100 ticks in real time a unit loses health equal to its
 total fatal wounds (dies at 0); in turn-based once per turn. OpenApoc
 (`updateWoundsAndHealing`, `battleunit.cpp:2310`): every TICKS_PER_TURN (144 ticks). Wounded units
 bleed out about 1.4x slower in OpenApoc's real time.
 
 ### 2.11 Medikit (low)
+
+**Fixed** in the fork ("Bleeding and medikits follow the original"); rule in
+[wounds-spec.md](../wounds-spec.md) sections 2 and 3. The original's message shows the cost with
+`maxTU x 150 / 400`; OpenApoc's 37.5% of the turn's starting time units is the same figure.
 
 Original real time (`0xA37A0`, every tick): each hand holding a medikit (item 55) heals its own
 body-part slot; every 150 ticks x speed it removes one wound and gives +5 health (max health cap);
