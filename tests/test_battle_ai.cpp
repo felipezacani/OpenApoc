@@ -221,7 +221,9 @@ static bool runBattle(sp<GameState> state, bool turnBased)
 	Battle::enterBattle(*state);
 	auto battle = state->current_battle;
 	// Spec 8: a cloaking field carried in the backpack is moved into a hand (checked in real time;
-	// a short turn-based battle gives the item layer few turns, which other items may win)
+	// a short turn-based battle gives the item layer few turns, which other items may win). The
+	// carrier's spare ammo is taken away: a full spare clip can outrank the field while the gun in
+	// hand is still full, and then the item layer does nothing.
 	sp<AEquipment> field;
 	StateRef<Agent> fieldOwner;
 	for (auto &u : battle->units)
@@ -229,6 +231,18 @@ static bool runBattle(sp<GameState> state, bool turnBased)
 		if (!field && u.second->owner == state->getAliens() &&
 		    u.second->agent->type.id == "AGENTTYPE_ANTHROPOD")
 		{
+			std::list<sp<AEquipment>> spare;
+			for (auto &e : u.second->agent->equipment)
+			{
+				if (e->type->type == AEquipmentType::Type::Ammo)
+				{
+					spare.push_back(e);
+				}
+			}
+			for (auto &e : spare)
+			{
+				u.second->agent->removeEquipment(*state, e);
+			}
 			fieldOwner = u.second->agent;
 			field = u.second->agent->addEquipmentByType(
 			    *state, {state.get(), "AEQUIPMENTTYPE_PERSONAL_CLOAKING_FIELD"},

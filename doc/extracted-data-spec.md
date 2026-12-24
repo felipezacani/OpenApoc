@@ -70,3 +70,36 @@ the row's first byte is read as the length and the sprites from byte 1. The Disr
 fragment, which `data/common_patch/gamestate/vehicle_equipment.xml` defines by hand, still holds a
 copy of the old reading (its first sprite is 35, the length of its row); it is left to the
 Multi-Bomb change (vanilla-plan.md milestone 2 item 9).
+
+## 4. Score-based equipment sets (confidence: high)
+
+- Armed units with an inventory (aliens, and the guards of every organisation but the civilians
+  and X-COM) get their loadout from two tables of 10 rows: aliens from the alien table (TACP
+  `0x2B30E8`, a copy in UFO2P at `0x13A89C`; 8 tiers), the others from the human table (UFO2P
+  `0x13ACFC`, a copy in TACP at `0x2B3548`; 12 tiers). Each cell of a row holds, for one tier:
+  a weapon, its clip and a clip count; a grenade and a count; two equipment items.
+- The battle program (`0x25370`) and the city program (`0xADE30` for aliens, `0xB5430` for
+  humans) each pick a row with `random(9)` (0 to 9) **three times, independently**: once for the
+  weapon, once for the grenades, once for the equipment pair. Whatever the chosen row holds for
+  the tier is given: the weapon in the right hand and the clips in the backpack; the grenades;
+  each equipment item that is not 0. A row that is empty for the tier gives nothing.
+- So the chance of a grenade or of equipment is the number of non-empty rows out of 10. Empty
+  rows: alien grenades tiers 0-3: 10, 7, 4, 2 (none above); alien equipment tiers 0-3: all 10,
+  tier 4: 3 (none above); human grenades tiers 0-11: 7, 6, 5, 5, 4, 3, 3, 3, 2, 2, 1, 1; human
+  equipment tiers 0-7: all 10, tiers 8-11: 8, 7, 5, 2. Every row has a weapon.
+- Alien tier: the number of the seven score thresholds for the difficulty (`0x2B305C`, the same
+  in both programs) at or below the tactical-missions score. Human tier: the organisation's tech
+  level (record +6) + the week number - 1, plus 3 when the organisation has been taken over by
+  the aliens (record +0x11, section 6), clamped to 0-11.
+- One cell of the human table (row 9, tier 4) has a weapon with a clip type but a count of 0, so
+  that guard would carry an empty gun. OpenApoc gives at least one clip (`std::max(count, 1)` in
+  the extractor), as it always has; this is kept as a deliberate difference (a data slip in the
+  original, not a rule).
+
+**OpenApoc.** The extractor (`tools/extractors/extract_agent_equipment.cpp`) stored only the
+non-empty rows, and `EquipmentSet::generateEquipmentList` picked among the stored rows, so one
+non-empty row was enough for every unit to get the item: alien tier 1 grenades went from 30% to
+100%, alien tier 4 equipment from 70% to 100%, human tier 0 grenades from 30% to 100%. Fixed:
+the extractor keeps all ten rows (an empty row is an empty entry) and the generator gives nothing
+for an empty one. The sets are rules data, so saved games keep their old sets; new games get the
+original's chances.

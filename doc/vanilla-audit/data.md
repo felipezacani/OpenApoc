@@ -95,6 +95,11 @@ more grenades than in the original.
 **How I know.** Decompiled the three routines; dumped both tables and counted empty rows.
 Fix: keep empty rows (or store a per-set "nothing" weight of empty/10).
 
+**Fixed** (commit "Equipment sets keep their empty rows"). Checked again 2026-12-24: the three
+`random(9)` picks in `0x25370` and `0xB5430` and the empty-row counts above hold. One human cell
+(row 9, tier 4) has a clip count of 0; OpenApoc keeps giving one clip there (a data slip, not a
+rule). Rule in [extracted-data-spec.md](../extracted-data-spec.md) section 4.
+
 The tier choices themselves match: alien tier = number of the 7 difficulty thresholds
 (`0x2B305C` / `0x13A810`, identical in both programs) at or below the tactical-missions score
 (OpenApoc `agent.cpp:165` uses `totalScore.tacticalMissions`, which already includes the current
