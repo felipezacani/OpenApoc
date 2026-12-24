@@ -354,5 +354,13 @@ values of the header.
 left to OpenApoc's mirror of the others' attitudes, as everywhere. (Before: fixed -30 or -5 for the
 victim's organisation, -5 for its allies and +2 for its enemies, whatever was killed; a civilian's
 death changed the civilians' attitude; the sides were the agents' owners, not the units' current
-controllers.) Not done here: a hit on an X-COM unit by a side not hostile to X-COM makes X-COM's
-attitude to it -50 in the battle (`0x5DBB0`); OpenApoc's mirror would overwrite it.
+controllers.)
+
+**Shooting X-COM.** When a projectile from a unit of another side hits an X-COM unit and X-COM is
+not already hostile to that side, X-COM's attitude to it is set to -50 (`0x5DBB0`), so that side
+counts as an enemy for the rest of the battle (end check, section 4). The city program mirrors
+X-COM's row from the others' attitudes afterwards, so it does not last. OpenApoc
+(`BattleUnit::handleCollision`) does the same; OpenApoc's mirror runs again whenever another
+organisation's attitude to X-COM changes, which can undo it earlier in the battle. One condition of
+the original's test (projectile field +0x13A against `0x2D181C`) was not identified; OpenApoc
+applies the rule to every hit.

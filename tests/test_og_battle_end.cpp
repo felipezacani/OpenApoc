@@ -14,6 +14,8 @@
 #include "game/state/shared/aequipment.h"
 #include "game/state/shared/agent.h"
 #include "game/state/shared/organisation.h"
+#include "game/state/shared/projectile.h"
+#include "game/state/tilemap/collision.h"
 #include <iostream>
 
 using namespace OpenApoc;
@@ -507,6 +509,20 @@ void checkKillRelations()
 	civilians.front()->die(*state, {state.get(), killer->id});
 	check(civ->getRelationTo(player) == civBefore,
 	      "killing a civilian leaves the civilians' attitude alone");
+	// A guard shooting an X-COM unit makes its organisation X-COM's enemy
+	auto shooter = guards.back();
+	player->current_relations[guardOrg] = 0;
+	auto projectile = mksp<Projectile>();
+	projectile->firerUnit = {state.get(), shooter->id};
+	projectile->damageType = {state.get(), "DAMAGETYPE_STUN"};
+	projectile->velocity = {1.0f, 0.0f, 0.0f};
+	projectile->damage = 1;
+	Collision c;
+	c.projectile = projectile;
+	c.position = killer->position;
+	killer->handleCollision(*state, c);
+	check(player->getRelationTo(guardOrg) == -50,
+	      "shooting X-COM makes the shooter's side hostile");
 	state->current_battle.reset();
 }
 

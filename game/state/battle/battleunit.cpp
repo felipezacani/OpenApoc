@@ -1937,8 +1937,6 @@ BodyPart BattleUnit::determineBodyPartHit(StateRef<DamageType> damageType, Vec3<
 
 bool BattleUnit::handleCollision(GameState &state, Collision &c)
 {
-	std::ignore = state;
-
 	// Corpses do not handle collision
 	if (isDead())
 		return false;
@@ -1978,6 +1976,16 @@ bool BattleUnit::handleCollision(GameState &state, Collision &c)
 				{
 					projectile->firerUnit->experience.reactionHits++;
 				}
+			}
+			// Shooting X-COM makes a side X-COM's enemy for the battle
+			// (doc/battle-end-spec.md section 10)
+			auto player = state.getPlayer();
+			if (projectile->firerUnit && owner == player &&
+			    projectile->firerUnit->owner != player &&
+			    player->isRelatedTo(projectile->firerUnit->owner) !=
+			        Organisation::Relation::Hostile)
+			{
+				player->current_relations[projectile->firerUnit->owner] = -50;
 			}
 			return applyDamage(state, projectile->damage, projectile->damageType, partHit,
 			                   DamageSource::Impact, projectile->firerUnit);
