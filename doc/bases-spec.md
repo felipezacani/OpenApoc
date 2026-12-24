@@ -49,3 +49,6 @@ The starting base is placed without this check.
 
 OpenApoc: `Base::canBuildFacility` returns `TooManyLabs` for a paid build over the cap, and the
 base screen shows the original's title and text.
+
+**Funds.** A balance equal to the cost is not enough: the cost must be less than the balance.
+OpenApoc allowed an equal balance; it now refuses it as the original does.

@@ -286,7 +286,8 @@ Base::BuildError Base::canBuildFacility(StateRef<FacilityType> type, Vec2<int> p
 			LogError("Building disappeared");
 			return BuildError::OutOfBounds;
 		}
-		else if (building->owner->balance - type->buildCost < 0)
+		// The cost must be less than the balance (doc/bases-spec.md, "Facilities")
+		else if (building->owner->balance <= type->buildCost)
 		{
 			return BuildError::NoMoney;
 		}
