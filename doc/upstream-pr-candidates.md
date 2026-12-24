@@ -49,6 +49,19 @@ Our upstream PRs already open are #1790-#1811; they are not repeated here.
 
 <!-- lane: city. Entries below this line. -->
 
+### fix/beam-weapon-ammo: Vehicle weapons with no ammunition item never run dry
+
+- **Fork commits:** "City: Weapons with no ammunition item never run dry"
+- **Scope:** the extractor gives vehicle weapons whose original ammunition item is -1 (the three
+  Disruptor Beams, the Plasma Defense Array) `max_ammo` 0, which the game already treats as
+  unlimited. UFOs no longer run out after 100-450 shots.
+- **Spec file:** doc/beam-weapon-ammo-spec.md, from doc/city-rules-spec.md section 2
+- **Test:** tests/test_og_beam_weapons.cpp (upstream: add to TEST_LIST or a test_serialize-style
+  block until ci/auto-register-tests merges)
+- **Upstream code:** same as the fork's (tools/extractors/extract_vehicle_equipment.cpp).
+- **Depends on:** none.
+- **Status:** candidate, not opened.
+
 ## Bases
 
 <!-- lane: bases. Entries below this line. -->

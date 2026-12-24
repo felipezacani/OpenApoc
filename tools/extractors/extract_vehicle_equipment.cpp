@@ -69,6 +69,12 @@ void InitialGameStateExtractor::extractVehicleEquipment(GameState &state) const
 		// FIXME: max_ammo 0xffff is used for 'no ammo' (IE automatically-recharging stuff)
 
 		e->max_ammo = edata.max_ammo;
+		// Weapons with no ammunition item (the Disruptor Beams, the Plasma Defense Array) never
+		// run dry in the original: their capacity is unused (doc/city-rules-spec.md 2)
+		if (edata.type == VEHICLE_EQUIPMENT_TYPE_WEAPON && edata.ammo_type == 0xffff)
+		{
+			e->max_ammo = 0;
+		}
 		// This is wrong!?
 		// e->ammo_type = format("{0}", (int)edata.ammo_type);
 		// Force all sprites into the correct palette by using A_RANDOM_VEHICLES_BACKGROUND pcx

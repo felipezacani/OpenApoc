@@ -143,6 +143,9 @@ ammunition item get rounds (`0x5D9B2`-`0x5D9F0`). So Disruptor Beams (capacity 4
 the Plasma Defense Array (250) fire for ever, on UFOs and X-COM craft alike; capacity is unused.
 Rearm (`0x5E690`) skips them.
 
+**Fixed** on the fork: "City: Weapons with no ammunition item never run dry"
+(doc/city-rules-spec.md 2).
+
 OpenApoc: the extractor keeps capacity as max_ammo for them
 (tools/extractors/extract_vehicle_equipment.cpp:69-71; vehicle_equipment.xml: Light 450, Medium
 350, Heavy 100, Plasma Defense 250, no ammo_type). `VEquipment::fire` takes a round per shot and
