@@ -593,8 +593,18 @@ workspace.
 
 Not needed: `B-SCEN.PCX`, `B-SCEN2.PCX`, `LOFBACK.PCX`, `DESCURS.PCK` and `PAL_99.DAT` belong to the
 scenario and developer editors; `ICON_S.PCK` is unused by the original too; maps `59ALIEN1` and
-`60ALIEN2` have no tiles; 19 Ufopaedia pictures (`04ATMOS`, `05CARPRK`, `13UFO-H`, `21CELL-F`,
-`24SENSOD`, `29WALL`, `S-TITLE`, `VIPTTL`, `W28`-`W32`, `W38`, `W40`, `W53`, `W54`) were not traced.
+`60ALIEN2` have no tiles; 17 Ufopaedia pictures (`04ATMOS`, `05CARPRK`, `13UFO-H`, `21CELL-F`,
+`24SENSOD`, `29WALL`, `S-TITLE`, `VIPTTL`, `W28`-`W32`, `W38`, `W40`, `W53`, `W54`) are never shown
+by the original either (the inventory's 19 counts `PAEDIA.MT` and `.MTI` too, the original's
+Ufopaedia texts). The Ufopaedia (picture names `0x12F560`, 281 entries of 8 bytes at `0x12F9FE`,
+an unlocked byte each at `0x1302C6`, saved) unlocks entries only when research completes
+(`0xACA00`); the viewer (`0x89980`, pages `0x89360`) skips locked ones, and the unlock-all routine
+(`0xACAA0`) and show-all flag (`0xE0CBC`) are unused. 04ATMOS, 05CARPRK, 24SENSOD and 29WALL are
+named but used by no entry; 13UFO-H is not even named (the control systems entry uses 13UFO-G);
+VIPTTL and S-TITLE title categories 5 (VIPs) and 10 (X-COM staff), which are not in the section
+order (`0xF6114`: 4, 0, 2, 3, 1, 9, 6, 8, 7) and never unlocked (S-TITLE's page picture PPL-GEN is
+not on the CD); the rest (Cells, the tracker guns, the Psi-Grenade, ForceWeb, Mind Shield, W40,
+W53, W54) start locked and no research unlocks them.
 
 ## Differences in OpenApoc
 
@@ -689,9 +699,10 @@ Settled since the first version of this spec (2026-12-24):
 - The every-second agent routine: activity reset on arrival (section 4's table).
 - Door sounds: DOORWHSH when a door opens; the other door sounds are never played (music-spec.md 3).
 
-Still open:
+- The 19 unused Ufopaedia pictures: never shown by the original (section 11).
 
-- Whether the 19 unused Ufopaedia pictures are shown by the original.
+Still open: what the battle's TACBORD3 cancel / confirm panel is for
+(briefings-and-front-end-spec.md 4).
 
 ## Addresses (GOG city program)
 

@@ -160,12 +160,13 @@ footsteps (walk entry -2). The Multiworm's GUNK is a file of the deaths folder.
 **OpenApoc** (fixed): the extractor gives the Brainsucker its third cry, the Multiworm MWORM2 only
 and no death sound, and the Hyperworm MWORM1. Each alien type has only its first walk sound, the
 Multiworm's being GUNK, and the five types above step once a tile (`AgentType::walkSfxOncePerTile`).
-`BattleUnit::updateCrying` checks every 18 ticks of game time and cries 1 time in 151, in
-turn-based play only on the unit's side's turn. Before: the Brainsucker had two cries, the
-Multiworm both MWORM cries, GUNK as its death and MULTWORM as its walk sound (never played by the
-original), the Hyperworm no cry; the Skeletoid, Spitter, Popper and Megaspawn alternated two walk
-sounds, every type stepped twice a tile, and aliens cried every 8 to 24 seconds of real time
-(about nine times as often), and 7 times in 8 also on the other side's turn.
+`BattleUnit::updateCrying` checks every 18 ticks of game time and cries 1 time in 151, in turn-based
+play only on the unit's side's turn. Before: the Brainsucker had two cries, the Multiworm both MWORM
+cries, GUNK as its death and MULTWORM as its walk sound (never played by the original), the
+Hyperworm no cry; the Skeletoid, Spitter, Popper and Megaspawn alternated two walk sounds, every
+type stepped twice a tile, and every alien not on the player's side cried on a timer of 8 to 24 x
+144 screen updates, whatever the game speed (at 60 frames a second, every 19 to 58 seconds), also 7
+times in 8 on the other side's turn.
 
 **Other sounds with no play site**: the battle program plays DOORWHSH when a door opens (`0x4E1A0`)
 and the floor's OB sound when an object lands (`0x851F9`, index 0xBA + the map part's sound

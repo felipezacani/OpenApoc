@@ -95,8 +95,13 @@ value the first speed button sets). The day loop that calls it (`0x105D0`) also 
 a switch into the alien dimension.
 
 OpenApoc (be7ae149) shows the picture for 1.5 seconds, since its switch takes no loading time,
-without the fades. Open: the look of the framed panel (style 2) behind the text; OpenApoc draws
-the text on the picture.
+without the fades. The framed panel (settled 2026-12-24): `0x2F160` calls `0x28AC0` with (0, 440,
+640, 42, style 2); the style table at `0xD5094` gives tile block 2 of `UFODATA/BUTGRAF.DAT` (4x4
+pieces, counted w/4 x h/4, so the frame covers y 440..479) and fill colour 240 over x 4..635,
+y 444..477. In the picture's palette (ENTDIM = RETDIM): a 1-pixel black outline 244 (16,16,16);
+top and left a light line 234 (182,182,181) then a dark groove 243 (33,33,33); bottom and right
+mid grey 236 (150,150,150); fill 240 (82,84,84). A dark grey bevelled bar. OpenApoc draws the
+text on the picture without it.
 
 Confidence: high for files, strings, font, centring, no input and the speed. The panel rectangle
 is from the call arguments (EAX 0, EDX 440, EBX 640, ECX 42); medium on the exact frame shape.

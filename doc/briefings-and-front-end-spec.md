@@ -136,8 +136,15 @@ reinforcement timer, `0x24409C`) = 36 x {f0: 20, f1: 18, f2: 35, f3: 10, f4: 40,
 f7: 10, f8: 30, f9: 5}.
 
 **Confidence/open:** high for the texts, the table and the chooser (read from code at both ends).
-Open: what city kind `0x7157E` passes; the exact colours of shade sets 1 and 0xE6; v1.0 not
-compared.
+Settled 2026-12-24: `0x7157E` (in `0x71460`, the "Investigate building for Alien activity"
+button, 38/117) passes kind 0: EDX is cleared at `0x7156B` and the call in between (`0x940E0`)
+leaves it alone. The value worked out there is the owner's relation category before the battle,
+used afterwards for the "No Hostile Forces Discovered" messages (37/332, 29/31-33). So an
+investigation in the human city always gives briefing 0. TACP's flag `0x27F69D` is the command-line
+switch `CONNECT` (set at `0x10432`), which skips the briefing, map preparation, the real-time /
+turn-based choice and deployment; the launcher passes only `TACTICAL` and `SAVEGAME`, so it is
+always 0 in the shipped game. Shade set 0xE6 is a BIGFONT colour, not a SMALFONT one (see 3). v1.0
+not compared.
 
 ## 2. Loading picture CAR.PCX (UFO2P `0x12A90`)
 
@@ -161,8 +168,12 @@ instead of the after-battle step.
 from a battle, where it loads nothing. Before: **OpenApoc** used its own loading screen; never
 showed CAR.PCX. It did show TITLES.PCX behind its main menu.
 
-**Confidence/open:** high. Open: whether after-battle message boxes appear over CAR.PCX before
-the city view (not followed into `0xB3FA0`).
+**Confidence/open:** high. No message box appears over CAR.PCX (settled 2026-12-24): `0xB2A90`
+loads the save, draws the city view (`0x4DFF0`) and the bottom border (`0x4A360`) and copies the
+whole screen (`0x16864`) before any after-battle step. The only dialogs on that path come from
+`0x91AF0` after a base defence with a loot vehicle ("No Alien Containment Facility", Destroy / Keep
+on board; "Alien Containment space exceeded", Destroy / Alien Containment), and the defeat screen
+after the last base is lost (`0xB3DE0` -> `0x60BD0`); all are drawn over the city view.
 
 ## 3. Main menu and difficulty menu
 
@@ -207,7 +218,13 @@ menu's Enter and L keys. OpenApoc's arenas and credits are smaller buttons below
 entry is always there. Before: **OpenApoc** drew both menus on TITLES.PCX with its own buttons.
 
 **Confidence/open:** high (read from code and checked against the pictures; overlay renders were
-made in the scratchpad, not kept). Open: the RGB of SMALFONT shade sets 0 and 1.
+made in the scratchpad, not kept). Font colours (settled 2026-12-24): SMALFONT (`0x27B60`) maps
+pixel p of colour c to palette index `0xE69F0`[3c + p]; colours 0 and 1 both give the stroke
+index 1, white ((252,252,252); (255,255,255) in the screen pictures), and the edge index 2
+((136,136,128); (196,208,216) in PAL_02); TACP's table `0x284CA3` is the same for 0 and 1.
+BIGFONT's index is pixel + colour - 1, so colour 0xE6 uses 230 and 239-243: in the screen
+pictures (239,239,239), (96,103,104), (82,84,84), (66,66,66), (51,49,52), (33,33,33), dark grey
+shaded titles on the light metal header.
 
 ## 4. Battle screens (TACP)
 
@@ -235,7 +252,7 @@ made in the scratchpad, not kept). Open: the RGB of SMALFONT shade sets 0 and 1.
   on x = 320 and on y = 378 (wrap at x = 480), and "Always pause to display this message?" (24/32)
   at (137,437). Palette entries 252-255 are set from the table at `0x284D24` while it is up. The
   game waits for the player; afterwards the normal border comes back: `TACBORD2.DAT` if
-  `0xE4D54` is set, `TACBORD3.DAT` if a unit is selected (`0xE9E40` != -1), else `TACBORD.DAT`.
+  `0xE4D54` (psionic mode) is set, `TACBORD3.DAT` if `0xE9E40` != -1, else `TACBORD.DAT`.
 - `UFODATA/ENTTACT.PCX` is the TACP loading picture after the briefing (and when a saved battle is
   loaded), with the "Loading"/"Deploying Units" status lines.
 
@@ -247,10 +264,29 @@ above (its buttons and check box keep OpenApoc's positions, which match the pict
 **Correction to game-sequence-spec.md section 11:** TACBORD4 is the message pause panel (with
 the "Always pause" option), not a real-time pause border.
 
-**Confidence/open:** high for which screen uses which file and the titles; medium for the
-options screen's right column (not traced line by line). Open: the button pictures and check-box
-positions on the options and save screens; what `0xE4D54` means (probably the turn-based border
-set).
+**Options and save screen layout** (settled 2026-12-24). The right column is not the city's:
+
+- Single player: "Message Toggles" centred on x 435 at y 51; 17 check boxes at x 316, y 71 + 20i
+  (values at `0x2A8150`[i]), labels group 38 items 0-16 ("Hostile unit spotted" ... "Unit freed
+  from Psionic control") at x 342; "Options" (35/88) at y 411, Auto-scroll at (316,431), Tool tips
+  at (316,451); past y 451 the column wraps to x + 119, so Action music is at (435,431).
+- Multiplayer: no toggles; Options at y 51, then Auto-scroll 71, Tool tips 91, Auto-execute 111,
+  Action music 131.
+- Check box 18x16, `TACDATA/ICONS.PCK` 99 off, 98 on.
+- Sound block, only with a sound card: Test Left / Test Right / Swap at (18,379), (18,407),
+  (18,435) to x 277, 27 high; three volume rows at y 262, 290, 317, each with arrows at x 61-76 and
+  221-236 (TACBUT 35/36, tooltips Softer / Louder), a 20-step slider with knob TACBUT 21 and a
+  check box at x 240.
+- OK (602,443)-(636,477), TACBUT 5, key Enter; the save screen has the same OK, 10 slot rows of
+  32 pixels in (38,95)-(548,415), text at x 48 and x 293, no check boxes.
+
+`0xE4D54` is psionic mode: set on entering psionics (`0xA9720`) and to the attack + 1 by the psi
+buttons, cleared by "Exit Psionics" (`0xA8990`); TACBORD2 is the psionics panel (checked by
+rendering it). `0xE9E40` is an object index into `0xEA2BE`, not "a unit selected"; TACBORD3 shows a
+cancel / confirm pair whose use was not traced.
+
+**Confidence/open:** high for which screen uses which file, the titles and the layout above. Open:
+what TACBORD3's cancel / confirm is for. OpenApoc's battle options screen keeps its own layout.
 
 ## 5. Per-map battle palettes
 
@@ -283,4 +319,10 @@ above once per main loop pass, at most 18.2 a second (the BIOS clock, music-spec
 is.
 
 **Confidence/open:** high that play never loads the per-map palette (single reference, in a
-routine nothing calls). Open: what is drawn in colour 251 (the pulsing green-cyan).
+routine nothing calls). Colour 251 (settled 2026-12-24, every compressed sprite file on the CD
+decoded) is only in map tiles: in 45 of the 47 maps exactly the feature and wall parts flagged as
+gravity lifts (+72 of the 86-byte `*MAP.DAT` records), a checkerboard stipple over the lift field,
+and the lifts' icons in the map view; the exceptions are 48GATE's gate generators and 40SPAWN's
+wall 6 (35TUBES' lifts and all ground lift parts do not use it). No unit or TACDATA sprite uses it
+(about 14% of unit images are in other formats and were not decoded). OpenApoc's "lift colour" is
+right.
