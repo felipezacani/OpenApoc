@@ -169,6 +169,10 @@ fire, doubling its damage rate.
 **How I know.** Read the fire path; medium-high confidence (I did not check whether the projectile
 routine is called again from somewhere else for this weapon).
 
+**Fixed** (commit "Airguard Anti-Air Cannon fires one projectile per shot"). Checked again
+2026-12-24: the other three callers of `0x543D0` make one projectile each, so the claim holds.
+Rule in [extracted-data-spec.md](../extracted-data-spec.md) section 2.
+
 ### 2.7 Items lying in fire (low-medium)
 
 **Original.** Item type field +0x0E (TACP item table `0x2B2852`, stride 87; the extractor's

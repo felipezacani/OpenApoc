@@ -37,3 +37,16 @@ three X-COM agent types in `data/common_patch/gamestate/agent_types.xml` held th
 (40-60, 50-70, 60-85) instead of the stored ones, so recruits had half the original's stamina,
 and human strength went up to 60. Fixed in the patch: stamina 80-120, 100-140, 120-170; human
 strength 40-55. The other stats of the three types already matched the table.
+
+## 2. One projectile per vehicle weapon shot (confidence: high)
+
+- The vehicle fire routine (UFO2P `0x59E20`) creates one projectile per shot (one call to the
+  projectile routine `0x543D0`), takes one round and sets the reload to fire delay / 2 plus a
+  random part. The other three callers of `0x543D0` (`0x5A5A0`, `0x5AE20`, `0x5B2C0`) also make one
+  projectile each, with no loop around the call.
+- The vehicle weapon record (`0x129B3C`, 34 bytes) has no burst count, and the projectile routine
+  has no case for any single weapon.
+
+**OpenApoc.** `data/common_patch/gamestate/vehicle_equipment.xml` gave the Airguard Anti-Air
+Cannon `burst 2`, two projectiles per shot, doubling its damage rate. Removed: every vehicle
+weapon fires one projectile per shot.
