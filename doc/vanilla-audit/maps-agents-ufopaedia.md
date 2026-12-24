@@ -21,7 +21,7 @@ Training, healing and the training texts are in screens-and-periodic-steps-spec 
 | A4 | Service record "Improvement" percentage | **Fixed** (agent-screens-spec section 1) | low | S | high |
 | A5 | Stat bars (1 px per point, three segments) | correct (close enough) | low | - | medium |
 | A6 | Encumbered speed formula | correct | - | - | high |
-| A6b | Cannot move when weight > 4 x strength (OpenApoc rule) | not checked in original | ? | - | low |
+| A6b | Cannot move when weight > 4 x strength (OpenApoc rule) | **Fixed** (no such rule in the original; agent-screens-spec section 2) | low | S | medium |
 | U1 | Ufopaedia entry set | correct (only never-unlocked entries absent) | - | - | high |
 | U1b | Bio-Transport Module (V32) visible from the start | **Fixed** (ufopaedia-spec section 4) | low | S | high |
 | U2 | Section order and entry order | **Fixed** (ufopaedia-spec sections 1-2) | low | S | high |
@@ -32,7 +32,8 @@ Training, healing and the training texts are in screens-and-periodic-steps-spec 
 | M5 | UFO crash map per UFO type | correct | - | - | high |
 | M7 | Map codes 0xE6..0xED turned into units by TACP | not checked (base turrets only in OpenApoc) | ? | ? | low |
 | - | Lighting, destructible terrain, civilian and staff placement | not checked | - | - | - |
-| - | Equipment screen slots, assign screen, memorial, auto-equip and templates | not checked | - | - | - |
+| - | Memorial, auto-equip and templates | checked (agent-screens-spec sections 3-4): no memorial in the original; templates are an OpenApoc extra | - | - | high |
+| - | Equipment screen slots, assign screen | partly checked (agent-screens-spec section 5) | low | M | - |
 
 ## 2. Gaps in detail
 
@@ -198,16 +199,16 @@ the lines below and to U3a, found when re-reading the pages:
 ## 4. Open questions and things I did not get to
 
 - **M7.** TACP `0x24390` scans a map buffer for bytes 0xE6..0xED and creates a unit of type 0x15 for each one, facing (byte - 0xE6). The SMP sector files of many city maps contain these values in their scenery byte (for example 05RESCUE, 08PORT, 10ASTRO, 32POWER). OpenApoc reads them as turrets only in base maps (`tools/extractors/extract_battlescape_map.cpp:610`). I did not settle which buffer TACP scans or what unit type 0x15 is, so whether city maps get turrets or other fixed units is open.
-- **A6b.** OpenApoc forbids movement when weight > 4 x strength (`overEncumbred`, `battleunit.cpp:1548`). I did not find or rule out this rule in TACP.
+- **A6b.** OpenApoc forbids movement when weight > 4 x strength (`overEncumbred`, `battleunit.cpp:1548`). I did not find or rule out this rule in TACP. **Fixed** 2026-12-24: TACP has no such limit; an overloaded unit gets the minimum speed ([agent-screens-spec.md](../agent-screens-spec.md), section 2).
 - The meaning of scenario flag `0x1ED32C` (lets unconscious units be promoted).
 - **M6** detail: what the grid +0x56 flag and sectors 0x22 / 0x23 are (presumably construction-site sectors).
 - Not checked at all:
   - map lighting and which terrain is destructible;
   - civilian and building staff placement;
-  - the equipment screen (slots, weight display, armour);
-  - the assign screen;
-  - the memorial (the original's "The following people have been reported dead" message, 11.0/11.1, was not traced; OpenApoc gives per-unit death notifications);
-  - auto-equip and equipment templates (OpenApoc's templates are behind the OpenApoc.NewFeature.EnableAgentTemplates option);
+  - the equipment screen (slots, weight display, armour) - still open, see [agent-screens-spec.md](../agent-screens-spec.md), section 5;
+  - the assign screen - still open, same section (#1201);
+  - the memorial - checked 2026-12-24: strings 11.0/11.1 are never used; the original gives a "Unit killed:" city message per agent, as OpenApoc does (agent-screens-spec section 3);
+  - auto-equip and equipment templates - checked 2026-12-24: the original has neither; it rearms agents at bases, as OpenApoc does (agent-screens-spec section 4);
   - the recruit screen columns;
   - the friendly-kill penalty;
   - OpenApoc's hard-coded 40spawn spawn locations (`extract_battlescape_map.cpp:249-263`) against the original.

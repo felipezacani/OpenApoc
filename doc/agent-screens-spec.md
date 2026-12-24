@@ -44,3 +44,49 @@ row centred on x 96 (the row is 24 x medals + 8 pixels wide). The medal pictures
 OpenApoc: `Agent::getImprovement`, shown by `AgentSheet::displayHistory`
 (`data/forms/sheet_agent_history.form`). Before 2026-12-24 OpenApoc had no Improvement line, used
 the label "Days In Service" and placed the medals at fixed positions.
+
+## 2. Load and movement
+
+Analysed in the GOG battle program (`TACP_GOG`). The city program shows the loaded speed with
+speed x (S - W) / (S + W), rounded, where S = 16 x strength² and W = (total weight carried)²,
+and at least 10 (`UFO2P` `0x87DD0`, see the audit, A6). The battle program computes the same
+thing for its units (`0xB9920`, at least 10, a little lower again in one unit state not yet
+identified) and, with the same formula, a second per-unit value that is at least 1
+(`0x5B0E0`). While a global flag (`0x27A808`, meaning not identified) is set, both treat the
+weight as 0.
+
+No load limit was found: a unit carrying more than 4 x strength (where S < W and the formula
+goes negative) gets the minimum and still moves. The places that combine strength and carried
+weight only lower these values; none stops a unit from moving.
+
+OpenApoc: `Agent::updateSpeed` uses the same formula (its minimum is 8 in its own speed units).
+It also refused to move units carrying more than 4 x strength (`BattleUnit::canMove`, the
+`overEncumbred` flag); since 2026-12-24 they move. The flag is still computed and saved but no
+longer used.
+
+## 3. Deaths
+
+The city program has no memorial screen or death list. Strings 11.0 ("The following people have
+been reported dead:") and 11.1 (" has been reported dead.") are never fetched by it. When an
+agent dies in the city it adds a city message "Unit killed: " followed by the agent's name, at
+the agent's position (`0x7AED0`). OpenApoc does the same (`gameevent.cpp`, "Unit killed: {0}").
+
+## 4. Rearming and equipment templates
+
+- Every 5 minutes the agents at each base top up their clips and loaded weapons from the base's
+  stores (`0x87B70`, [game-sequence-spec.md](game-sequence-spec.md)); OpenApoc has this step.
+- The original has no equipment templates and no automatic equipping: no string, button or
+  routine for them. OpenApoc's templates (`OpenApoc.NewFeature.EnableAgentTemplates`, on by
+  default) are an OpenApoc extra.
+
+## 5. Not compared yet
+
+- **Assign screen.** The original's "Unassigned Agents" / "Vehicle Assignments" screen
+  (`0x72300`-`0x72800`) draws its texts in several colours (font colour values 1, 2, 3 and 6).
+  From play (upstream issue #1201): names and vehicles are dim, and turn bright when selected, one
+  by one or all of a vehicle's crew by selecting the vehicle; OpenApoc draws boxes instead. Which
+  colour value means what was not traced.
+- **Agent equipment screen.** The item panel strings (29.11-29.13, 29.19-29.28: Weight,
+  Protection, Power, Accuracy, Fire rate, Range, Speed, Turn rate, Ammo Type) are drawn by
+  `0x86F00`-`0x873A0`; the slot layout and the weight display were not compared with OpenApoc's
+  `AEquipmentSheet`.
