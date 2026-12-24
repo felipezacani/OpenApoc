@@ -976,6 +976,19 @@ its own. Upstream's hostility bands are `x < -50` (the fork's organisations work
 - **Depends on:** pr/og-people-travel.
 - **Status:** candidate, not opened.
 
+### pr/og-guided-turn-rate: Guided city projectiles turn at the original's rate
+
+- **Fork commits:** "City: Guided projectiles turn at the original's rate"
+- **Scope:** `CITY_PROJECTILE_TURN_PER_TICK` (0.45 degrees a rate point every 8 ticks, 8.1 x
+  rate degrees a game second) for city projectiles in `Projectile::update`; battle projectiles
+  keep `PROJECTILE_TURN_PER_TICK`.
+- **Spec file:** doc/city-speed-spec.md, from doc/city-rules-spec.md section 8
+- **Test:** tests/test_og_vehicle_speed.cpp, checkTurn (upstream: add to TEST_LIST or a
+  test_serialize-style block until ci/auto-register-tests merges)
+- **Upstream code:** same (projectile.cpp/.h).
+- **Depends on:** pr/og-city-speed-scale (same test file and constants block).
+- **Status:** candidate, not opened.
+
 ## Bases
 
 <!-- lane: bases. Entries below this line. -->

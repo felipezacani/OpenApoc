@@ -196,10 +196,15 @@ axis after each turn, the aiming leads use the same speed, and the range test ta
 axis. With craft and projectiles both on the original's scale the ratio between them, and so the
 hit geometry, is the original's.
 
-**Remaining small differences.** Guided turning: the original re-steers once every 2 game ticks
-by up to the turn rate in slope points (100 = 45 degrees), about 8.1 x rate degrees a game second
-on average; OpenApoc turns smoothly at 9 x rate degrees a second (within about 10 %, left). The
-speeds of falling and crash-landing craft were not compared (OpenApoc's own falling model is
+**Guided turning** (`0x566B0`). A guided projectile re-steers once every 2 game ticks, moving
+each of its two direction slopes (x/y, and horizontal/height) by up to its turn rate in slope
+points towards the target (100 points = 45 degrees). A point is about 0.57 degrees near an axis
+and 0.29 near a diagonal, 0.45 on average, so the turn is about 8.1 x rate degrees a game second.
+OpenApoc turned 9 x rate; city projectiles now turn at the original's average,
+`CITY_PROJECTILE_TURN_PER_TICK` (0.45 degrees a rate point every 8 OpenApoc ticks), still as a
+smooth turn (the octant-and-slope stepping itself is not copied).
+
+**Not compared yet.** The speeds of falling and crash-landing craft were not compared (OpenApoc's own falling model is
 kept).
 
 ## 9. Going down and wrecks
