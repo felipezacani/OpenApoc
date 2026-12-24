@@ -28,6 +28,25 @@
 namespace OpenApoc
 {
 
+namespace
+{
+// Goods and specimens go by ferry; people and craft travel on their own
+bool carriedByFerry(TransactionControl::Type type)
+{
+	switch (type)
+	{
+		case TransactionControl::Type::AgentEquipmentBio:
+		case TransactionControl::Type::AgentEquipmentCargo:
+		case TransactionControl::Type::VehicleEquipment:
+		case TransactionControl::Type::VehicleAmmo:
+			return true;
+		default:
+			return false;
+	}
+}
+
+} // namespace
+
 TransferScreen::TransferScreen(sp<GameState> state, bool forceLimits)
     : TransactionScreen(state, forceLimits), bigUnitRanks(RecruitScreen::getBigUnitRanks())
 {
@@ -55,6 +74,30 @@ TransferScreen::TransferScreen(sp<GameState> state, bool forceLimits)
 
 	textViewSecondBaseStatic = form->findControlTyped<Label>("TEXT_BUTTON_SECOND_BASE_STATIC");
 	textViewSecondBaseStatic->setVisible(true);
+
+	onScrollChange = [this](FormsEvent *e)
+	{
+		// The original refuses to carry goods and specimens while Transtellar is hostile, as
+		// soon as the row is raised; people and craft travel on their own (doc/bases-spec.md,
+		// "Transfers")
+		auto tctrl = std::dynamic_pointer_cast<TransactionControl>(e->forms().RaisedBy);
+		if (tctrl && carriedByFerry(tctrl->itemType) && tctrl->tradeState.getLROrder() != 0)
+		{
+			auto hostile = Base::getHostileTransportCompany(*this->state);
+			if (hostile)
+			{
+				tctrl->resetOrder();
+				fw().stageQueueCommand(
+				    {StageCmd::Command::PUSH,
+				     mksp<MessageBox>(hostile->name,
+				                      tr("This hostile organization refuses to carry out the "
+				                         "requested transfer."),
+				                      MessageBox::ButtonOptions::Ok)});
+				return;
+			}
+		}
+		this->updateFormValues();
+	};
 
 	// Adding callbacks after checking the button because we don't need to
 	// have the callback be called since changeBase() will update display anyways
@@ -361,7 +404,23 @@ void TransferScreen::closeScreen()
 		}
 	}
 
-	// Step 02: Check transportation
+	// Step 02: Check transportation, for goods and specimens only
+	bool ferryNeeded = false;
+	for (auto &l : transactionControls)
+	{
+		for (auto &c : l.second)
+		{
+			if (!carriedByFerry(c->itemType))
+			{
+				continue;
+			}
+			for (int i = 0; i < (int)state->player_bases.size(); i++)
+			{
+				ferryNeeded = ferryNeeded || c->tradeState.shipmentsFrom(i) != 0;
+			}
+		}
+	}
+	if (ferryNeeded)
 	{
 		// Find out who provides transportation services
 		std::list<StateRef<Organisation>> badOrgs;
@@ -527,16 +586,7 @@ void TransferScreen::executeOrders()
 					case TransactionControl::Type::Vehicle:
 					{
 						StateRef<Vehicle> vehicle{state.get(), c->itemId};
-						if (vehicle->homeBuilding != newBase->building)
-						{
-							bool wasInBase = vehicle->currentBuilding == vehicle->homeBuilding;
-							vehicle->homeBuilding = newBase->building;
-							if (wasInBase)
-							{
-								vehicle->setMission(*state,
-								                    VehicleMission::gotoBuilding(*state, *vehicle));
-							}
-						}
+						newBase->transferVehicle(*state, vehicle);
 						break;
 					}
 					default:

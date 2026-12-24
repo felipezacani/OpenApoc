@@ -95,6 +95,8 @@ class ResearchTopic : public StateObject<ResearchTopic>
 	int cost = 0;
 	ItemType item_type = ItemType::VehicleEquipment;
 	UString itemId;
+	// True if the base's stores have room for one more unit of the item (always for craft)
+	bool fitsInStores(GameState &state, const Base &base) const;
 };
 
 class ResearchDependency

@@ -324,6 +324,11 @@ extractor reads both fields (`tools/extractors/extract_buildings.cpp:110-111`:
 Not checked: which buildings the original's base-select view lets you click, and what it does to
 the previous owner's vehicles and people.
 
+**Fixed** with bases 2.7 (commit "City: Buy a base at the original's price and with its
+refusals"). The base-select view opens the buy screen only for a building flagged for sale
+(`0x66460`), as OpenApoc's. The price counts basement columns (see
+[bases-spec.md](../bases-spec.md) section 5).
+
 #### B5. Score category 6 "Damage to city"
 
 Original: `0x54990` at `0x56293`-`0x562AE`: for a hit on a tile inside some building's footprint, in

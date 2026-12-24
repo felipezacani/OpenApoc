@@ -47,6 +47,7 @@
 #include "game/state/tilemap/tileobject_projectile.h"
 #include "game/state/tilemap/tileobject_scenery.h"
 #include "game/state/tilemap/tileobject_vehicle.h"
+#include "game/ui/base/aliencontainmentscreen.h"
 #include "game/ui/base/basescreen.h"
 #include "game/ui/base/researchscreen.h"
 #include "game/ui/base/vequipscreen.h"
@@ -4314,6 +4315,43 @@ bool CityView::handleGameStateEvent(Event *e)
 			fw().stageQueueCommand({StageCmd::Command::PUSH, message_box});
 		}
 		break;
+		case GameEventType::AlienContainmentExceeded:
+		{
+			// The original's choice for specimens that overfill the containment
+			// (doc/bases-spec.md, "Alien containment")
+			auto ev = dynamic_cast<GameAlienArrivalEvent *>(e);
+			if (!ev || !ev->base)
+			{
+				LogError("Invalid alien arrival event");
+				break;
+			}
+			auto game_state = this->state;
+			StateRef<Base> base = ev->base;
+			auto aliens = ev->aliens;
+			setUpdateSpeed(CityUpdateSpeed::Pause);
+			std::function<void()> destroyOption = [base, aliens]() mutable
+			{
+				for (auto &a : aliens)
+				{
+					auto &held = base->inventoryBioEquipment[a.first];
+					held = held > a.second ? held - a.second : 0;
+				}
+			};
+			std::function<void()> containmentOption = [game_state, base]()
+			{
+				game_state->current_base = base;
+				fw().stageQueueCommand(
+				    {StageCmd::Command::PUSH, mksp<AlienContainmentScreen>(game_state, true)});
+			};
+			fw().stageQueueCommand(
+			    {StageCmd::Command::PUSH,
+			     mksp<MessageBox>("", tr("Alien Containment space exceeded"),
+			                      MessageBox::ButtonOptions::YesNo, std::move(destroyOption),
+			                      std::move(containmentOption), nullptr,
+			                      std::map<UString, UString>{{"yes", tr("Destroy")},
+			                                                 {"no", tr("Alien Containment")}})});
+		}
+		break;
 		case GameEventType::ManufactureCompleted:
 		{
 			auto ev = dynamic_cast<GameManufactureEvent *>(e);
@@ -4420,12 +4458,14 @@ bool CityView::handleGameStateEvent(Event *e)
 					break;
 			}
 			setUpdateSpeed(CityUpdateSpeed::Pause);
-			auto message_box =
-			    mksp<MessageBox>(tr("MANUFACTURING HALTED"),
-			                     format("{0}\n{1}\n{2} {3}/{4}\n{5}", lab_base->name, item_name,
-			                            tr("Completion status:"), ev->done, ev->goal,
-			                            tr("Production costs exceed your available funds.")),
-			                     MessageBox::ButtonOptions::Ok);
+			auto message_box = mksp<MessageBox>(
+			    tr("MANUFACTURING HALTED"),
+			    format("{0}\n{1}\n{2} {3}/{4}\n{5}", lab_base->name, item_name,
+			           tr("Completion status:"), ev->done, ev->goal,
+			           ev->storageFull ? tr("There is insufficient space to store "
+			                                "production output of this item.")
+			                           : tr("Production costs exceed your available funds.")),
+			    MessageBox::ButtonOptions::Ok);
 			fw().stageQueueCommand({StageCmd::Command::PUSH, message_box});
 		}
 		break;

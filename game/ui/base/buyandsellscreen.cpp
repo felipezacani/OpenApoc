@@ -238,6 +238,8 @@ void BuyAndSellScreen::closeScreen()
 					badOrgs.push_back(o);
 					break;
 				case Organisation::PurchaseResult::OrgHasNoBuildings:
+					// Refunded when the orders are executed
+					break;
 				case Organisation::PurchaseResult::OrgHostile:
 					LogError("How did we end up buying from an org we can't buy from!?");
 					break;
@@ -410,12 +412,16 @@ void BuyAndSellScreen::closeScreen()
 	// Step 04: If we reached this then go!
 	executeOrders();
 	fw().stageQueueCommand({StageCmd::Command::POP});
+	showOrderMessages();
 	return;
 }
 
 void BuyAndSellScreen::executeOrders()
 {
 	auto player = state->getPlayer();
+	// Orders a seller could not deliver are refunded (doc/bases-spec.md, "Deliveries")
+	bool goodsRefunded = false;
+	bool craftRefunded = false;
 	for (auto &l : transactionControls)
 	{
 		for (auto &c : l.second)
@@ -543,25 +549,29 @@ void BuyAndSellScreen::executeOrders()
 							case TransactionControl::Type::AgentEquipmentCargo:
 							{
 								StateRef<AEquipmentType> equipment{state.get(), c->itemId};
-								org->purchase(*state, b.second->building, equipment, -order);
+								goodsRefunded |=
+								    !org->purchase(*state, b.second->building, equipment, -order);
 								break;
 							}
 							case TransactionControl::Type::VehicleAmmo:
 							{
 								StateRef<VAmmoType> ammo{state.get(), c->itemId};
-								org->purchase(*state, b.second->building, ammo, -order);
+								goodsRefunded |=
+								    !org->purchase(*state, b.second->building, ammo, -order);
 								break;
 							}
 							case TransactionControl::Type::VehicleEquipment:
 							{
 								StateRef<VEquipmentType> equipment{state.get(), c->itemId};
-								org->purchase(*state, b.second->building, equipment, -order);
+								goodsRefunded |=
+								    !org->purchase(*state, b.second->building, equipment, -order);
 								break;
 							}
 							case TransactionControl::Type::VehicleType:
 							{
 								StateRef<VehicleType> vehicle{state.get(), c->itemId};
-								org->purchase(*state, b.second->building, vehicle, -order);
+								craftRefunded |=
+								    !org->purchase(*state, b.second->building, vehicle, -order);
 								break;
 							}
 							case TransactionControl::Type::Soldier:
@@ -580,6 +590,25 @@ void BuyAndSellScreen::executeOrders()
 	}
 	// Rest in peace, vehicles
 	state->cleanUpDeathNote();
+
+	if (goodsRefunded)
+	{
+		orderMessages.emplace_back(
+		    tr("Industrial Action"),
+		    tr("Industrial action by the Air Transport and General Workers Union has prevented "
+		       "immediate delivery of some of the items you ordered.  To prevent a backlog of "
+		       "orders building up, the organization(s) concerned have canceled your order(s) and "
+		       "refunded your money.  They apologize for the inconvenience caused."));
+	}
+	if (craftRefunded)
+	{
+		orderMessages.emplace_back(
+		    tr("Vehicle Licensing Problem"),
+		    tr("An unprecedented workload at the Vehicle Licensing Center has prevented immediate "
+		       "registration of at least one vehicle ordered by you.  To prevent a backlog of "
+		       "orders building up, the organization(s) concerned have canceled your order(s) and "
+		       "refunded your money.  They apologize for the inconvenience caused."));
+	}
 }
 
 }; // namespace OpenApoc

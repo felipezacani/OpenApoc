@@ -197,25 +197,33 @@ its last sprite. Cosmetic.
 
 **Original.** The buy-base screen (`0x66780`; the counting loop at `0x66D46`..`0x66E6C`) fills the
 building's price byte (+0xBA, x 2000 credits) by counting, within an 8 x 8 window over the
-building, the map columns that hold at least one tile of a building-part type (scenery type byte at
-`0x153088` = 1) inside the building's bounds. The `.BLD` files store 0.
+building, the map columns that hold at least one tile with the basement flag (`0x153088` is +0x20 of the
+0x34-byte scenery record at `0x153068`, the basement byte; first read here as a building-part
+type) inside the building's bounds. The `.BLD` files store 0.
 
 **OpenApoc.** `game/ui/city/basebuyscreen.cpp:31` charges min(w, 8) x min(h, 8) x 2000 from the
 bounding box, so non-rectangular buildings cost more than in the original. The extractor's
 `purchasePrice` (0 from the file) is unused.
 
+**Fixed** with bases 2.7 (commit "City: Buy a base at the original's price and with its
+refusals"); see [bases-spec.md](../bases-spec.md) section 5.
+
 ### 2.10 First base: building size rule (low)
 
 **Original.** The new-game base placement (`0x15620`) picks a random purchasable building
 (government-owned, function 28 or 30, flag set at `0x14D86`..`0x14DDB`) and retries while its
-layout (`0xE0EE8`, layout = building index mod 16) has fewer than 20 cells or the building is less
-than 3 tiles wide in either direction (x1 - x0 < 3 or y1 - y0 < 3).
+layout (`0xE0EE8`, layout = building index mod 16) has fewer than 20 cells or x1 - x0 < 3 or
+y1 - y0 < 3. The bounds are inclusive, so that is a building less than 4 tiles wide in either
+direction.
 
 **OpenApoc.** `game/state/gamestate.cpp:1018-1035` picks uniformly among all buildings with a base
 layout. The difficulty patches assign layouts exactly as the original (checked all five maps), but
 this lets the first base start in buildings the original excludes: Warehouse Three on map 1;
 Warehouses Two, Six and Nine on map 2; Warehouses Eight and Ten on map 5. Not covered by the
 first-infestation or game-sequence specs.
+
+**Fixed** with bases 2.8 (commit "New game: Start in a site as large as the original requires");
+see [bases-spec.md](../bases-spec.md) section 8.
 
 ### 2.11 Human equipment tier for taken-over organisations (low)
 

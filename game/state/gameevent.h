@@ -62,6 +62,16 @@ class GameBaseEvent : public GameEvent
 	UString message() override;
 };
 
+// Specimens that arrived at a base and do not fit in its alien containment
+class GameAlienArrivalEvent : public GameBaseEvent
+{
+  public:
+	std::map<UString, unsigned> aliens;
+
+	GameAlienArrivalEvent(StateRef<Base> base, std::map<UString, unsigned> aliens);
+	~GameAlienArrivalEvent() override = default;
+};
+
 class GameBuildingEvent : public GameEvent
 {
   public:
@@ -145,6 +155,8 @@ class GameManufactureEvent : public GameEvent
 	StateRef<Lab> lab;
 	unsigned done;
 	unsigned goal;
+	// Halted because the stores are full, not for lack of funds
+	bool storageFull = false;
 
 	GameManufactureEvent(GameEventType type, StateRef<ResearchTopic> topic, unsigned done,
 	                     unsigned goal, StateRef<Lab> lab);
