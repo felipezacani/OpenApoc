@@ -189,7 +189,6 @@ StateRef<Agent> AgentGenerator::createAgent(GameState &state, StateRef<Organisat
 	}
 
 	agent->updateSpeed();
-	agent->updatePsiDefence();
 	agent->modified_stats.restoreTU();
 
 	return {&state, ID};
@@ -783,7 +782,6 @@ void Agent::addEquipment(GameState &state, Vec2<int> pos, sp<AEquipment> object)
 	}
 	this->equipment.emplace_back(object);
 	updateSpeed();
-	updatePsiDefence();
 	updateIsBrainsucker();
 	if (unit)
 	{
@@ -814,7 +812,6 @@ void Agent::removeEquipment(GameState &state, sp<AEquipment> object)
 	}
 	object->ownerAgent.clear();
 	updateSpeed();
-	updatePsiDefence();
 	updateIsBrainsucker();
 }
 
@@ -844,21 +841,24 @@ void Agent::updateModifiedStats()
 	modified_stats = current_stats;
 	modified_stats.health = health;
 	updateSpeed();
-	updatePsiDefence();
 }
 
-void Agent::updatePsiDefence()
+void Agent::updateMindShield()
 {
-	int mindShieldsInUse = 0;
-	for (auto &item : equipment)
+	// Once a second in battle (doc/morale-spec.md section 7): a raised psi defence falls by 1, and
+	// a Mind Shield in either hand holds it at the base value + 30
+	auto &psiDefence = modified_stats.psi_defence;
+	const int base = current_stats.psi_defence;
+	if (psiDefence > base)
 	{
-		if (item->type->type == AEquipmentType::Type::MindShield && item->inUse)
-		{
-			mindShieldsInUse++;
-		}
+		psiDefence--;
 	}
-	modified_stats.psi_defence =
-	    current_stats.psi_defence + MIND_SHIELD_PSI_DEFENCE_BONUS * mindShieldsInUse;
+	auto isMindShield = [](const sp<AEquipment> &e)
+	{ return e && e->type->type == AEquipmentType::Type::MindShield; };
+	if (isMindShield(leftHandItem) || isMindShield(rightHandItem))
+	{
+		psiDefence = std::min(MIND_SHIELD_PSI_DEFENCE_MAX, base + MIND_SHIELD_PSI_DEFENCE_BONUS);
+	}
 }
 
 void Agent::applyDifficultyScaling(GameState &state)
@@ -1523,10 +1523,10 @@ void Agent::incrementMissionCount()
 	victoryPoints += 10;
 }
 
-void Agent::incrementKillCount()
+void Agent::incrementKillCount(unsigned int victimValue)
 {
 	killCount++;
-	victoryPoints++;
+	victoryPoints += victimValue;
 }
 
 void Agent::recordHealthLost(int amount) { victoryPoints += std::max(0, amount); }

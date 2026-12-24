@@ -464,6 +464,7 @@ void BattleAIOriginal::tick(GameState &state)
 		updateDanger(state, orgs[dangerCycle]);
 	}
 	checkDeadlines(state);
+	popperStep(state);
 	if (battle.mode == Battle::Mode::TurnBased)
 	{
 		bool ours = false;
@@ -2575,7 +2576,8 @@ float BattleAIOriginal::payloadQuality(GameState &state, const AEquipmentType &p
 }
 
 int BattleAIOriginal::blastValue(GameState &state, const BattleUnit &u,
-                                 const AEquipmentType &payload, Vec3<int> point)
+                                 const AEquipmentType &payload, Vec3<int> point,
+                                 const BattleUnit *exclude)
 {
 	auto &battle = *state.current_battle;
 	if (!payload.damage_type)
@@ -2589,7 +2591,7 @@ int BattleAIOriginal::blastValue(GameState &state, const BattleUnit &u,
 	for (auto &e : battle.units)
 	{
 		auto &v = *e.second;
-		if (v.isDead() || v.retreated || !v.tileObject)
+		if (v.isDead() || v.retreated || !v.tileObject || &v == exclude)
 		{
 			continue;
 		}
@@ -2619,6 +2621,64 @@ int BattleAIOriginal::blastValue(GameState &state, const BattleUnit &u,
 		value -= relationWeight(u.owner, v.owner) * damage;
 	}
 	return value;
+}
+
+void BattleAIOriginal::popperStep(GameState &state)
+{
+	// doc/alien-specials-spec.md section 3
+	auto &battle = *state.current_battle;
+	for (auto &p : battle.units)
+	{
+		auto &popper = *p.second;
+		if (!isType(popper, "AGENTTYPE_POPPER") || !active(popper) || !controls(popper.owner) ||
+		    (battle.mode == Battle::Mode::TurnBased &&
+		     popper.owner != battle.currentActiveOrganisation))
+		{
+			continue;
+		}
+		const AEquipmentType *bomb = nullptr;
+		for (auto &e : popper.agent->equipment)
+		{
+			if (e->type->type == AEquipmentType::Type::Popper)
+			{
+				bomb = e->type.get();
+			}
+		}
+		auto seen = battle.visibleUnits.find(popper.owner);
+		if (!bomb || seen == battle.visibleUnits.end())
+		{
+			continue;
+		}
+		for (auto &s : seen->second)
+		{
+			auto &target = *s;
+			const auto d = tileOf(target) - tileOf(popper);
+			if (!active(target) ||
+			    popper.owner->isRelatedTo(target.owner) != Organisation::Relation::Hostile ||
+			    d.x * d.x + d.y * d.y + d.z * d.z >= 5)
+			{
+				continue;
+			}
+			// Its own blast, allies counting against it
+			const int value = blastValue(state, popper, *bomb, tileOf(popper), &popper);
+			if (value <= 0)
+			{
+				continue;
+			}
+			bool blowUp = battle.mode == Battle::Mode::TurnBased;
+			if (!blowUp)
+			{
+				const double chance = (double)value / (value + 1000);
+				const int perMille = (int)std::lround(1000 * (1 - std::pow(1 - chance, 0.5)));
+				blowUp = randBoundsInclusive(state.rng, 0, 999) < perMille;
+			}
+			if (blowUp)
+			{
+				popper.die(state, nullptr, true, false);
+				return;
+			}
+		}
+	}
 }
 
 bool BattleAIOriginal::bestTarget(GameState &state, BattleUnit &u, const AEquipmentType &payload,

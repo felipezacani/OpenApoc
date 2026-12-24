@@ -228,7 +228,7 @@ class BattleView : public BattleTileView
 	void orderFire(StateRef<BattleUnit> shooter, Vec3<int> target,
 	               WeaponStatus status = WeaponStatus::FiringBothHands);
 	void orderFocus(StateRef<BattleUnit> u);
-	void orderHeal(BodyPart part);
+	void orderHeal(BodyPart part, bool right);
 
   public:
 	BattleView(sp<GameState> gameState);

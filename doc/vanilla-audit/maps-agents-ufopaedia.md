@@ -117,6 +117,11 @@ part of it.
 
 ### A3. Commendation points per kill (medium; documented but still wrong)
 
+**Fixed** in the fork ("A kill adds the victim's value to the commendation points"); rule in
+[screens-and-periodic-steps-spec.md](../screens-and-periodic-steps-spec.md) section 5. Correction:
+the "+2 per rank" comes from promotions (each adds 2 to the unit's value); units made in battle
+start at their type's value.
+
 Original: on a kill, TACP `0x6024A`-`0x60269` adds 1 to the killer's kills (+0x3C) and adds the victim's unit value to both the battle score (+0x42) and the commendation points (+0x40). The value is the type table's +0 byte plus 2 per rank: 10 for humans; egg 4, brainsucker 4, multiworm 8, hyperworm 5, chrysalis 3, anthropod 10, skeletoid 14, spitter 8, popper 8, megaspawn 30, psimorph 30, queenspawn 50, micronoid 15. The medal thresholds (200 / 400 / 700 / 1000 / 1500 at UFO2P `0x86D02`) apply to these points.
 
 OpenApoc: `Agent::incrementKillCount` does `victoryPoints++` (`game/state/shared/agent.cpp:1529`), so medals take about ten times as many kills. The battle score that drives promotion (combatRating, `battleunit.cpp:4962`) already uses the victim's score correctly.

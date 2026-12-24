@@ -78,55 +78,6 @@ std::tuple<AIDecision, float, unsigned> UnitAIVanilla::getBrainsuckerDecision(Ga
 	return std::make_tuple(AIDecision(action, movement), 0.0f, reThinkDelay);
 }
 
-std::tuple<AIDecision, float, unsigned> UnitAIVanilla::getSuicideDecision(GameState &state,
-                                                                          BattleUnit &u)
-{
-#ifdef VANILLA_AI_DEBUG_OUTPUT
-	LogWarning("VANILLA AI {0}: getSuicideDecision()", u.id);
-#endif
-	std::tuple<AIDecision, float, unsigned> decision = NULLTUPLE3;
-
-	auto action = mksp<AIAction>();
-	action->type = AIAction::Type::AttackSuicide;
-
-	unsigned reThinkDelay = TICKS_PER_SECOND;
-	float distance = FLT_MAX;
-
-	auto &visibleEnemies = state.current_battle->visibleEnemies[u.owner];
-	for (auto &target : visibleEnemies)
-	{
-		if (target->current_body_state == BodyState::Flying)
-		{
-			continue;
-		}
-		auto newDistance = BattleUnitTileHelper::getDistanceStatic(u.position, target->position);
-		if (newDistance >= distance)
-		{
-			continue;
-		}
-		distance = newDistance;
-		action->targetUnit = {&state, target->id};
-	}
-
-	if (!action->targetUnit)
-	{
-		return decision;
-	}
-
-	auto movement = mksp<AIMovement>();
-	movement->type = AIMovement::Type::GetInRange;
-	movement->movementMode = MovementMode::Running;
-	movement->targetLocation = action->targetUnit->position;
-	movement->subordinate = true;
-
-	if (BattleUnitTileHelper::getDistanceStatic(u.position, action->targetUnit->position) > 8.0f)
-	{
-		action = nullptr;
-	}
-
-	return std::make_tuple(AIDecision(action, movement), 0.0f, reThinkDelay);
-}
-
 std::tuple<AIDecision, float, unsigned> UnitAIVanilla::getAttackDecision(GameState &state,
                                                                          BattleUnit &u)
 {
@@ -136,9 +87,9 @@ std::tuple<AIDecision, float, unsigned> UnitAIVanilla::getAttackDecision(GameSta
 	std::tuple<AIDecision, float, unsigned> decision = NULLTUPLE3;
 
 	// Weapons, grenades, gadgets, psionics and whom to attack are the original's item and psionic
-	// layers (BattleAIOriginal); what remains are the brainsucker's and popper's own attacks
+	// layers (BattleAIOriginal); what remains is the brainsucker's own attack. A popper blows
+	// itself up by the original's rule (BattleAIOriginal::popperStep)
 	bool brainsucker = false;
-	bool suicider = false;
 	for (auto &e : u.agent->equipment)
 	{
 		if (!e->canBeUsed(state))
@@ -146,19 +97,10 @@ std::tuple<AIDecision, float, unsigned> UnitAIVanilla::getAttackDecision(GameSta
 			continue;
 		}
 		brainsucker = brainsucker || e->type->type == AEquipmentType::Type::Brainsucker;
-		suicider = suicider || e->type->type == AEquipmentType::Type::Popper;
 	}
 	if (brainsucker)
 	{
 		auto newDecision = getBrainsuckerDecision(state, u);
-		if (std::get<1>(newDecision) > std::get<1>(decision))
-		{
-			decision = newDecision;
-		}
-	}
-	if (suicider)
-	{
-		auto newDecision = getSuicideDecision(state, u);
 		if (std::get<1>(newDecision) > std::get<1>(decision))
 		{
 			decision = newDecision;

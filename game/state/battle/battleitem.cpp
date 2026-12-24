@@ -7,6 +7,7 @@
 #include "game/state/battle/battleunit.h"
 #include "game/state/gamestate.h"
 #include "game/state/rules/aequipmenttype.h"
+#include "game/state/rules/battle/battlecommonsamplelist.h"
 #include "game/state/rules/battle/damage.h"
 #include "game/state/shared/aequipment.h"
 #include "game/state/tilemap/collision.h"
@@ -51,29 +52,33 @@ void BattleItem::hopTo(GameState &state, Vec3<float> targetPosition)
 	{
 		return;
 	}
-	// It was observed that boomeroids hop 1 to 4 tiles away (never overshooting)
-	int distance =
-	    std::min(16.0f, BattleUnitTileHelper::getDistanceStatic(position, targetPosition)) / 4.0f;
-	distance = distance > 1 ? randBoundsInclusive(state.rng, 1, distance) : distance;
-	auto targetVector = targetPosition - position;
+	// The way to the target is halved until it is under 5 tiles in x and y
+	// (doc/alien-specials-spec.md section 4)
+	std::ignore = state;
+	Vec3<int> step = (Vec3<int>)targetPosition - (Vec3<int>)position;
+	step.z = 0;
+	while (std::abs(step.x) >= 5 || std::abs(step.y) >= 5)
+	{
+		step /= 2;
+	}
+	auto targetVector = Vec3<float>{(float)step.x, (float)step.y, 0.0f};
 	float velXY = 0.0f;
 	float velZ = 0.0f;
-	while (distance > 1)
+	bool canHop = false;
+	while (std::abs(step.x) + std::abs(step.y) > 0)
 	{
-		// Try to hop this distance towards target
 		velXY = 0.0f;
 		velZ = 0.0f;
-		Vec3<float> target = position + glm::normalize(targetVector) * (float)distance;
-		if (item->getVelocityForThrow(tileObject->map, 100, position, target, velXY, velZ))
+		targetVector = Vec3<float>{(float)step.x, (float)step.y, 0.0f};
+		if (item->getVelocityForThrow(tileObject->map, 100, position, position + targetVector,
+		                              velXY, velZ))
 		{
+			canHop = true;
 			break;
 		}
-		else
-		{
-			distance--;
-		}
+		step /= 2;
 	}
-	if (distance > 1)
+	if (canHop)
 	{
 		falling = true;
 		velocity = (glm::normalize(Vec3<float>{targetVector.x, targetVector.y, 0.0f}) * velXY +
@@ -152,6 +157,62 @@ Collision BattleItem::checkItemCollision(Vec3<float> previousPosition, Vec3<floa
 
 void BattleItem::updateTB(GameState &state) { item->updateTB(state); }
 
+void BattleItem::updateHatching(GameState &state, unsigned int ticks)
+{
+	// doc/brainsucker-pod-spec.md section 1
+	auto payload = item->getPayloadType();
+	if (item->type->type != AEquipmentType::Type::Ammo || !payload || !payload->damage_type ||
+	    payload->damage_type->effectType != DamageType::EffectType::Brainsucker)
+	{
+		return;
+	}
+	auto &battle = *state.current_battle;
+	auto aliens = state.getAliens();
+	if (battle.mode == Battle::Mode::TurnBased && battle.currentActiveOrganisation != aliens)
+	{
+		return;
+	}
+	// 51 in 1000 for each of the original's ticks (4 of ours)
+	static const int HATCH_CHANCE = (int)(1000 * (1 - std::pow(0.9, 0.5)));
+	hatchTicksAccumulated += ticks;
+	while (hatchTicksAccumulated >= 4)
+	{
+		hatchTicksAccumulated -= 4;
+		if (randBoundsInclusive(state.rng, 0, 999) >= HATCH_CHANCE)
+		{
+			continue;
+		}
+		// Not while a conscious unit stands on the pod, or the aliens have no room in a squad
+		const Vec3<int> tile = position;
+		for (auto &u : battle.units)
+		{
+			if (u.second->isConscious() && (Vec3<int>)u.second->position == tile)
+			{
+				return;
+			}
+		}
+		bool room = false;
+		for (auto &squad : battle.forces[aliens].squads)
+		{
+			room = room || squad.getNumUnits() < 6;
+		}
+		if (!room)
+		{
+			return;
+		}
+		if (state.battle_common_sample_list->brainsuckerHatch)
+		{
+			fw().soundBackend->playSample(state.battle_common_sample_list->brainsuckerHatch,
+			                              position);
+		}
+		battle.spawnUnit(state, aliens, {&state, "AGENTTYPE_BRAINSUCKER"}, position, {0, 1},
+		                 BodyState::Throwing);
+		die(state, false);
+		battle.checkMissionEnd(state, false, true);
+		return;
+	}
+}
+
 void BattleItem::update(GameState &state, unsigned int ticks)
 {
 	item->update(state, ticks);
@@ -176,6 +237,7 @@ void BattleItem::update(GameState &state, unsigned int ticks)
 
 	if (!falling)
 	{
+		updateHatching(state, ticks);
 		return;
 	}
 

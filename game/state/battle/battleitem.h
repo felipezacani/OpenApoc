@@ -5,8 +5,9 @@
 #include "library/vec.h"
 
 #define FALLING_ACCELERATION_ITEM 0.14285714f // 1/7th
-// It was observed that boomeroid hops towards objects moving up to 14 tiles away
-#define BOOMEROID_RANGE 14.0f * 4.0f
+// A boomeroid hops towards units moving less than 15 tiles away on its level
+// (doc/alien-specials-spec.md section 4)
+#define BOOMEROID_RANGE 15.0f * 4.0f
 
 namespace OpenApoc
 {
@@ -46,6 +47,9 @@ class BattleItem : public std::enable_shared_from_this<BattleItem>
 
 	unsigned int ticksUntilCollapse = 0;
 
+	// Ticks towards the next hatching roll of a Brainsucker pod
+	unsigned int hatchTicksAccumulated = 0;
+
 	StateRef<Organisation> owner;
 
 	// Check if we are still supported, and collapse if not
@@ -61,6 +65,8 @@ class BattleItem : public std::enable_shared_from_this<BattleItem>
 
 	void update(GameState &state, unsigned int ticks);
 	void updateTB(GameState &state);
+	// A Brainsucker pod lying on the ground may hatch (doc/brainsucker-pod-spec.md)
+	void updateHatching(GameState &state, unsigned int ticks);
 
 	BattleItem() = default;
 	~BattleItem() = default;

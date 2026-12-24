@@ -34,7 +34,7 @@ In order, for a hit of D points of damage type T on body part P:
    flag): D = D x shield modifier for T / 100. If D < S, the shield loses D points and the hit
    stops here. Otherwise the shield drops to 0 and the **whole** D carries on: the shield's
    remaining points are not taken off the hit (the code zeroes the shield before subtracting it;
-   checked in the disassembly).
+   checked in the disassembly). See "Shield" below for where S comes from.
 3. **Worn armour** (units whose kind has body-part armour slots: the kind byte at unit +0x45 is 0).
    The armour item on part P has a current armour value A (kept in the item record at +0x0E; it
    only goes down. Its starting value was not traced; OpenApoc's extractor starts it at the armour
@@ -67,6 +67,45 @@ and takes 3 points off the armour. The loss per hit grows as the armour wears, s
 hits per part rolls start getting through, and repeated fire kills an armoured soldier. M4000 AP
 rounds (damage 21, roll 10..31) work the same way, more slowly.
 
+## Shield (confidence: high)
+
+Settled 2026-12-24 in the GOG TACP (`TACP.EXE` SHA-1 `48ef00969d8880a0a152de1b652853fa7ac27393`).
+
+- **Items.** Every Personal Disruptor Shield item has a charge. At the start of a battle every
+  shield item is set to 100 (`0x12E50`, `0x57620`).
+- **The unit's shield.** The unit has shield points S and a maximum M. The re-sum `0x576B0` sets
+  M = 100 per shield item the unit owns and may use (anywhere in its inventory; an alien item
+  must be researched for X-COM, `0x23BB0`) and S = the sum of their charges, at most M. It runs at
+  the start of a battle, whenever the inventory changes, and when an item is destroyed (`0x59540`).
+  Because a charge never goes above 100, S is always the sum of the charges.
+- **Recharge.** Once a second (`0x65A10`), if S < M, S gains 1 and so does the first shield item
+  whose charge is 99 or less (`0x646F0`). That is the only recharge: the general item recharge
+  (`0x5A7E0`, every 144 ticks) reads the shield's general record (number 24, item kind 8), whose
+  rounds and recharge are both 0, so it never changes a shield. (The rounds 120 / recharge 40 in
+  the next record, number 25, are the teleporter's.)
+- **Hit** (step 2 above): D < S takes D off the items in order (`0x64660`): each item that has D
+  or less left is destroyed and the rest goes to the next. D >= S destroys every shield item of the
+  unit (`0x645C0`) and S, M become 0.
+- **Stun** does not touch S (see "Stun").
+
+So a full shield on a unit regains 1 point a second and a broken shield is gone.
+
+## Stun (`0x5FEA0`, confidence: high)
+
+Damage of the stun class (OpenApoc's `EffectType::Stun`) goes to its own routine, for D points of
+type T:
+
+1. If the unit has shield points S and T is one that shields stop: D = D x shield modifier / 100;
+   D < S gives 0, otherwise D - S. The shield is not drained.
+2. Humanoid with an armour item on the part hit: D = D x armour modifier / 100, minus the armour
+   **type's** rating (not the worn item's current value); other kinds: D = D x own modifier / 100,
+   minus the natural armour.
+3. D = D x the unit's own modifier / 100.
+4. Stun goes up by D, at most to 255, and the unit falls when its stun reaches its health
+   (`0x5FC20`).
+
+The shield modifier for the stun type is 0 in the data, so in play a shield stops every stun hit.
+
 ## Comparison with OpenApoc (`BattleUnit::applyDamage`)
 
 - **Fixed 2026-12-03 (armour wear).** OpenApoc took the armour value off the modified damage and
@@ -81,9 +120,16 @@ rounds (damage 21, roll 10..31) work the same way, more slowly.
 - **Natural armour does not wear** in OpenApoc (`Agent::getNaturalArmor` is the agent type's value,
   scaled by difficulty); the original keeps a per-unit value that wears as in step 4. Making it wear
   needs a saved per-unit value. Humans have natural armour 0, so this only matters for aliens.
-- **Shield collapse** (not fixed): OpenApoc's shield takes the whole hit and the hit stops even when
-  the shield is destroyed; in the original the whole hit carries on when it is at least the
-  shield's remaining points.
+- **Shield** (fixed 2026-12-24): OpenApoc took a hit off the first shield item only and stopped the
+  hit even when that shield broke; each item recharged by itself, 1 point per 4 s (12 a turn), one
+  item at a time. Now the shield points are the sum of the items, a hit drains them in order, the
+  first item that is not full regains 1 point a second (`BattleUnit::rechargeShields`), and items
+  are full at the start of a battle (`BattleUnit::init`). **Collapse: not followed on purpose.** In
+  the original a hit at or above the shield points breaks every shield and the **whole** hit goes
+  on, which looks like a bug (the code zeroes the shield before taking it off the hit); the fork
+  lets only the excess through.
+- **Stun** (fixed 2026-12-24): OpenApoc drained the shield with stun like any hit, used the worn
+  item's current armour value, skipped the own modifier and capped stun at power + max health.
 - **Max health / 3 cap** (step 5): not in OpenApoc.
 - **Which damage types wear armour**: OpenApoc says all but stun, smoke, fire and psionic. The
   original's damage type numbers have not been mapped to OpenApoc's, so whether it matches is open.

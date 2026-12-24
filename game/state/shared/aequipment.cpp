@@ -758,11 +758,9 @@ void AEquipment::fire(GameState &state, Vec3<float> targetPosition, StateRef<Bat
 		auto item = mksp<AEquipment>();
 		item->type = payload;
 		item->ammo = 1;
-		if (payload->damage_type->effectType == DamageType::EffectType::Brainsucker)
-		{
-			item->prime(false, TICKS_PER_TURN, 10.0f);
-		}
-		else
+		// A Brainsucker pod just lies where it lands until it hatches
+		// (doc/brainsucker-pod-spec.md)
+		if (payload->damage_type->effectType != DamageType::EffectType::Brainsucker)
 		{
 			item->prime();
 		}
@@ -841,7 +839,6 @@ void AEquipment::fire(GameState &state, Vec3<float> targetPosition, StateRef<Bat
 		payloadType.clear();
 		loadAmmo(state);
 		ownerAgent->updateSpeed();
-		ownerAgent->updatePsiDefence();
 	}
 }
 

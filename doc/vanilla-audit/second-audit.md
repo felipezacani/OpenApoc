@@ -243,6 +243,8 @@ main loop, `0x109E6`, `0x109F5`), so +11 per round or per side. Either way far f
 
 #### I2 Popper's live explosion (medium)
 
+**Fixed** in the fork ("Multiworms, Poppers and proximity items follow the original"): `BattleAIOriginal::popperStep`; rule in [alien-specials-spec.md](../alien-specials-spec.md) section 3. **Correction:** the time step is the Popper count x game speed x 0.5 (`0xE29F5`), and the chance is applied as 1 - (1 - v / (v + 1000)) ^ step against `random(999)`. Not covered: a Popper under the player's control (OpenApoc's player side has no such step).
+
 **Original.** `0x6C750` (every tick, through `0x6AF70`) takes one popper per call, cycling: alive,
 conscious, and in turn-based play only on its side's turn. For every live, conscious unit that the
 popper's side currently sees, hostile to it (relation at or below the hostility threshold,
@@ -264,6 +266,8 @@ ignore flying targets, and never hesitate.
 
 #### I3 Popper killed by damage (low)
 
+**Fixed** in the fork ("Multiworms, Poppers and proximity items follow the original"); [alien-specials-spec.md](../alien-specials-spec.md) section 2. **Settled:** bleeding blows a Popper up: the flag rests at "explode" (the death routine sets it back after a death that does not explode), and only a killing hit by another type clears it.
+
 **Original.** In the damage routine `0x5F240`, a hit that kills a popper (kind 9) sets a flag
 (`0x292DF4`) only when the damage type is 2 incendiary, 4 explosive, 7 armour piercing or 17
 falling object (`0x5F636`..`0x5F65F`); the death routine `0x60080` then sets off the Popper's Bomb
@@ -282,6 +286,8 @@ base_gamestate. Bleeding in the original reads the flag left by the last killing
 
 #### I4 Multiworm death: hyperworms on every death (medium, new)
 
+**Fixed** in the fork ("Multiworms, Poppers and proximity items follow the original"); [alien-specials-spec.md](../alien-specials-spec.md) section 1; battle-effects.md row 25 corrected.
+
 **Original.** The death routine `0x60080` calls the hyperworm spawn `0x6D210` for every multiworm
 (kind 3) that dies (`0x603FB`..`0x60407`), whatever killed it. `0x60080` is the death routine (its
 callers are the damage routine `0x5F685`, bleeding `0x127F0`, `0x22210`, `0x6C090` and debug kills),
@@ -294,6 +300,8 @@ audit (effects table row 25) called this correct; only the placement was compare
 **How I know.** Disassembly of `0x603FB`; caller list of `0x60080`.
 
 #### I5 Boomeroid (low)
+
+**Fixed** in the fork ("Multiworms, Poppers and proximity items follow the original"), except that OpenApoc hops towards the unit whose step called it, not the nearest of the units that moved; [alien-specials-spec.md](../alien-specials-spec.md) section 4. **Correction:** after a hop the boomeroid does not wait 30 ticks: the remembered distance is set back to 30 (15 tiles).
 
 **Original.** On every unit step (`0x58830`, called from the movement routine `0x46348` and its
 turn-based twin `0xBED22`) each lying, armed proximity item on the moving unit's level is checked:
@@ -312,6 +320,8 @@ calls it (on movement, `battleunit.cpp:2953`, `3107`, `3125`); `BattleItem::hopT
 value is read from the command record and its copy into the event slot was not traced.
 
 #### I6 Proximity trigger fuse and level (low)
+
+**Fixed** in the fork ("Multiworms, Poppers and proximity items follow the original") for real time; in turn-based play OpenApoc's item timers count turns, so the item still goes off at once there; [alien-specials-spec.md](../alien-specials-spec.md) section 4.
 
 **Original.** When a moving unit is within range of an armed proximity item on its level, `0x58830`
 clears the range and sets the event's timer to (damage / falloff, rounded down to even) + 10 ticks:

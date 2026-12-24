@@ -136,6 +136,61 @@ void BattleUnit::init(GameState &state)
 	owner = agent->owner;
 	agent->unit = {&state, id};
 	aiList.init(state, *this);
+	// Disruptor shields start every battle fully charged (doc/damage-spec.md, "Shield")
+	for (auto &e : agent->equipment)
+	{
+		if (e->type->type == AEquipmentType::Type::DisruptorShield)
+		{
+			e->ammo = e->type->max_ammo;
+		}
+	}
+}
+
+int BattleUnit::getShieldPoints(GameState &state) const
+{
+	int points = 0;
+	for (auto &e : agent->equipment)
+	{
+		if (e->type->type == AEquipmentType::Type::DisruptorShield && e->canBeUsed(state))
+		{
+			points += std::max(0, e->ammo);
+		}
+	}
+	return points;
+}
+
+void BattleUnit::drainShields(GameState &state, int damage)
+{
+	// Taken from the shields in order; a drained shield is destroyed
+	auto equipmentCopy = agent->equipment;
+	for (auto &e : equipmentCopy)
+	{
+		if (e->type->type != AEquipmentType::Type::DisruptorShield || !e->canBeUsed(state))
+		{
+			continue;
+		}
+		if (damage < e->ammo)
+		{
+			e->ammo -= damage;
+			return;
+		}
+		damage -= e->ammo;
+		agent->removeEquipment(state, e);
+	}
+}
+
+void BattleUnit::rechargeShields(GameState &state)
+{
+	// One point a second for the first shield that is not full
+	for (auto &e : agent->equipment)
+	{
+		if (e->type->type == AEquipmentType::Type::DisruptorShield && e->canBeUsed(state) &&
+		    e->ammo < e->type->max_ammo)
+		{
+			e->ammo++;
+			return;
+		}
+	}
 }
 
 void BattleUnit::destroy()
@@ -273,9 +328,9 @@ void BattleUnit::setPosition(GameState &state, const Vec3<float> &pos, bool goal
 			state.current_battle->notifyScanners(position);
 			tilesMoved++;
 			// Spread hazards if this agent does so
-			// (this overrides enzyme hazards)
 			// (doc/explosions-and-hazards-spec.md 3.3; how much smoke the original's moving
-			// units leave was not mapped to OpenApoc's agent types)
+			// units leave was not mapped to OpenApoc's agent types). Entropy gas comes from the
+			// Entropy steps, not from moving (doc/entropy-spec.md section 2)
 			if (agent->type->spreadHazardDamageType)
 			{
 				BattleHazardMap::addSmoke(
@@ -283,11 +338,6 @@ void BattleUnit::setPosition(GameState &state, const Vec3<float> &pos, bool goal
 				    randBoundsInclusive(state.rng, 0, 10) +
 				        randBoundsInclusive(state.rng, agent->type->spreadHazardMinPower,
 				                            agent->type->spreadHazardMaxPower));
-			}
-			// Spawn enzyme hazards
-			else if (enzymeDebuffIntensity > 0)
-			{
-				spawnEnzymeSmoke(state);
 			}
 		}
 	}
@@ -1200,17 +1250,18 @@ void BattleUnit::applyPsiAttack(GameState &state, BattleUnit &attacker, PsiStatu
 						}
 					}
 				}
+				break;
 			case PsiStatus::Stun:
 				if (!impact)
 				{
-					applyDamageDirect(state, realTime ? 7 : 4, false, BodyPart::Body, 9001);
+					// doc/morale-spec.md section 5
+					applyDamageDirect(state, realTime ? 8 : 4, false, BodyPart::Body, 9001);
 				}
 				break;
 			case PsiStatus::Control:
 				if (impact)
 				{
 					changeOwner(state, attacker.owner);
-					agent->modified_stats.loseMorale(100);
 				}
 				break;
 			case PsiStatus::Probe:
@@ -1271,8 +1322,69 @@ void BattleUnit::changeOwner(GameState &state, StateRef<Organisation> newOwner)
 	owner = newOwner;
 	assignToSquad(*state.current_battle);
 	refreshUnitVisibilityAndVision(state);
+	// Changing sides resets low morale, keeps morale at 40 or more and halves the time units
+	// (doc/morale-spec.md section 6)
+	if (moraleState != MoraleState::Normal)
+	{
+		endLowMorale(state);
+	}
+	agent->modified_stats.morale = std::max(agent->modified_stats.morale, 40);
+	agent->modified_stats.time_units /= 2;
 	// Taking or losing control of a unit can end the battle (doc/battle-end-spec.md section 7)
 	state.current_battle->checkMissionEnd(state, false, true);
+}
+
+void BattleUnit::applyDeathMorale(GameState &state)
+{
+	// doc/morale-spec.md section 2.2
+	auto isAlive = [this](const BattleUnit &u)
+	{ return &u != this && !u.isDead() && !u.retreated && !u.destroyed; };
+	const int share = (int)agent->rank + 4;
+	int sum = share;
+	for (auto &u : state.current_battle->units)
+	{
+		if (isAlive(*u.second) && u.second->owner == owner)
+		{
+			sum += (int)u.second->agent->rank + 4;
+		}
+	}
+	for (auto &u : state.current_battle->units)
+	{
+		auto &unit = *u.second;
+		const int bravery = unit.agent->modified_stats.bravery / 10;
+		if (!isAlive(unit) || bravery <= 0)
+		{
+			continue;
+		}
+		if (unit.owner == owner)
+		{
+			int highestRank = (int)unit.agent->rank;
+			for (auto &w : state.current_battle->units)
+			{
+				if (isAlive(*w.second) && w.second->owner == unit.owner &&
+				    w.second->squadNumber == unit.squadNumber)
+				{
+					highestRank = std::max(highestRank, (int)w.second->agent->rank);
+				}
+			}
+			unit.agent->modified_stats.loseMorale((12 - highestRank) *
+			                                      ((15 - bravery) * (share * 100 / sum) / 10) / 10);
+		}
+		else if (unit.owner->isRelatedTo(owner) == Organisation::Relation::Hostile)
+		{
+			unit.agent->modified_stats.gainMorale(std::min(share, share * 15 / sum));
+		}
+	}
+}
+
+void BattleUnit::endLowMorale(GameState &state)
+{
+	moraleState = MoraleState::Normal;
+	agent->modified_stats.gainMorale(20);
+	sendAgentEvent(state, GameEventType::AgentPanicOver, true);
+	stopAttacking();
+	cancelMissions(state, true);
+	aiList.reset(state, *this);
 }
 
 void BattleUnit::setReserveShotMode(GameState &state, ReserveShotMode mode)
@@ -1534,6 +1646,7 @@ AIType BattleUnit::getAIType() const
 	{
 		case MoraleState::Normal:
 			return agent->type->aiType;
+		case MoraleState::Panic:
 		case MoraleState::PanicFreeze:
 			return AIType::PanicFreeze;
 		case MoraleState::PanicRun:
@@ -1632,7 +1745,8 @@ void BattleUnit::applyDamageDirect(GameState &state, int damage, bool generateFa
 	// Deal stun damage
 	if (stunPower > 0)
 	{
-		stunDamage += clamp(damage, 0, std::max(0, stunPower + agent->getMaxHealth() - stunDamage));
+		// At most 255 (doc/damage-spec.md, "Stun")
+		stunDamage = std::min(255, stunDamage + std::max(0, damage));
 	}
 	// Deal health damage
 	else
@@ -1643,8 +1757,9 @@ void BattleUnit::applyDamageDirect(GameState &state, int damage, bool generateFa
 			agent->recordHealthLost(std::min(damage, std::max(0, agent->modified_stats.health)));
 		}
 		agent->modified_stats.health -= damage;
-		agent->modified_stats.loseMorale(damage * 50 * (15 - agent->modified_stats.bravery / 10) /
-		                                 agent->current_stats.health / 100);
+		// doc/morale-spec.md section 2.1
+		agent->modified_stats.loseMorale((15 - agent->modified_stats.bravery / 10) *
+		                                 (damage * 50 / agent->current_stats.health) / 10);
 		eventType = (agent->modified_stats.health * 3 / agent->current_stats.health == 0) &&
 		                    !lessThanOneThird
 		                ? GameEventType::AgentBadlyInjured
@@ -1745,31 +1860,38 @@ bool BattleUnit::applyDamage(GameState &state, int power, StateRef<DamageType> d
 		damage = randDamage050150(state.rng, power);
 	}
 
-	// Hit shield if present
+	// Hit shield if present (doc/damage-spec.md, "Shield")
 	if (!damageType->ignore_shield)
 	{
 		auto shield = agent->getFirstShield(state);
 		if (shield)
 		{
+			const int points = getShieldPoints(state);
 			damage = damageType->dealDamage(damage, shield->type->damage_modifier);
-			shield->ammo -= damage;
-			// Shield destroyed
-			if (shield->ammo <= 0)
-			{
-				agent->removeEquipment(state, shield);
-			}
 			state.current_battle->placeDoodad(shield->type->shield_graphic,
 			                                  tileObject->getCenter());
-			return true;
+			if (damageType->effectType == DamageType::EffectType::Stun)
+			{
+				// Stun is reduced by the shield's points but does not drain it
+				if (damage < points)
+				{
+					return true;
+				}
+				damage -= points;
+			}
+			else if (damage < points)
+			{
+				drainShields(state, damage);
+				return true;
+			}
+			else
+			{
+				// The hit breaks every shield. Only what is left over goes on: the original lets
+				// the whole hit through, which is not followed
+				drainShields(state, points);
+				damage -= points;
+			}
 		}
-	}
-
-	// Apply enzyme if penetrated shields
-	if (damageType->effectType == DamageType::EffectType::Enzyme)
-	{
-		enzymeDebuffIntensity += power * 2;
-		enzymeDebuffTicksAccumulated = 0;
-		applyEnzymeEffect(state);
 	}
 
 	// Find out armor type
@@ -1783,7 +1905,8 @@ bool BattleUnit::applyDamage(GameState &state, int power, StateRef<DamageType> d
 	}
 	else
 	{
-		armorValue = agent->getNaturalArmor(state, bodyPart);
+		armorValue =
+		    std::max(0, agent->getNaturalArmor(state, bodyPart) - naturalArmorLoss[bodyPart]);
 		damageModifier = agent->type->damage_modifier;
 	}
 
@@ -1794,7 +1917,19 @@ bool BattleUnit::applyDamage(GameState &state, int power, StateRef<DamageType> d
 		damage = 0;
 	}
 
-	damage = damageType->dealDamage(damage, damageModifier);
+	if (damageType->effectType == DamageType::EffectType::Stun)
+	{
+		// Stun: armour by its type's rating, then the unit's own modifier
+		// (doc/damage-spec.md, "Stun")
+		damage = damageType->dealDamage(damage, damageModifier) -
+		         (armor ? armor->type->armor : armorValue);
+		damage = damageType->dealDamage(std::max(0, damage), agent->type->damage_modifier);
+		armorValue = 0;
+	}
+	else
+	{
+		damage = damageType->dealDamage(damage, damageModifier);
+	}
 
 	// Smoke, fire and stun damage does not damage armor.
 	// Worn armor loses damage x 3 / its armor value on every hit, whether or not the hit gets
@@ -1849,9 +1984,14 @@ bool BattleUnit::applyDamage(GameState &state, int power, StateRef<DamageType> d
 		damage -= stunDamage;
 	}
 
+	// A Popper killed by a hit blows up only for these types (doc/alien-specials-spec.md
+	// section 2)
+	const bool popperBlast = damageType.id == "DAMAGETYPE_INCENDIARY" ||
+	                         damageType.id == "DAMAGETYPE_EXPLOSIVE" ||
+	                         damageType.id == "DAMAGETYPE_ARMOR_PIERCING" ||
+	                         damageType.id == "DAMAGETYPE_FALLING_OBJECT";
 	applyDamageDirect(state, damage, damageType->dealsFatalWounds(), bodyPart,
-	                  damageType->dealsStunDamage() ? power : 0, attacker,
-	                  !damageType->non_violent);
+	                  damageType->dealsStunDamage() ? power : 0, attacker, popperBlast);
 
 	return false;
 }
@@ -1964,11 +2104,34 @@ bool BattleUnit::handleCollision(GameState &state, Collision &c)
 			{
 				player->current_relations[projectile->firerUnit->owner] = -50;
 			}
-			return applyDamage(state, projectile->damage, projectile->damageType, partHit,
-			                   DamageSource::Impact, projectile->firerUnit);
+			const bool shielded = applyDamage(state, projectile->damage, projectile->damageType,
+			                                  partHit, DamageSource::Impact, projectile->firerUnit);
+			// An Entropy hit also infects the unit (doc/entropy-spec.md section 1)
+			if (projectile->damageType->effectType == DamageType::EffectType::Enzyme && !isDead())
+			{
+				applyEntropyHit(state, projectile->damage);
+			}
+			return shielded;
 		}
 	}
 	return false;
+}
+
+void BattleUnit::applyEntropyHit(GameState &state, int damage)
+{
+	// The shield takes it first, without its damage modifier. A hit that breaks the shield lets
+	// only the excess through: the original lets all of it through, which is not followed
+	const int points = getShieldPoints(state);
+	if (points > 0)
+	{
+		const int taken = std::min(damage, points);
+		drainShields(state, taken);
+		damage -= taken;
+	}
+	if (damage > 0)
+	{
+		enzymeDebuffIntensity = std::min(255, enzymeDebuffIntensity + damage);
+	}
 }
 
 void BattleUnit::update(GameState &state, unsigned int ticks)
@@ -1985,19 +2148,9 @@ void BattleUnit::update(GameState &state, unsigned int ticks)
 	}
 
 	// Update Items
-	bool updatedShield = false;
 	auto equipmentCopy = agent->equipment;
 	for (auto &item : equipmentCopy)
 	{
-		if (item->type->type == AEquipmentType::Type::DisruptorShield &&
-		    item->ammo < item->getPayloadType()->max_ammo)
-		{
-			if (updatedShield)
-			{
-				continue;
-			}
-			updatedShield = true;
-		}
 		item->update(state, ticks);
 	}
 
@@ -2088,8 +2241,6 @@ void BattleUnit::update(GameState &state, unsigned int ticks)
 	updatePsi(state, ticks);
 	// AI
 	updateAI(state, ticks);
-	// Who else? :)
-	triggerBrainsuckers(state);
 }
 
 void BattleUnit::updateTB(GameState &state)
@@ -2101,18 +2252,8 @@ void BattleUnit::updateTB(GameState &state)
 	}
 
 	// Update Items
-	bool updatedShield = false;
 	for (auto &item : agent->equipment)
 	{
-		if (item->type->type == AEquipmentType::Type::DisruptorShield &&
-		    item->ammo < item->getPayloadType()->max_ammo)
-		{
-			if (updatedShield)
-			{
-				continue;
-			}
-			updatedShield = true;
-		}
 		item->updateTB(state);
 	}
 
@@ -2150,23 +2291,26 @@ void BattleUnit::updateStateAndStats(GameState &state, unsigned int ticks)
 		return;
 	}
 
-	// Morale (units under mind control cannot have low morale event)
-	if ((realTime || owner == state.current_battle->currentActiveOrganisation) && isConscious() &&
-	    owner == agent->owner)
+	// Morale, whoever controls the unit (doc/morale-spec.md section 3)
+	if ((realTime || owner == state.current_battle->currentActiveOrganisation) && isConscious())
 	{
 		updateMorale(state, ticks);
 	}
 
-	// Fatal wounds / healing
+	// Medikits heal in real time, bleeding goes on in both modes
+	if (realTime && isConscious())
+	{
+		updateMedikitHealing(state, ticks);
+	}
 	if (isFatallyWounded() && !isDead())
 	{
-		updateWoundsAndHealing(state, ticks);
+		updateWoundsAndHealing(state, realTime ? ticks : TICKS_SIMULATED_PER_TB_ROUND);
 	}
 
-	// Process enzyme
+	// Process enzyme (doc/entropy-spec.md section 2)
 	if (enzymeDebuffIntensity > 0)
 	{
-		enzymeDebuffTicksAccumulated += ticks;
+		enzymeDebuffTicksAccumulated += realTime ? ticks : TICKS_SIMULATED_PER_TB_ROUND;
 		while (enzymeDebuffTicksAccumulated >= TICKS_PER_ENZYME_EFFECT && enzymeDebuffIntensity > 0)
 		{
 			enzymeDebuffTicksAccumulated -= TICKS_PER_ENZYME_EFFECT;
@@ -2178,104 +2322,111 @@ void BattleUnit::updateStateAndStats(GameState &state, unsigned int ticks)
 
 void BattleUnit::updateMorale(GameState &state, unsigned int ticks)
 {
+	// doc/morale-spec.md section 3: once a turn in turn-based play, every 100 original ticks in
+	// real time
+	if (state.current_battle->mode == Battle::Mode::TurnBased)
+	{
+		checkMorale(state, true);
+		return;
+	}
+	moraleTicksAccumulated += ticks;
+	while (moraleTicksAccumulated >= LOWMORALE_CHECK_INTERVAL)
+	{
+		moraleTicksAccumulated -= LOWMORALE_CHECK_INTERVAL;
+		checkMorale(state, false);
+	}
+}
+
+void BattleUnit::checkMorale(GameState &state, bool turnBased)
+{
+	auto &morale = agent->modified_stats.morale;
+	if (morale > 30)
+	{
+		if (moraleState != MoraleState::Normal)
+		{
+			endLowMorale(state);
+		}
+		return;
+	}
+	if (moraleState != MoraleState::Normal)
+	{
+		agent->modified_stats.gainMorale(turnBased ? 20 : 5);
+		if (morale > 30)
+		{
+			endLowMorale(state);
+		}
+		return;
+	}
+	const bool breaks = randBoundsInclusive(state.rng, 0, turnBased ? 40 : 30) >= morale;
+	if (breaks)
+	{
+		startLowMorale(state);
+	}
+	if (turnBased)
+	{
+		agent->modified_stats.gainMorale(10);
+	}
+}
+
+void BattleUnit::startLowMorale(GameState &state)
+{
+	// doc/morale-spec.md section 3.1, steps 2 and 4
+	const int roll = randBoundsInclusive(state.rng, 0, 9) - agent->modified_stats.morale;
+	auto newState = roll >= 6   ? MoraleState::PanicFreeze
+	                : roll >= 3 ? MoraleState::Berserk
+	                : roll >= 1 ? MoraleState::PanicRun
+	                            : MoraleState::Panic;
 	auto e1 = agent->getFirstItemInSlot(EquipmentSlotType::LeftHand);
 	auto e2 = agent->getFirstItemInSlot(EquipmentSlotType::RightHand);
-
-	if (moraleStateTicksRemaining > 0)
+	if (newState == MoraleState::Berserk && !(e1 && e1->canFire(state)) &&
+	    !(e2 && e2->canFire(state)))
 	{
-		if (moraleStateTicksRemaining > ticks)
-		{
-			moraleStateTicksRemaining -= ticks;
-		}
-		else
-		{
-			// It seems in Apoc unit keeps panicking until reaches positive morale
-			if (agent->modified_stats.morale >= 50)
-			{
-				moraleStateTicksRemaining = 0;
-				moraleState = MoraleState::Normal;
-				sendAgentEvent(state, GameEventType::AgentPanicOver, true);
-				stopAttacking();
-				cancelMissions(state, true);
-				aiList.reset(state, *this);
-			}
-			else
-			{
-				moraleStateTicksRemaining += TICKS_PER_LOWMORALE_STATE;
-				moraleStateTicksRemaining -= ticks;
-				agent->modified_stats.morale += 15;
-			}
-		}
+		newState = MoraleState::PanicFreeze;
 	}
-	else
+	if ((newState == MoraleState::Panic || newState == MoraleState::PanicRun) &&
+	    !agent->isMovementStateAllowed(MovementState::Normal) &&
+	    !agent->isMovementStateAllowed(MovementState::Running))
 	{
-		moraleTicksAccumulated += ticks;
-		while (moraleTicksAccumulated >= LOWMORALE_CHECK_INTERVAL)
+		newState = MoraleState::PanicFreeze;
+	}
+	moraleState = newState;
+	state.current_battle->battleViewSelectedUnits.remove({&state, id});
+	stopAttacking();
+	cancelMissions(state);
+	aiList.reset(state, *this);
+	switch (moraleState)
+	{
+		case MoraleState::PanicFreeze:
+			sendAgentEvent(state, GameEventType::AgentFrozen, true);
+			break;
+		case MoraleState::Panic:
+		case MoraleState::PanicRun:
+			sendAgentEvent(state, GameEventType::AgentPanicked, true);
+			break;
+		case MoraleState::Berserk:
+			sendAgentEvent(state, GameEventType::AgentBerserk, true);
+			break;
+		default:
+			break;
+	}
+	// OpenApoc extra: a unit that panics or freezes may drop what it holds
+	if (config().getBool("OpenApoc.NewFeature.PanicDropsItems") &&
+	    moraleState != MoraleState::Berserk && randBool(state.rng))
+	{
+		if (e1)
 		{
-			moraleTicksAccumulated -= LOWMORALE_CHECK_INTERVAL;
-
-			if (randBoundsExclusive(state.rng, 0, 100) < 100 - 2 * agent->modified_stats.morale)
-			{
-				moraleStateTicksRemaining = TICKS_PER_LOWMORALE_STATE;
-				moraleState = (MoraleState)(randBoundsInclusive(state.rng, 1, 3));
-				agent->modified_stats.morale += 15;
-				stopAttacking();
-				cancelMissions(state);
-				aiList.reset(state, *this);
-				// Notify
-				switch (moraleState)
-				{
-					case MoraleState::PanicFreeze:
-						sendAgentEvent(state, GameEventType::AgentFrozen, true);
-						break;
-					case MoraleState::PanicRun:
-						sendAgentEvent(state, GameEventType::AgentPanicked, true);
-						break;
-					case MoraleState::Berserk:
-						sendAgentEvent(state, GameEventType::AgentBerserk, true);
-						break;
-					default:
-						break;
-				}
-				// Have a chance to drop items in hand
-				if (moraleState != MoraleState::Berserk)
-				{
-					if (randBool(state.rng))
-					{
-						if (e1)
-						{
-							addMission(state, BattleUnitMission::dropItem(*this, e1));
-						}
-						if (e2)
-						{
-							addMission(state, BattleUnitMission::dropItem(*this, e2));
-						}
-					}
-				}
-			}
+			addMission(state, BattleUnitMission::dropItem(*this, e1));
+		}
+		if (e2)
+		{
+			addMission(state, BattleUnitMission::dropItem(*this, e2));
 		}
 	}
 }
 
 void BattleUnit::updateWoundsAndHealing(GameState &state, unsigned int ticks)
 {
-	auto e1 = agent->getFirstItemInSlot(EquipmentSlotType::LeftHand);
-	auto e2 = agent->getFirstItemInSlot(EquipmentSlotType::RightHand);
-
-	// Ensure still have item if healing
-	if (isHealing)
-	{
-		isHealing = false;
-		if (e1 && e1->type->type == AEquipmentType::Type::MediKit)
-		{
-			isHealing = true;
-		}
-		else if (e2 && e2->type->type == AEquipmentType::Type::MediKit)
-		{
-			isHealing = true;
-		}
-	}
-
+	// doc/wounds-spec.md section 1
 	bool unconscious = isUnconscious();
 	woundTicksAccumulated += ticks;
 	while (woundTicksAccumulated >= TICKS_PER_WOUND_EFFECT)
@@ -2291,21 +2442,8 @@ void BattleUnit::updateWoundsAndHealing(GameState &state, unsigned int ticks)
 					    std::min(w.second, std::max(0, agent->modified_stats.health)));
 				}
 				agent->modified_stats.health -= w.second;
-				if (isHealing && healingBodyPart == w.first)
-				{
-					w.second--;
-					// healing fatal wound heals 5hp, as well as 1hp we just dealt in damage
-					agent->modified_stats.health += 6;
-					agent->modified_stats.health =
-					    std::min(agent->modified_stats.health, agent->current_stats.health);
-				}
 			}
 		}
-	}
-	// If fully healed the body part
-	if (isHealing && fatalWounds[healingBodyPart] == 0)
-	{
-		isHealing = false;
 	}
 	// If died or went unconscious due to wounds
 	if (isDead())
@@ -2317,6 +2455,46 @@ void BattleUnit::updateWoundsAndHealing(GameState &state, unsigned int ticks)
 	{
 		fallUnconscious(state);
 	}
+}
+
+void BattleUnit::updateMedikitHealing(GameState &state [[maybe_unused]], unsigned int ticks)
+{
+	// doc/wounds-spec.md section 2
+	auto heal = [&](bool right)
+	{
+		auto &healing = right ? isHealing : isHealingLeft;
+		auto &part = right ? healingBodyPart : healingBodyPartLeft;
+		auto &remaining = right ? healingTicksRemaining : healingTicksRemainingLeft;
+		auto item = agent->getFirstItemInSlot(right ? EquipmentSlotType::RightHand
+		                                            : EquipmentSlotType::LeftHand);
+		if (healing &&
+		    (fatalWounds[part] == 0 || !item || item->type->type != AEquipmentType::Type::MediKit ||
+		     (!right && isHealing && healingBodyPart == part)))
+		{
+			healing = false;
+		}
+		if (!healing)
+		{
+			return;
+		}
+		if (isMoving() || isAttacking() || isThrowing())
+		{
+			remaining = TICKS_PER_MEDIKIT_HEAL;
+			return;
+		}
+		if (remaining > ticks)
+		{
+			remaining -= ticks;
+			return;
+		}
+		fatalWounds[part]--;
+		agent->modified_stats.health =
+		    std::min(agent->modified_stats.health + 5, agent->current_stats.health);
+		remaining = TICKS_PER_MEDIKIT_HEAL;
+		healing = fatalWounds[part] > 0;
+	};
+	heal(true);
+	heal(false);
 }
 
 void BattleUnit::updateRegen(GameState &state, unsigned int ticks)
@@ -2345,6 +2523,8 @@ void BattleUnit::updateRegen(GameState &state, unsigned int ticks)
 		{
 			agent->modified_stats.psi_energy++;
 		}
+		agent->updateMindShield();
+		rechargeShields(state);
 		// Sta regen or expenditure RT
 		if (realTime)
 		{
@@ -3837,7 +4017,8 @@ void BattleUnit::triggerProximity(GameState &state)
 	while (it != state.current_battle->items.end())
 	{
 		auto i = *it++;
-		if (!i->item->primed || i->item->triggerDelay > 0)
+		// Only items on the moving unit's level react (doc/alien-specials-spec.md section 4)
+		if (!i->item->primed || i->item->triggerDelay > 0 || (int)i->position.z != (int)position.z)
 		{
 			continue;
 		}
@@ -3849,56 +4030,24 @@ void BattleUnit::triggerProximity(GameState &state)
 		    i->item->getPayloadType()->damage_type->effectType !=
 		        DamageType::EffectType::Brainsucker)
 		{
-			i->die(state);
+			if (state.current_battle->mode == Battle::Mode::RealTime)
+			{
+				// A short fuse: (damage / falloff, rounded down to even) + 10 original ticks
+				auto payload = i->item->getPayloadType();
+				const int falloff = std::max(1, payload->explosion_depletion_rate);
+				i->item->triggerType = TriggerType::Timed;
+				i->item->triggerDelay = 4 * (payload->damage / falloff / 2 * 2 + 10);
+			}
+			else
+			{
+				i->die(state);
+			}
 		}
 		// Boomeroid hopping trigger
 		else if (i->item->triggerType == TriggerType::Boomeroid &&
 		         BattleUnitTileHelper::getDistanceStatic(position, i->position) <= BOOMEROID_RANGE)
 		{
 			i->hopTo(state, position);
-		}
-	}
-}
-
-void BattleUnit::triggerBrainsuckers(GameState &state)
-{
-	// Androids do not trigger brainsuckers
-	if (this->agent->type->immuneToBrainsuckers)
-	{
-		return;
-	}
-
-	StateRef<DamageType> brainsucker = {&state, "DAMAGETYPE_BRAINSUCKER"};
-	if (brainsucker->dealDamage(100, agent->type->damage_modifier) == 0)
-		return;
-
-	auto it = state.current_battle->items.begin();
-	while (it != state.current_battle->items.end())
-	{
-		auto i = *it++;
-		if (!i->item->primed || i->item->triggerDelay > 0)
-		{
-			continue;
-		}
-		if (i->item->triggerType == TriggerType::Proximity &&
-		    i->item->getPayloadType()->damage_type->effectType ==
-		        DamageType::EffectType::Brainsucker &&
-		    BattleUnitTileHelper::getDistanceStatic(position, i->position) <= i->item->triggerRange)
-		{
-			auto aliens = state.getAliens();
-			if (aliens->isRelatedTo(owner) == Organisation::Relation::Hostile)
-			{
-				// Sound for hatching
-				if (state.battle_common_sample_list->brainsuckerHatch)
-				{
-					fw().soundBackend->playSample(state.battle_common_sample_list->brainsuckerHatch,
-					                              position);
-				}
-				state.current_battle->spawnUnit(state, aliens, {&state, "AGENTTYPE_BRAINSUCKER"},
-				                                i->position, {0, 1}, BodyState::Throwing);
-				i->die(state, false);
-				state.current_battle->checkMissionEnd(state, false, true);
-			}
 		}
 	}
 }
@@ -4198,29 +4347,99 @@ void BattleUnit::requestGiveWay(const BattleUnit &requestor,
 
 void BattleUnit::applyEnzymeEffect(GameState &state)
 {
+	// doc/entropy-spec.md section 2
 	spawnEnzymeSmoke(state);
+	const int intensity = enzymeDebuffIntensity;
+	int carry = intensity;
 
-	// Damage random item
-	if (agent->type->inventory && !agent->equipment.empty())
+	// Units with natural armour lose it on every part, others lose one worn armour piece
+	std::list<BodyPart> naturalParts;
+	for (auto &a : agent->type->armor)
 	{
-		auto item = pickRandom(state.rng, agent->equipment);
-		item->armor -= enzymeDebuffIntensity / 2;
-
-		// Item destroyed
-		if (item->armor <= 0)
+		if (a.second > 0)
 		{
-			if (item->type->type == AEquipmentType::Type::Grenade)
+			naturalParts.push_back(a.first);
+		}
+	}
+	if (!naturalParts.empty())
+	{
+		carry = 0;
+		int remaining = (int)naturalParts.size();
+		for (auto part : naturalParts)
+		{
+			const int loss = std::max(1, intensity / remaining--);
+			const int value =
+			    std::max(0, agent->getNaturalArmor(state, part) - naturalArmorLoss[part]);
+			naturalArmorLoss[part] += std::min(loss, value);
+			carry += std::max(0, loss - value);
+		}
+	}
+	else
+	{
+		std::vector<sp<AEquipment>> worn;
+		for (auto part : {BodyPart::Body, BodyPart::Legs, BodyPart::Helmet, BodyPart::LeftArm,
+		                  BodyPart::RightArm})
+		{
+			auto e = agent->getArmor(part);
+			if (e && std::find(worn.begin(), worn.end(), e) == worn.end())
 			{
-				item->explode(state);
+				worn.push_back(e);
 			}
-			else
+		}
+		if (!worn.empty())
+		{
+			auto piece = pickRandom(state.rng, worn);
+			piece->armor -= intensity;
+			carry = std::max(0, -piece->armor);
+			if (piece->armor <= 0)
 			{
-				agent->removeEquipment(state, item);
+				agent->removeEquipment(state, piece);
 			}
 		}
 	}
 
-	// Finally, reduce debuff
+	// What gets through eats the carried items by their size; built-in weapons are spared
+	if (carry > 0)
+	{
+		auto isEaten = [this](const sp<AEquipment> &e)
+		{
+			return e->type != agent->type->built_in_weapon_left &&
+			       e->type != agent->type->built_in_weapon_right;
+		};
+		int totalSize = 0;
+		for (auto &e : agent->equipment)
+		{
+			if (isEaten(e))
+			{
+				totalSize += e->type->equipscreen_size.x * e->type->equipscreen_size.y;
+			}
+		}
+		if (totalSize > 0)
+		{
+			const int perSize = std::max(1, carry / totalSize);
+			auto equipment = agent->equipment;
+			for (auto &item : equipment)
+			{
+				if (!isEaten(item))
+				{
+					continue;
+				}
+				item->armor -=
+				    item->type->equipscreen_size.x * item->type->equipscreen_size.y * perSize;
+				if (item->armor <= 0)
+				{
+					if (item->type->type == AEquipmentType::Type::Grenade)
+					{
+						item->explode(state);
+					}
+					else
+					{
+						agent->removeEquipment(state, item);
+					}
+				}
+			}
+		}
+	}
 
 	enzymeDebuffIntensity--;
 }
@@ -4924,7 +5143,8 @@ bool BattleUnit::useSpawner(GameState &state, const AEquipmentType &item)
 	return true;
 }
 
-void BattleUnit::die(GameState &state, StateRef<BattleUnit> attacker, bool violently)
+void BattleUnit::die(GameState &state, StateRef<BattleUnit> attacker, bool violently,
+                     bool deathMorale)
 {
 	if (state.current_battle && state.current_battle->originalAI)
 	{
@@ -4935,32 +5155,37 @@ void BattleUnit::die(GameState &state, StateRef<BattleUnit> attacker, bool viole
 	if (attacker && attackerOrg == state.getPlayer() &&
 	    attackerOrg->isRelatedTo(ourOrg) == Organisation::Relation::Hostile)
 	{
-		attacker->recordKill();
+		attacker->recordKill(*this);
 	}
 	bool destroy = false;
-	// Violent deaths (spawn stuff, blow up)
-	if (violently)
+	// A Multiworm releases its Hyperworms on every death, a Popper blows up unless the killing hit
+	// was of a type that spares it (doc/alien-specials-spec.md sections 1 and 2)
+	for (auto &e : agent->equipment)
 	{
-		for (auto &e : agent->equipment)
+		switch (e->type->type)
 		{
-			switch (e->type->type)
-			{
-				// Blow up
-				case AEquipmentType::Type::Popper:
+			// Blow up
+			case AEquipmentType::Type::Popper:
+				if (violently)
+				{
 					state.current_battle->addExplosion(state, position,
 					                                   e->type->damage_type->explosionDoodad,
 					                                   e->type->damage_type, e->type->damage,
 					                                   e->type->explosion_depletion_rate, owner);
 					destroy = true;
-					break;
-				case AEquipmentType::Type::Spawner:
+				}
+				break;
+			case AEquipmentType::Type::Spawner:
+			{
+				// Not when the unit fell off the map
+				if (position.z >= 0)
 				{
 					useSpawner(state, *e->type);
-					break;
 				}
-				default:
-					break;
+				break;
 			}
+			default:
+				break;
 		}
 	}
 	// Clear focus
@@ -4980,33 +5205,14 @@ void BattleUnit::die(GameState &state, StateRef<BattleUnit> attacker, bool viole
 	auto player = state.getPlayer();
 	// Find next highest ranking officer
 	state.current_battle->refreshLeadershipBonus(ourOrg);
-	// Penalty for teamkills or bonus for eliminating a hostile
+	// Penalty for teamkills
 	if (attacker && attackerOrg == ourOrg)
 	{
-		// Teamkill penalty morale
-		attacker->agent->modified_stats.loseMorale(20);
 		attacker->combatRating -= getValue();
 		// Teamkill penalty score
 		if (ourOrg == player)
 		{
 			state.current_battle->score.friendlyFire -= 10;
-		}
-	}
-	else if (attacker && attackerOrg->isRelatedTo(ourOrg) == Organisation::Relation::Hostile)
-	{
-		// Bonus for killing a hostile
-		attacker->agent->modified_stats.gainMorale(
-		    20 * state.current_battle->leadershipBonus[attackerOrg]);
-		for (auto &u : state.current_battle->units)
-		{
-			if (u.first != attacker.id || !u.second->isConscious() ||
-			    u.second->agent->owner != attackerOrg)
-			{
-				continue;
-			}
-			// Agents from attacker team gain morale
-			u.second->agent->modified_stats.gainMorale(
-			    10 * state.current_battle->leadershipBonus[attackerOrg]);
 		}
 	}
 	// Adjust relationships by the victim's value: its organisation turns against the killer's,
@@ -5054,40 +5260,10 @@ void BattleUnit::die(GameState &state, StateRef<BattleUnit> attacker, bool viole
 		attacker->experience.killScore += getValue();
 		state.current_battle->score.combatRating += getValue();
 	}
-	// Penalty for unit in squad dying
-	int moraleLossPenalty = 0;
-	switch (agent->rank)
+	// The dead unit's side loses morale, its enemies gain
+	if (deathMorale)
 	{
-		case Rank::Rookie:
-		case Rank::Squaddie:
-			moraleLossPenalty = 100;
-			break;
-		case Rank::SquadLeader:
-			moraleLossPenalty = 110;
-			break;
-		case Rank::Sergeant:
-			moraleLossPenalty = 120;
-			break;
-		case Rank::Captain:
-			moraleLossPenalty = 130;
-			break;
-		case Rank::Colonel:
-			moraleLossPenalty = 150;
-			break;
-		case Rank::Commander:
-			moraleLossPenalty = 175;
-			break;
-	}
-	// Surviving units lose morale
-	for (auto &u : state.current_battle->units)
-	{
-		if (u.second->agent->owner != ourOrg)
-		{
-			continue;
-		}
-		u.second->agent->modified_stats.loseMorale(
-		    (110 - u.second->agent->modified_stats.bravery) /
-		    (100 + state.current_battle->leadershipBonus[ourOrg]) * moraleLossPenalty / 500);
+		applyDeathMorale(state);
 	}
 	// Events
 	if (owner == state.current_battle->currentPlayer)
@@ -5365,6 +5541,8 @@ bool BattleUnit::useItem(GameState &state, sp<AEquipment> item)
 		case AEquipmentType::Type::DimensionForceField:
 		case AEquipmentType::Type::DisruptorShield:
 		case AEquipmentType::Type::Loot:
+		// Works while in a hand (doc/morale-spec.md section 7)
+		case AEquipmentType::Type::MindShield:
 		case AEquipmentType::Type::MultiTracker:
 		case AEquipmentType::Type::StructureProbe:
 		case AEquipmentType::Type::VortexAnalyzer:
@@ -5397,10 +5575,6 @@ bool BattleUnit::useItem(GameState &state, sp<AEquipment> item)
 			// when individual body part is clicked
 			item->inUse = !item->inUse;
 			return true;
-		case AEquipmentType::Type::MindShield:
-			item->inUse = !item->inUse;
-			agent->updatePsiDefence();
-			return true;
 		case AEquipmentType::Type::Brainsucker:
 			useBrainsucker(state);
 			break;
@@ -5414,13 +5588,14 @@ bool BattleUnit::useItem(GameState &state, sp<AEquipment> item)
 	return false;
 }
 
-bool BattleUnit::useMedikit(GameState &state, BodyPart part)
+bool BattleUnit::useMedikit(GameState &state, BodyPart part, bool right)
 {
 	if (fatalWounds[part] == 0)
 	{
 		return false;
 	}
 
+	// doc/wounds-spec.md sections 2 and 3
 	if (state.current_battle->mode == Battle::Mode::TurnBased)
 	{
 		// 37.5% of max TUs
@@ -5430,14 +5605,26 @@ bool BattleUnit::useMedikit(GameState &state, BodyPart part)
 			return false;
 		}
 		fatalWounds[part]--;
-		agent->modified_stats.health += 5;
 	}
 	else
 	{
-		isHealing = true;
-		healingBodyPart = part;
+		// The other hand's medikit is already on it
+		if (right ? (isHealingLeft && healingBodyPartLeft == part)
+		          : (isHealing && healingBodyPart == part))
+		{
+			return false;
+		}
+		(right ? isHealing : isHealingLeft) = true;
+		(right ? healingBodyPart : healingBodyPartLeft) = part;
+		(right ? healingTicksRemaining : healingTicksRemainingLeft) = TICKS_PER_MEDIKIT_HEAL;
 	}
 	return true;
+}
+
+bool BattleUnit::isHealingPart(std::optional<BodyPart> part) const
+{
+	return (isHealing && (!part || healingBodyPart == *part)) ||
+	       (isHealingLeft && (!part || healingBodyPartLeft == *part));
 }
 
 unsigned int BattleUnit::getBodyAnimationFrame() const
@@ -6221,11 +6408,11 @@ void BattleUnit::completedMission()
 	}
 }
 
-void BattleUnit::recordKill()
+void BattleUnit::recordKill(const BattleUnit &victim)
 {
 	if (agent)
 	{
-		agent->incrementKillCount();
+		agent->incrementKillCount(std::max(0, victim.getValue()));
 	}
 }
 

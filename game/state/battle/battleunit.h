@@ -12,6 +12,7 @@
 #include "library/vec.h"
 #include <list>
 #include <map>
+#include <optional>
 #include <vector>
 
 // How many in-game ticks are required to travel one in-game unit for battleunits
@@ -41,15 +42,20 @@ namespace OpenApoc
 {
 
 static const unsigned TICKS_REGEN_PER_TURN = TICKS_PER_TURN * 3;
-static const unsigned TICKS_PER_PSI_CHECK = TICKS_PER_SECOND / 2;
+// A psionic link acts every 19 original ticks (doc/morale-spec.md section 5)
+static const unsigned TICKS_PER_PSI_CHECK = 76;
 // FIXME: Seems to correspond to vanilla behavior, but ensure it's right
-static const unsigned TICKS_PER_WOUND_EFFECT = TICKS_PER_TURN;
-static const unsigned TICKS_PER_ENZYME_EFFECT = TICKS_PER_SECOND / 9;
+// Bleeding: every 100 original ticks (doc/wounds-spec.md section 1)
+static const unsigned TICKS_PER_WOUND_EFFECT = 400;
+// A medikit heals a wound every 150 original ticks (doc/wounds-spec.md section 2)
+static const unsigned TICKS_PER_MEDIKIT_HEAL = 600;
+// The original simulates 400 of its ticks between turn-based rounds (doc/wounds-spec.md section 1)
+static const unsigned TICKS_SIMULATED_PER_TB_ROUND = 1600;
+// Entropy acts every 6 original ticks (doc/entropy-spec.md section 2)
+static const unsigned TICKS_PER_ENZYME_EFFECT = 24;
 static const unsigned TICKS_PER_FIRE_EFFECT = TICKS_PER_SECOND;
-// FIXME: Ensure correct
-static const unsigned TICKS_PER_LOWMORALE_STATE = TICKS_PER_TURN;
-// FIXME: Ensure correct
-static const unsigned LOWMORALE_CHECK_INTERVAL = TICKS_PER_TURN;
+// Real-time morale check: every 100 original ticks (doc/morale-spec.md section 3.1)
+static const unsigned LOWMORALE_CHECK_INTERVAL = 400;
 // How frequently unit tracks its target
 static const unsigned LOS_CHECK_INTERVAL_TRACKING = TICKS_PER_SECOND / 4;
 // How many ticks to skip after weapon that was ready to fire could not fire
@@ -135,7 +141,9 @@ enum class MoraleState
 	Normal,
 	PanicFreeze,
 	PanicRun,
-	Berserk
+	Berserk,
+	// The original's state 1: runs no orders and stays (doc/morale-spec.md section 4)
+	Panic
 };
 
 class BattleUnitExperience
@@ -240,11 +248,17 @@ class BattleUnit : public StateObject<BattleUnit>, public std::enable_shared_fro
 	int combatRating = 0;
 	// Fatal wounds for each body part
 	std::map<BodyPart, int> fatalWounds;
-	// Which body part is medikit used on
+	// Which body part the right hand's medikit heals
 	BodyPart healingBodyPart = BodyPart::Body;
-	// Is using a medikit
+	// Is using a medikit in the right hand
 	bool isHealing = false;
-	// Ticks towards next wound damage or medikit heal application
+	// Ticks until the right hand's medikit heals a wound
+	unsigned int healingTicksRemaining = 0;
+	// The same for the left hand (doc/wounds-spec.md section 2)
+	BodyPart healingBodyPartLeft = BodyPart::Body;
+	bool isHealingLeft = false;
+	unsigned int healingTicksRemainingLeft = 0;
+	// Ticks towards next wound damage
 	unsigned int woundTicksAccumulated = 0;
 	// Ticks towards next regeneration of stats (psi, stamina, stun)
 	unsigned int regenTicksAccumulated = 0;
@@ -254,6 +268,8 @@ class BattleUnit : public StateObject<BattleUnit>, public std::enable_shared_fro
 	unsigned int enzymeDebuffTicksAccumulated = 0;
 	// Enzyme debuff intensity remaining
 	int enzymeDebuffIntensity = 0;
+	// Natural armour eaten by Entropy, per body part (doc/entropy-spec.md section 2)
+	std::map<BodyPart, int> naturalArmorLoss;
 	// Burning counter and who set it (doc/explosions-and-hazards-spec.md 4.1)
 	int burning = 0;
 	StateRef<BattleUnit> burningAttacker;
@@ -444,7 +460,16 @@ class BattleUnit : public StateObject<BattleUnit>, public std::enable_shared_fro
 	// Attempts to use item, returns if success
 	bool useItem(GameState &state, sp<AEquipment> item);
 	// Use medikit on bodypart
-	bool useMedikit(GameState &state, BodyPart part);
+	// The unit's shield points: the sum of its usable disruptor shields' charges
+	int getShieldPoints(GameState &state) const;
+	// Take damage off the shields in order, destroying drained ones
+	void drainShields(GameState &state, int damage);
+	// Once a second: +1 to the first shield that is not full (doc/damage-spec.md, "Shield")
+	void rechargeShields(GameState &state);
+	// Heal a body part with the medikit in the right or left hand
+	bool useMedikit(GameState &state, BodyPart part, bool right = true);
+	// Is either hand's medikit healing this body part (any part if none is given)
+	bool isHealingPart(std::optional<BodyPart> part = std::nullopt) const;
 	// Use brainsucker ability
 	bool useBrainsucker(GameState &state);
 	// Use unit spawner (suicide)
@@ -720,6 +745,8 @@ class BattleUnit : public StateObject<BattleUnit>, public std::enable_shared_fro
 	                    Vec3<int> pos);
 	// Apply enzyme to this unit
 	void applyEnzymeEffect(GameState &state);
+	// An Entropy hit raises the unit's Entropy counter (doc/entropy-spec.md section 1)
+	void applyEntropyHit(GameState &state, int damage);
 	// Spawn enzyme smoke on this unit
 	void spawnEnzymeSmoke(GameState &state);
 	// The effect of the hazard on this unit's tile and of burning, once a second in real time
@@ -736,8 +763,6 @@ class BattleUnit : public StateObject<BattleUnit>, public std::enable_shared_fro
 	                    bool checkVisibility = false) const;
 	// Trigger proximity mines around unit
 	void triggerProximity(GameState &state);
-	// Trigger brainsucker pods around unit
-	void triggerBrainsuckers(GameState &state);
 	// Retreat unit
 	void retreat(GameState &state);
 	// Drop unit to the ground
@@ -747,7 +772,10 @@ class BattleUnit : public StateObject<BattleUnit>, public std::enable_shared_fro
 	// Process unit becoming unconscious
 	void fallUnconscious(GameState &state, StateRef<BattleUnit> attacker = nullptr);
 	// Process unit dying
-	void die(GameState &state, StateRef<BattleUnit> attacker = nullptr, bool violently = true);
+	// violently: a Popper's bomb goes off (doc/alien-specials-spec.md section 2); deathMorale:
+	// the death changes morale (a Popper that blows itself up just disappears)
+	void die(GameState &state, StateRef<BattleUnit> attacker = nullptr, bool violently = true,
+	         bool deathMorale = true);
 	// Remove unit from any 'visible' lists
 	void markUnVisible(GameState &state);
 
@@ -763,8 +791,19 @@ class BattleUnit : public StateObject<BattleUnit>, public std::enable_shared_fro
 	void updateStateAndStats(GameState &state, unsigned int ticks);
 	// Updates unit's morale
 	void updateMorale(GameState &state, unsigned int ticks);
-	// Updates unit's wounds and healing
+	// Morale lost by the dead unit's side and gained by its enemies (doc/morale-spec.md 2.2)
+	void applyDeathMorale(GameState &state);
+	// A unit in a low morale state returns to normal, with 20 more morale
+	// (doc/morale-spec.md section 4.5)
+	void endLowMorale(GameState &state);
+	// The original's morale check (doc/morale-spec.md section 3)
+	void checkMorale(GameState &state, bool turnBased);
+	// Breaks the unit's morale, choosing the low morale state
+	void startLowMorale(GameState &state);
+	// Updates unit's wounds (bleeding)
 	void updateWoundsAndHealing(GameState &state, unsigned int ticks);
+	// Real-time medikit healing (doc/wounds-spec.md section 2)
+	void updateMedikitHealing(GameState &state, unsigned int ticks);
 	// Updates unit's regeneration
 	void updateRegen(GameState &state, unsigned int ticks);
 	// Updates unit give way request and events
@@ -866,7 +905,7 @@ class BattleUnit : public StateObject<BattleUnit>, public std::enable_shared_fro
 
 	// Increment mission count if agent survives battle
 	void completedMission();
-	// Increment agent kill count
-	void recordKill();
+	// Increment agent kill count, adding the victim's value to the commendation points
+	void recordKill(const BattleUnit &victim);
 };
 } // namespace OpenApoc

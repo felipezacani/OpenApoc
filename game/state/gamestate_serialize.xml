@@ -896,11 +896,16 @@
     <member>fatalWounds</member>
     <member>healingBodyPart</member>
     <member>isHealing</member>
+    <member>healingTicksRemaining</member>
+    <member>healingBodyPartLeft</member>
+    <member>isHealingLeft</member>
+    <member>healingTicksRemainingLeft</member>
     <member>woundTicksAccumulated</member>
     <member>regenTicksAccumulated</member>
     <member>stunDamage</member>
     <member>enzymeDebuffTicksAccumulated</member>
     <member>enzymeDebuffIntensity</member>
+    <member>naturalArmorLoss</member>
     <member>burning</member>
     <member>burningAttacker</member>
     <member>moraleState</member>
@@ -964,6 +969,7 @@
     <member>ownerInvulnerableTicks</member>
     <member>collisionIgnoredTicks</member>
     <member>ticksUntilCollapse</member>
+    <member>hatchTicksAccumulated</member>
     <member>owner</member>
   </object>
   <object>
@@ -2084,6 +2090,7 @@
     <value>PanicFreeze</value>
     <value>PanicRun</value>
     <value>Berserk</value>
+    <value>Panic</value>
   </enum>
   <object>
     <name>AIAction</name>

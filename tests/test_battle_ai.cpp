@@ -221,18 +221,18 @@ static bool runBattle(sp<GameState> state, bool turnBased)
 	Battle::enterBattle(*state);
 	auto battle = state->current_battle;
 	// Spec 8: a cloaking field carried in the backpack is moved into a hand (checked in real time;
-	// a short turn-based battle gives the item layer few turns, which other items may win)
-	sp<AEquipment> field;
-	StateRef<Agent> fieldOwner;
+	// a short turn-based battle gives the item layer few turns, which other items may win). Every
+	// Anthropod gets one, so the check does not hang on one unit surviving the battle
+	std::list<std::pair<StateRef<Agent>, sp<AEquipment>>> fields;
 	for (auto &u : battle->units)
 	{
-		if (!field && u.second->owner == state->getAliens() &&
+		if (u.second->owner == state->getAliens() &&
 		    u.second->agent->type.id == "AGENTTYPE_ANTHROPOD")
 		{
-			fieldOwner = u.second->agent;
-			field = u.second->agent->addEquipmentByType(
-			    *state, {state.get(), "AEQUIPMENTTYPE_PERSONAL_CLOAKING_FIELD"},
-			    EquipmentSlotType::General, true);
+			fields.emplace_back(u.second->agent,
+			                    u.second->agent->addEquipmentByType(
+			                        *state, {state.get(), "AEQUIPMENTTYPE_PERSONAL_CLOAKING_FIELD"},
+			                        EquipmentSlotType::General, true));
 		}
 	}
 	bool fieldInHand = false;
@@ -251,10 +251,13 @@ static bool runBattle(sp<GameState> state, bool turnBased)
 	{
 		state->gameTime.addTicks(step);
 		battle->update(*state, step);
-		if (field && field->ownerAgent == fieldOwner &&
-		    (fieldOwner->leftHandItem == field || fieldOwner->rightHandItem == field))
+		for (auto &[fieldOwner, field] : fields)
 		{
-			fieldInHand = true;
+			if (field && field->ownerAgent == fieldOwner &&
+			    (fieldOwner->leftHandItem == field || fieldOwner->rightHandItem == field))
+			{
+				fieldInHand = true;
+			}
 		}
 		if (!turnBased)
 		{
@@ -289,8 +292,8 @@ static bool runBattle(sp<GameState> state, bool turnBased)
 			moved++;
 		}
 	}
-	printf("Cloaking field of %s: %s\n", fieldOwner ? fieldOwner.id.c_str() : "nobody",
-	       fieldInHand ? "taken in hand" : "never in its owner's hand");
+	printf("Cloaking fields of %d Anthropods: %s\n", (int)fields.size(),
+	       fieldInHand ? "one taken in hand" : "never in an owner's hand");
 	printf("Battle (%s): %d squad decisions, %d unit decisions, %d graded, %d item actions, %d psi "
 	       "attacks, %d of %d AI units moved, %d player turns\n",
 	       turnBased ? "turn-based" : "real time", ai.squadDecisions, ai.unitDecisions,
@@ -298,8 +301,7 @@ static bool runBattle(sp<GameState> state, bool turnBased)
 	// Spec 8: the item layer acts in the real-time raid (a short turn-based one may see no contact)
 	bool ok = ai.squadDecisions > 0 && moved > 0 && ai.experiencesGraded > 0 &&
 	          (turnBased || ai.itemActions > 0) &&
-	          state->battleAIExperience.size() > experienceBefore &&
-	          (turnBased || (field && fieldInHand));
+	          state->battleAIExperience.size() > experienceBefore && (turnBased || fieldInHand);
 	ai.battleEnded(*state);
 	ok = ok && state->battleAIModelRebuilt;
 	// What was learned is kept in the battle AI directory, not in the game: loading it gives

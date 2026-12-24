@@ -275,46 +275,22 @@ BattleView::BattleView(sp<GameState> gameState)
 	motionScannerUnit[true] =
 	    motionScannerForms[true]->findControlTyped<Graphic>("MOTION_SCANNER_UNIT");
 
-	std::function<void(FormsEvent * e)> medikitButtonHead = [this](Event *)
-	{ orderHeal(BodyPart::Helmet); };
-	std::function<void(FormsEvent * e)> medikitButtonBody = [this](Event *)
-	{ orderHeal(BodyPart::Body); };
-	std::function<void(FormsEvent * e)> medikitButtonLeftHand = [this](Event *)
-	{ orderHeal(BodyPart::LeftArm); };
-	std::function<void(FormsEvent * e)> medikitButtonRightHand = [this](Event *)
-	{ orderHeal(BodyPart::RightArm); };
-	std::function<void(FormsEvent * e)> medikitButtonLegs = [this](Event *)
-	{ orderHeal(BodyPart::Legs); };
-	medikitForms[false]
-	    ->findControlTyped<GraphicButton>("MEDIKIT_HEAD_BUTTON")
-	    ->addCallback(FormEventType::ButtonClick, medikitButtonHead);
-	medikitForms[false]
-	    ->findControlTyped<GraphicButton>("MEDIKIT_BODY_BUTTON")
-	    ->addCallback(FormEventType::ButtonClick, medikitButtonBody);
-	medikitForms[false]
-	    ->findControlTyped<GraphicButton>("MEDIKIT_LEFT_HAND_BUTTON")
-	    ->addCallback(FormEventType::ButtonClick, medikitButtonLeftHand);
-	medikitForms[false]
-	    ->findControlTyped<GraphicButton>("MEDIKIT_RIGHT_HAND_BUTTON")
-	    ->addCallback(FormEventType::ButtonClick, medikitButtonRightHand);
-	medikitForms[false]
-	    ->findControlTyped<GraphicButton>("MEDIKIT_LEGS_BUTTON")
-	    ->addCallback(FormEventType::ButtonClick, medikitButtonLegs);
-	medikitForms[true]
-	    ->findControlTyped<GraphicButton>("MEDIKIT_HEAD_BUTTON")
-	    ->addCallback(FormEventType::ButtonClick, medikitButtonHead);
-	medikitForms[true]
-	    ->findControlTyped<GraphicButton>("MEDIKIT_BODY_BUTTON")
-	    ->addCallback(FormEventType::ButtonClick, medikitButtonBody);
-	medikitForms[true]
-	    ->findControlTyped<GraphicButton>("MEDIKIT_LEFT_HAND_BUTTON")
-	    ->addCallback(FormEventType::ButtonClick, medikitButtonLeftHand);
-	medikitForms[true]
-	    ->findControlTyped<GraphicButton>("MEDIKIT_RIGHT_HAND_BUTTON")
-	    ->addCallback(FormEventType::ButtonClick, medikitButtonRightHand);
-	medikitForms[true]
-	    ->findControlTyped<GraphicButton>("MEDIKIT_LEGS_BUTTON")
-	    ->addCallback(FormEventType::ButtonClick, medikitButtonLegs);
+	// Each hand's medikit heals its own body part (doc/wounds-spec.md section 2)
+	for (bool right : {false, true})
+	{
+		for (auto &b : std::list<std::pair<UString, BodyPart>>{
+		         {"MEDIKIT_HEAD_BUTTON", BodyPart::Helmet},
+		         {"MEDIKIT_BODY_BUTTON", BodyPart::Body},
+		         {"MEDIKIT_LEFT_HAND_BUTTON", BodyPart::LeftArm},
+		         {"MEDIKIT_RIGHT_HAND_BUTTON", BodyPart::RightArm},
+		         {"MEDIKIT_LEGS_BUTTON", BodyPart::Legs}})
+		{
+			const auto part = b.second;
+			medikitForms[right]->findControlTyped<GraphicButton>(b.first)->addCallback(
+			    FormEventType::ButtonClick,
+			    [this, part, right](Event *) { orderHeal(part, right); });
+		}
+	}
 	medikitForms[false]
 	    ->findControlTyped<GraphicButton>("MEDIKIT_HEAD_BUTTON")
 	    ->setClickSound(nullptr);
@@ -1750,7 +1726,9 @@ void BattleView::update()
 						if (unit->fatalWounds[p] > 0)
 						{
 							medikitBodyParts[right][p]
-							                [unit->isHealing && p == unit->healingBodyPart]
+							                [right ? unit->isHealing && p == unit->healingBodyPart
+							                       : unit->isHealingLeft &&
+							                             p == unit->healingBodyPartLeft]
 							                    ->setVisible(true);
 						}
 					}
@@ -3041,11 +3019,11 @@ void BattleView::orderPsiAttack(StateRef<BattleUnit> u, PsiStatus status, bool r
 	}
 }
 
-void BattleView::orderHeal(BodyPart part)
+void BattleView::orderHeal(BodyPart part, bool right)
 {
 	auto unit = battle.battleViewSelectedUnits.front();
 
-	unit->useMedikit(*state, part);
+	unit->useMedikit(*state, part, right);
 }
 
 void BattleView::eventOccurred(Event *e)

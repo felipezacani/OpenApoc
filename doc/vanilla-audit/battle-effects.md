@@ -46,7 +46,7 @@ points / max, +0x25A entropy counter, +0x480..+0x487 two medikit heal slots (par
 | 22 | Units on fire | partial (both have a burning timer; rates and damage differ) | low | M | low |
 | 23 | Entropy enzyme | wrong (OpenApoc only erodes random items; original eats armour, then items, then the body; aliens unaffected in OpenApoc) | medium | S | medium |
 | 24 | Brainsucker pods on the ground | wrong trigger (original hatches by a timed chance, OpenApoc by proximity of a target) | medium | S | medium |
-| 25 | Multiworm death: four hyperworms | correct (placement differs: original uses the worm's 2x2 footprint) | low | S | high |
+| 25 | Multiworm death: four hyperworms | wrong, **Fixed** (OpenApoc released them only on a "violent" death; the original on every death, alien-specials-spec.md section 1; corrected by the second audit, I4. Placement differs: original uses the worm's 2x2 footprint) | low | S | high |
 | 26 | Popper explosion trigger | not compared (original weighs its own blast within about 2 tiles; OpenApoc's own) | low | M | low |
 | 27 | Eggs, chrysalises, queenspawn growing inside a battle | correct (original has no in-battle growth; none found) | - | - | medium |
 | 28 | Disruptor shield | partial (collapse destroys the shield in both; original recharges 1 point/s) | low | S | medium |
@@ -87,6 +87,9 @@ enemy (an invented rule); unconscious agents nobody sees are evacuated by `abort
 
 ### 2.3 Morale loss when wounded (high)
 
+**Fixed** in the fork ("Wounds cost the original's morale"); rule in
+[morale-spec.md](../morale-spec.md) section 2.1.
+
 Original (`0xB1E50`, kind 0, called from the damage routine `0x5F240`): loss =
 `(15 - bravery/10) x (damage x 50 / max health) / 10`, morale floored at 0. Example: bravery 50,
 max health 50, a 20-point hit costs 20 morale.
@@ -95,6 +98,9 @@ OpenApoc: `BattleUnit::applyDamageDirect` (`battleunit.cpp:1638`) divides by 100
 (same example: 2 morale). Wounds hardly ever cause panic in OpenApoc.
 
 ### 2.4 Morale on a death (high)
+
+**Fixed** in the fork ("Deaths change morale as in the original"); rule in
+[morale-spec.md](../morale-spec.md) section 2.2.
 
 Original (`0xB1E50`, kind 1, from death `0x60080` and brainsucking `0x6C090`). Let r be the dead
 unit's rank and S the sum of (rank + 4) over its side's living units plus (r + 4):
@@ -111,6 +117,13 @@ bravery above 10, so no one ever loses morale from a comrade's death. Gains go o
 officer and up to 500-1000 with a commander. Teamkill -20 has no counterpart found in `0xB1E50`.
 
 ### 2.5 Morale check and states (high)
+
+**Fixed** in the fork ("The morale check follows the original"); rule in
+[morale-spec.md](../morale-spec.md) sections 3 and 4. Corrections found while checking: in
+turn-based play the trigger is `random(40) >= morale`, not the real-time `random(30)`, and the +10
+comes after every check of a normal unit, whether it broke or not; the check also runs for units
+under mind control. Agent types 1, 5, 12 and 21 are the battle kinds Multiworm egg, Chrysalis,
+Queenspawn and Corporate Boss.
 
 Original, real time (`0xB1460`, each unit once every 100 ticks from `0x64B60`, real time only):
 
@@ -135,6 +148,10 @@ original's state routines). Panic/berserk behaviour itself is a documented diffe
 
 ### 2.6 Mind control and morale (medium)
 
+**Fixed** in the fork ("Mind control no longer drops morale to 0"); rule in
+[morale-spec.md](../morale-spec.md) section 6. The same routine also halves the unit's current time
+units, which OpenApoc did not do (fixed in "Changing sides halves the time units").
+
 Original (`0x6C2C0`, the side change, used when control starts and when it ends, `0x88040`): the
 unit's morale state is reset to normal (`0xB1C70`, +20) and morale is raised to at least 40.
 
@@ -142,6 +159,9 @@ OpenApoc: `applyPsiAttack` (`battleunit.cpp:1211`) sets morale to 0 on control
 (`loseMorale(100)`), so a freed unit is at 0 morale and breaks at its next check.
 
 ### 2.7 Psi panic also stuns (medium)
+
+**Fixed** in the fork ("Psi panic link no longer stuns"); rule in
+[morale-spec.md](../morale-spec.md) section 5.
 
 OpenApoc `applyPsiAttack` (`battleunit.cpp:1181-1200`): `case PsiStatus::Panic` has no `break`
 and falls into `case PsiStatus::Stun`, so a running panic link also deals 7 (RT) / 4 (TB) stun per
@@ -160,6 +180,9 @@ attack until energy runs out, the original runs one link step per turn (`0xB6E50
 
 ### 2.9 Mind Shield (medium)
 
+**Fixed** in the fork ("Mind Shield works as in the original"); rule in
+[morale-spec.md](../morale-spec.md) section 7.
+
 Original (`0x65A10`, each second): a mind shield (item class 2, subtype 5) in either hand sets psi
 defence to base + 30 (max 200); otherwise psi defence falls back by 1 per second. Two shields do
 not stack. Nothing has to be switched on.
@@ -169,12 +192,20 @@ OpenApoc: `Agent::updatePsiDefence` (`shared/agent.cpp:850`): +20 per shield tha
 
 ### 2.10 Bleeding rate (medium)
 
+**Fixed** in the fork ("Bleeding and medikits follow the original"); rule in
+[wounds-spec.md](../wounds-spec.md) section 1. Correction: in turn-based play the original bleeds 4
+times per round (it simulates 400 of its ticks between rounds), not once.
+
 Original (`0x22210` from `0x64B60`): every 100 ticks in real time a unit loses health equal to its
 total fatal wounds (dies at 0); in turn-based once per turn. OpenApoc
 (`updateWoundsAndHealing`, `battleunit.cpp:2310`): every TICKS_PER_TURN (144 ticks). Wounded units
 bleed out about 1.4x slower in OpenApoc's real time.
 
 ### 2.11 Medikit (low)
+
+**Fixed** in the fork ("Bleeding and medikits follow the original"); rule in
+[wounds-spec.md](../wounds-spec.md) sections 2 and 3. The original's message shows the cost with
+`maxTU x 150 / 400`; OpenApoc's 37.5% of the turn's starting time units is the same figure.
 
 Original real time (`0xA37A0`, every tick): each hand holding a medikit (item 55) heals its own
 body-part slot; every 150 ticks x speed it removes one wound and gives +5 health (max health cap);
@@ -185,6 +216,9 @@ OpenApoc: `useMedikit` (`battleunit.cpp:5326`) TB also gives +5 health; RT heals
 144 ticks (+6 to offset that tick's bleed), not reset by moving, one part at a time.
 
 ### 2.12 Stun damage (low)
+
+**Fixed** in the fork ("The disruptor shield follows the original"); rule in
+[damage-spec.md](../damage-spec.md), "Stun".
 
 Original stun routine (`0x5FEA0`): the shield reduces stun by its points but is not drained; armour
 modifier then armour value; the unit's own modifier; stun capped at 255. OpenApoc
@@ -318,6 +352,11 @@ its side's turn, about 25 times a turn, not once.
 
 ### 2.19 Entropy enzyme (medium)
 
+**Fixed** in the fork ("Entropy follows the original"); rule in
+[entropy-spec.md](../entropy-spec.md). **Corrections:** the 5 or 6 body hits are unreachable (what
+is left is cleared at the items step); items are eaten by width x height, not weight; each hit adds
+the Entropy Pod's fixed damage (18) after a shield check of its own.
+
 Original (`0x222A0`, every 6 ticks in real time): with counter E (+0x25A): a random worn armour
 piece loses E points (destroyed at 0; units with natural armour lose it on every part); any excess
 eats the unit's carried items by weight x size; any remaining excess hits the unit 5 or 6 times
@@ -327,6 +366,10 @@ OpenApoc (`applyEnzymeEffect`, `battleunit.cpp:4225`): every 4 ticks a random it
 units without an inventory (aliens, civilians) are not affected, and nothing reaches the body.
 
 ### 2.20 Brainsucker pods (medium)
+
+**Fixed** in the fork ("Brainsucker pods hatch as in the original"); rule in
+[brainsucker-pod-spec.md](../brainsucker-pod-spec.md). Settled: the original has no proximity
+burst; any pod on the ground hatches by the timed chance, about 51 in 1000 per tick.
 
 Original (`0x6AFB0`, from the tick routine `0x6AF70`): each brainsucker pod item (57) lying on the
 ground hatches into a brainsucker (`0x6B130`) by a chance that grows with elapsed time (out of
@@ -338,11 +381,10 @@ burst for launched pods (the Ufopaedia says so) was not checked.
 
 ## 3. Open questions and things not done
 
-- Morale state 1 (`0xB1B70`): what +0x21E = 2 means (movement pace?) and how the unit moves.
-- Agent type numbers 1, 5, 12, 21 used by the morale, result and stun rules (likely egg,
-  chrysalis, queenspawn-like immobile kinds; not mapped to OpenApoc types). **Settled**: they are
-  the agent type table's +0x68 ids: 1 Multiworm Egg, 5 Chrysalis, 12 Queenspawn, 21 Corporate
-  Boss (battle-end-spec.md, header).
+- Morale state 1 (`0xB1B70`): settled 2026-12-24, +0x21E = 2 sets the movement pace to running
+  and the unit stays (morale-spec.md section 4).
+- Agent type numbers 1, 5, 12, 21: settled 2026-12-24, the battle kinds Multiworm egg, Chrysalis,
+  Queenspawn and Corporate Boss (morale-spec.md section 3.1; also battle-end-spec.md, header).
 - `0x23150`: in battle kind 2, aliens standing in line-of-sight blocks with spawn type 1 do not
   count as enemies. Purpose not identified. **Partly settled**: battle kind 2 is base defence
   (UFO2P writes its scenario type 1 building, 2 base defence, 3 UFO, 4 raid into scenario +0x38);
