@@ -28,7 +28,7 @@ Training, healing and the training texts are in screens-and-periodic-steps-spec 
 | U3a | Vehicle, facility, organisation stat pages | correct | - | - | high |
 | U3b | Vehicle equipment pages: Teleports / Dimension shifts lines | missing | low | S | high |
 | U3c | Armour pages: Weight and Protection | missing | low-medium | S | high |
-| U3d | Building pages: "Alien infiltration potential" | missing | low-medium | S | high |
+| U3d | Building pages: "Alien infiltration potential" | **Fixed** (ufopaedia-spec section 3.5) | low-medium | S | high |
 | M5 | UFO crash map per UFO type | correct | - | - | high |
 | M7 | Map codes 0xE6..0xED turned into units by TACP | not checked (base turrets only in OpenApoc) | ? | ? | low |
 | - | Lighting, destructible terrain, civilian and staff placement | not checked | - | - | - |

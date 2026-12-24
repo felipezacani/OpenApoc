@@ -13,6 +13,7 @@ namespace OpenApoc
 class ResearchTopic;
 class LazyImage;
 class GameState;
+class BuildingFunction;
 
 class UfopaediaEntry : public StateObject<UfopaediaEntry>
 {
@@ -37,6 +38,12 @@ class UfopaediaEntry : public StateObject<UfopaediaEntry>
 	Data data_type;
 	ResearchDependency dependency;
 	bool isVisible() const;
+
+	// Building pages: the building function whose ufopaedia_entry is entryId, or null
+	static sp<BuildingFunction> getBuildingFunction(const GameState &state, const UString &entryId);
+	// The "Alien infiltration potential" word for an infiltration speed of 1 to 5, empty for
+	// any other speed (doc/ufopaedia-spec.md, section 3.5)
+	static UString getInfiltrationPotential(int infiltrationSpeed);
 };
 
 class UfopaediaCategory : public StateObject<UfopaediaCategory>

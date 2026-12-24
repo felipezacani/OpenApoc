@@ -10,6 +10,7 @@
 #include "framework/font.h"
 #include "framework/framework.h"
 #include "framework/keycodes.h"
+#include "game/state/city/building.h"
 #include "game/state/gamestate.h"
 #include "game/state/rules/battle/damage.h"
 #include "game/state/rules/city/facilitytype.h"
@@ -526,14 +527,23 @@ void UfopaediaCategoryView::setFormStats()
 					}
 					break;
 				}
-				case UfopaediaEntry::Data::Building:
-				{
-					LogError("Building not implemented yet");
-					// FIXME: Not implemented yet
-					break;
-				}
 				default:
 					break;
+			}
+		}
+		// Building pages have no data_id: they are found through the building function
+		// (doc/ufopaedia-spec.md, section 3.5)
+		if (data_type == UfopaediaEntry::Data::Building)
+		{
+			auto function =
+			    UfopaediaEntry::getBuildingFunction(*state, this->position_iterator->id);
+			const auto potential =
+			    function ? UfopaediaEntry::getInfiltrationPotential(function->infiltrationSpeed)
+			             : UString();
+			if (!potential.empty())
+			{
+				statsLabels[row]->setText(tr("Alien infiltration potential: "));
+				statsValues[row++]->setText(potential);
 			}
 		}
 	}

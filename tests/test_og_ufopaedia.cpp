@@ -3,6 +3,7 @@
 #include "framework/configfile.h"
 #include "framework/framework.h"
 #include "framework/logger.h"
+#include "game/state/city/building.h"
 #include "game/state/gamestate.h"
 #include "game/state/rules/city/ufopaedia.h"
 #include "game/state/shared/organisation.h"
@@ -108,6 +109,35 @@ void checkBioTransport(GameState &state)
 	      "the Biotrans vehicle page still needs research");
 }
 
+// Building pages (spec section 3.5)
+void checkBuildings(GameState &state)
+{
+	auto senate = UfopaediaEntry::getBuildingFunction(state, "PAEDIAENTRY_SENATE");
+	check(senate && senate->infiltrationSpeed == 5 &&
+	          UfopaediaEntry::getInfiltrationPotential(senate->infiltrationSpeed) == "Very high",
+	      "the Senate's infiltration potential is Very high");
+	auto apartments = UfopaediaEntry::getBuildingFunction(state, "PAEDIAENTRY_APARTMENTS");
+	check(apartments &&
+	          UfopaediaEntry::getInfiltrationPotential(apartments->infiltrationSpeed) == "Average",
+	      "the Apartments' infiltration potential is Average");
+	auto tubes = UfopaediaEntry::getBuildingFunction(state, "PAEDIAENTRY_PEOPLE_TUBES");
+	check(tubes && UfopaediaEntry::getInfiltrationPotential(tubes->infiltrationSpeed).empty(),
+	      "the People Tubes page has no infiltration line");
+	check(UfopaediaEntry::getInfiltrationPotential(1) == "Very low" &&
+	          UfopaediaEntry::getInfiltrationPotential(2) == "Low" &&
+	          UfopaediaEntry::getInfiltrationPotential(4) == "High",
+	      "speeds 1, 2 and 4 are Very low, Low and High");
+	int withoutFunction = 0;
+	for (const auto &e : state.ufopaedia["PAEDIACATEGORY_BUILDINGS"]->entries)
+	{
+		if (!UfopaediaEntry::getBuildingFunction(state, e.id))
+		{
+			withoutFunction++;
+		}
+	}
+	check(withoutFunction == 0, "every building page has its building function");
+}
+
 } // namespace
 
 int main(int argc, char **argv)
@@ -133,6 +163,7 @@ int main(int argc, char **argv)
 	checkSections(*state);
 	checkEntries(*state);
 	checkBioTransport(*state);
+	checkBuildings(*state);
 
 	if (failed)
 	{

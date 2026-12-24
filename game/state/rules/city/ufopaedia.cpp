@@ -1,6 +1,8 @@
 #include "game/state/rules/city/ufopaedia.h"
+#include "game/state/city/building.h"
 #include "game/state/city/research.h"
 #include "game/state/gamestate.h"
+#include "library/strings_format.h"
 #include <algorithm>
 
 namespace OpenApoc
@@ -9,6 +11,38 @@ namespace OpenApoc
 UfopaediaEntry::UfopaediaEntry() : data_type(Data::Nothing) {}
 
 bool UfopaediaEntry::isVisible() const { return this->dependency.satisfied(); }
+
+sp<BuildingFunction> UfopaediaEntry::getBuildingFunction(const GameState &state,
+                                                         const UString &entryId)
+{
+	for (const auto &f : state.building_functions)
+	{
+		if (f.second->ufopaedia_entry.id == entryId)
+		{
+			return f.second;
+		}
+	}
+	return nullptr;
+}
+
+UString UfopaediaEntry::getInfiltrationPotential(int infiltrationSpeed)
+{
+	switch (infiltrationSpeed)
+	{
+		case 1:
+			return tr("Very low");
+		case 2:
+			return tr("Low");
+		case 3:
+			return tr("Average");
+		case 4:
+			return tr("High");
+		case 5:
+			return tr("Very high");
+		default:
+			return "";
+	}
+}
 
 std::vector<sp<UfopaediaCategory>> UfopaediaCategory::getSectionOrder(const GameState &state)
 {
