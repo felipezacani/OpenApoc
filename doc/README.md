@@ -524,6 +524,10 @@ can be discussed):
   (the original can wander for ever); an agent that enters its destination by the footprint rule
   finishes its mission normally (the original skips the investigation arrival check on that
   path). [city-rules-spec.md](city-rules-spec.md).
+- City, top time speed: the original also puts flyers with a location order straight onto
+  their goal, puts X-COM craft bound for a wreck above it and cuts wreck timers; OpenApoc plays
+  those out over the leap instead, which ends the same way ([city-rules-spec.md](city-rules-spec.md)
+  section 10).
 - Battle: the turn-based motion scanner's centre, one tile off in the original.
   [battle-rules-spec.md](battle-rules-spec.md).
 

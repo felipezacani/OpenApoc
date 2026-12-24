@@ -590,3 +590,7 @@ battle end lane.
   240bb71f) fixed in 2065fddf; the AI no longer stalls on a spare clip that adds nothing; an
   equipment cell with no clips gives none; a vehicle's armour side comes from the hit voxel. The
   quit crash was a test hook, not a game bug.
+- 2026-12-24: city lane, third part: guided city projectiles turn at the original's rate,
+  downed craft glide to their landing spot as an ordinary flight (the original has no falling
+  vehicles; two fork bugs that left crashed craft hanging fixed), and at the top time speed
+  vehicles bound for a building go straight in.
