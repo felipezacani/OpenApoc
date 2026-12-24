@@ -35,10 +35,10 @@ offset - 0x616A4); TACP likewise (VA = file offset - 0x4FAA4).
 | Facility types (values, buildable flags, Cells never unlocked) | correct | - | - | high |
 | Economy (items, ammo; spot check) | correct | - | - | medium |
 | Vehicle weapons (fire delay, accuracy, arcs, ttl) | correct apart from the rows above | - | - | medium |
-| Vehicle types | partial check: dump only, armour direction mapping not verified | ? | - | low |
+| Vehicle types | partial check: dump only; armour direction mapping **Fixed** 2026-12-24 (extracted-data-spec.md section 8) | - | - | medium |
 | Organisations, raid loot, relations, vehicle park | covered by organisations-spec, not redone | - | - | - |
 | Research / manufacture | covered by research-spec, not redone | - | - | - |
-| Doodads/explosions, scenery/map parts, minimap colours, crew tables, battle map sizes, building infiltration speeds, alien building score, vehicle equipment layouts | not checked | ? | - | - |
+| Doodads/explosions, scenery/map parts, minimap colours, crew tables, battle map sizes, building infiltration speeds, alien building score, vehicle equipment layouts | checked 2026-12-24 (see 2. Gaps): doodads and the base minimap **Fixed**; map part aim offset unread; the rest match | - | - | high |
 
 ## 2. Gaps
 
@@ -293,10 +293,16 @@ it; nothing to do. Field +0x0A (engines 160..100) is never read.
   match; the base markers filled the whole building rectangle, **fixed** (commit "Base minimap:
   mark only the cells of a base's building", [extracted-data-spec.md](../extracted-data-spec.md)
   section 10).
-- Not checked at all: doodads/explosions, scenery tile types and map parts, minimap colours, crew
-  tables (`0xDCEBC`, `0x130500`), battle map sizes (`0xDFFBC`), building infiltration speeds
-  (`0xE0D48`), alien building score (`0x1304D8`), vehicle equipment layouts (`0x12A31C`), the
-  vehicle_ammo patch beyond a value spot check, economy beyond a spot check.
+- Scenery tile types and map parts: **spot-checked 2026-12-24**: the field layouts match, except
+  that the map part bytes +0x37..+0x39 (`unused01`) are the aim offset used when a unit fires
+  at a map cell; not read by OpenApoc, left to the fire code
+  ([extracted-data-spec.md](../extracted-data-spec.md) section 11).
+- Crew tables, battle map sizes, building infiltration speeds, alien building score: **checked
+  2026-12-24**, every row matches. Vehicle equipment layouts (`0x12A31C`): **checked**, the
+  struct matches (its +5 flag is used only by the equip screen's hit test, which OpenApoc does by
+  item bounds).
+- Not checked at all: the vehicle_ammo patch beyond a value spot check, economy beyond a spot
+  check. (The other tables first listed here were checked 2026-12-24, above.)
 - Organisations, research and the vehicle AI tables are covered by their specs and were not redone.
 - Per the brief's doc rule, the findings above should go into the fork's doc/ (not done here: read
   only).

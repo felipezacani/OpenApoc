@@ -209,3 +209,22 @@ Fixed: the frames come from the two tables, each shown for 2 ticks. Doodads 16, 
 **OpenApoc.** The colours, the layer rule and the two marker colours match. OpenApoc filled the
 whole building rectangle, so buildings that do not cover their rectangle showed square blocks.
 Fixed: only the cells with a basement tile are marked.
+
+## 11. City tile and battle map part records (spot check; confidence: medium)
+
+- City tile records (`citymap.dat`, 52 bytes): the city program's own tile editor (a debug
+  screen) cycles byte +0 through 5 values (tile type), +1 through 3 (road type), the four
+  connection bytes and the four level-change bytes (-1, 0, 1), +0x0E as a flag (landing pad),
+  +0x0F through 3 (walk type) and +0x20 as a flag (basement). This matches the extractor's
+  `citymap_tile_entry`.
+- Battle map part records (86 bytes, four tables for ground, left wall, right wall and scenery):
+  the battle program reads words at +2 and +4 (explosion power, depletion), bytes at +8, +9, +11,
+  +0x3A (size), +0x3C (damaged part), +0x40 (animation length), +0x44, +0x45 (door), +0x47
+  (floor), +0x48 (grav lift), +0x4F (movement cost, the most used), +0x51 (height) and +0x52 to
+  +0x55 (support), all matching the extractor's `BattleMapPartEntry`.
+- The three bytes at +0x37 to +0x39, which the extractor calls `unused01`, are read: they are a
+  signed x, y, z offset added to a cell's position to make the point a unit fires at when it
+  fires at a map cell rather than at a unit (the scenery part's when the cell has one, else the
+  ground's). OpenApoc does not read them; it aims at the cell or voxel picked. This changes only
+  where shots at map parts are aimed, and belongs to the fire code (battle lane); it is recorded
+  here, not changed.
