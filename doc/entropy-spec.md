@@ -40,8 +40,11 @@ Every 6 original ticks (24 OpenApoc ticks) in real time, for a unit with E above
    - A unit with neither: all of E goes on.
 3. **Carried items.** If points go on, they are shared by size: with T the sum of width x height of
    every item the unit carries (armour included, the built-in weapons of aliens left out), each item
-   loses width x height x max(1, points / T) and is destroyed at 0 or less (destroyed violently, so
-   explosives can go off).
+   loses width x height x max(1, points / T) and is destroyed at 0 or less. A destroyed piece of
+   armour or item is removed with the "set off" flag (`0x59540`), so grenades, guns, clips and the
+   items with a blast of their own go off as described in
+   [explosions-and-hazards-spec.md](explosions-and-hazards-spec.md) 5.1
+   (`AEquipment::destroyedByDamage`).
 4. Nothing reaches the unit's health. E falls by 1.
 
 Turn-based play: between rounds the original simulates 400 of its ticks, about 66 steps.

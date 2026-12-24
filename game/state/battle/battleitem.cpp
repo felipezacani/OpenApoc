@@ -230,6 +230,32 @@ void BattleItem::update(GameState &state, unsigned int ticks)
 		return;
 	}
 
+	if (proximityFuseTicks > 0)
+	{
+		if (proximityFuseTicks > ticks)
+		{
+			proximityFuseTicks -= ticks;
+		}
+		else
+		{
+			proximityFuseTicks = 0;
+			die(state);
+			return;
+		}
+	}
+
+	// A Boomeroid hops towards the nearest unit that moved within 15 tiles
+	if (boomeroidTarget && boomeroidDistance < 30 && !falling)
+	{
+		auto target = boomeroidTarget;
+		boomeroidTarget.clear();
+		boomeroidDistance = 30;
+		if (!target->isDead() && !target->retreated)
+		{
+			hopTo(state, target->position);
+		}
+	}
+
 	if (ticksUntilCollapse > 0)
 	{
 		if (ticksUntilCollapse > ticks)

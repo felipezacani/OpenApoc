@@ -180,6 +180,46 @@ void checkPopperBlast()
 	check(battle.explosions.size() > explosions, "with its bomb");
 }
 
+void checkPlayerPopper()
+{
+	auto state = startBattle();
+	auto &battle = *state->current_battle;
+	auto poppers = unitsOfType(*state, "AGENTTYPE_POPPER");
+	auto popper = poppers.front();
+	auto alien = poppers.back();
+	popper->changeOwner(*state, state->getPlayer());
+	popper->setPosition(*state, alien->position + Vec3<float>{1, 0, 0});
+	battle.visibleUnits[popper->owner].insert({state.get(), alien->id});
+	if (!battle.originalAI)
+	{
+		battle.originalAI = mksp<BattleAIOriginal>();
+	}
+	for (int i = 0; i < 50; i++)
+	{
+		battle.originalAI->update(*state, BattleAIOriginal::OG_TICK);
+	}
+	check(!popper->isDead(), "a Popper under the player's control does not blow itself up");
+	// Set off from the hand: the bomb goes off, without the death's morale effects
+	auto soldier = firstUnit(*state, state->getPlayer());
+	soldier->agent->modified_stats.morale = 50;
+	sp<AEquipment> bombItem;
+	for (auto &e : popper->agent->equipment)
+	{
+		if (e->type->type == AEquipmentType::Type::Popper)
+		{
+			bombItem = e;
+		}
+	}
+	check((bool)bombItem, "the Popper carries its bomb");
+	const auto explosions = battle.explosions.size();
+	if (bombItem)
+	{
+		popper->useItem(*state, bombItem);
+	}
+	check(popper->isDead() && battle.explosions.size() > explosions, "the player sets it off");
+	check(soldier->agent->modified_stats.morale == 50, "nobody's morale changes");
+}
+
 void checkProximity()
 {
 	auto state = startBattle();
@@ -197,15 +237,60 @@ void checkProximity()
 	};
 	auto above = placeMine(soldier->position + Vec3<float>{0, 0, 1});
 	soldier->triggerProximity(*state);
-	check(above->item->triggerType == TriggerType::Proximity && above->tileObject,
+	check(above->proximityFuseTicks == 0 && above->tileObject,
 	      "a mine on another level does not react");
 	auto mine = placeMine(soldier->position);
 	soldier->triggerProximity(*state);
 	auto payload = mine->item->getPayloadType();
-	const int fuse =
+	const unsigned fuse =
 	    4 * (payload->damage / std::max(1, payload->explosion_depletion_rate) / 2 * 2 + 10);
-	check(mine->item->triggerType == TriggerType::Timed && mine->item->triggerDelay == fuse,
-	      format("a mine goes off after a short fuse ({0} ticks)", mine->item->triggerDelay));
+	check(mine->proximityFuseTicks == fuse,
+	      format("a mine goes off after a short fuse ({0} ticks)", mine->proximityFuseTicks));
+	// The fuse runs in game ticks in turn-based play too
+	state->current_battle->mode = Battle::Mode::TurnBased;
+	mine->update(*state, fuse - 1);
+	check((bool)mine->tileObject, "not before the fuse runs out");
+	mine->update(*state, 1);
+	check(!mine->tileObject, "then it explodes, in turn-based play as well");
+}
+
+void checkBoomeroid()
+{
+	auto state = startBattle();
+	auto &battle = *state->current_battle;
+	std::vector<sp<BattleUnit>> soldiers;
+	for (auto &u : battle.units)
+	{
+		if (u.second->owner == state->getPlayer() && !u.second->isDead())
+		{
+			soldiers.push_back(u.second);
+		}
+	}
+	check(soldiers.size() >= 2, "two soldiers");
+	auto boomeroid = mksp<AEquipment>();
+	boomeroid->type = {state.get(), "AEQUIPMENTTYPE_BOOMEROID"};
+	boomeroid->ammo = 1;
+	boomeroid->prime(false, 0, 1.0f);
+	boomeroid->activated = true;
+	Vec3<int> at = soldiers[0]->position;
+	const int dx = at.x < battle.size.x / 2 ? 8 : -8;
+	auto item = battle.placeItem(
+	    *state, boomeroid, Vec3<float>{at.x + dx + 0.5f, at.y + 0.5f, soldiers[0]->position.z});
+	item->falling = false;
+	// 8 tiles straight is 16 in the original's distance; the nearer of two moving units wins
+	soldiers[1]->setPosition(
+	    *state, Vec3<float>{at.x + dx / 2 + 0.5f, at.y + 0.5f, soldiers[0]->position.z});
+	soldiers[0]->triggerProximity(*state);
+	check(item->boomeroidTarget == soldiers[0] && item->boomeroidDistance == 16,
+	      format("it remembers a unit 8 tiles away ({0})", item->boomeroidDistance));
+	soldiers[1]->triggerProximity(*state);
+	check(item->boomeroidTarget == soldiers[1] && item->boomeroidDistance == 8,
+	      format("and the nearer one ({0})", item->boomeroidDistance));
+	soldiers[0]->triggerProximity(*state);
+	check(item->boomeroidTarget == soldiers[1], "a farther unit does not take its place");
+	item->update(*state, 1);
+	check(item->falling && item->boomeroidDistance == 30 && !item->boomeroidTarget,
+	      "then it hops and forgets");
 }
 
 } // namespace
@@ -232,7 +317,9 @@ int main(int argc, char **argv)
 	checkMultiworm();
 	checkPopperDeath();
 	checkPopperBlast();
+	checkPlayerPopper();
 	checkProximity();
+	checkBoomeroid();
 
 	if (failed)
 	{

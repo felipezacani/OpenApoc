@@ -614,12 +614,16 @@ routines, not the AI's; the settings from before are saved on entering a state a
 `0xB1C70` (state 0, normal).
 
 - 2, panic (`0xB1860`): takes up to 10 enemies the organisation sees, then steps from the unit's
-  block to the linked block with the largest sum of distances from those enemies, and on from
-  there while that keeps improving; the unit runs to the last block reached.
+  block to the linked block with the largest sum of distances from those enemies, 10 times
+  whether or not that improves (corrected 2026-12-24), and runs to the block reached after 9.
 - 3, berserk (`0xB16A0`): behaviour aggressive, fire mode auto; with no current target the unit
-  runs to a random tile up to 10 tiles away across and 1 level up or down.
-- 4, frozen (`0xB15B0`): behaviour safe, no fire; the unit stays.
-- 1 (`0xB1B70`): not analysed.
+  fires at a random spot up to 10 tiles away across and 1 level up or down (corrected
+  2026-12-24: it does not run there; the spot is the fire routine's location target).
+- 4, frozen (`0xB15B0`): behaviour safe, no fire; the unit stops at its next tile.
+- 1 (`0xB1B70`): pace running, behaviour safe, fire mode kept; no move of its own.
+
+The full rules, the turn-based versions and the comparison are in
+[morale-spec.md](morale-spec.md) section 4.
 
 ## 9. Civilians
 
@@ -863,15 +867,15 @@ numerics, the row-1 measure and the give-up formula.
    after-give-up regroup, not the chooser.
 5. Resolved in the third pass (section 8). Still open there: the exact explosion spread the
    blast evaluation simulates (`0x7BCA0`), the fuse chosen for a throw (`0x58CA0`), the proximity
-   mine path search (`0x48350`), morale state 1, and the engine's automatic fire target choice
+   mine path search (`0x48350`), and the engine's automatic fire target choice
    (`0x614C0` and the per-tick fire routine), which decides whom an AI unit shoots when the item
    layer has not named a target; and the act routine's handling of a chosen carried clip
    (`0x8D130`, slot test on item +3). With the values of this section a unit carrying a spare
    clip for its gun nearly always picks that clip, so it rarely throws a grenade; whether the
    original behaves so is worth checking in play (aliens carrying spare ammunition and grenades).
 6. Resolved in the third pass (section 8). Open: the psi path checks `0x63100` and `0x73780`.
-7. Panic and berserk are the morale states of section 8 (`0xB15B0`..`0xB1C70`); the details of
-   their moves and of what triggers them are not analysed.
+7. Panic and berserk are the morale states of section 8 (`0xB15B0`..`0xB1C70`). Resolved
+   2026-12-24: their moves and triggers are in morale-spec.md sections 3 and 4.
 8. Real-time pacing: how the game-speed factor (`0xE6C24`, 4 in real time, 0 in turn-based)
    scales the per-tick work and the give-up chance. (`0x27A805` is the `DEMO` switch, not a
    speed.)

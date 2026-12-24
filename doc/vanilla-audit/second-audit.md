@@ -258,7 +258,7 @@ keeps its own rule); [battle-rules-spec.md](../battle-rules-spec.md) section 9.
 
 #### I2 Popper's live explosion (medium)
 
-**Fixed** in the fork ("Multiworms, Poppers and proximity items follow the original"): `BattleAIOriginal::popperStep`; rule in [alien-specials-spec.md](../alien-specials-spec.md) section 3. **Correction:** the time step is the Popper count x game speed x 0.5 (`0xE29F5`), and the chance is applied as 1 - (1 - v / (v + 1000)) ^ step against `random(999)`. Not covered: a Popper under the player's control (OpenApoc's player side has no such step).
+**Fixed** in the fork ("Multiworms, Poppers and proximity items follow the original"): `BattleAIOriginal::popperStep`; rule in [alien-specials-spec.md](../alien-specials-spec.md) section 3. **Correction:** the time step is the Popper count x game speed x 0.5 (`0xE29F5`), and the chance is applied as 1 - (1 - v / (v + 1000)) ^ step against `random(999)`. A Popper under the player's control is left out by the original too (`0x6C750` takes only Poppers whose controlling side is the AI's); the player's use of the bomb is the blast without the death's morale effects (fork commit "A Popper under the player's control follows the original").
 
 **Original.** `0x6C750` (every tick, through `0x6AF70`) takes one popper per call, cycling: alive,
 conscious, and in turn-based play only on its side's turn. For every live, conscious unit that the
@@ -316,7 +316,7 @@ audit (effects table row 25) called this correct; only the placement was compare
 
 #### I5 Boomeroid (low)
 
-**Fixed** in the fork ("Multiworms, Poppers and proximity items follow the original"), except that OpenApoc hops towards the unit whose step called it, not the nearest of the units that moved; [alien-specials-spec.md](../alien-specials-spec.md) section 4. **Correction:** after a hop the boomeroid does not wait 30 ticks: the remembered distance is set back to 30 (15 tiles).
+**Fixed** in the fork ("Multiworms, Poppers and proximity items follow the original", then "A Boomeroid chases the nearest unit that moved": it remembers the nearest moving unit and hops on its next update); [alien-specials-spec.md](../alien-specials-spec.md) section 4. **Correction:** after a hop the boomeroid does not wait 30 ticks: the remembered distance is set back to 30 (15 tiles).
 
 **Original.** On every unit step (`0x58830`, called from the movement routine `0x46348` and its
 turn-based twin `0xBED22`) each lying, armed proximity item on the moving unit's level is checked:
@@ -336,7 +336,7 @@ value is read from the command record and its copy into the event slot was not t
 
 #### I6 Proximity trigger fuse and level (low)
 
-**Fixed** in the fork ("Multiworms, Poppers and proximity items follow the original") for real time; in turn-based play OpenApoc's item timers count turns, so the item still goes off at once there; [alien-specials-spec.md](../alien-specials-spec.md) section 4.
+**Fixed** in the fork ("Multiworms, Poppers and proximity items follow the original"; turn-based play in "Proximity fuses run in game ticks in turn-based play too": the original's event loop runs while units act); [alien-specials-spec.md](../alien-specials-spec.md) section 4.
 
 **Original.** When a moving unit is within range of an armed proximity item on its level, `0x58830`
 clears the range and sets the event's timer to (damage / falloff, rounded down to even) + 10 ticks:

@@ -86,23 +86,79 @@ At the start of a side's turn, for each of its units that is alive and conscious
    not it broke**.
 3. **Morale 30 or less, in a state:** morale +20; above 30 now, the unit returns to normal.
 
-## 4. The states (`0xB1B70`, `0xB1860`, `0xB16A0`, `0xB15B0`, `0xB1C70`)
+## 4. The states
 
-On entering a state from normal, the unit's behaviour and fire mode settings are saved. A unit in
-a state takes no orders from the player and is left out of every AI layer
-([battle-ai-spec.md](battle-ai-spec.md) section 8, "Morale state").
+Real time: `0xB1B70` (1), `0xB1860` (2), `0xB16A0` (3), `0xB15B0` (4), `0xB1C70` (back to normal),
+all from the check `0xB1460`. Turn based: `0xC0E10` (1), `0xC0770` (2), `0xBFF00` (3), `0xBFD40`
+(4), from `0xBFB90`.
 
-1. **Panicked (1):** movement pace set to running, behaviour to the safest setting; the fire mode
-   is kept. Message "Unit has panicked" (TACP string 24.11).
-2. **Panicked, running (2):** runs away from the enemies the organisation sees (battle-ai-spec.md
-   section 8). Message "Unit has panicked".
-3. **Berserk (3):** aggressive behaviour, automatic fire; runs to a random nearby tile when it has no
-   target. Message "Unit has gone berserk" (24.10).
-4. **Frozen (4):** safest behaviour, no fire; stays. Message "Unit has frozen" (24.9).
-5. **Back to normal:** the saved settings are restored, the state is cleared and morale +20.
-   Message "Unit has stopped panicking" (24.12).
+**The state routine runs again at every check the state lasts** (sections 3.1 step 3 and 3.2
+step 3: when morale is still 30 or less after the +5 or +20, the check calls the state's routine
+again, with the substitutions of 3.1 step 4). So a berserk unit that loses its weapon is frozen at
+the next check, and a unit running away picks its way again.
 
-None of the states drops the items in the unit's hands.
+On entering a state from normal, the behaviour (unit +0x222) and fire mode (+0x226) settings are
+saved (+0x7D, +0x7E). A unit in a state takes no orders from the player and is left out of every
+AI layer ([battle-ai-spec.md](battle-ai-spec.md) section 8, "Morale state"). The engine's own
+per-tick routines still run for it: the automatic target choice (`0x67B60`) and the fire routine
+(`0x60C00`) shoot at a chosen target when the fire mode allows it; the movement routine moves it
+along its path.
+
+### 4.1 Real time
+
+1. **Panicked (1):** movement pace (+0x21E) running, behaviour safe (0); the fire mode is kept.
+   Nothing else: the routine gives no move order. Message "Unit has panicked" (TACP string 24.11)
+   when the state is new.
+2. **Panicked, running (2):** takes the first 10 units (in unit order) that are alive, seen by the
+   unit's side and hostile to it either way. From the unit's line-of-sight block (+0x2C0) it steps
+   to the linked block whose centre has the largest sum of distances to those units (the first
+   such link on a tie; with no enemies every sum is 0, so it takes the first link), 10 times, and
+   heads for the centre of the block it reached after 9 steps (the 10th step is computed but not
+   taken; it may bounce between two blocks). No move when that is its own block or it has no
+   links. Then pace running, behaviour safe, fire mode none. The distance is the map distance of
+   `0x1F1F0`: with h = 2 x the longer plus the shorter horizontal difference and v = 2 x the height
+   difference, (2 x the larger of h and v + the smaller) / 2. Message "Unit has panicked".
+3. **Berserk (3):** behaviour aggressive (2), fire mode automatic (1). With no current target
+   (+0x258) it fires at a random spot (+0x292..+0x296, which the fire routine `0x60C00` fires at
+   until the unit has a target): x and y each `random(20) - 10` tiles from the unit, the level
+   `random(2) - 1` from its own, kept on the map. With a target it shoots at it as the engine
+   does, with the berserk aiming penalty of `0x80110` (the units lane's aiming rule). It does not
+   move by itself. Message "Unit has gone berserk" (24.10).
+4. **Frozen (4):** behaviour safe, fire mode none. The movement routine (`0x461DF`, turn-based
+   twin `0xBEC9A`) stops a frozen unit once it reaches the next tile; its destination (+0x214..
+   +0x218) is kept. Message "Unit has frozen" (24.9).
+5. **Back to normal:** the saved settings are restored, morale +20 with no cap, the state is
+   cleared; a berserk unit's random spot is cleared; a frozen unit that is not at its destination
+   sets off for it again (`0x4F280`, `0x4F0E0`). Message "Unit has stopped panicking" (24.12).
+   The movement pace is not restored: it is the current pace, not the movement setting (+0x224);
+   OpenApoc has one setting for both, so the fork gives back the movement setting.
+
+Morale limits: morale is a byte. It is set to 100 at the start of a battle, the gain from deaths
+(section 2.2) stops at 100, and losses stop at 0; the +10 of the turn-based check (3.2) only comes
+at 30 or less. The +20 of back to normal (`0xB1C70`, turn-based `0xC1280`) has no cap: a unit in a
+state whose morale deaths raised above 80 ends above 100, at most 120.
+
+None of the states drops the items in the unit's hands, and none cancels what the unit was doing:
+a panicked or berserk unit keeps walking its path.
+
+### 4.2 Turn based
+
+The state's routine runs at the check at the start of the unit's side's turn; the game centres on
+the unit and shows it for a moment when the player's side can see it, with the state's message
+**every turn** the state lasts. Each routine ends with the unit's time units at 0 (+0x5A), so the
+state takes the unit's whole turn.
+
+1. **Panicked (1):** behaviour safe, pace running; it moves to the tile the engine's behaviour
+   positioning (`0x67110`, `0x673A0`) picks for it, if any; then its turn is over.
+2. **Panicked, running (2):** the same choice of block as in real time; it runs there with its
+   time units; then its turn is over and pace, behaviour and fire mode go back to what they were
+   (the state stays).
+3. **Berserk (3):** behaviour aggressive, fire mode automatic; the engine picks its target
+   (`0x67B60`). It fires at the target, or with none at a random spot `random(20) - 10` tiles away
+   in x and y **on its own level**, again and again while it has the time units for a shot
+   (the shot's cost from the weapon and the unit's time units, at least 1); then its turn is over,
+   the settings go back and the target is cleared. Without a weapon it only shows.
+4. **Frozen (4):** its turn is over.
 
 ## 5. Psionic links (`0x874F0`, table `0x1C6F20`)
 
@@ -112,6 +168,17 @@ ticks). Per step, in real time (game speed 1):
 - **panic** (link kind 9) lowers the target's morale by 8 and does nothing else;
 - **stun** (kind 8) raises the target's stun by 8 and checks whether it falls unconscious;
 - **control** (kind 6) changes the target's side when it takes hold (section 6).
+
+Each step also costs the attacker the link's upkeep from the table; without enough psi energy the
+link ends. Cost and effect are multiplied by the game-speed value `0xE6C24`.
+
+**Turn based.** During a side's turn the game-speed value is 0, so link steps cost and do nothing
+(`0x116B0` calls `0x874F0` then only to keep links up to date). Between rounds `0xB6E50` runs 400
+original ticks with the value set to 1; each of them calls the link step `0x874F0`, so every link
+acts about 21 times a round (one step every 19 ticks, the count carried on), with the real-time
+cost and effect: a panic link takes 8 morale a step, a stun link adds 8 stun, and a control link
+pays its upkeep each step until the attacker's energy runs out. The same loop runs the per-second
+step (`0x65A10`), Entropy (`0x222A0`) and bleeding.
 
 ## 6. Changing sides (`0x6C2C0`)
 
@@ -152,23 +219,45 @@ Fixed in the fork (one commit per rule, see the commit messages and
 - **The check** (section 3): OpenApoc checked every 4 s with a chance of 100 - 2 x morale, picked
   one of three states at random, added 15 when a unit broke and 15 every 4 s, kept the state until
   morale reached 50, and skipped units under mind control.
-- **States** (section 4): OpenApoc had no separate state 1; it is now `MoraleState::Panic`, which
-  OpenApoc's low-morale AI treats like frozen. What the states do is still OpenApoc's own
-  low-morale AI (a documented difference, README "Battle AI").
+- **States** (section 4): OpenApoc had no separate state 1, and its low-morale AI acted every 2 s
+  with its own moves: frozen did nothing, running away went to a random neighbouring block,
+  berserk shot at random friends within 5 tiles (1 in 5), at a random enemy or at a random tile
+  and dropped no settings; entering a state cancelled what the unit was doing, and so did leaving
+  it. Now each state sets the original's settings and acts at each morale check
+  (`BattleUnit::setMoraleState`, `applyMoraleState`, `getPanicRunDestination`); between checks a
+  unit whose fire mode allows it shoots at the nearest enemy its side sees (`UnitAILowMorale`); in
+  turn-based play the state takes the unit's turn (`actLowMoraleTurnBased`, with the battle's
+  turn order for low-morale units).
 - **Mind Shield** (section 7): OpenApoc gave +20 per shield switched on with the use button,
   stacking, wherever it was carried, and took it away at once.
+- **Back to normal above 100** (section 4.5): the fork capped the +20 at 100; now it has no cap, as
+  in the original.
+- **Link rate** (section 5): OpenApoc stepped links every 72 ticks and stunned by 7 a step; now
+  every 76 ticks (19 original ticks) and by 8.
+- **Turn-based links** (section 5): OpenApoc applied a panic or stun link at once, again and again
+  (4 a time) while the attacker could pay the attack's full cost, and then dropped the link; a
+  control link cost nothing after it took hold. Now links stay and step as in real time, 21 steps
+  between rounds (`updatePsi` with the 1600 ticks of `TICKS_SIMULATED_PER_TB_ROUND`, from
+  `updateTB`), paying the upkeep each step.
 
-Not followed on purpose:
+Not followed, and why:
 
-- the brainsucker's death counted twice for morale (section 2.2);
-- morale above 100 after "back to normal" (+20 on top of a raised morale): the fork caps it at 100.
+- **Panicked (1) in turn-based play** does not move: the tile it would go to comes from the
+  engine's behaviour positioning (`0x67110` scores the free tiles in a square of 3 to 9 tiles
+  around a unit in contact, `0x673A0` picks one by its cover from and distance to the enemies),
+  which the engine runs for every unit, not only for morale. OpenApoc has no such layer
+  (`UnitAIBehavior` is empty), so no unit, panicked or not, makes those moves. In real time the
+  state gives no move order of its own; the engine runs the same positioning for units in contact
+  there too (from `0x64B60`), and it is missing for the same reason. This belongs with the battle
+  AI and engine work, not with morale.
+- The engine's target choice (`0x67B60`, a score from distance with bonuses for the current and
+  earlier targets) is not ported; units in a state shoot at the nearest enemy their side sees, as
+  OpenApoc's other units do.
+- The original's links between line-of-sight blocks are the same for every unit; OpenApoc's are
+  per unit type, so a unit running away only uses links its type can walk.
+
+Not followed on purpose (an original bug): the brainsucker's death counted twice for morale
+(section 2.2).
 
 OpenApoc extra kept as an option (off by default): `OpenApoc.NewFeature.PanicDropsItems`, a unit
 that panics or freezes drops what it holds half of the time.
-
-- **Link rate** (section 5): OpenApoc stepped links every 72 ticks and stunned by 7 a step; now
-  every 76 ticks (19 original ticks) and by 8.
-
-Not changed: in turn-based play OpenApoc repeats a link's step until the attacker's energy runs
-out (the fork's turn-based psionics, [battle-ai-spec.md](battle-ai-spec.md)); the original runs its
-link steps during the 400 ticks it simulates between rounds.

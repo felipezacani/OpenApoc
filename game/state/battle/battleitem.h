@@ -5,9 +5,6 @@
 #include "library/vec.h"
 
 #define FALLING_ACCELERATION_ITEM 0.14285714f // 1/7th
-// A boomeroid hops towards units moving less than 15 tiles away on its level
-// (doc/alien-specials-spec.md section 4)
-#define BOOMEROID_RANGE 15.0f * 4.0f
 
 namespace OpenApoc
 {
@@ -49,6 +46,14 @@ class BattleItem : public std::enable_shared_from_this<BattleItem>
 
 	// Ticks towards the next hatching roll of a Brainsucker pod
 	unsigned int hatchTicksAccumulated = 0;
+	// Ticks left before a proximity item a unit set off explodes, in both modes
+	// (doc/alien-specials-spec.md section 4)
+	unsigned int proximityFuseTicks = 0;
+	// The nearest unit that moved within reach of a Boomeroid since its last hop, and its
+	// distance in the original's map distance (30 is 15 tiles; doc/alien-specials-spec.md
+	// section 4)
+	StateRef<BattleUnit> boomeroidTarget;
+	int boomeroidDistance = 30;
 
 	StateRef<Organisation> owner;
 
