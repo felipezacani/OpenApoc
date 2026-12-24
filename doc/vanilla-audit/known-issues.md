@@ -72,7 +72,7 @@ difference from the original.
 | 41 | Brainsuckers jump higher in the original (3-4 levels) | Battle | #1384 | unknown | L | low |
 | 42 | Ammunition: partial clips refilled at mission end, guns start half empty, MAC preloaded with random ammo, HE size and wall hits | Battle / base | #738, #519, #1216, #685, #1336, #767, #637 | unknown | L-M | medium |
 | 43 | UFO damage and shields kept between alien-dimension visits | Alien dimension | #1317 | unknown | M | low (original rule not known) |
-| 44 | Craft entering the alien dimension should auto-route to the next building (first visit: Sleeping Chamber) | Alien dimension | #761 | unknown (no code found) | M | low |
+| 44 | Craft entering the alien dimension should auto-route to the next building (first visit: Sleeping Chamber) | Alien dimension | #761 | **yes** (UFO2P `0x6EEF0`: the first researched, unwon alien building; the human city sends it home, which OpenApoc did). **Fixed**: "City: Craft arriving in the alien dimension fly to the next building" (doc/city-rules-spec.md 11) | M | high |
 | 45 | Gate generator: opposite pillar disabled with its pair, lasers removed; alien building collapse incomplete | Alien dimension | #764, #765, #763, #264.11 | unknown | L | low |
 | 46 | Battle message log names unit types (e.g. "Building Security") instead of the organisation | Battle UI | #1751 | unknown | L | medium |
 | 47 | Civilian deaths and X-COM's mission rating; civilian hostility by relation | Battle score | #410 | unknown | M | low |

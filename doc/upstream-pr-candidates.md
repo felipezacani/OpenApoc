@@ -290,6 +290,19 @@ Our upstream PRs already open are #1790-#1811; they are not repeated here.
 - **Depends on:** none.
 - **Status:** candidate, not opened.
 
+### pr/og-gate-arrival-route: Craft arriving in the alien dimension fly to the next building
+
+- **Fork commits:** "City: Craft arriving in the alien dimension fly to the next building"
+- **Scope:** ArriveFromDimensionGate start: the player's craft in the alien dimension gets a
+  GotoBuilding to `VehicleMission::nextRaidableAlienBuilding` (first building with its access
+  researched and its unlock topic not complete), else a GotoLocation within 5 tiles. Fixes #761.
+- **Spec file:** doc/dimension-gates-spec.md, from doc/city-rules-spec.md section 11
+- **Test:** tests/test_og_gate_rules.cpp, the arrival part (upstream: add to TEST_LIST or a
+  test_serialize-style block until ci/auto-register-tests merges)
+- **Upstream code:** same as the fork's (vehiclemission.cpp ArriveFromDimensionGate start).
+- **Depends on:** none.
+- **Status:** candidate, not opened.
+
 ## Bases
 
 <!-- lane: bases. Entries below this line. -->

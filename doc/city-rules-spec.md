@@ -144,6 +144,18 @@ no crash, no damage, no message and no move; its order is done and it waits on t
 moved it to a random point within 2 tiles; now it stays. Crashing on the gate stays an OpenApoc
 option (`OpenApoc.NewFeature.CrashingDimensionGate`).
 
+**Where a craft goes after a gate** (`0x6EEF0`, for each X-COM craft arriving in the city now
+shown; only X-COM craft travel between the cities as vehicles). It comes out of a gate with no
+order, then:
+- in the human city, it is sent home (`0x51250`; OpenApoc already did this);
+- in the alien dimension, it is ordered to the first alien building, in the map's building order
+  (Sleeping Chamber, Food Chamber, Farm, Maintenance, Incubator, Control, Spawning, Organic
+  Factory, Megapod, Gate Generator), whose access topic is researched and which has not been won
+  (`0x4A1E0`: its unlock topic not yet complete; the Gate Generator has none). The research chain
+  opens them one at a time, so this is the building to raid next. If there is none, it moves to
+  a random point up to 5 tiles from the gate (x and y each - 5 + random(10)).
+OpenApoc only moved it up to 2 tiles in the alien dimension (#761).
+
 ## 12. Deliberate differences: the shield and the Dimension Shifter
 
 Decided (vanilla-plan.md decision 1): the fork does not copy these two original bugs. They are

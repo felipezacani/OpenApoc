@@ -2,7 +2,10 @@
 #include "framework/configfile.h"
 #include "framework/framework.h"
 #include "framework/logger.h"
+#include "game/state/city/base.h"
+#include "game/state/city/building.h"
 #include "game/state/city/city.h"
+#include "game/state/city/research.h"
 #include "game/state/city/vehicle.h"
 #include "game/state/city/vehiclemission.h"
 #include "game/state/gamestate.h"
@@ -68,6 +71,64 @@ void checkWaitOnGate()
 	check(hawk->position == gate, "still on the gate");
 }
 
+// Arrives through a gate into the given city
+void arrive(GameState &state, sp<Vehicle> v, StateRef<City> city)
+{
+	v->missions.clear();
+	v->enterDimensionGate(state);
+	v->city = city;
+	v->addMission(state, VehicleMission::arriveFromDimensionGate(state, *v, 0));
+}
+
+bool goingTo(sp<Vehicle> v, StateRef<Building> b)
+{
+	for (auto &m : v->missions)
+	{
+		if (m.type == VehicleMission::MissionType::GotoBuilding && m.targetBuilding == b)
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
+// The player's craft goes home in the human city and to the building open to a raid in the
+// alien dimension
+void checkArrival()
+{
+	auto state = prepare();
+	StateRef<City> human = {state.get(), "CITYMAP_HUMAN"};
+	StateRef<City> alien = {state.get(), "CITYMAP_ALIEN"};
+	auto base = state->player_bases.begin()->second;
+	auto gate = human->portals.front()->position;
+	auto hawk = human->placeVehicle(*state, {state.get(), "VEHICLETYPE_HAWK_AIR_WARRIOR"},
+	                                state->getPlayer(), gate, 0.0f);
+	hawk->homeBuilding = base->building;
+
+	check(!VehicleMission::nextRaidableAlienBuilding(*alien), "nothing open at the start");
+	arrive(*state, hawk, alien);
+	bool shortMove = false;
+	for (auto &m : hawk->missions)
+	{
+		shortMove = shortMove || (m.type == VehicleMission::MissionType::GotoLocation &&
+		                          std::abs(m.targetLocation.x - (int)hawk->position.x) <= 5 &&
+		                          std::abs(m.targetLocation.y - (int)hawk->position.y) <= 5);
+	}
+	check(shortMove, "nothing open: a move within 5 tiles");
+
+	StateRef<ResearchTopic>{state.get(), "RESEARCH_ALIEN_BUILDING_0"}->forceComplete();
+	arrive(*state, hawk, alien);
+	check(goingTo(hawk, {state.get(), "BUILDING_SLEEPING_CHAMBER"}), "to the Sleeping Chamber");
+
+	StateRef<ResearchTopic>{state.get(), "RESEARCH_UNLOCK_ALIEN_BUILDING_1"}->forceComplete();
+	StateRef<ResearchTopic>{state.get(), "RESEARCH_ALIEN_BUILDING_1"}->forceComplete();
+	check(VehicleMission::nextRaidableAlienBuilding(*alien).id == "BUILDING_FOOD_CHAMBER",
+	      "the won Sleeping Chamber is skipped");
+
+	arrive(*state, hawk, human);
+	check(goingTo(hawk, base->building), "home in the human city");
+}
+
 } // namespace
 
 int main(int argc, char **argv)
@@ -90,6 +151,7 @@ int main(int argc, char **argv)
 	Framework fw("OpenApoc", false);
 
 	checkWaitOnGate();
+	checkArrival();
 
 	if (failed)
 	{

@@ -9,6 +9,7 @@
 #include "game/state/city/base.h"
 #include "game/state/city/building.h"
 #include "game/state/city/city.h"
+#include "game/state/city/research.h"
 #include "game/state/city/scenery.h"
 #include "game/state/city/vehicle.h"
 #include "game/state/city/vehicleai.h"
@@ -2614,9 +2615,28 @@ void VehicleMission::start(GameState &state, Vehicle &v)
 						return;
 					}
 					v.leaveDimensionGate(state);
+					// The player's craft flies home, or in the alien dimension to the building
+					// open to a raid (doc/city-rules-spec.md 11)
 					if (v.city.id == "CITYMAP_HUMAN" && v.owner == state.getPlayer())
 					{
 						v.addMission(state, VehicleMission::gotoBuilding(state, v));
+					}
+					else if (v.owner == state.getPlayer())
+					{
+						auto target = nextRaidableAlienBuilding(*v.city);
+						if (target)
+						{
+							v.addMission(state, VehicleMission::gotoBuilding(state, v, target));
+						}
+						else
+						{
+							const int x =
+							    (int)v.position.x - 5 + randBoundsInclusive(state.rng, 0, 10);
+							const int y =
+							    (int)v.position.y - 5 + randBoundsInclusive(state.rng, 0, 10);
+							v.addMission(state, VehicleMission::gotoLocation(
+							                        state, v, v.getPreferredPosition(x, y)));
+						}
 					}
 					else
 					{
@@ -3170,6 +3190,29 @@ void VehicleMission::takePositionNearPortal(GameState &state, Vehicle &v)
 	std::uniform_int_distribution<int> yPos((int)v.position.y - 2, (int)v.position.y + 2);
 	v.addMission(state, VehicleMission::gotoLocation(
 	                        state, v, v.getPreferredPosition(xPos(state.rng), yPos(state.rng))));
+}
+
+StateRef<Building> VehicleMission::nextRaidableAlienBuilding(const City &city)
+{
+	// The first building, in the map's order, whose access is researched and that has not been
+	// won yet (UFO2P 0x4A1E0)
+	for (auto &b : city.buildings)
+	{
+		if (!b->accessTopic || !b->accessTopic->isComplete())
+		{
+			continue;
+		}
+		bool won = false;
+		for (auto &topic : b->researchUnlock)
+		{
+			won = won || topic->isComplete();
+		}
+		if (!won)
+		{
+			return b;
+		}
+	}
+	return {};
 }
 
 bool VehicleMission::canRecoverVehicle(const GameState &state, const Vehicle &v,
