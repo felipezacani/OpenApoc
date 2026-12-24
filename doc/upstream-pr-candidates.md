@@ -147,3 +147,21 @@ Our upstream PRs already open are #1790-#1811; they are not repeated here.
   hook `originalAI->unitDown`, which the PR leaves out).
 - **Depends on:** none.
 - **Status:** candidate, not opened.
+
+### pr/og-morale-check: The morale check follows the original
+
+- **Fork commits:** "The morale check follows the original"
+- **Scope:** `BattleUnit::updateMorale` split into `checkMorale` / `startLowMorale`: real-time
+  check every 400 ticks (chance (31 - morale) / 31, +5 a check in a state), turn-based check once
+  a turn (chance (41 - morale) / 41, +10 every check, +20 in a state), the original's state roll,
+  back to normal above 30 with +20, berserk without a loaded weapon and immobile units become
+  frozen, the unit is deselected, the mind-control exclusion goes. New `MoraleState::Panic`
+  (serialized by name, appended) for the original's state 1, run by the low-morale AI as frozen.
+  OpenApoc's item drop on panic becomes the option `OpenApoc.NewFeature.PanicDropsItems`, off.
+- **Spec file:** doc/morale-spec.md sections 3 and 4.
+- **Test:** tests/test_og_morale_check.cpp.
+- **Upstream code:** same as the fork's in `updateMorale`; `endLowMorale` comes from
+  fix/mind-control-morale. The options list in `moreoptions.cpp` differs in the fork (rebase the
+  one-line list entry).
+- **Depends on:** fix/mind-control-morale (`endLowMorale`).
+- **Status:** candidate, not opened.

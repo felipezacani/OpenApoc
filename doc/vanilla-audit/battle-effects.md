@@ -112,6 +112,13 @@ officer and up to 500-1000 with a commander. Teamkill -20 has no counterpart fou
 
 ### 2.5 Morale check and states (high)
 
+**Fixed** in the fork ("The morale check follows the original"); rule in
+[morale-spec.md](../morale-spec.md) sections 3 and 4. Corrections found while checking: in
+turn-based play the trigger is `random(40) >= morale`, not the real-time `random(30)`, and the +10
+comes after every check of a normal unit, whether it broke or not; the check also runs for units
+under mind control. Agent types 1, 5, 12 and 21 are the battle kinds Multiworm egg, Chrysalis,
+Queenspawn and Corporate Boss.
+
 Original, real time (`0xB1460`, each unit once every 100 ticks from `0x64B60`, real time only):
 
 - Morale above 30: a unit in a low-morale state returns to normal (`0xB1C70`: restores its

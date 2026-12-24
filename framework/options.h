@@ -89,6 +89,7 @@ extern ConfigOptionBool optionAllowUnloadingClips;
 extern ConfigOptionBool optionPayloadExplosion;
 extern ConfigOptionBool optionDisplayUnitPaths;
 extern ConfigOptionBool optionAdditionalUnitIcons;
+extern ConfigOptionBool optionPanicDropsItems;
 extern ConfigOptionBool optionAllowForceFiringParallel;
 extern ConfigOptionBool optionAllowAttackingOwnedVehicles;
 extern ConfigOptionBool optionCallExistingFerry;

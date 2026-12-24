@@ -68,6 +68,7 @@ static const std::list<std::pair<UString, UString>> battlescapeList = {
     {"OpenApoc.NewFeature", "BattlescapeVertScroll"},
     {"OpenApoc.NewFeature", "SingleSquadSelect"},
     {"OpenApoc.NewFeature", "LoadSameAmmo"},
+    {"OpenApoc.NewFeature", "PanicDropsItems"},
     {"OpenApoc.Mod", "StunHostileAction"},
 };
 

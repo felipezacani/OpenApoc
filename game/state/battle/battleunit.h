@@ -46,10 +46,8 @@ static const unsigned TICKS_PER_PSI_CHECK = TICKS_PER_SECOND / 2;
 static const unsigned TICKS_PER_WOUND_EFFECT = TICKS_PER_TURN;
 static const unsigned TICKS_PER_ENZYME_EFFECT = TICKS_PER_SECOND / 9;
 static const unsigned TICKS_PER_FIRE_EFFECT = TICKS_PER_SECOND;
-// FIXME: Ensure correct
-static const unsigned TICKS_PER_LOWMORALE_STATE = TICKS_PER_TURN;
-// FIXME: Ensure correct
-static const unsigned LOWMORALE_CHECK_INTERVAL = TICKS_PER_TURN;
+// Real-time morale check: every 100 original ticks (doc/morale-spec.md section 3.1)
+static const unsigned LOWMORALE_CHECK_INTERVAL = 400;
 // How frequently unit tracks its target
 static const unsigned LOS_CHECK_INTERVAL_TRACKING = TICKS_PER_SECOND / 4;
 // How many ticks to skip after weapon that was ready to fire could not fire
@@ -135,7 +133,9 @@ enum class MoraleState
 	Normal,
 	PanicFreeze,
 	PanicRun,
-	Berserk
+	Berserk,
+	// The original's state 1: runs no orders and stays (doc/morale-spec.md section 4)
+	Panic
 };
 
 class BattleUnitExperience
@@ -762,6 +762,10 @@ class BattleUnit : public StateObject<BattleUnit>, public std::enable_shared_fro
 	// A unit in a low morale state returns to normal, with 20 more morale
 	// (doc/morale-spec.md section 4.5)
 	void endLowMorale(GameState &state);
+	// The original's morale check (doc/morale-spec.md section 3)
+	void checkMorale(GameState &state, bool turnBased);
+	// Breaks the unit's morale, choosing the low morale state
+	void startLowMorale(GameState &state);
 	// Updates unit's wounds and healing
 	void updateWoundsAndHealing(GameState &state, unsigned int ticks);
 	// Updates unit's regeneration

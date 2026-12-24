@@ -1324,7 +1324,6 @@ void BattleUnit::applyDeathMorale(GameState &state)
 
 void BattleUnit::endLowMorale(GameState &state)
 {
-	moraleStateTicksRemaining = 0;
 	moraleState = MoraleState::Normal;
 	agent->modified_stats.gainMorale(20);
 	sendAgentEvent(state, GameEventType::AgentPanicOver, true);
@@ -1589,6 +1588,7 @@ AIType BattleUnit::getAIType() const
 	{
 		case MoraleState::Normal:
 			return agent->type->aiType;
+		case MoraleState::Panic:
 		case MoraleState::PanicFreeze:
 			return AIType::PanicFreeze;
 		case MoraleState::PanicRun:
@@ -2226,9 +2226,8 @@ void BattleUnit::updateStateAndStats(GameState &state, unsigned int ticks)
 		return;
 	}
 
-	// Morale (units under mind control cannot have low morale event)
-	if ((realTime || owner == state.current_battle->currentActiveOrganisation) && isConscious() &&
-	    owner == agent->owner)
+	// Morale, whoever controls the unit (doc/morale-spec.md section 3)
+	if ((realTime || owner == state.current_battle->currentActiveOrganisation) && isConscious())
 	{
 		updateMorale(state, ticks);
 	}
@@ -2271,81 +2270,104 @@ void BattleUnit::updateStateAndStats(GameState &state, unsigned int ticks)
 
 void BattleUnit::updateMorale(GameState &state, unsigned int ticks)
 {
+	// doc/morale-spec.md section 3: once a turn in turn-based play, every 100 original ticks in
+	// real time
+	if (state.current_battle->mode == Battle::Mode::TurnBased)
+	{
+		checkMorale(state, true);
+		return;
+	}
+	moraleTicksAccumulated += ticks;
+	while (moraleTicksAccumulated >= LOWMORALE_CHECK_INTERVAL)
+	{
+		moraleTicksAccumulated -= LOWMORALE_CHECK_INTERVAL;
+		checkMorale(state, false);
+	}
+}
+
+void BattleUnit::checkMorale(GameState &state, bool turnBased)
+{
+	auto &morale = agent->modified_stats.morale;
+	if (morale > 30)
+	{
+		if (moraleState != MoraleState::Normal)
+		{
+			endLowMorale(state);
+		}
+		return;
+	}
+	if (moraleState != MoraleState::Normal)
+	{
+		agent->modified_stats.gainMorale(turnBased ? 20 : 5);
+		if (morale > 30)
+		{
+			endLowMorale(state);
+		}
+		return;
+	}
+	const bool breaks = randBoundsInclusive(state.rng, 0, turnBased ? 40 : 30) >= morale;
+	if (breaks)
+	{
+		startLowMorale(state);
+	}
+	if (turnBased)
+	{
+		agent->modified_stats.gainMorale(10);
+	}
+}
+
+void BattleUnit::startLowMorale(GameState &state)
+{
+	// doc/morale-spec.md section 3.1, steps 2 and 4
+	const int roll = randBoundsInclusive(state.rng, 0, 9) - agent->modified_stats.morale;
+	auto newState = roll >= 6   ? MoraleState::PanicFreeze
+	                : roll >= 3 ? MoraleState::Berserk
+	                : roll >= 1 ? MoraleState::PanicRun
+	                            : MoraleState::Panic;
 	auto e1 = agent->getFirstItemInSlot(EquipmentSlotType::LeftHand);
 	auto e2 = agent->getFirstItemInSlot(EquipmentSlotType::RightHand);
-
-	if (moraleStateTicksRemaining > 0)
+	if (newState == MoraleState::Berserk && !(e1 && e1->canFire(state)) &&
+	    !(e2 && e2->canFire(state)))
 	{
-		if (moraleStateTicksRemaining > ticks)
-		{
-			moraleStateTicksRemaining -= ticks;
-		}
-		else
-		{
-			// It seems in Apoc unit keeps panicking until reaches positive morale
-			if (agent->modified_stats.morale >= 50)
-			{
-				moraleStateTicksRemaining = 0;
-				moraleState = MoraleState::Normal;
-				sendAgentEvent(state, GameEventType::AgentPanicOver, true);
-				stopAttacking();
-				cancelMissions(state, true);
-				aiList.reset(state, *this);
-			}
-			else
-			{
-				moraleStateTicksRemaining += TICKS_PER_LOWMORALE_STATE;
-				moraleStateTicksRemaining -= ticks;
-				agent->modified_stats.morale += 15;
-			}
-		}
+		newState = MoraleState::PanicFreeze;
 	}
-	else
+	if ((newState == MoraleState::Panic || newState == MoraleState::PanicRun) &&
+	    !agent->isMovementStateAllowed(MovementState::Normal) &&
+	    !agent->isMovementStateAllowed(MovementState::Running))
 	{
-		moraleTicksAccumulated += ticks;
-		while (moraleTicksAccumulated >= LOWMORALE_CHECK_INTERVAL)
+		newState = MoraleState::PanicFreeze;
+	}
+	moraleState = newState;
+	state.current_battle->battleViewSelectedUnits.remove({&state, id});
+	stopAttacking();
+	cancelMissions(state);
+	aiList.reset(state, *this);
+	switch (moraleState)
+	{
+		case MoraleState::PanicFreeze:
+			sendAgentEvent(state, GameEventType::AgentFrozen, true);
+			break;
+		case MoraleState::Panic:
+		case MoraleState::PanicRun:
+			sendAgentEvent(state, GameEventType::AgentPanicked, true);
+			break;
+		case MoraleState::Berserk:
+			sendAgentEvent(state, GameEventType::AgentBerserk, true);
+			break;
+		default:
+			break;
+	}
+	// OpenApoc extra: a unit that panics or freezes may drop what it holds
+	if (config().getBool("OpenApoc.NewFeature.PanicDropsItems") &&
+	    moraleState != MoraleState::Berserk && randBool(state.rng))
+	{
+		if (e1)
 		{
-			moraleTicksAccumulated -= LOWMORALE_CHECK_INTERVAL;
-
-			if (randBoundsExclusive(state.rng, 0, 100) < 100 - 2 * agent->modified_stats.morale)
-			{
-				moraleStateTicksRemaining = TICKS_PER_LOWMORALE_STATE;
-				moraleState = (MoraleState)(randBoundsInclusive(state.rng, 1, 3));
-				agent->modified_stats.morale += 15;
-				stopAttacking();
-				cancelMissions(state);
-				aiList.reset(state, *this);
-				// Notify
-				switch (moraleState)
-				{
-					case MoraleState::PanicFreeze:
-						sendAgentEvent(state, GameEventType::AgentFrozen, true);
-						break;
-					case MoraleState::PanicRun:
-						sendAgentEvent(state, GameEventType::AgentPanicked, true);
-						break;
-					case MoraleState::Berserk:
-						sendAgentEvent(state, GameEventType::AgentBerserk, true);
-						break;
-					default:
-						break;
-				}
-				// Have a chance to drop items in hand
-				if (moraleState != MoraleState::Berserk)
-				{
-					if (randBool(state.rng))
-					{
-						if (e1)
-						{
-							addMission(state, BattleUnitMission::dropItem(*this, e1));
-						}
-						if (e2)
-						{
-							addMission(state, BattleUnitMission::dropItem(*this, e2));
-						}
-					}
-				}
-			}
+			addMission(state, BattleUnitMission::dropItem(*this, e1));
+		}
+		if (e2)
+		{
+			addMission(state, BattleUnitMission::dropItem(*this, e2));
 		}
 	}
 }

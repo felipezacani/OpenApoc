@@ -2088,6 +2088,7 @@
     <value>PanicFreeze</value>
     <value>PanicRun</value>
     <value>Berserk</value>
+    <value>Panic</value>
   </enum>
   <object>
     <name>AIAction</name>
