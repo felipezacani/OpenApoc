@@ -128,6 +128,13 @@ Original:
   cover, pursue and return-to-position routines (`0x66D30`, `0x6CDD0`, `0x6A730`, `0x69C30`). Not
   analysed further.
 
+Reactions **Fixed** on the fork in turn-based play ("Battle: Turn-based reactions follow the
+original's rules and the behaviour setting"): who reacts (side has seen the actor, strict value,
+affordability, explosions), and safe / cautious / aggressive choosing between moving away and
+firing, turning to an actor outside the view cone. The flee tile's score is an approximation and
+the real-time behaviour routine `0x65D70` is still not decoded; see
+[battle-behaviour-spec.md](../battle-behaviour-spec.md) (open questions).
+
 OpenApoc:
 - `Battle::giveInterruptChanceToUnit` (`game/state/battle/battle.cpp:2870`..`2896`) has the same
   reaction value test, but the receiver must see the acting unit itself (`battle.cpp:2862`), lets
