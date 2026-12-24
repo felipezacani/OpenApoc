@@ -67,6 +67,9 @@ OpenApoc: `Battle::finishBattle` (`game/state/battle/battle.cpp:3288-3300`) remo
 player agents, enemies and `destroyAfterBattle` agents; an unconscious agent comes home alive after
 a defeat.
 
+**Fixed** (commit "Battle: Unconscious agents are lost unless X-COM wins"; rule in
+[battle-end-spec.md](../battle-end-spec.md) section 1).
+
 ### 2.2 Abort mission (high)
 
 Original (`0x127F0`, the abort routine): counts and, on confirmation, kills every X-COM unit that

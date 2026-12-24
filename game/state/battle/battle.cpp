@@ -3126,6 +3126,21 @@ void Battle::finishBattle(GameState &state)
 		}
 	}
 
+	// Unless the player won, unconscious agents are lost with what they carry
+	// (doc/battle-end-spec.md section 1)
+	const bool playerSecured =
+	    state.current_battle->playerWon && !state.current_battle->winnerHasRetreated;
+	if (!playerSecured)
+	{
+		for (auto &u : state.current_battle->units)
+		{
+			if (u.second->owner == player && !u.second->retreated && u.second->isUnconscious())
+			{
+				u.second->agent->modified_stats.health = 0;
+			}
+		}
+	}
+
 	// Process player agents
 	// - strip them of bio items and artifacts
 	// - strip dead ones
@@ -3140,6 +3155,11 @@ void Battle::finishBattle(GameState &state)
 		std::list<sp<AEquipment>> itemsToStrip;
 		for (auto &e : u.second->agent->equipment)
 		{
+			if (u.second->isDead() && !playerSecured)
+			{
+				// Lost with the agent
+				continue;
+			}
 			if (u.second->isDead() || e->type->bioStorage || !e->type->canBeUsed(state, player) ||
 			    (e->payloadType && !e->payloadType->canBeUsed(state, player)))
 			{
