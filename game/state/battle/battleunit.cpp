@@ -3107,9 +3107,16 @@ void BattleUnit::updateMovementFalling(GameState &state, unsigned int &moveTicks
 				setPosition(state, restingPosition, true);
 			}
 			resetGoal();
-			// FIXME: Deal fall damage before nullifying this
-			// FIXME: Play falling sound
 			velocity = {0.0f, 0.0f, 0.0f};
+			// Fall damage to the legs as a falling object, through armour; brainsuckers take
+			// none (doc/battle-rules-spec.md 8)
+			const int fallDamage = getFallDamage(fallStartZ - position.z);
+			fallStartZ = position.z;
+			if (fallDamage > 0 && !agent->isBrainsucker)
+			{
+				applyDamage(state, fallDamage, {&state, "DAMAGETYPE_FALLING_OBJECT"},
+				            BodyPart::Legs, DamageSource::Impact);
+			}
 		}
 	}
 }
@@ -4101,7 +4108,15 @@ void BattleUnit::startFalling(GameState &state)
 	}
 	setMovementState(MovementState::None);
 	falling = true;
+	fallStartZ = position.z;
 	launched = false;
+}
+
+int BattleUnit::getFallDamage(float levels)
+{
+	// 40 height units a level: nothing up to 41, then max(1, (d - 40) / 2)
+	const int d = (int)(levels * 40.0f);
+	return d > 41 ? std::max(1, (d - 40) / 2) : 0;
 }
 
 bool BattleUnit::calculateVelocityForLaunch(float distanceXY, float diffZ, float &velocityXY,

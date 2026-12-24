@@ -328,6 +328,8 @@ class BattleUnit : public StateObject<BattleUnit>, public std::enable_shared_fro
 	unsigned int flyingSpeedModifier = 0;
 	// Freefalling
 	bool falling = false;
+	// Height a fall started from, for fall damage (doc/battle-rules-spec.md 8)
+	float fallStartZ = 0.0f;
 	// Launched (will check launch goal if falling, will travel by parabola if moving)
 	bool launched = false;
 	// Goal we launched for, after reaching this will set xy velocity to 0
@@ -556,6 +558,8 @@ class BattleUnit : public StateObject<BattleUnit>, public std::enable_shared_fro
 	void jumpDown(GameState &state, Vec3<float> landing, BodyState bodyState);
 	// Start unit's falling routine
 	void startFalling(GameState &state);
+	// The original's fall damage for a drop of the given number of levels, 0 if none
+	static int getFallDamage(float levels);
 	// Make unit move
 	void startMoving(GameState &state);
 	// Set unit's position

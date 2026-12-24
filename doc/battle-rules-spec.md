@@ -308,3 +308,14 @@ movement screen the battle ran 16 ticks a frame whatever the speed, so hidden mo
 paused. Now the hidden movement screen honours the pause and says so (a label on
 `battle/hidden.form`), and in turn-based play the spacebar puts the original's message in the
 ticker.
+
+## 8. Falling
+
+When a falling unit lands (`0x84C30`, at `0x85640`..`0x856C8`), unless it is a brainsucker (unit
+kind 2), the height it fell, d in height units (40 a level), is checked: over 41, it takes
+max(1, (d - 40) / 2) damage of type 17 "Falling Object" to body part 1 (the legs: the part whose
+wounds are +0x52) through the normal damage routine `0x5F240` (armour and shields count). So a
+one-level drop does nothing, two levels about 20, three about 40.
+
+**OpenApoc** dealt no fall damage (a FIXME where the unit lands). `BattleUnit::fallStartZ` keeps
+the height the fall (or a leap) started from, and `BattleUnit::getFallDamage` gives the damage.

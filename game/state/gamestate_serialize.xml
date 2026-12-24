@@ -940,6 +940,7 @@
     <member>retreated</member>
     <member>destroyed</member>
     <member>falling</member>
+    <member>fallStartZ</member>
     <member>launched</member>
     <member>launchGoal</member>
     <member>bounced</member>
