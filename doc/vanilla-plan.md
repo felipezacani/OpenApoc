@@ -547,3 +547,33 @@ battle end lane.
 
 - 2026-12-24: plan written. Decisions 1-4 agreed the same day: no copied bugs, extras off and
   documented, original models for hazards, upstream PRs held back as candidates.
+- 2026-12-24: milestone 0 done: tests named `tests/test_og_*.cpp` register themselves
+  (5386aaba), upstream's fuel fix taken (88dc7bd3), the candidates file and the extras file
+  started (b50498bc), and the Status column added to vanilla-gaps.md. Milestone 12, the second
+  audit, written to [vanilla-audit/second-audit.md](vanilla-audit/second-audit.md) (8bf11e83) and
+  its items handed to the lanes.
+- 2026-12-24: the lanes ran in parallel worktrees, one branch each, merged into fork master with
+  `--no-ff`:
+  - Options (milestone 11), merge 5be8f223: 23 rule-changing options default to the original,
+    "Reset to defaults" in More Options, raids drop the owner's attitude to -60.
+  - Ufopaedia and agent screens (milestone 9), merges 8a33c140 and 75aa8525; specs
+    ufopaedia-spec.md and agent-screens-spec.md; the assign screen shows selection by colour
+    (#1201); overloaded agents can move.
+  - Bases (milestones 1.5, 1.8, 6), merge d8db423f; spec bases-spec.md.
+  - Battle end (milestone 5 and the promotions of 4.2), merges be89b87d and 76e992ea; spec
+    battle-end-spec.md.
+  - Explosions and hazards (milestone 10), merges 0af43ee2 and fe955e26; spec
+    explosions-and-hazards-spec.md. The extractor's alien natural armour order was wrong (head
+    and legs, and the arms, swapped) and is fixed.
+  - Morale and psionics (milestones 1.1, 1.6, 1.7, 4 and 8.2), merge bf37c022; specs
+    morale-spec.md, wounds-spec.md, entropy-spec.md, brainsucker-pod-spec.md,
+    alien-specials-spec.md. Step 8.2's "+40 up to 120" was wrong: the shield recharges +1 a
+    second.
+  - City (milestone 2), merge 3a6e1298; spec city-rules-spec.md. After the merge, new games gave
+    the starting craft one hundredth of a tank (fixed in 22ad5921).
+  - Data and maps (milestones 1.3, 1.4, 1.9, 1.10, 7, 8), merge 63be9a17; specs
+    extracted-data-spec.md and battle-maps-spec.md.
+  - Battle units (milestones 1.2 and 3), merge 0ba69ed0; specs battle-rules-spec.md,
+    battle-behaviour-spec.md and battle-vision-spec.md.
+  Every rule has a `test_og_*` test; 107 tests pass on master 0ba69ed0. Each change is mapped to
+  an isolated upstream PR in [upstream-pr-candidates.md](upstream-pr-candidates.md).
