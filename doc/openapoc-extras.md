@@ -530,6 +530,26 @@ Always on upstream (no option); the city work made each an option, off by defaul
 - **Question:** is this an unfinished feature of the original (the switch exists) or only
   OpenApoc's?
 
+## Raised in upstream review (2026-12-24)
+
+Upstream's reviewer (FilmBoy84) would like OpenApoc to go beyond the original in a few places.
+The fork follows the original in each; they are listed here so the choice is visible, and each
+could become an option, off by default in the fork, if upstream takes it:
+
+- **Sounds** (upstream #1809, [music-spec.md](music-spec.md)): a death sound for the Multiworm
+  (the original's is silent, Hyperworm release included); both walk sounds of the aliens whose
+  table lists two, alternated on the original's step timing (the original reads only the first);
+  PSIMORPH.RAW when a Psimorph attacks (the original never plays it). BUTTON1, which neither
+  original program plays, stays extracted for mods.
+- **Dimension gates** (upstream #1795): mod settings for how often and how far gates move (the
+  final release moves them at each incursion, every one to three days at random; the
+  pre-releases moved them by a timer).
+- **Front end** (upstream #1807): the main menu names OpenApoc in its version line, so the
+  original's picture is never shown without the program's name (done on the fork too).
+- **Police and city traffic** (upstream #1803): whether the original's vehicle purchase and police
+  replacement rules keep the city's traffic up over a long campaign; checked on the fork with a
+  half-year simulation (see the reply on #1803).
+
 ## Kept on: help for the player, no rule change
 
 | Option | Default | Original | Why it stays |
