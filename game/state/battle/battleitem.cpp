@@ -52,29 +52,33 @@ void BattleItem::hopTo(GameState &state, Vec3<float> targetPosition)
 	{
 		return;
 	}
-	// It was observed that boomeroids hop 1 to 4 tiles away (never overshooting)
-	int distance =
-	    std::min(16.0f, BattleUnitTileHelper::getDistanceStatic(position, targetPosition)) / 4.0f;
-	distance = distance > 1 ? randBoundsInclusive(state.rng, 1, distance) : distance;
-	auto targetVector = targetPosition - position;
+	// The way to the target is halved until it is under 5 tiles in x and y
+	// (doc/alien-specials-spec.md section 4)
+	std::ignore = state;
+	Vec3<int> step = (Vec3<int>)targetPosition - (Vec3<int>)position;
+	step.z = 0;
+	while (std::abs(step.x) >= 5 || std::abs(step.y) >= 5)
+	{
+		step /= 2;
+	}
+	auto targetVector = Vec3<float>{(float)step.x, (float)step.y, 0.0f};
 	float velXY = 0.0f;
 	float velZ = 0.0f;
-	while (distance > 1)
+	bool canHop = false;
+	while (std::abs(step.x) + std::abs(step.y) > 0)
 	{
-		// Try to hop this distance towards target
 		velXY = 0.0f;
 		velZ = 0.0f;
-		Vec3<float> target = position + glm::normalize(targetVector) * (float)distance;
-		if (item->getVelocityForThrow(tileObject->map, 100, position, target, velXY, velZ))
+		targetVector = Vec3<float>{(float)step.x, (float)step.y, 0.0f};
+		if (item->getVelocityForThrow(tileObject->map, 100, position, position + targetVector,
+		                              velXY, velZ))
 		{
+			canHop = true;
 			break;
 		}
-		else
-		{
-			distance--;
-		}
+		step /= 2;
 	}
-	if (distance > 1)
+	if (canHop)
 	{
 		falling = true;
 		velocity = (glm::normalize(Vec3<float>{targetVector.x, targetVector.y, 0.0f}) * velXY +

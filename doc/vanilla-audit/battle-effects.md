@@ -46,7 +46,7 @@ points / max, +0x25A entropy counter, +0x480..+0x487 two medikit heal slots (par
 | 22 | Units on fire | partial (both have a burning timer; rates and damage differ) | low | M | low |
 | 23 | Entropy enzyme | wrong (OpenApoc only erodes random items; original eats armour, then items, then the body; aliens unaffected in OpenApoc) | medium | S | medium |
 | 24 | Brainsucker pods on the ground | wrong trigger (original hatches by a timed chance, OpenApoc by proximity of a target) | medium | S | medium |
-| 25 | Multiworm death: four hyperworms | correct (placement differs: original uses the worm's 2x2 footprint) | low | S | high |
+| 25 | Multiworm death: four hyperworms | wrong, **Fixed** (OpenApoc released them only on a "violent" death; the original on every death, alien-specials-spec.md section 1; corrected by the second audit, I4. Placement differs: original uses the worm's 2x2 footprint) | low | S | high |
 | 26 | Popper explosion trigger | not compared (original weighs its own blast within about 2 tiles; OpenApoc's own) | low | M | low |
 | 27 | Eggs, chrysalises, queenspawn growing inside a battle | correct (original has no in-battle growth; none found) | - | - | medium |
 | 28 | Disruptor shield | partial (collapse destroys the shield in both; original recharges 1 point/s) | low | S | medium |

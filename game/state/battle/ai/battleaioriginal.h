@@ -298,7 +298,9 @@ class BattleAIOriginal
 	bool bestTarget(GameState &state, BattleUnit &u, const AEquipmentType &payload, int &value,
 	                Vec3<int> &point);
 	int blastValue(GameState &state, const BattleUnit &u, const AEquipmentType &payload,
-	               Vec3<int> point);
+	               Vec3<int> point, const BattleUnit *exclude = nullptr);
+	// A Popper next to a hostile unit weighs its own blast and may blow itself up
+	void popperStep(GameState &state);
 	float payloadQuality(GameState &state, const AEquipmentType &payload) const;
 	void resumeOrder(GameState &state, BattleUnit &u);
 	// Start the pause after an order; move orders start it

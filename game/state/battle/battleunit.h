@@ -765,7 +765,10 @@ class BattleUnit : public StateObject<BattleUnit>, public std::enable_shared_fro
 	// Process unit becoming unconscious
 	void fallUnconscious(GameState &state, StateRef<BattleUnit> attacker = nullptr);
 	// Process unit dying
-	void die(GameState &state, StateRef<BattleUnit> attacker = nullptr, bool violently = true);
+	// violently: a Popper's bomb goes off (doc/alien-specials-spec.md section 2); deathMorale:
+	// the death changes morale (a Popper that blows itself up just disappears)
+	void die(GameState &state, StateRef<BattleUnit> attacker = nullptr, bool violently = true,
+	         bool deathMorale = true);
 	// Remove unit from any 'visible' lists
 	void markUnVisible(GameState &state);
 

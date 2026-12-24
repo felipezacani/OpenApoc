@@ -261,3 +261,51 @@ Our upstream PRs already open are #1790-#1811; they are not repeated here.
 - **Upstream code:** same as the fork's.
 - **Depends on:** none.
 - **Status:** candidate, not opened.
+
+### pr/og-multiworm-death: A Multiworm releases its Hyperworms on every death
+
+- **Fork commits:** "Multiworms, Poppers and proximity items follow the original" (the Spawner
+  case in `BattleUnit::die`)
+- **Scope:** `useSpawner` runs on every death, not only a "violent" one (guarded for a unit that
+  fell off the map).
+- **Spec file:** doc/alien-specials-spec.md section 1.
+- **Test:** `checkMultiworm` in tests/test_og_alien_specials.cpp.
+- **Upstream code:** same as the fork's.
+- **Depends on:** none.
+- **Status:** candidate, not opened.
+
+### pr/og-popper-death: A Popper killed by a hit blows up only for four damage types
+
+- **Fork commits:** same commit (the `popperBlast` flag in `BattleUnit::applyDamage`)
+- **Scope:** the `violent` flag passed to `die` is true only for incendiary, explosive, armour
+  piercing and falling object hits; other deaths keep the default (blow up).
+- **Spec file:** doc/alien-specials-spec.md section 2.
+- **Test:** `checkPopperDeath` in tests/test_og_alien_specials.cpp.
+- **Upstream code:** same as the fork's.
+- **Depends on:** pr/og-multiworm-death (otherwise the flag would also stop the Hyperworms).
+- **Status:** candidate, not opened.
+
+### pr/og-popper-blast: A Popper weighs its own blast before blowing itself up
+
+- **Fork commits:** same commit (`BattleAIOriginal::popperStep`, `blastValue`'s `exclude`, the
+  suicide decision removed from `UnitAIVanilla`, `die`'s `deathMorale` parameter)
+- **Scope:** fork only as it stands: it lives in the fork's original battle AI. For upstream, the
+  same rule would go into `UnitAIVanilla::getSuicideDecision` with its own blast evaluation.
+- **Spec file:** doc/alien-specials-spec.md section 3.
+- **Test:** `checkPopperBlast` in tests/test_og_alien_specials.cpp.
+- **Upstream code:** differs: upstream has no `BattleAIOriginal`.
+- **Depends on:** the fork's battle AI (upstream PR #1740).
+- **Status:** candidate, not opened.
+
+### pr/og-proximity-fuse: Proximity items react on their own level, after a short fuse
+
+- **Fork commits:** same commit (`BattleUnit::triggerProximity`, `BattleItem::hopTo`,
+  `BOOMEROID_RANGE`)
+- **Scope:** only units on the item's level trigger it; in real time the item goes off after
+  (damage / falloff, rounded down to even) + 10 original ticks; a Boomeroid hops towards units
+  within 15 tiles by the difference halved until under 5 tiles in x and y.
+- **Spec file:** doc/alien-specials-spec.md section 4.
+- **Test:** `checkProximity` in tests/test_og_alien_specials.cpp.
+- **Upstream code:** same as the fork's.
+- **Depends on:** none.
+- **Status:** candidate, not opened.

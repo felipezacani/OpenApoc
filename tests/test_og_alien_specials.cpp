@@ -1,0 +1,242 @@
+// Multiworm and Popper deaths, the Popper's own blast and the proximity fuse, as in the
+// original (doc/alien-specials-spec.md)
+#include "framework/configfile.h"
+#include "framework/framework.h"
+#include "framework/logger.h"
+#include "game/state/battle/battle.h"
+#include "game/state/battle/ai/battleaioriginal.h"
+#include "game/state/battle/battleitem.h"
+#include "game/state/battle/battleunit.h"
+#include "game/state/city/building.h"
+#include "game/state/city/city.h"
+#include "game/state/city/vehicle.h"
+#include "game/state/gamestate.h"
+#include "game/state/rules/agenttype.h"
+#include "game/state/rules/battle/battlemap.h"
+#include "game/state/shared/aequipment.h"
+#include "game/state/shared/agent.h"
+#include "game/state/rules/battle/damage.h"
+#include "game/state/shared/organisation.h"
+#include <iostream>
+
+using namespace OpenApoc;
+
+namespace
+{
+
+UString commonName;
+UString gamestateName;
+bool failed = false;
+
+void check(bool condition, const UString &what)
+{
+	if (!condition)
+	{
+		LogError("FAILED: {0}", what);
+		failed = true;
+	}
+}
+
+// A new game with a real-time raid on the first building with a battle map
+sp<GameState> startBattle()
+{
+	auto state = mksp<GameState>();
+	if (!state->loadGame(commonName) || !state->loadGame(gamestateName))
+	{
+		LogError("Failed to load the game state");
+		exit(EXIT_FAILURE);
+	}
+	state->startGame();
+	state->initState();
+	state->fillPlayerStartingProperty();
+	state->fillOrgStartingProperty();
+	StateRef<Building> building;
+	for (auto &c : state->cities)
+	{
+		for (auto &b : c.second->buildings)
+		{
+			if (!b->base && b->battle_map && !building)
+			{
+				building = b;
+			}
+		}
+	}
+	std::list<StateRef<Agent>> agents;
+	for (auto &a : state->agents)
+	{
+		if (a.second->type->role == AgentType::Role::Soldier &&
+		    a.second->owner == state->getPlayer())
+		{
+			agents.emplace_back(state.get(), a.first);
+		}
+	}
+	StateRef<Vehicle> craft;
+	for (auto &v : state->vehicles)
+	{
+		if (v.second->owner == state->getPlayer() && !craft)
+		{
+			craft = {state.get(), v.first};
+		}
+	}
+	if (!building || agents.empty() || !craft)
+	{
+		LogError("No building, agents or craft for the battle");
+		exit(EXIT_FAILURE);
+	}
+	std::map<StateRef<AgentType>, int> aliens = {{{state.get(), "AGENTTYPE_MULTIWORM"}, 1}, {{state.get(), "AGENTTYPE_POPPER"}, 2}};
+	const int guards = 0, civilians = 0;
+	Battle::beginBattle(*state, false, state->getAliens(), agents, &aliens, &guards, &civilians,
+	                    craft, building);
+	if (!state->current_battle)
+	{
+		LogError("Battle did not start");
+		exit(EXIT_FAILURE);
+	}
+	Battle::enterBattle(*state);
+	return state;
+}
+
+sp<BattleUnit> firstUnit(GameState &state, StateRef<Organisation> owner)
+{
+	for (auto &u : state.current_battle->units)
+	{
+		if (u.second->owner == owner && !u.second->isDead())
+		{
+			return u.second;
+		}
+	}
+	LogError("No unit of {0}", owner.id);
+	exit(EXIT_FAILURE);
+}
+
+std::list<sp<BattleUnit>> unitsOfType(GameState &state, const UString &type)
+{
+	std::list<sp<BattleUnit>> list;
+	for (auto &u : state.current_battle->units)
+	{
+		if (u.second->agent->type.id == type && !u.second->isDead() && !u.second->retreated)
+		{
+			list.push_back(u.second);
+		}
+	}
+	return list;
+}
+
+void checkMultiworm()
+{
+	auto state = startBattle();
+	auto worm = unitsOfType(*state, "AGENTTYPE_MULTIWORM").front();
+	const auto before = unitsOfType(*state, "AGENTTYPE_HYPERWORM").size();
+	// A laser kill is not "violent" in OpenApoc's data
+	worm->applyDamage(*state, 10000, {state.get(), "DAMAGETYPE_LASER_BEAM"}, BodyPart::Body,
+	                  DamageSource::Impact);
+	check(worm->isDead(), "the Multiworm is dead");
+	check(unitsOfType(*state, "AGENTTYPE_HYPERWORM").size() > before,
+	      "a Multiworm killed by a laser releases its Hyperworms");
+}
+
+void checkPopperDeath()
+{
+	auto state = startBattle();
+	auto poppers = unitsOfType(*state, "AGENTTYPE_POPPER");
+	check(poppers.size() == 2, "two Poppers");
+	auto explosions = state->current_battle->explosions.size();
+	// The second explosive type (original type 15) is not one of the four
+	poppers.front()->applyDamage(*state, 10000, {state.get(), "DAMAGETYPE_EXPLOSIVE_1"},
+	                             BodyPart::Body, DamageSource::Impact);
+	check(poppers.front()->isDead(), "the first Popper is dead");
+	check(state->current_battle->explosions.size() == explosions,
+	      "a Popper killed by a sparing hit does not blow up");
+	poppers.back()->applyDamage(*state, 10000, {state.get(), "DAMAGETYPE_ARMOR_PIERCING"},
+	                            BodyPart::Body, DamageSource::Impact);
+	check(poppers.back()->isDead(), "the second Popper is dead");
+	check(state->current_battle->explosions.size() > explosions,
+	      "a Popper killed by armour piercing rounds blows up");
+}
+
+void checkPopperBlast()
+{
+	auto state = startBattle();
+	auto &battle = *state->current_battle;
+	auto poppers = unitsOfType(*state, "AGENTTYPE_POPPER");
+	auto popper = poppers.front();
+	poppers.back()->retreated = true;
+	auto soldier = firstUnit(*state, state->getPlayer());
+	popper->setPosition(*state, soldier->position + Vec3<float>{1, 0, 0});
+	battle.visibleUnits[popper->owner].insert({state.get(), soldier->id});
+	battle.mode = Battle::Mode::TurnBased;
+	battle.currentActiveOrganisation = popper->owner;
+	if (!battle.originalAI)
+	{
+		battle.originalAI = mksp<BattleAIOriginal>();
+	}
+	const auto explosions = battle.explosions.size();
+	for (int i = 0; i < 10 && !popper->isDead(); i++)
+	{
+		battle.originalAI->update(*state, BattleAIOriginal::OG_TICK);
+	}
+	check(popper->isDead(), "a Popper next to a seen enemy blows itself up in its turn");
+	check(battle.explosions.size() > explosions, "with its bomb");
+}
+
+void checkProximity()
+{
+	auto state = startBattle();
+	auto soldier = firstUnit(*state, state->getPlayer());
+	auto placeMine = [&](Vec3<float> position)
+	{
+		auto mine = mksp<AEquipment>();
+		mine->type = {state.get(), "AEQUIPMENTTYPE_MARSEC_PROXIMITY_MINE"};
+		mine->ammo = 1;
+		mine->prime(false, 0, 10.0f);
+		mine->activated = true;
+		auto item = state->current_battle->placeItem(*state, mine, position);
+		item->falling = false;
+		return item;
+	};
+	auto above = placeMine(soldier->position + Vec3<float>{0, 0, 1});
+	soldier->triggerProximity(*state);
+	check(above->item->triggerType == TriggerType::Proximity && above->tileObject,
+	      "a mine on another level does not react");
+	auto mine = placeMine(soldier->position);
+	soldier->triggerProximity(*state);
+	auto payload = mine->item->getPayloadType();
+	const int fuse =
+	    4 * (payload->damage / std::max(1, payload->explosion_depletion_rate) / 2 * 2 + 10);
+	check(mine->item->triggerType == TriggerType::Timed && mine->item->triggerDelay == fuse,
+	      format("a mine goes off after a short fuse ({0} ticks)", mine->item->triggerDelay));
+}
+
+} // namespace
+
+int main(int argc, char **argv)
+{
+	config().addPositionalArgument("common", "Common gamestate to load");
+	config().addPositionalArgument("gamestate", "Gamestate to load");
+	if (config().parseOptions(argc, argv))
+	{
+		return EXIT_FAILURE;
+	}
+	commonName = config().getString("common");
+	gamestateName = config().getString("gamestate");
+	if (commonName.empty() || gamestateName.empty())
+	{
+		std::cerr << "Must provide common gamestate and gamestate\n";
+		config().showHelp();
+		return EXIT_FAILURE;
+	}
+
+	Framework fw("OpenApoc", false);
+
+	checkMultiworm();
+	checkPopperDeath();
+	checkPopperBlast();
+	checkProximity();
+
+	if (failed)
+	{
+		return EXIT_FAILURE;
+	}
+	LogInfo("test_og_alien_specials passed");
+	return EXIT_SUCCESS;
+}

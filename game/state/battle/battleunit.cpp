@@ -2009,9 +2009,14 @@ bool BattleUnit::applyDamage(GameState &state, int power, StateRef<DamageType> d
 		damage -= stunDamage;
 	}
 
+	// A Popper killed by a hit blows up only for these types (doc/alien-specials-spec.md
+	// section 2)
+	const bool popperBlast = damageType.id == "DAMAGETYPE_INCENDIARY" ||
+	                         damageType.id == "DAMAGETYPE_EXPLOSIVE" ||
+	                         damageType.id == "DAMAGETYPE_ARMOR_PIERCING" ||
+	                         damageType.id == "DAMAGETYPE_FALLING_OBJECT";
 	applyDamageDirect(state, damage, damageType->dealsFatalWounds(), bodyPart,
-	                  damageType->dealsStunDamage() ? power : 0, attacker,
-	                  !damageType->non_violent);
+	                  damageType->dealsStunDamage() ? power : 0, attacker, popperBlast);
 
 	return false;
 }
@@ -4042,7 +4047,8 @@ void BattleUnit::triggerProximity(GameState &state)
 	while (it != state.current_battle->items.end())
 	{
 		auto i = *it++;
-		if (!i->item->primed || i->item->triggerDelay > 0)
+		// Only items on the moving unit's level react (doc/alien-specials-spec.md section 4)
+		if (!i->item->primed || i->item->triggerDelay > 0 || (int)i->position.z != (int)position.z)
 		{
 			continue;
 		}
@@ -4054,7 +4060,18 @@ void BattleUnit::triggerProximity(GameState &state)
 		    i->item->getPayloadType()->damage_type->effectType !=
 		        DamageType::EffectType::Brainsucker)
 		{
-			i->die(state);
+			if (state.current_battle->mode == Battle::Mode::RealTime)
+			{
+				// A short fuse: (damage / falloff, rounded down to even) + 10 original ticks
+				auto payload = i->item->getPayloadType();
+				const int falloff = std::max(1, payload->explosion_depletion_rate);
+				i->item->triggerType = TriggerType::Timed;
+				i->item->triggerDelay = 4 * (payload->damage / falloff / 2 * 2 + 10);
+			}
+			else
+			{
+				i->die(state);
+			}
 		}
 		// Boomeroid hopping trigger
 		else if (i->item->triggerType == TriggerType::Boomeroid &&
@@ -5043,7 +5060,8 @@ bool BattleUnit::useSpawner(GameState &state, const AEquipmentType &item)
 	return true;
 }
 
-void BattleUnit::die(GameState &state, StateRef<BattleUnit> attacker, bool violently)
+void BattleUnit::die(GameState &state, StateRef<BattleUnit> attacker, bool violently,
+                     bool deathMorale)
 {
 	if (state.current_battle && state.current_battle->originalAI)
 	{
@@ -5057,29 +5075,34 @@ void BattleUnit::die(GameState &state, StateRef<BattleUnit> attacker, bool viole
 		attacker->recordKill(*this);
 	}
 	bool destroy = false;
-	// Violent deaths (spawn stuff, blow up)
-	if (violently)
+	// A Multiworm releases its Hyperworms on every death, a Popper blows up unless the killing hit
+	// was of a type that spares it (doc/alien-specials-spec.md sections 1 and 2)
+	for (auto &e : agent->equipment)
 	{
-		for (auto &e : agent->equipment)
+		switch (e->type->type)
 		{
-			switch (e->type->type)
-			{
-				// Blow up
-				case AEquipmentType::Type::Popper:
+			// Blow up
+			case AEquipmentType::Type::Popper:
+				if (violently)
+				{
 					state.current_battle->addExplosion(state, position,
 					                                   e->type->damage_type->explosionDoodad,
 					                                   e->type->damage_type, e->type->damage,
 					                                   e->type->explosion_depletion_rate, owner);
 					destroy = true;
-					break;
-				case AEquipmentType::Type::Spawner:
+				}
+				break;
+			case AEquipmentType::Type::Spawner:
+			{
+				// Not when the unit fell off the map
+				if (position.z >= 0)
 				{
 					useSpawner(state, *e->type);
-					break;
 				}
-				default:
-					break;
+				break;
 			}
+			default:
+				break;
 		}
 	}
 	// Clear focus
@@ -5151,7 +5174,10 @@ void BattleUnit::die(GameState &state, StateRef<BattleUnit> attacker, bool viole
 		state.current_battle->score.combatRating += agent->type->score;
 	}
 	// The dead unit's side loses morale, its enemies gain
-	applyDeathMorale(state);
+	if (deathMorale)
+	{
+		applyDeathMorale(state);
+	}
 	// Events
 	if (owner == state.current_battle->currentPlayer)
 	{
