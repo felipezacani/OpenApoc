@@ -144,6 +144,9 @@ class GameState : public std::enable_shared_from_this<GameState>
 	// Unused since detection follows the original game; kept so old saves load
 	bool firstDetection = false;
 	uint64_t nextInvasion = 0;
+	// Set by winning the Control Chamber: the next incursion is the aliens' all-out attack
+	// (doc/organisations-spec.md 10.1)
+	bool alienAllOutAttack = false;
 	// Index of the next human-city building the alien detection examines
 	unsigned detectionCursor = 0;
 	// Slot of the original's organisation cycle the next takeover check looks at
@@ -280,6 +283,9 @@ class GameState : public std::enable_shared_from_this<GameState>
 	void seedFirstAliens();
 
 	void invasion();
+	// Launches the all-out attack after the Control Chamber; false when it is called off
+	bool allOutAttack(StateRef<City> invadedCity, StateRef<City> invadingCity,
+	                  StateRef<Organisation> invadingOrg);
 
 	// Returns true if we can go at max speed (IE push all update loops to 5 minute intervals -
 	// causes insta-completion of all routes etc.

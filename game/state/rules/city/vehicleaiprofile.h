@@ -17,7 +17,7 @@ class VehicleAIProfile
   public:
 	static constexpr int TYPE_COUNT = 34;
 
-	// Profiles the original assigns (spec section 1); 4, 9, 12, 13 and 14 are never used
+	// Profiles the original assigns (spec section 1); 4, 12, 13 and 14 are never used
 	static constexpr int EVASIVE = 0;
 	static constexpr int DEFENSIVE = 1;
 	static constexpr int STANDARD = 2;
@@ -26,6 +26,8 @@ class VehicleAIProfile
 	static constexpr int ORGANISATION_FIGHTER = 6;
 	static constexpr int UFO_INFILTRATION = 7;
 	static constexpr int UFO_BASE_ATTACK = 8;
+	// The all-out attack after the Control Chamber (doc/organisations-spec.md 10.1)
+	static constexpr int UFO_ALL_OUT_ATTACK = 9;
 	static constexpr int UFO_OVERSPAWN = 10;
 	static constexpr int UFO_ESCORT = 11;
 

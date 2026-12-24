@@ -1501,6 +1501,12 @@ bool VehicleMission::isFinishedInternal(GameState &state, Vehicle &v)
 		case MissionType::Teleport:
 			return true;
 		case MissionType::AttackBuilding:
+			// An alien keeps its target until the building has no part left; then it takes a new
+			// one (VehicleAI::noBuildingPartLeft)
+			if (v.owner == state.getAliens())
+			{
+				return false;
+			}
 			return targetBuilding &&
 			       (!targetBuilding->isAlive() || !v.canDamageBuilding(targetBuilding));
 		default:

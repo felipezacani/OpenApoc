@@ -683,7 +683,7 @@ Most important first. "Bug" marks OpenApoc code that does not do what it means t
     the form, so it is never shown, and the original's main menu has no Options entry.)
 30. **Fixed (28a95ac9).** Bug: the weekly finance screen never showed after the funding screen
     (a stage pushed from `WeeklyFundingScreen::finish` was dropped by the framework).
-31. Missing: winning the Control Chamber brings the aliens' all-out attack at the next incursion,
+31. **Fixed (2026-12-24).** Missing: winning the Control Chamber brings the aliens' all-out attack at the next incursion,
     up to 20 UFOs of types 1 to 9 against the buildings of the organisations they do not hold
     (organisations-spec.md 10.1). OpenApoc's Control Chamber win does nothing.
 

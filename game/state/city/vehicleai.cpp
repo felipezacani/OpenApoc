@@ -601,6 +601,49 @@ StateRef<Building> buildingOfMission(const Vehicle &v)
 }
 } // namespace
 
+StateRef<Building> VehicleAI::alienTargetBuilding(GameState &state, const City &city)
+{
+	const auto &buildings = city.buildings;
+	if (buildings.empty())
+	{
+		return {};
+	}
+	size_t index = randBoundsInclusive(state.rng, 0, (int)buildings.size() - 1);
+	for (size_t i = 0; i < buildings.size(); i++, index = (index + 1) % buildings.size())
+	{
+		auto &b = buildings[index];
+		if (state.getAliens()->getRelationTo(b->owner) < 75.0f && !b->owner->takenOver &&
+		    b->isAtLeastTenPercentIntact())
+		{
+			return b;
+		}
+	}
+	return {};
+}
+
+void VehicleAI::noBuildingPartLeft(GameState &state, Vehicle &v)
+{
+	auto target = buildingOfMission(v);
+	if (!target || v.owner != state.getAliens())
+	{
+		return;
+	}
+	if (target->isAtLeastTenPercentIntact() &&
+	    (v.getAIProfile(state).missionType == 4 || randBoundsInclusive(state.rng, 0, 100) >= 25))
+	{
+		return;
+	}
+	auto next = alienTargetBuilding(state, *target->city);
+	LogDebug("Vehicle AI: {0} leaves {1} for {2}", v.name, target.id, next ? next.id : "none");
+	if (next)
+	{
+		v.missions.front().targetBuilding = next;
+		return;
+	}
+	v.missions.front().cancelled = true;
+	v.givingUp = true;
+}
+
 VehicleAI::Aim VehicleAI::weaponAim(GameState &state, const Vehicle &v, const VEquipment &weapon)
 {
 	const auto &target = v.aiTarget;

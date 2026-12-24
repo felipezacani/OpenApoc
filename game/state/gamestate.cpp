@@ -1206,6 +1206,11 @@ void GameState::invasion()
 	auto invadingCity = StateRef<City>{this, "CITYMAP_ALIEN"};
 	auto invadingOrg = StateRef<Organisation>{this, "ORG_ALIEN"};
 
+	if (alienAllOutAttack && allOutAttack(invadedCity, invadingCity, invadingOrg))
+	{
+		return;
+	}
+
 	// Set a list of possible participants
 	std::map<UString, int> vehicleLimits;
 	std::map<UString, std::list<sp<Vehicle>>> invaders;
@@ -1383,6 +1388,102 @@ void GameState::invasion()
 		}
 		slot++;
 	}
+}
+
+// The original's all-out attack after the Control Chamber (doc/organisations-spec.md 10.1,
+// `0x709D0`, `0x6D3F0`, `0x6DAA0`, `0x70AD0`)
+bool GameState::allOutAttack(StateRef<City> invadedCity, StateRef<City> invadingCity,
+                             StateRef<Organisation> invadingOrg)
+{
+	// Deal up to 20 UFOs round robin over the original's UFO types 1 to 9 (never the probe), each
+	// type only while its count stays below the alien dimension's stock of it
+	static constexpr int FIRST_TYPE = 1;
+	static constexpr int TYPES = 9;
+	std::map<int, StateRef<VehicleType>> types;
+	for (auto &t : vehicle_types)
+	{
+		if (t.second->type == VehicleType::Type::UFO && t.second->aiTypeIndex >= FIRST_TYPE &&
+		    t.second->aiTypeIndex < FIRST_TYPE + TYPES)
+		{
+			types[t.second->aiTypeIndex] = {this, t.first};
+		}
+	}
+	std::map<int, int> stock;
+	for (auto &v : vehicles)
+	{
+		if (v.second->owner == invadingOrg && v.second->city == invadingCity &&
+		    !v.second->isDead() && v.second->type->type == VehicleType::Type::UFO)
+		{
+			stock[v.second->type->aiTypeIndex]++;
+		}
+	}
+	std::map<int, int> dealt;
+	int total = 0;
+	int type = FIRST_TYPE;
+	for (int round = 0; round < 20 && total < 20; round++)
+	{
+		bool found = false;
+		for (int tries = 0; tries < TYPES && !found; tries++)
+		{
+			if (types.find(type) != types.end() && dealt[type] < stock[type])
+			{
+				dealt[type]++;
+				total++;
+				found = true;
+			}
+			type = type == FIRST_TYPE + TYPES - 1 ? FIRST_TYPE : type + 1;
+		}
+		if (!found)
+		{
+			break;
+		}
+	}
+	// With fewer than 10 the attack is called off and a normal wave comes instead
+	alienAllOutAttack = false;
+	if (total < 10)
+	{
+		LogInfo("All-out alien attack called off: only {0} UFOs", total);
+		return false;
+	}
+
+	// The UFOs come on top of the stock, which is not lowered
+	LogInfo("All-out alien attack: {0} UFOs", total);
+	for (auto &d : dealt)
+	{
+		for (int i = 0; i < d.second; i++)
+		{
+			auto invader = invadingCity->placeVehicle(*this, types[d.first], invadingOrg);
+			invader->enterDimensionGate(*this);
+			invader->city = invadedCity;
+			invader->setMission(*this, VehicleMission::arriveFromDimensionGate(*this, *invader));
+			// The largest UFOs drop the Overspawn instead half the time
+			if (d.first == 9 && randBoundsInclusive(rng, 0, 100) > 50)
+			{
+				invader->setAIProfile(*this, VehicleAIProfile::UFO_OVERSPAWN);
+				invader->addMission(*this, VehicleMission::overspawnDrop(*this, *invader), true);
+			}
+			else
+			{
+				invader->setAIProfile(*this, VehicleAIProfile::UFO_ALL_OUT_ATTACK);
+				auto target = VehicleAI::alienTargetBuilding(*this, *invadedCity);
+				if (target)
+				{
+					invader->addMission(
+					    *this, VehicleMission::attackBuilding(*this, *invader, target), true);
+				}
+				else
+				{
+					invader->givingUp = true;
+				}
+			}
+			// 20 legs, a flight radius of 50 around the city centre and the profile's retreat
+			// threshold
+			invader->legs = 20;
+			invader->flightRadius = 50;
+			invader->flightArea = 2;
+		}
+	}
+	return true;
 }
 
 bool GameState::canTurbo() const

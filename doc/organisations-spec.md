@@ -471,15 +471,28 @@ saved with the game (`0xA4811` / `0xA563A`; not passed to the battle program).
   profile 10, the Overspawn drop, half the time (random(100) > 50). Each gets 20 legs, flight
   radius 50 around the centre of the city and no escort (`0x6DAA0`); the stock is not lowered.
 - Mission type 4 picks its target building at launch (`0x70AD0`): starting from a random building,
-  the first that passes the building test `0x922B0` and whose owner the aliens do not control.
+  the first whose owner the aliens are not allied with (attitude below 75) and do not control, and
+  which is not destroyed (vehicle-ai-spec.md 11). It flies around the building and fires at it
+  like mission type 1; when the building is destroyed it takes a new target the same way, and it
+  never takes one otherwise (vehicle-ai-spec.md 7, "Fire at a building").
 - When all have launched the flag is cleared. `0xF3C7C` is set to 1 at the start and never read;
   `0x70C40`, which would also set the flag, is called by nothing.
 
 So winning the Control Chamber brings the aliens' biggest raid of the game, against the buildings
-of the organisations they do not hold. **OpenApoc:** missing; the Control Chamber win does nothing.
+of the organisations they do not hold.
 
-**Confidence/open:** high for the flag, the deal, the launch and the clearing; medium for what
-`0x922B0` tests (not traced).
+**Fixed (2026-12-24):** `GameState::alienAllOutAttack` (saved) is set by the Control Chamber win;
+at the next incursion `GameState::allOutAttack` deals the UFOs as above, makes them on top of the
+alien dimension's fleet (OpenApoc's stock is the UFOs in the alien city, which stays as it is) and
+sends them through the gates, half a second apart like every wave, with profile 9 (or the
+Overspawn drop), 20 legs, radius 50 around the centre and a target from
+`VehicleAI::alienTargetBuilding`. Checked in the game: 20 UFOs arrived, attacked their buildings
+until their legs ran out and left for the gates. Test `test_all_out_attack`. Before: the Control
+Chamber win did nothing.
+
+**Confidence/open:** high. `0x922B0` is the alliance test (the aliens' attitude to the owner at
+least 75, `0x1277E5`); `0x70B70` the destroyed test. The original launches a UFO each pass that
+its gate's space is clear (`0x6D9C0`).
 
 ## Corrections to the game sequence spec
 

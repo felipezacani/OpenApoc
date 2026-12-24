@@ -453,7 +453,14 @@ line stops outside the building), arc, scatter and launch as above. When the bui
 part left and the shooter is alien: if the building counts as destroyed (`0x70B70`: the summed
 value of its intact parts is below a tenth of the building's original value) the UFO reports it
 and picks a new target building (`0x70AD0`); otherwise a UFO that is not on mission type 4 picks a
-new one in 25 of 101 cases (`random(100) < 25`). Other owners keep firing.
+new one in 25 of 101 cases (`random(100) < 25`). Other owners keep firing. If the X-COM base in
+a destroyed building is lost with it (`0x70650`, then `0xB3DE0`).
+
+**OpenApoc** (fixed 2026-12-24): `VehicleAI::noBuildingPartLeft` takes the new target with
+`VehicleAI::alienTargetBuilding` (section 11's `0x70AD0`), and an alien's `AttackBuilding` no
+longer ends by itself. Before, the order ended when OpenApoc judged the UFO's weapons too weak for
+the building (`Vehicle::canDamageBuilding`) or the building had no tile left, and the UFO fell back
+to its default flight with legs to spare. Not done: losing the base in a destroyed building.
 
 **Point-defence target** (`0x59530`): only for a vehicle with a point-defence weapon (weapon
 data flag `0x129B54`). The choice is stored in +0x164 (-1 for none) and made again at each

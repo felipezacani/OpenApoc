@@ -3968,6 +3968,14 @@ void Battle::exitBattle(GameState &state)
 		}
 	}
 
+	// Winning the Control Chamber brings the aliens' all-out attack at the next incursion
+	// (doc/organisations-spec.md 10.1)
+	if (missionType == Battle::MissionType::RaidAliens && playerWon && battleBuilding &&
+	    battleBuilding->function.id == "BUILDINGFUNCTION_CONTROL_CHAMBER")
+	{
+		state.alienAllOutAttack = true;
+	}
+
 	// Remove all dead vehicles from the state
 	state.cleanUpDeathNote();
 }

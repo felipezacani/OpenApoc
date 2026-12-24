@@ -14,6 +14,7 @@ class Organisation;
 class VEquipment;
 class VEquipmentType;
 class Building;
+class City;
 class TileMap;
 class Scenery;
 template <typename T> class StateRef;
@@ -122,6 +123,14 @@ class VehicleAI
 	// A random solid part of the building (spec 7): a random column scanned upwards from height
 	// 1, twice, then every column from the top
 	static bool buildingAimPoint(GameState &state, const Building &building, Vec3<int> &part);
+	// An alien's target building (`0x70AD0`, spec 11): from a random building of the city on, the
+	// first whose owner the aliens are not allied with and do not control and which is not
+	// destroyed; none if there is no such building
+	static StateRef<Building> alienTargetBuilding(GameState &state, const City &city);
+	// The target building has no solid part left (`0x5A86A`, spec 7): an alien takes a new target
+	// when the building is destroyed and otherwise, unless on mission type 4, 25 times in 101;
+	// with none left it gives up
+	static void noBuildingPartLeft(GameState &state, Vehicle &v);
 	static constexpr int OVERSPAWN_TYPE_INDEX = 33;
 	// Accuracy (spec 7): the weapon's spread (the data's accuracy field), x 75 / 85 / 115 % for a
 	// stopped / slow / fast firer, x 7 at a cloaked target, then x (100 - b) / 100 for the

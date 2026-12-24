@@ -2733,13 +2733,14 @@ bool Vehicle::attackTarget(GameState &state, sp<TileObjectVehicle> enemyTile, sp
 
 bool Vehicle::attackBuilding(GameState &state, StateRef<Building> building, sp<VEquipment> weapon)
 {
-	if (!building || building->buildingParts.empty())
+	if (!building)
 	{
 		return false;
 	}
 	Vec3<int> part;
 	if (!VehicleAI::buildingAimPoint(state, *building, part))
 	{
+		VehicleAI::noBuildingPartLeft(state, *this);
 		return false;
 	}
 	Vec3<float> target = Vec3<float>{part} + Vec3<float>{0.5f, 0.5f, 0.5f};

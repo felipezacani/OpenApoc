@@ -78,6 +78,7 @@
     <member>fundingTerminationShown</member>
     <member>firstDetection</member>
     <member>nextInvasion</member>
+    <member>alienAllOutAttack</member>
     <member>briefingTexts</member>
     <member>briefingTitles</member>
     <member>lastMessageId</member>
