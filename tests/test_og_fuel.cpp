@@ -11,6 +11,7 @@
 #include "game/state/rules/city/vammotype.h"
 #include "game/state/rules/city/vehicletype.h"
 #include "game/state/rules/city/vequipmenttype.h"
+#include "game/state/shared/agent.h"
 #include "game/state/shared/organisation.h"
 #include <cstdio>
 #include <iostream>
@@ -130,6 +131,37 @@ void checkBurn()
 	}
 }
 
+// Out of fuel: an explosion, the craft gone and everyone aboard killed
+void checkOutOfFuel()
+{
+	auto state = prepare();
+	auto v = hawkOut(*state);
+	sp<Agent> agent;
+	for (auto &a : state->agents)
+	{
+		if (a.second->owner == state->getPlayer() &&
+		    a.second->type->role == AgentType::Role::Soldier)
+		{
+			agent = a.second;
+			break;
+		}
+	}
+	check((bool)agent, "a soldier");
+	if (!agent)
+	{
+		return;
+	}
+	agent->enterVehicle(*state, {state.get(), v});
+	v->getEngine()->ammo = 1;
+	// The original's rule; falling or crashing instead is an OpenApoc extra
+	config().set("OpenApoc.NewFeature.CrashingOutOfFuel", false);
+	const auto doodads = state->current_city->doodads.size();
+	v->burnFuel(*state);
+	check(v->isDead(), "the craft is gone");
+	check(agent->isDead(), "the agent aboard is killed");
+	check(state->current_city->doodads.size() == doodads + 1, "an explosion");
+}
+
 void checkRefuel()
 {
 	auto state = prepare();
@@ -204,6 +236,7 @@ int main(int argc, char **argv)
 	Framework fw("OpenApoc", false);
 
 	checkBurn();
+	checkOutOfFuel();
 	checkRefuel();
 	checkOldSave();
 

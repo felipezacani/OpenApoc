@@ -1900,11 +1900,12 @@ void Vehicle::die(GameState &state, bool silent, StateRef<Vehicle> attacker)
 		currentBuilding->currentVehicles.erase(StateRef<Vehicle>(&state, shared_from_this()));
 	}
 
+	// Everyone aboard dies; the player hears of each (doc/city-rules-spec.md 1).
 	// Copy the list before iterating since die() modifies currentAgents
 	auto agentsCopy = currentAgents;
 	for (auto agent : agentsCopy)
 	{
-		agent->die(state, true);
+		agent->die(state, false);
 	}
 
 	// Adjust relationships: brought down (unless it already was), then destroyed: the victim's
@@ -2259,6 +2260,9 @@ void Vehicle::burnFuel(GameState &state)
 		fw().pushEvent(new GameSomethingDiedEvent(GameEventType::VehicleNoFuel,
 		                                          getFormattedVehicleNameForEventMessage(state), "",
 		                                          position));
+		// An explosion, but no "Vehicle destroyed" message
+		city->placeDoodad({&state, "DOODAD_3_EXPLOSION"}, tileObject->getCenter());
+		fw().soundBackend->playSample(state.city_common_sample_list->vehicleExplosion, position);
 		die(state, true);
 	}
 }

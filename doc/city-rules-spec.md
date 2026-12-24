@@ -22,7 +22,10 @@ no difference. Only X-COM craft burn fuel; nothing is spent on entering a buildi
 about 12 hours aloft. A Phoenix Hovercar flies about 52 hours.
 
 **Low and out of fuel.** After the burn:
-- at 0 or less, the craft explodes and is lost, "Vehicle out of fuel" (24.30, message type 5);
+- at 0 or less, the craft explodes (an explosion effect at it) and is lost, "Vehicle out of fuel"
+  (24.30, message type 5). Nothing lands. The removal (`0x58040`) kills everyone aboard, with
+  "Unit killed" (24.47) for each X-COM person (`0x58190` -> `0x7AED0`); every removal of a
+  vehicle does this, not only this one;
 - with one step (weight / 50) or less left, and a home base, the craft is ordered home; the
   "Vehicle low on fuel" message (24.29, type 8) is posted unless its order already was its home.
 
@@ -45,7 +48,8 @@ part units go back to the stores rounded down when an engine is taken out, and f
 engine at a base fills it from whole units. Saves from before this rule held units; they are
 multiplied by 1000 on load (`GameState::fuelInPoints`). The "crash when out of fuel" option
 (`OpenApoc.NewFeature.CrashingOutOfFuel`) still decides between a crash and the original's
-explosion.
+explosion. `Vehicle::die` reports each of the player's agents killed aboard, whatever removed the
+craft.
 
 ## 2. Weapons with no ammunition item
 

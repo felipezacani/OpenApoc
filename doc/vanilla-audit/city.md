@@ -244,7 +244,10 @@ without a Shifter both agree.
   were not compared.
 - What happens to passengers when OpenApoc's out-of-fuel `die` runs (the original kills every
   agent aboard via `0x58190` -> `0x7AED0`, from the agent-record test +0x7D = 3, +0x7E = vehicle;
-  `0x7AED0` taken as "agent dies", not traced).
+  `0x7AED0` taken as "agent dies", not traced). **Settled and fixed**: `0x7AED0` kills the person
+  and posts "Unit killed" (24.47) for an X-COM one; OpenApoc's out-of-fuel removal now adds the
+  explosion and `Vehicle::die` reports the player's agents ("City: Out of fuel, an explosion and
+  the crew reported killed"; doc/city-rules-spec.md 1).
 - Use of cargo and bio space (purchase deliveries, aliens kept on board, "Keep on board") and the
   manual-control mode (strings 39.7 / 38.74) were not checked.
 - Default altitude at creation not found. **Settled**: level 5 (`0x5D446`), OpenApoc's 6.

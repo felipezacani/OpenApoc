@@ -237,6 +237,20 @@ Our upstream PRs already open are #1790-#1811; they are not repeated here.
 - **Depends on:** none. Low priority; only if upstream wants the record.
 - **Status:** candidate, not opened.
 
+### pr/og-out-of-fuel-crew: Out of fuel explodes and reports the crew killed
+
+- **Fork commits:** "City: Out of fuel, an explosion and the crew reported killed"
+- **Scope:** with `CrashingOutOfFuel` off, the craft explodes (doodad and sound) before it is
+  removed; `Vehicle::die` kills its agents with `Agent::die(state, false)`, so each of the
+  player's agents killed aboard gets "Unit killed", whatever removed the craft.
+- **Spec file:** doc/fuel-spec.md (with pr/og-fuel-rate), from doc/city-rules-spec.md section 1
+- **Test:** the out-of-fuel part of tests/test_og_fuel.cpp (upstream: add to TEST_LIST or a
+  test_serialize-style block until ci/auto-register-tests merges)
+- **Upstream code:** `Vehicle::die`'s agent loop is the same; upstream's out-of-fuel code differs
+  (no `burnFuel`; the silent `die` sits in `updateEachSecond`), so the explosion goes there.
+- **Depends on:** pr/og-fuel-rate for the test (or rewrite the test on upstream's fuel ticks).
+- **Status:** candidate, not opened.
+
 ## Bases
 
 <!-- lane: bases. Entries below this line. -->
