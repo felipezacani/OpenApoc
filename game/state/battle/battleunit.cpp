@@ -1358,15 +1358,22 @@ void BattleUnit::spendRemainingTU(GameState &state, bool allowInterrupt)
 	}
 }
 
-int BattleUnit::getPickupCost() const { return initialTU * 10 / 100; }
+int BattleUnit::getPercentageCost(int quarterPercent) const
+{
+	// The original's percentage costs are in quarter percent of the turn's TUs, at least 1
+	// (doc/battle-rules-spec.md 3.2)
+	return std::max(1, initialTU * quarterPercent / 400);
+}
+
+int BattleUnit::getPickupCost() const { return getPercentageCost(40); }
 
 int BattleUnit::getThrowCost() const { return initialTU * 18 / 100; }
 
-int BattleUnit::getMedikitCost() const { return initialTU * 375 / 1000; }
+int BattleUnit::getMedikitCost() const { return getPercentageCost(150); }
 
-int BattleUnit::getMotionScannerCost() const { return initialTU * 10 / 100; }
+int BattleUnit::getMotionScannerCost() const { return getPercentageCost(40); }
 
-int BattleUnit::getTeleporterCost() const { return initialTU * 55 / 100; }
+int BattleUnit::getTeleporterCost() const { return getPercentageCost(220); }
 
 int BattleUnit::getTeleporterCharge(Vec3<int> target) const
 {

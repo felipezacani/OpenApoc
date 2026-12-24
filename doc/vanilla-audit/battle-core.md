@@ -205,6 +205,9 @@ plus a height term, capped at 30, anything of weight <= 2 goes 30 tiles. No hand
 - Crawling with stamina below 5 costs tile x distance x movement speed / 4 (`0x46FBD`); not in
   OpenApoc (`battleunitmission.cpp:2351`).
 - Every percentage cost is at least 1 TU in the original; OpenApoc's can be 0 for low-TU units.
+  **Fixed** on the fork ("Battle: Percentage TU costs in quarter percent, at least 1"); the shot
+  cost is also computed in quarter percent as in the original (`0x61B3D`), which OpenApoc did not
+  (an auto shot of F = 15 was 3%, the original's 3.75%).
 - The "Not enough TUs - TU cost per ..." popups for throw, medikit, use, activate and psi
   (`0x3F059`, `0x400D5`, `0xAA477`, `0x3EBBD`, `0x3F5FF`) are missing; OpenApoc only has the
   pick-up one (`aequipscreen.cpp:682`).

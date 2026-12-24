@@ -597,6 +597,8 @@ class BattleUnit : public StateObject<BattleUnit>, public std::enable_shared_fro
 
 	// TU costs
 
+	// A cost in quarter percent of the turn's TUs, at least 1
+	int getPercentageCost(int quarterPercent) const;
 	// Get cost to pick up item from ground
 	int getPickupCost() const;
 	// Get cost to throw item

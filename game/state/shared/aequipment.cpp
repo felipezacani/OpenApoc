@@ -263,7 +263,10 @@ int AEquipment::getFireCost(WeaponAimingMode fireMode)
 
 int AEquipment::getFireCost(WeaponAimingMode fireMode, int maxTU)
 {
-	return getFireCost(fireMode) * maxTU / 100;
+	// Aimed F, snap F / 2, auto F / 4 percent of the turn's TUs, computed in quarter percent and
+	// at least 1 (doc/battle-rules-spec.md 3.2)
+	const int quarterPercent = getPayloadType()->fire_delay / TICKS_MULTIPLIER * 4 / (int)fireMode;
+	return std::max(1, maxTU * quarterPercent / 400);
 }
 
 void AEquipment::stopFiring()

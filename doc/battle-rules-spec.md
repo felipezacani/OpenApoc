@@ -67,3 +67,34 @@ the turn's TUs, at least 1).
 interval is therefore F, F / 2 or 2F times 4 ticks (`AEquipment::startFiring`); OpenApoc used
 `fire_delay / mode` (aimed F, snap F / 2, auto F / 4 in the original's units), twice the
 original's rate in every mode.
+
+## 3. Time units
+
+### 3.1 Charging TUs
+
+All turn-based TU charges go through `0xBADA0` (unit, cost, cost-is-a-percentage, ignore-reserve).
+Nothing is charged in real time. A percentage cost c is in quarter percent of the unit's TUs for
+the turn (+0x59): `max TU x c / 400`, rounded down, and **at least 1** when c is above 0. The
+charge fails, and nothing is spent, when the unit has fewer TUs than the cost plus its reserve
+(section 3.4; the reserve is not counted for actions that ignore it).
+
+### 3.2 Percentage costs
+
+| Action | Quarter percent | Share of the turn's TUs |
+|---|---|---|
+| Aimed shot | 4F | F% |
+| Snap shot | 2F | F/2 % |
+| Auto shot | F | F/4 % |
+| Throw (`0x3EFEB`) | 80 | 20% |
+| Stance change, per step (`0x45FE1`..`0x460AC`) | 40 | 10% |
+| Kneel reserve (`0xBB000`) | 40 | 10% |
+| Pick up an item | 40 | 10% |
+| Medikit, per wound | 150 | 37.5% |
+| Motion scanner, activate | 40 | 10% |
+| Teleporter | 220 | 55% |
+
+F is the payload's fire delay (payload record +8). The shot cost is computed in quarter percent
+(`0x61B3D`..`0x61BAD`), so an auto shot of F = 15 costs 3.75%, not 3%.
+
+**OpenApoc** (`BattleUnit::getPercentageCost`, `AEquipment::getFireCost`) computes the same
+quarter-percent costs with the minimum of 1.
