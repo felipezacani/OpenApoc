@@ -723,6 +723,65 @@ void checkUnits()
 		      format("anti-alien gas 10 hurts an anthropod by 26: {0}", alienLost));
 		BattleHazardMap::set(s, at, 0);
 	}
+
+	// Spec 3.8: the popper's trail, 3 x speed + random(10) where the player sees the unit
+	auto trail = [&](BattleUnit &unit, Vec3<int> left)
+	{
+		BattleHazardMap::set(s, left, 0);
+		BattleHazardMap::set(s, unit.position, 0);
+		unit.leaveSmokeTrail(s, left);
+		return BattleHazardMap::strength(BattleHazardMap::get(s, left));
+	};
+	Vec3<int> left = {tile.x, tile.y, tile.z};
+	left.x = left.x > 0 ? left.x - 1 : left.x + 1;
+	u->agent->current_stats.speed = 110;
+	u->movement_mode = MovementMode::Running;
+	std::set<int> runs, walks, crawls;
+	for (int i = 0; i < 300; i++)
+	{
+		runs.insert(trail(*u, left));
+	}
+	u->movement_mode = MovementMode::Walking;
+	for (int i = 0; i < 300; i++)
+	{
+		walks.insert(trail(*u, left));
+	}
+	u->movement_mode = MovementMode::Prone;
+	for (int i = 0; i < 300; i++)
+	{
+		crawls.insert(trail(*u, left));
+	}
+	checkEqual(*runs.begin(), 42, "speed 110 runs at 14: at least 42");
+	checkEqual(*runs.rbegin(), 52, "speed 110 runs at 14: at most 52");
+	checkEqual(*walks.begin(), 21, "walking at 7: at least 21");
+	checkEqual(*crawls.begin(), 12, "prone at 4: at least 12");
+	u->agent->current_stats.speed = 20;
+	u->movement_mode = MovementMode::Running;
+	std::set<int> slow;
+	for (int i = 0; i < 300; i++)
+	{
+		slow.insert(trail(*u, left));
+	}
+	checkEqual(*slow.begin(), 15, "speed 20 rounds to 3, held at 5: at least 15");
+	s.current_battle->mode = Battle::Mode::TurnBased;
+	BattleHazardMap::set(s, left, 0);
+	BattleHazardMap::set(s, tile, 0);
+	u->leaveSmokeTrail(s, left);
+	check(BattleHazardMap::get(s, left) == 0 && BattleHazardMap::get(s, tile) != 0,
+	      "turn-based: the smoke goes on the tile entered");
+	s.current_battle->mode = Battle::Mode::RealTime;
+	BattleHazardMap::set(s, tile, 0);
+	if (alien)
+	{
+		Vec3<int> at = alien->position;
+		Vec3<int> from = {at.x > 0 ? at.x - 1 : at.x + 1, at.y, at.z};
+		StateRef<BattleUnit> ref = {&s, alien->id};
+		s.current_battle->visibleUnits[s.getPlayer()].erase(ref);
+		checkEqual(trail(*alien, from), 0, "no trail where the player does not see the unit");
+		s.current_battle->visibleUnits[s.getPlayer()].insert(ref);
+		check(trail(*alien, from) > 0, "a trail where the player sees the unit");
+		BattleHazardMap::set(s, from, 0);
+	}
 }
 
 } // namespace

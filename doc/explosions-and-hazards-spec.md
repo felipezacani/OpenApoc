@@ -182,6 +182,25 @@ OpenApoc uses a hash of the tile and the period and leaves the game's random num
 Line of sight (`0x73578`): crossing a smoke tile costs 8 x strength of the 1200 sight budget,
 anti-alien and stun gas 4 x strength, fire nothing.
 
+### 3.8 The popper's smoke trail
+
+The unit movement routine (`0x46300`), each time a unit finishes a step, leaves smoke by the rule
+of `0x225E0`: nothing on a fire, else the smoke there plus 3 x the unit's current speed +
+random(10), at most 63 (`BattleHazardMap::addSmoke`). It does so only for units whose race number
+(unit +0x22, from agent type record +0x40) is 9, the popper (agent type 42), only while the
+player's side sees the unit (unit +0x25E + player) and not in multiplayer games. In real time the
+smoke goes on the tile left; in turn-based play the unit is first moved to the tile entered and
+the smoke goes there.
+
+The current speed (unit +0xF8) climbs towards a target speed by 1 a tick (by 1 every second tick
+at game speed 1). The target is the top speed for running, half of it for walking and a third
+prone (`0x4F2B1`, at least 1). The top speed is the speed stat / 8, rounded, held to 5..14 (unit
+set-up `0x1FDC0`), less for a heavy load (`0x5B0E0`). A popper (speed 110) runs at 14, so it
+leaves 42 + random(10) a step.
+
+OpenApoc uses the target speed from the first step (the climb takes about one step) and no load
+(poppers carry nothing). Before, OpenApoc left random(10) + 1 on every tile, seen or not.
+
 ## 4. Units
 
 ### 4.1 Once a second
@@ -331,6 +350,11 @@ These look odd but are kept because they shape how blasts and clouds behave in t
    may be the intended rule.
 5. **Anti-alien gas does not hurt a deeply stunned unit** (4.1).
 6. **About 25 effects a turn in turn-based play** (4.3), against 4 a turn-length of real time.
+7. **Poppers leave smoke only where the player sees them** (3.8). The smoke blocks sight and
+   stuns, so an unseen popper moves differently from a seen one. This may have been meant as a
+   cosmetic trail.
+8. **The trail goes on the tile entered in turn-based play** and on the tile left in real time
+   (3.8).
 
 ## 9. Not covered
 
@@ -343,9 +367,5 @@ These look odd but are kept because they shape how blasts and clouds behave in t
 - The burning picture on units: OpenApoc shows it while B is above 0; the original's frame rule
   was not read.
 - The AI blast forecasts `0x7D910` / `0x7DC50` use the same grid (battle AI lane).
-- Smoke trails of moving units: the original's movement code (`0x46300`) leaves smoke of
-  3 x speed through the rule of 3.6 (`0x225E0`) for units whose field +0x22 is 9 and a per-unit
-  flag is set. Which OpenApoc agent type that is was not settled; OpenApoc keeps its popper trail
-  (1 + random(10) through the same rule).
 - The delay of 2.1 is applied unless the OpenApoc option `OpenApoc.NewFeature.InstantExplosionDamage`
   is on; it is off by default (see `doc/openapoc-extras.md`).

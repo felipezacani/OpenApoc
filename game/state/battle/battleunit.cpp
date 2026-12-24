@@ -272,17 +272,10 @@ void BattleUnit::setPosition(GameState &state, const Vec3<float> &pos, bool goal
 			// Notify motion scanners
 			state.current_battle->notifyScanners(position);
 			tilesMoved++;
-			// Spread hazards if this agent does so
-			// (this overrides enzyme hazards)
-			// (doc/explosions-and-hazards-spec.md 3.3; how much smoke the original's moving
-			// units leave was not mapped to OpenApoc's agent types)
+			// The popper's smoke trail (this overrides enzyme hazards)
 			if (agent->type->spreadHazardDamageType)
 			{
-				BattleHazardMap::addSmoke(
-				    state, oldPosition,
-				    randBoundsInclusive(state.rng, 0, 10) +
-				        randBoundsInclusive(state.rng, agent->type->spreadHazardMinPower,
-				                            agent->type->spreadHazardMaxPower));
+				leaveSmokeTrail(state, oldPosition);
 			}
 			// Spawn enzyme hazards
 			else if (enzymeDebuffIntensity > 0)
@@ -4229,6 +4222,26 @@ void BattleUnit::spawnEnzymeSmoke(GameState &state)
 	// The original adds random(10) + 2 x the enzyme counter to the smoke here, at most 63
 	BattleHazardMap::addSmoke(state, position,
 	                          randBoundsInclusive(state.rng, 0, 10) + 2 * enzymeDebuffIntensity);
+}
+
+// doc/explosions-and-hazards-spec.md 3.8
+void BattleUnit::leaveSmokeTrail(GameState &state, Vec3<int> left)
+{
+	auto &b = *state.current_battle;
+	auto player = state.getPlayer();
+	if (owner != player && b.visibleUnits[player].count({&state, id}) == 0)
+	{
+		return;
+	}
+	// Top speed: the speed stat / 8 rounded, 5 to 14; a third of it prone, half walking
+	int stat = agent->current_stats.speed;
+	int top = clamp(stat / 8 + (stat % 8 > 4 ? 1 : 0), 5, 14);
+	int speed = movement_mode == MovementMode::Running ? top
+	            : movement_mode == MovementMode::Prone ? std::max(1, top / 3)
+	                                                   : std::max(1, top / 2);
+	// In real time the smoke goes on the tile left, in turn-based play on the tile entered
+	Vec3<int> at = b.mode == Battle::Mode::TurnBased ? (Vec3<int>)position : left;
+	BattleHazardMap::addSmoke(state, at, randBoundsInclusive(state.rng, 0, 10) + 3 * speed);
 }
 
 // doc/explosions-and-hazards-spec.md 4.2

@@ -719,6 +719,8 @@ class BattleUnit : public StateObject<BattleUnit>, public std::enable_shared_fro
 	void applyEnzymeEffect(GameState &state);
 	// Spawn enzyme smoke on this unit
 	void spawnEnzymeSmoke(GameState &state);
+	// The popper's smoke trail after moving out of a tile (doc/explosions-and-hazards-spec.md 3.8)
+	void leaveSmokeTrail(GameState &state, Vec3<int> left);
 	// The effect of the hazard on this unit's tile and of burning, once a second in real time
 	// (doc/explosions-and-hazards-spec.md 4.1)
 	void applyHazardEffect(GameState &state);
