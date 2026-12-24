@@ -564,6 +564,22 @@ void checkLootCraft()
 	state->current_battle.reset();
 }
 
+// Section 9: each rank adds 2 to what a unit is worth as a loss
+void checkRankValue()
+{
+	auto state = prepare();
+	auto battle = startBattle(*state);
+	auto agent = unitsOf(*battle, state->getPlayer()).front();
+	agent->agent->rank = Rank::Sergeant;
+	const int before = battle->score.casualtyPenalty;
+	agent->agent->modified_stats.health = 0;
+	agent->die(*state);
+	check(battle->score.casualtyPenalty == before - (agent->agent->type->score + 6),
+	      format("a sergeant's loss counts its value + 6 ({0})",
+	             before - battle->score.casualtyPenalty));
+	state->current_battle.reset();
+}
+
 } // namespace
 
 int main(int argc, char **argv)
@@ -599,6 +615,7 @@ int main(int argc, char **argv)
 	checkReinforcements();
 	checkKillRelations();
 	checkLootCraft();
+	checkRankValue();
 
 	if (failed)
 	{

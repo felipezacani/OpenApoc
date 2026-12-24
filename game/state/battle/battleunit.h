@@ -647,6 +647,9 @@ class BattleUnit : public StateObject<BattleUnit>, public std::enable_shared_fro
 	// Return true if the unit is conscious
 	// and not currently in the dropped state (current and target)
 	bool isConscious() const;
+	// What the unit is worth as a kill or a loss: its type's value, 2 more per rank
+	// (doc/battle-end-spec.md section 9)
+	int getValue() const;
 	// So we can stop going ->isLarge() all the time
 	bool isLarge() const { return agent->type->bodyType->large; }
 	// Whether unit is static - not moving, not falling, not changing body state

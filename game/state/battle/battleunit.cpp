@@ -1445,6 +1445,8 @@ void BattleUnit::beginTurn(GameState &state)
 
 bool BattleUnit::isDead() const { return agent->isDead() || destroyed; }
 
+int BattleUnit::getValue() const { return agent->type->score + 2 * (int)agent->rank; }
+
 bool BattleUnit::isUnconscious() const { return !isDead() && stunDamage >= agent->getHealth(); }
 
 bool BattleUnit::isConscious() const
@@ -4904,7 +4906,7 @@ void BattleUnit::die(GameState &state, StateRef<BattleUnit> attacker, bool viole
 	{
 		// Teamkill penalty morale
 		attacker->agent->modified_stats.loseMorale(20);
-		attacker->combatRating -= agent->type->score;
+		attacker->combatRating -= getValue();
 		// Teamkill penalty score
 		if (ourOrg == player)
 		{
@@ -4935,7 +4937,7 @@ void BattleUnit::die(GameState &state, StateRef<BattleUnit> attacker, bool viole
 	{
 		auto killerOrg = attacker->owner;
 		auto victimOrg = owner;
-		const int value = agent->type->score;
+		const int value = getValue();
 		auto civilian = state.getCivilian();
 		if (victimOrg != civilian)
 		{
@@ -4964,14 +4966,14 @@ void BattleUnit::die(GameState &state, StateRef<BattleUnit> attacker, bool viole
 	// Score for death/kill
 	if (ourOrg == player)
 	{
-		state.current_battle->score.casualtyPenalty -= agent->type->score;
+		state.current_battle->score.casualtyPenalty -= getValue();
 	}
 	else if (attacker && attackerOrg == player &&
 	         player->isRelatedTo(ourOrg) == Organisation::Relation::Hostile)
 	{
-		attacker->combatRating += agent->type->score;
-		attacker->experience.killScore += agent->type->score;
-		state.current_battle->score.combatRating += agent->type->score;
+		attacker->combatRating += getValue();
+		attacker->experience.killScore += getValue();
+		state.current_battle->score.combatRating += getValue();
 	}
 	// Penalty for unit in squad dying
 	int moraleLossPenalty = 0;

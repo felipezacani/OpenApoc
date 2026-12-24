@@ -219,8 +219,7 @@ values of hostile humans left unconscious added to the combat rating on a win. (
 thresholds 500/200/0/-200, the label "OK", and a leadership bonus that went negative.)
 
 Differences kept: OpenApoc's kill score only counts kills by the player's own units, keeps its own
--10 friendly fire row, scores captured live aliens by their species item, and gives every rank of
-an agent the same value (the original's unit value rises by 2 a promotion, section 9). A battle
+-10 friendly fire row and scores captured live aliens by their species item. A battle
 saved before this change has no stakes and rates every positive total Very Good.
 
 ## 6. Worn armour after the battle
@@ -332,8 +331,13 @@ updated as promotions are made, at most 7, and none in a skirmish (the original'
 battles have none). The debriefing has room for 7 names. (Before: no minimum score above Rookie,
 (rookies + squaddies) / (leaders + 1) for squaddies, > 2 for squad leaders, counts over every
 organisation's soldiers and never updated, unconscious agents promoted after a loss, at most 5.)
-Not done here: the +2 value per rank, which belongs with the units' values (commendations,
-maps-agents-ufopaedia.md A3).
+
+**Unit value by rank.** An agent starts at its type's value (10 for a human) and gains 2 a
+promotion, kept in the agent record, so the value is the type's value + 2 x rank. OpenApoc
+(`BattleUnit::getValue`) computes it from the rank and uses it wherever the battle counts a unit's
+value: casualties, the kill score, the relation changes of section 10, the stakes of section 5 and
+the brainsucker penalty. (Before: the type's value whatever the rank.) The commendation points
+that should add the victim's value (maps-agents-ufopaedia.md A3) are the units lane's.
 
 ## 10. Relations after a kill
 
@@ -347,10 +351,10 @@ being the ones in control of the two units, and nothing done when both are on th
   V / 4 (never above 100), otherwise nothing. Fractions are dropped.
 
 The battle program writes the relation table back for the city program (UFO2P `0xB2AB9`), so the
-changes last. The victim's value is 10 for a human, more with rank (section 9), and the alien
+changes last. The victim's value is 10 for a human plus 2 a rank (section 9), and the alien
 values of the header.
 
-**OpenApoc** (`BattleUnit::die`): the rule above with the agent type's value. X-COM's own row is
+**OpenApoc** (`BattleUnit::die`): the rule above with the unit's value (`BattleUnit::getValue`). X-COM's own row is
 left to OpenApoc's mirror of the others' attitudes, as everywhere. (Before: fixed -30 or -5 for the
 victim's organisation, -5 for its allies and +2 for its enemies, whatever was killed; a civilian's
 death changed the civilians' attitude; the sides were the agents' owners, not the units' current

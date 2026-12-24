@@ -3157,7 +3157,7 @@ void Battle::finishBattle(GameState &state)
 				u.second->agent->modified_stats.health = -1;
 				if (u.second->agent->owner == player)
 				{
-					state.current_battle->score.casualtyPenalty -= u.second->agent->type->score;
+					state.current_battle->score.casualtyPenalty -= u.second->getValue();
 				}
 			}
 			u.second->owner = u.second->agent->owner;
@@ -3301,7 +3301,7 @@ void Battle::finishBattle(GameState &state)
 			    u.second->isUnconscious() && !u.second->retreated &&
 			    player->isRelatedTo(u.second->owner) == Organisation::Relation::Hostile)
 			{
-				state.current_battle->score.combatRating += u.second->agent->type->score;
+				state.current_battle->score.combatRating += u.second->getValue();
 			}
 		}
 		// Live alien loot
@@ -4564,7 +4564,7 @@ UString BattleScore::getText()
 void BattleScore::addRatingPotential(GameState &state, BattleUnit &unit, bool reinforcement)
 {
 	auto player = state.getPlayer();
-	int value = unit.agent->type->score;
+	int value = unit.getValue();
 	// A Multiworm is worth the Hyperworms it would release too
 	if (unit.agent->type.id == "AGENTTYPE_MULTIWORM")
 	{
