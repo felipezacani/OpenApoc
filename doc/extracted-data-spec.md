@@ -103,3 +103,20 @@ non-empty row was enough for every unit to get the item: alien tier 1 grenades w
 the extractor keeps all ten rows (an empty row is an empty entry) and the generator gives nothing
 for an empty one. The sets are rules data, so saved games keep their old sets; new games get the
 original's chances.
+
+## 5. Damage modifier of X-COM androids (confidence: high)
+
+- The agent type record holds the row of the damage modifier table at +0x58. Types 0 to 33 have
+  row 0 (Human), the Corporate Boss (type 5) excepted; type 14 (Android) and type 15 (Alien Grey,
+  the hybrid) have row 0 too.
+- An X-COM agent reaches a battle through the unit file: the city program copies the type's
+  +0x58 into the unit record (UFO2P around `0xAD8EE`), the battle program copies that into the
+  battle unit (+0x2BB, TACP around `0x155B6`), and the damage routine (`0x5FEA0`) and the AI's
+  damage check (around `0x49F20`) read it there. Nothing else writes the battle unit's row.
+- Rows 1 (Mutant) and 2 (Android) of the table (TACP `0x2B1BB8`) are used by no agent type. Row 1
+  has the same numbers as row 0; row 2 would make the unit immune to smoke, stun gas, psionic
+  blast and anti-alien gas, with 20% stun damage and 60% fire damage.
+
+**OpenApoc.** `data/common_patch/gamestate/agent_types.xml` gave the X-COM android the Android
+row, so X-COM androids were immune to gas and psionic blast. Fixed: the Human row, as the
+original. The hybrid keeps the Mutant row, whose numbers are the Human row's.

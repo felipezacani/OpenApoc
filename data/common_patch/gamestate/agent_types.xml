@@ -971,7 +971,7 @@
           <value>0</value>
         </entry>
       </armor>
-      <damage_modifier>DAMAGEMODIFIER_ANDROID</damage_modifier>
+      <damage_modifier>DAMAGEMODIFIER_HUMAN</damage_modifier>
       <inventory>true</inventory>
       <improvementPercentagePhysical>10</improvementPercentagePhysical>
 	  <improvementPercentagePsi>0</improvementPercentagePsi>

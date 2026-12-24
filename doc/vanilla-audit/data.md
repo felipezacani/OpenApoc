@@ -160,6 +160,11 @@ anti-alien gas, 20% stun damage, 60% fire. In the original androids take full da
 special case for androids elsewhere in TACP (several compares with the type index checked, none
 relevant), but did not search exhaustively.
 
+**Fixed** (commit "X-COM androids take damage by the human row"). Checked again 2026-12-24: the
+battle unit's row is written only from the unit file (`0x155B9`), cleared at unit creation
+(`0x1F7D4`) and set from the type for units made in battle (`0x202BC`), so no android case
+exists in the damage path. Rule in [extracted-data-spec.md](../extracted-data-spec.md) section 5.
+
 ### 2.6 Airguard Anti-Air Cannon burst 2 (low-medium)
 
 **Original.** The vehicle fire routine `0x59E20` creates one projectile per shot (one call to
