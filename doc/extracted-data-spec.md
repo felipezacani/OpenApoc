@@ -120,3 +120,15 @@ original's chances.
 **OpenApoc.** `data/common_patch/gamestate/agent_types.xml` gave the X-COM android the Android
 row, so X-COM androids were immune to gas and psionic blast. Fixed: the Human row, as the
 original. The hybrid keeps the Mutant row, whose numbers are the Human row's.
+
+## 6. Equipment tier of organisations taken over (confidence: high)
+
+- When the city program arms an organisation's people (UFO2P `0xB5430`), the tier is the
+  organisation's tech level (record +6) + the week number - 1, **plus 3 when the organisation has
+  been taken over by the aliens** (record +0x11, organisations-spec.md section 1), then clamped to
+  0-11. The rest is section 4.
+
+**OpenApoc.** The human tier came from `Organisation::tech_level` alone (`game/state/shared/agent.cpp`),
+so a taken-over organisation's guards were armed like any other's. Fixed: three tiers higher when
+`takenOver` is set. The highest set already covers every tech level above its own, so the clamp
+needs no code.

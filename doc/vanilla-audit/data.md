@@ -244,6 +244,9 @@ first-infestation or game-sequence specs.
 `0xB5430` adds 3 to the tier when the organisation is taken over by the aliens (record +0x11).
 OpenApoc (`agent.cpp:170-174`) uses `tech_level` only.
 
+**Fixed** (commit "Taken-over organisations arm their people three tiers higher"); checked again
+2026-12-24 in `0xB5430`. Rule in [extracted-data-spec.md](../extracted-data-spec.md) section 6.
+
 ### 2.12 Vehicle equipment per-slot damage (no impact)
 
 Vehicle equipment +0x10 (destroy threshold, e.g. 100/200) and +0x12 (stop-working threshold, 60
