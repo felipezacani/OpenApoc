@@ -39,7 +39,7 @@ only in the fork-only `ATVUFOMission` and in options that are not about play).
 | Option | What it does | Original | Fork default | Upstream default |
 |---|---|---|---|---|
 | **Battle** | | | | |
-| InstantExplosionDamage | damage as the blast reaches each tile | one pass at detonation | on (closer) | on |
+| InstantExplosionDamage | blasts hurt at once, without the original's short delay | one pass after a delay | off | on |
 | PayloadExplosion | destroyed ammunition explodes or fires | yes, differently | on (closer) | on |
 | NoInstantThrows | stand and turn before throwing | throws at once, stance kept | off | on |
 | GravliftLineOfFire | lift floor pads never block fire or sight | they block | off | on |
@@ -85,15 +85,19 @@ Options kept on as help for the player, and options that are not about play, are
 ## Battle
 
 ### InstantExplosionDamage (`OpenApoc.NewFeature.InstantExplosionDamage`)
-- **What it does:** OpenApoc's blast grows from tile to tile (two rings every 8 ticks) whatever the
-  setting. On: each tile is damaged as the blast reaches it. Off: all damage waits until the blast
-  has stopped growing (`battle.cpp:1654`, `battleexplosion.cpp`).
+- **What it does (fork):** the blast is the original's ray cast in both settings
+  ([explosions-and-hazards-spec.md](explosions-and-hazards-spec.md) section 2). Off: its effect
+  comes after the original's delay, (power / falloff) / 2 x 2 + 11 ticks of 1/36 s for high
+  explosive and incendiary blasts and one tick for the others (`battle.cpp` `addExplosion`,
+  `BattleExplosion::delayTicks`). On: the effect comes at once. The picture is shown at once
+  either way.
+- **What it did before (upstream):** OpenApoc's blast grows from tile to tile (two rings every 8
+  ticks). On: each tile is damaged as the blast reaches it. Off: all damage waits until the blast
+  has stopped growing.
 - **Original:** everything in reach (map parts, units, items on the ground, fire and smoke) is
-  damaged in one pass when the blast goes off (TACP `0x7C600` -> `0x7C690` -> `0x7C9C0`). Neither
-  setting does this; "on" is closer.
-- **Fork default:** on. **Upstream default:** on.
-- **Note:** the explosions work (vanilla-plan milestone 10) replaces OpenApoc's blast with the
-  original's ray cast, applied in the detonation tick; the option then has nothing left to choose.
+  damaged in one pass when the delay runs out (TACP `0x58BE0`, `0x7C600` -> `0x7C690` ->
+  `0x7C9C0`).
+- **Fork default:** off (the original). **Upstream default:** on.
 - **Question:** none; the original is clear.
 
 ### PayloadExplosion (`OpenApoc.NewFeature.PayloadExplosion`)

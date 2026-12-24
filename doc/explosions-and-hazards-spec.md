@@ -309,4 +309,4 @@ These look odd but are kept because they shape how blasts and clouds behave in t
   sets off grenades; the original's item removal (`0x59540`) is called with its flag for this set,
   and what it does then was not compared in detail.
 - The delay of 2.1 is applied unless the OpenApoc option `OpenApoc.NewFeature.InstantExplosionDamage`
-  is on; it is on by default, so blasts hurt at once unless the player turns it off.
+  is on; it is off by default (see `doc/openapoc-extras.md`).

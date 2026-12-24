@@ -26,7 +26,7 @@ void check(bool condition, const UString &what)
 // Each option and the setting that plays like the original
 const std::vector<std::pair<const ConfigOptionBool *, bool>> originalSettings = {
     // Battle
-    {&Options::optionInstantExplosionDamage, true},
+    {&Options::optionInstantExplosionDamage, false},
     {&Options::optionPayloadExplosion, true},
     {&Options::optionNoInstantThrows, false},
     {&Options::optionGravliftLineOfFire, false},

@@ -343,7 +343,7 @@ ConfigOptionBool optionDebugCommandsVisible("OpenApoc.NewFeature", "DebugCommand
 ConfigOptionBool optionUFODamageModel("OpenApoc.NewFeature", "UFODamageModel",
                                       tr("X-Com 1 Damage model (0-200%)"), false);
 ConfigOptionBool optionInstantExplosionDamage("OpenApoc.NewFeature", "InstantExplosionDamage",
-                                              tr("Explosions damage instantly"), true);
+                                              tr("Explosions damage instantly"), false);
 ConfigOptionBool optionGravliftSounds("OpenApoc.NewFeature", "GravliftSounds",
                                       tr("Gravlift sounds"), false);
 ConfigOptionBool optionNoScrollSounds("OpenApoc.NewFeature", "NoScrollSounds",
