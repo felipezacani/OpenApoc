@@ -19,6 +19,27 @@ namespace OpenApoc
 #define BRIEFING_TITLES_OFFSET_START 3023446
 #define BRIEFING_TITLES_OFFSET_END 3023817
 
+// Offsets into TACP.EXE (v1.0): two tables with one entry per alien building function (39incub
+// .. 48gate in order): the four ground parts of a reinforcement pad, and the features that are the
+// building's objective (22 values, -1 ends the list) (doc/battle-end-spec.md sections 4 and 8)
+#define ALIEN_BUILDING_PADS_OFFSET_START 2955810
+#define ALIEN_BUILDING_PADS_OFFSET_END 2955850
+#define ALIEN_BUILDING_OBJECTIVES_OFFSET_START 2955852
+#define ALIEN_BUILDING_OBJECTIVES_OFFSET_END 2956732
+
+struct AlienBuildingPad
+{
+	uint8_t groundParts[4];
+};
+static_assert(sizeof(struct AlienBuildingPad) == 4, "Invalid alien_building_pad size");
+
+struct AlienBuildingObjectives
+{
+	int32_t features[22];
+};
+static_assert(sizeof(struct AlienBuildingObjectives) == 88,
+              "Invalid alien_building_objectives size");
+
 class TACP
 {
   public:
@@ -50,6 +71,9 @@ class TACP
 	// The 23 battle briefings and their titles (doc/briefings-and-front-end-spec.md 1)
 	std::unique_ptr<StrTab> briefing_texts;
 	std::unique_ptr<StrTab> briefing_titles;
+
+	std::unique_ptr<DataChunk<AlienBuildingPad>> alien_building_pads;
+	std::unique_ptr<DataChunk<AlienBuildingObjectives>> alien_building_objectives;
 
 	UString getDTypeId(int idx) const
 	{

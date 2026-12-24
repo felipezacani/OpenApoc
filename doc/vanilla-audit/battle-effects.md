@@ -206,6 +206,13 @@ OpenApoc: `Battle::checkMissionEnd` (`battle.cpp:2453`) ends the battle on unit 
 So killing the aliens wins without destroying the objective, and disabling the building does not
 save a battle where X-COM is down.
 
+**Fixed** (commit "Battle: End battles and disable alien buildings as the original does"; rules in
+[battle-end-spec.md](../battle-end-spec.md) sections 4 and 7). Additions found while fixing: the
+end check leaves eggs, chrysalises and the Corporate Boss out of both sides but counts the
+Queenspawn, which OpenApoc's movement test left out; with nobody fighting on either side the
+original stays undecided (OpenApoc keeps its loss); a win by the disabled building alone, with no
+X-COM unit left fighting, recovers no aliens.
+
 ### 2.14 Promotions (medium)
 
 Original (`0xB26F0`, only when scenario flag `0x1ED2C8` is 1): from the highest combat rating down
@@ -303,15 +310,22 @@ burst for launched pods (the Ufopaedia says so) was not checked.
 
 - Morale state 1 (`0xB1B70`): what +0x21E = 2 means (movement pace?) and how the unit moves.
 - Agent type numbers 1, 5, 12, 21 used by the morale, result and stun rules (likely egg,
-  chrysalis, queenspawn-like immobile kinds; not mapped to OpenApoc types).
+  chrysalis, queenspawn-like immobile kinds; not mapped to OpenApoc types). **Settled**: they are
+  the agent type table's +0x68 ids: 1 Multiworm Egg, 5 Chrysalis, 12 Queenspawn, 21 Corporate
+  Boss (battle-end-spec.md, header).
 - `0x23150`: in battle kind 2, aliens standing in line-of-sight blocks with spawn type 1 do not
-  count as enemies. Purpose not identified.
+  count as enemies. Purpose not identified. **Partly settled**: battle kind 2 is base defence
+  (UFO2P writes its scenario type 1 building, 2 base defence, 3 UFO, 4 raid into scenario +0x38);
+  the block byte is the raw spawn type, which OpenApoc's base maps do not keep, so the rule is not
+  followed (battle-end-spec.md section 4).
 - Turn-based state routines `0xBFD40`..`0xC1280` (copies of the real-time ones) not read.
 - Explosion kinds 0..4 (`0x3009A0`) not mapped to damage types; the depletion source of each item
   not traced.
 - Burning damage amount (`0x7AFB0` arguments) and the hazard spread rule (`0x7A8E0`) not read.
 - Collapse support test (`0x87100`) and falling debris (`0x84400`, `0x84C30`) not compared.
 - Scenario flag `0x1ED2C8` (gates promotions and row 4 of the debrief) not identified.
+  **Settled**: scenario +0x34, the campaign flag, always 1 in the campaign
+  (briefings-and-front-end-spec.md).
 - Not checked at all: motion scanner, multi-tracker, cloaking field, Stun Grapple range,
   Toxigun ammo, Dimension Destabiliser, Vortex Mine, Boomeroid, Megaspawn's weapons, popper trigger,
   flyers leaving at the map edge.

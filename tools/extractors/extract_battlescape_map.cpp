@@ -401,7 +401,7 @@ InitialGameStateExtractor::extractMapSectors(GameState &state, const UString &ma
 					// If this is alien map, then up the spawn priority for player spawns
 					if (ldata.spawn_priority == 0 && ldata.spawn_type == SPAWN_TYPE_PLAYER)
 					{
-						for (auto &entry : missionObjectives)
+						for (auto &entry : reinforcementTimers)
 						{
 							if (entry.first == mapRootName)
 							{

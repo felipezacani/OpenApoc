@@ -74,3 +74,110 @@ items with them.
 still on the map and has an inventory is added to the loot, as the ground items already were.
 (Before: only ground items were recovered; units that went down dropped everything on the ground
 during the battle, but what standing civilians and allies carried was not taken.)
+
+## 4. When the battle is over, and alien buildings
+
+### Who is still fighting
+
+The end check (`0x23190`, which calls `0x23720`) looks at the units still on the map from the
+side of the player in control. A unit keeps its side in the battle when it is present and
+conscious (stun below health), unless it is a Multiworm Egg, a Chrysalis or the Corporate Boss
+(type ids 1, 5 and 21). The Queenspawn counts. A unit belongs to the enemy when its side and the
+player's are hostile in either direction. One more exclusion applies in base defence battles
+(battle kind 2): an alien standing in a line-of-sight block whose raw spawn type is 1 does not
+count (`0x23150`, block byte +0x84).
+
+| Player's side fighting | Enemy fighting | Result |
+|---|---|---|
+| yes | no | won, but undecided at an alien building that is not disabled yet |
+| yes | yes | undecided |
+| no | yes | lost, but won at an alien building that has been disabled |
+| no | no | undecided |
+
+The check runs when a unit goes down (knock-out `0x5FC20`, death `0x60080`), when a unit leaves
+the map (`0x22670`), when control of a unit changes (`0x6C2C0`) and again after the end delay
+(`0x11CD0`). The message names what ended the battle (`0x10EE0`, strings of group 24):
+
+- a unit went down: "All hostile units are dead or unconscious. You win." (24.1) or "All your
+  units are unconscious or dead. You lose." (24.0);
+- one of the player's units left the map: "All your units have fled the combat zone." with
+  "You win." (24.36, at a disabled alien building) or "You lose." (24.33);
+- an enemy unit left the map: "All hostile units have fled the combat zone." with "You win."
+  (24.34) or "You lose." (24.37).
+
+### Alien buildings
+
+At a building owned by the aliens (scenario +0x60 = 1) in a building battle (+0x38 = 1), the
+building is **disabled** (`0x25590`) when:
+
+- in the Spawning Chamber (building function 1, map 40spawn): every Queenspawn and Multiworm Egg
+  is down (`0x259B0`; dead counts as down);
+- in the other nine (functions 0, 2-9): none of the function's objective features is left in the
+  map. The lists are a table in TACP (`0x281FA8`, 22 values per function, -1 ends a list):
+
+| Function | Map | Objective features |
+|---|---|---|
+| 0 | 39incub | 139-146 |
+| 1 | 40spawn | none (the units above) |
+| 2 | 41food | 140 |
+| 3 | 42megapd | 213-216, 223-226 |
+| 4 | 43sleep | 180, 181, 183 |
+| 5 | 44organ | 138-158 |
+| 6 | 45farm | 180-182 |
+| 7 | 46contrl | 155-158 |
+| 8 | 47maint | 142-144 |
+| 9 | 48gate | 76, 77, 78, 138 |
+
+When the last objective goes the message "Building has been disabled" (24.29) shows once. In the
+Spawning Chamber, once its objectives are down, Queenspawns and eggs no longer recover from stun
+(`0x65A10`).
+
+When the battle program writes its results (`0x156A0`), a disabled alien building makes the
+result a win even if the battle was undecided or aborted. If the player's side had nobody left
+fighting at that moment (`0x23720` is not a win by units), every alien-side unit is removed from
+the results, so no alien is taken, alive or dead; the items are recovered as for any win
+(section 3).
+
+**OpenApoc:**
+
+- `Battle::checkMissionEnd` follows the table, except that with nobody fighting on either side it
+  ends the battle as a loss (or a win at a disabled alien building), where the original waits. The
+  original's wait only ends when someone wakes up or the player aborts, so OpenApoc keeps its own
+  outcome here. The base defence exclusion is not followed: OpenApoc's base maps do not keep the
+  raw spawn type of their blocks. Civilians are left out of the check, as before.
+- `buildingCanBeDisabled` is set only at buildings owned by the aliens; `tryDisableBuilding` uses
+  the Spawning Chamber's units (eggs are now mission objectives, as the Queenspawn was) or the
+  features read from TACP's table by the extractor (`TACP::alien_building_objectives`); disabling
+  re-runs the end check. A downed objective unit of the Spawning Chamber does not recover once the
+  building is disabled.
+- `BattleView` picks the message from the last event as above.
+- `Battle::finishBattle` takes no aliens after a win at an alien building where none of the
+  player's units was left fighting.
+
+(Before: a win was declared with the objectives still standing, the objective lists were typed by
+hand and wrong for 42megapd, 44organ, 47maint and 48gate, objective units counted as done only when
+dead, stationary units such as the Queenspawn did not keep the aliens in the battle, and the
+disabled-building win showed "fled" messages that did not match what happened.)
+
+The upstream pull requests #1756 (Andre Faria: no win while the objectives stand, objective units
+done when not conscious) and #1781 (Jari: the four corrected lists) make the same corrections;
+the fork reads the lists from the executable instead of typing them.
+
+## 7. Tracker items: control changes, stun recovery, downed units' items
+
+- **Control changes end the battle (#1736).** Taking or losing control of a unit (`0x6C2C0`, at the
+  start and the end of mind control) runs the end check, so controlling the last enemy wins at
+  once. OpenApoc: `BattleUnit::changeOwner` re-runs `checkMissionEnd`.
+- **No recovery once the outcome is decided (#1772).** Stun recovery (`0x65A10`) runs only while
+  the battle end code (`0xE4C20`) is 0; the knock-out and death routines set it as soon as the
+  result is decided. So a unit cannot wake up during the end delay and undo the result.
+  OpenApoc: `BattleUnit::updateRegen` neither lowers stun nor lets a unit rise while
+  `missionEndTimer` runs. Upstream pull request #1773 (Nikita Makarov) makes the same change.
+- **Downed units' items (#739).** A unit knocked out (`0x5FC20` -> `0x57D20`) drops only a primed
+  item in a hand (the primed grenade the player was about to throw); everything else, armour
+  included, stays on it, so it still has its weapons when it wakes up. A unit that dies (`0x57C70`)
+  drops every item that is not armour; its armour stays on the body. A unit without an inventory
+  (built-in weapons only) keeps nothing: its items are destroyed. OpenApoc:
+  `BattleUnit::dropDown` drops what the original drops; armour no longer falls off a body. (Before:
+  any downed unit dropped all its gear, armour after the rest.) What stays on a downed or dead
+  unit is recovered after a win (section 3).

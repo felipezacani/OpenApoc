@@ -2443,6 +2443,23 @@ void Battle::abortMission(GameState &state)
 	}
 }
 
+namespace
+{
+// Eggs, chrysalises and the Corporate Boss do not keep their side in the battle
+// (doc/battle-end-spec.md section 4)
+bool keepsSideInBattle(const BattleUnit &u)
+{
+	if (!u.isConscious())
+	{
+		return false;
+	}
+	const auto &id = u.agent->type.id;
+	return id != "AGENTTYPE_MULTIWORM_EGG" && id != "AGENTTYPE_CHRYSALIS" &&
+	       id != "AGENTTYPE_CORPORATE_BOSS";
+}
+} // namespace
+
+// doc/battle-end-spec.md section 4
 void Battle::checkMissionEnd(GameState &state, bool retreated, bool forceReCheck)
 {
 	auto endBeginTimer = std::max((unsigned)1, missionEndTimer);
@@ -2457,69 +2474,41 @@ void Battle::checkMissionEnd(GameState &state, bool retreated, bool forceReCheck
 	loserHasRetreated = retreated;
 	auto civ = state.getCivilian();
 	auto player = state.getPlayer();
-	std::set<StateRef<Organisation>> orgsAlive;
-	for (auto &p : participants)
+	bool playerAlive = false;
+	bool enemyAlive = false;
+	for (auto &u : units)
 	{
-		if (p == civ)
+		auto org = u.second->owner;
+		if (org == civ || !keepsSideInBattle(*u.second))
 		{
 			continue;
 		}
-		for (auto &u : units)
+		if (org == player)
 		{
-			if (u.second->owner == p && u.second->isConscious())
-			{
-				bool normalUnit = false;
-				for (auto &mst : u.second->agent->type->bodyType->allowed_movement_states)
-				{
-					switch (mst)
-					{
-						case OpenApoc::MovementState::Normal:
-						case OpenApoc::MovementState::Running:
-						case OpenApoc::MovementState::Strafing:
-						case OpenApoc::MovementState::Reverse:
-						case OpenApoc::MovementState::Brainsuck:
-							normalUnit = true;
-							break;
-						default:
-							break;
-					}
-					if (normalUnit)
-						break;
-				}
-
-				if (normalUnit)
-				{
-					orgsAlive.insert(p);
-					break;
-				}
-			}
+			playerAlive = true;
+		}
+		else if (player->isRelatedTo(org) == Organisation::Relation::Hostile ||
+		         org->isRelatedTo(player) == Organisation::Relation::Hostile)
+		{
+			enemyAlive = true;
 		}
 	}
-	if (orgsAlive.find(player) == orgsAlive.end())
+	if (playerAlive)
 	{
-		playerWon = false;
-		missionEndTimer = endBeginTimer;
+		// Not over while an enemy fights on or the alien building still stands
+		playerWon = true;
+		const bool objectiveStands = buildingCanBeDisabled && !buildingDisabled;
+		missionEndTimer = enemyAlive || objectiveStands ? 0 : endBeginTimer;
 	}
 	else
 	{
-		playerWon = true;
+		// Won if the alien building has been disabled. With nobody left on either side the
+		// original waits for someone to wake up; OpenApoc ends the battle as a loss.
+		playerWon = buildingDisabled;
 		missionEndTimer = endBeginTimer;
-		for (auto &org : orgsAlive)
-		{
-			if (org == player)
-			{
-				continue;
-			}
-			if (player->isRelatedTo(org) == Organisation::Relation::Hostile)
-			{
-				missionEndTimer = 0;
-				break;
-			}
-		}
 	}
 }
-
-void Battle::checkIfBuildingDisabled(GameState &state [[maybe_unused]])
+void Battle::checkIfBuildingDisabled(GameState &state)
 {
 	if (!buildingCanBeDisabled || buildingDisabled || !tryDisableBuilding())
 	{
@@ -2527,33 +2516,32 @@ void Battle::checkIfBuildingDisabled(GameState &state [[maybe_unused]])
 	}
 	buildingDisabled = true;
 	fw().pushEvent(new GameEvent(GameEventType::BuildingDisabled));
+	checkMissionEnd(state, false, true);
 }
-
+// An alien building is disabled when its listed features are gone, or in the Spawning Chamber
+// when its Queenspawn and eggs are down (doc/battle-end-spec.md section 4)
 bool Battle::tryDisableBuilding()
 {
-	// Find a mission objective unit
-	for (auto &u : units)
+	if (mission_location_building &&
+	    mission_location_building->function.id == "BUILDINGFUNCTION_SPAWNING_CHAMBER")
 	{
-		if (u.second->owner != locationOwner)
+		for (auto &u : units)
 		{
-			continue;
+			if (u.second->owner == locationOwner && u.second->agent->type->missionObjective &&
+			    u.second->isConscious())
+			{
+				return false;
+			}
 		}
-		if (u.second->agent->type->missionObjective && !u.second->isDead())
-		{
-			// Mission objective unit found alive
-			return false;
-		}
+		return true;
 	}
-	// Find a mission objective object
 	for (auto &mp : map_parts)
 	{
 		if (mp->type->missionObjective && !mp->destroyed)
 		{
-			// Mission objective unit found alive
 			return false;
 		}
 	}
-	// Found nothing, building disabled
 	return true;
 }
 
@@ -2935,7 +2923,7 @@ void Battle::beginBattle(GameState &state, bool hotseat, StateRef<Organisation> 
 	}
 	b->hotseat = hotseat;
 	b->locationOwner = target_building->owner;
-	b->buildingCanBeDisabled = !b->tryDisableBuilding();
+	b->buildingCanBeDisabled = b->locationOwner == state.getAliens() && !b->tryDisableBuilding();
 	state.current_battle = b;
 }
 
@@ -3066,6 +3054,19 @@ void Battle::finishBattle(GameState &state)
 			{
 				e->ammo = payload->max_ammo;
 			}
+		}
+	}
+
+	// A win at an alien building by its disabling alone, with none of the player's units left
+	// fighting, recovers no aliens, alive or dead (doc/battle-end-spec.md section 4)
+	bool aliensRecovered = true;
+	if (state.current_battle->buildingCanBeDisabled)
+	{
+		aliensRecovered = false;
+		for (auto &u : state.current_battle->units)
+		{
+			aliensRecovered =
+			    aliensRecovered || (u.second->owner == player && keepsSideInBattle(*u.second));
 		}
 	}
 
@@ -3212,6 +3213,11 @@ void Battle::finishBattle(GameState &state)
 
 		const auto playerHasAlienStorage = playerHasCraftBioStorage || baseDefenseWithAlienStorage;
 
+		if (!aliensRecovered)
+		{
+			liveAliens.clear();
+			deadAliens.clear();
+		}
 		// Live alien loot
 		for (auto &u : liveAliens)
 		{

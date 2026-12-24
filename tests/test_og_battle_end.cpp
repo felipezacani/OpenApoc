@@ -3,6 +3,7 @@
 #include "framework/framework.h"
 #include "framework/logger.h"
 #include "game/state/battle/battle.h"
+#include "game/state/battle/battlemappart.h"
 #include "game/state/battle/battleunit.h"
 #include "game/state/city/building.h"
 #include "game/state/city/city.h"
@@ -50,13 +51,18 @@ sp<GameState> prepare()
 	return state;
 }
 
-// A battle at a building of the human city with the player's soldiers, a few aliens and civilians
-sp<Battle> startBattle(GameState &state, int civilians = 4, int guards = 0)
+// A battle at a building with the player's soldiers, a few aliens and civilians; by default a
+// building of the human city, else the alien building of the given function
+sp<Battle> startBattle(GameState &state, int civilians = 4, int guards = 0,
+                       const UString &alienFunction = "",
+                       std::map<StateRef<AgentType>, int> aliens = {})
 {
 	StateRef<Building> building;
-	for (auto &b : state.cities["CITYMAP_HUMAN"]->buildings)
+	for (auto &b :
+	     state.cities[alienFunction.empty() ? "CITYMAP_HUMAN" : "CITYMAP_ALIEN"]->buildings)
 	{
-		if (!b->base && b->battle_map && !building)
+		if (!b->base && b->battle_map && !building &&
+		    (alienFunction.empty() || b->function.id == alienFunction))
 		{
 			building = b;
 		}
@@ -78,7 +84,10 @@ sp<Battle> startBattle(GameState &state, int civilians = 4, int guards = 0)
 			craft = {&state, v.first};
 		}
 	}
-	std::map<StateRef<AgentType>, int> aliens = {{{&state, "AGENTTYPE_ANTHROPOD"}, 3}};
+	if (aliens.empty())
+	{
+		aliens = {{{&state, "AGENTTYPE_ANTHROPOD"}, 3}};
+	}
 	Battle::beginBattle(state, false, state.getAliens(), agents, &aliens, &guards, &civilians,
 	                    craft, building);
 	if (!state.current_battle)
@@ -229,6 +238,178 @@ void checkRecovery(bool won)
 	             recovered, won ? "win" : "loss", before));
 }
 
+int partNumber(const BattleMapPart &mp)
+{
+	const auto &id = mp.type.id;
+	return std::stoi(id.substr(id.rfind('_') + 1));
+}
+
+// Section 4: an alien building's objectives are the features of the original's table; the battle
+// does not end while they stand, and ends as a win once they are destroyed
+void checkAlienBuilding()
+{
+	auto state = prepare();
+	auto battle = startBattle(*state, 0, 0, "BUILDINGFUNCTION_MEGAPOD_CHAMBER");
+	check(battle->buildingCanBeDisabled, "the Megapod Chamber can be disabled");
+	const std::set<int> listed = {213, 214, 215, 216, 223, 224, 225, 226};
+	int objectives = 0;
+	for (auto &mp : battle->map_parts)
+	{
+		if (mp->type->missionObjective)
+		{
+			objectives++;
+			check(listed.count(partNumber(*mp)) == 1,
+			      format("{0} is not an objective of the Megapod Chamber", mp->type.id));
+		}
+	}
+	check(objectives > 0, "the Megapod Chamber has objectives");
+	for (auto &a : unitsOf(*battle, state->getAliens()))
+	{
+		knockOut(*a);
+	}
+	battle->checkMissionEnd(*state, false, true);
+	check(battle->missionEndTimer == 0, "no win while the objectives stand");
+	for (int round = 0; round < 5; round++)
+	{
+		for (auto &mp : battle->map_parts)
+		{
+			if (mp->type->missionObjective && !mp->destroyed)
+			{
+				mp->die(*state, false, false);
+			}
+		}
+	}
+	check(battle->buildingDisabled, "destroying the objectives disables the building");
+	check(battle->missionEndTimer > 0 && battle->playerWon,
+	      "the battle ends as a win once the building is disabled");
+	// The player's units all leave: still a win, as the building is disabled
+	for (auto &a : unitsOf(*battle, state->getPlayer()))
+	{
+		a->retreat(*state);
+	}
+	check(battle->playerWon, "leaving a disabled building is a win");
+	Battle::finishBattle(*state);
+	StateRef<AgentType> anthropod = {state.get(), "AGENTTYPE_ANTHROPOD"};
+	check(battle->bioLoot[anthropod->liveSpeciesItem] == 0 &&
+	          battle->bioLoot[anthropod->deadSpeciesItem] == 0,
+	      "no aliens are recovered after a win by the building alone");
+	state->current_battle.reset();
+}
+
+// Section 4: in the Spawning Chamber the Queenspawn and the eggs are the objective; once they are
+// down the building is disabled and they do not wake up again
+void checkSpawningChamber()
+{
+	auto state = prepare();
+	auto battle = startBattle(*state, 0, 0, "BUILDINGFUNCTION_SPAWNING_CHAMBER",
+	                          {{{state.get(), "AGENTTYPE_QUEENSPAWN"}, 1},
+	                           {{state.get(), "AGENTTYPE_MULTIWORM_EGG"}, 4},
+	                           {{state.get(), "AGENTTYPE_ANTHROPOD"}, 2}});
+	std::vector<sp<BattleUnit>> objectives;
+	for (auto &a : unitsOf(*battle, state->getAliens()))
+	{
+		if (a->agent->type->missionObjective)
+		{
+			objectives.push_back(a);
+		}
+	}
+	bool egg = false;
+	for (auto &o : objectives)
+	{
+		egg = egg || o->agent->type.id == "AGENTTYPE_MULTIWORM_EGG";
+	}
+	check(egg, "the Spawning Chamber's eggs are objectives");
+	check(battle->buildingCanBeDisabled, "the Spawning Chamber can be disabled");
+	if (objectives.empty())
+	{
+		state->current_battle.reset();
+		return;
+	}
+	for (auto &o : objectives)
+	{
+		knockOut(*o);
+	}
+	battle->checkIfBuildingDisabled(*state);
+	check(battle->buildingDisabled, "the Spawning Chamber is disabled with its objectives down");
+	const int stun = objectives.front()->stunDamage;
+	battle->missionEndTimer = 0;
+	objectives.front()->updateRegen(*state, TICKS_PER_SECOND * 5);
+	check(objectives.front()->stunDamage == stun, "a downed objective does not recover");
+	state->current_battle.reset();
+}
+
+// Section 7: once the outcome is decided nobody recovers from stun (#1772)
+void checkNoRecoveryAfterOutcome()
+{
+	auto state = prepare();
+	auto battle = startBattle(*state);
+	auto agent = unitsOf(*battle, state->getPlayer()).front();
+	agent->stunDamage = agent->agent->getHealth() + 2;
+	battle->missionEndTimer = 1;
+	agent->updateRegen(*state, TICKS_PER_SECOND * 3);
+	check(agent->stunDamage == agent->agent->getHealth() + 2,
+	      "no stun recovery once the outcome is decided");
+	battle->missionEndTimer = 0;
+	agent->updateRegen(*state, TICKS_PER_SECOND * 3);
+	check(agent->stunDamage < agent->agent->getHealth() + 2, "stun recovers while undecided");
+	state->current_battle.reset();
+}
+
+// Section 7: taking control of the last enemy ends the battle (#1736)
+void checkMindControlEnd()
+{
+	auto state = prepare();
+	auto battle = startBattle(*state, 0);
+	auto aliens = unitsOf(*battle, state->getAliens());
+	for (size_t i = 1; i < aliens.size(); i++)
+	{
+		knockOut(*aliens[i]);
+	}
+	battle->checkMissionEnd(*state, false, true);
+	check(battle->missionEndTimer == 0, "the battle goes on while one alien stands");
+	aliens[0]->changeOwner(*state, state->getPlayer());
+	check(battle->missionEndTimer > 0 && battle->playerWon,
+	      "controlling the last alien ends the battle as a win");
+	state->current_battle.reset();
+}
+
+// Section 7: a stunned unit keeps its items but a primed one in a hand; a dead unit drops all but
+// its armour (#739)
+void checkDownedUnitsItems()
+{
+	auto state = prepare();
+	auto battle = startBattle(*state, 0);
+	auto agents = unitsOf(*battle, state->getPlayer());
+	auto stunned = agents[0], dead = agents[1];
+	const size_t carried = stunned->agent->equipment.size();
+	const size_t groundBefore = battle->items.size();
+	stunned->stunDamage = stunned->agent->getHealth();
+	stunned->fallUnconscious(*state);
+	for (int i = 0; i < 200; i++)
+	{
+		battle->update(*state, 4);
+	}
+	check(stunned->agent->equipment.size() == carried,
+	      format("a stunned unit keeps its items ({0} of {1})", stunned->agent->equipment.size(),
+	             carried));
+	check(battle->items.size() == groundBefore, "a stunned unit drops nothing unprimed");
+	int armour = 0;
+	for (auto &e : dead->agent->equipment)
+	{
+		armour += e->type->type == AEquipmentType::Type::Armor ? 1 : 0;
+	}
+	dead->agent->modified_stats.health = 0;
+	dead->die(*state);
+	for (int i = 0; i < 400; i++)
+	{
+		battle->update(*state, 4);
+	}
+	check((int)dead->agent->equipment.size() == armour,
+	      format("a dead unit keeps only its armour ({0} items, {1} armour)",
+	             dead->agent->equipment.size(), armour));
+	state->current_battle.reset();
+}
+
 } // namespace
 
 int main(int argc, char **argv)
@@ -255,6 +436,11 @@ int main(int argc, char **argv)
 	checkAbort();
 	checkRecovery(true);
 	checkRecovery(false);
+	checkAlienBuilding();
+	checkSpawningChamber();
+	checkNoRecoveryAfterOutcome();
+	checkMindControlEnd();
+	checkDownedUnitsItems();
 
 	if (failed)
 	{

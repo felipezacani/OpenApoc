@@ -39,6 +39,32 @@ void InitialGameStateExtractor::readBattleMapParts(
 	}
 	size_t strategySpriteCount = strategySpriteTabFile.size() / 4;
 
+	// The alien building function of this map, if any: TACP's tables of objectives and
+	// reinforcement pads are in the order of the alien buildings' maps
+	// (doc/battle-end-spec.md sections 4 and 8)
+	std::set<int> objectiveFeatures;
+	int padGround = -1;
+	{
+		unsigned int function = 0;
+		for (auto &entry : reinforcementTimers)
+		{
+			if (entry.first == mapName)
+			{
+				for (auto feature : data_t.alien_building_objectives->get(function).features)
+				{
+					if (feature == -1)
+					{
+						break;
+					}
+					objectiveFeatures.insert(feature);
+				}
+				// A pad is a square of four ground parts; a unit appears on the first one
+				padGround = data_t.alien_building_pads->get(function).groundParts[0];
+			}
+			function++;
+		}
+	}
+
 	LogInfo("Loading {0} entries from \"{1}\"", objectCount, datFileName);
 
 	for (size_t i = 0; i < objectCount; i++)
@@ -281,17 +307,14 @@ void InitialGameStateExtractor::readBattleMapParts(
 			{
 				object->autoConvert = BattleMapPartType::AutoConvert::Smoke;
 			}
-			if (missionObjectives.find(mapName) != missionObjectives.end() &&
-			    missionObjectives.at(mapName).find(i) != missionObjectives.at(mapName).end())
+			if (objectiveFeatures.find((int)i) != objectiveFeatures.end())
 			{
 				object->missionObjective = true;
 			}
 		}
 		if (type == BattleMapPartType::Type::Ground)
 		{
-			if (reinforcementSpawners.find(mapName) != reinforcementSpawners.end() &&
-			    reinforcementSpawners.at(mapName).find(i) !=
-			        reinforcementSpawners.at(mapName).end())
+			if ((int)i == padGround)
 			{
 				object->reinforcementSpawner = true;
 			}
