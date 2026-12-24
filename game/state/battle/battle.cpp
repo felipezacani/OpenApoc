@@ -2261,9 +2261,10 @@ void Battle::updateTBBegin(GameState &state)
 	turnEndAllowed = false;
 	lowMoraleProcessed = false;
 
+	// The original's between-rounds timers run 400 of its ticks (doc/battle-end-spec.md section 8)
 	if (reinforcementsInterval > 0 && currentActiveOrganisation == locationOwner)
 	{
-		ticksUntilNextReinforcement -= TICKS_PER_TURN;
+		ticksUntilNextReinforcement -= 400 * TICKS_MULTIPLIER;
 		while (ticksUntilNextReinforcement <= 0)
 		{
 			ticksUntilNextReinforcement += reinforcementsInterval;
@@ -2583,58 +2584,95 @@ void Battle::refreshLeadershipBonus(StateRef<Organisation> org)
 	}
 }
 
+// One unit of a kind already in the battle, on a pad (doc/battle-end-spec.md section 8)
 void Battle::spawnReinforcements(GameState &state)
 {
-	if (locationOwner->guard_types_reinforcements.empty())
+	// The original's alien kinds in the order of its battle numbers, egg (1) to psimorph (11)
+	static const std::vector<UString> alienKinds = {
+	    "AGENTTYPE_MULTIWORM_EGG", "AGENTTYPE_BRAINSUCKER", "AGENTTYPE_MULTIWORM",
+	    "AGENTTYPE_HYPERWORM",     "AGENTTYPE_CHRYSALIS",   "AGENTTYPE_ANTHROPOD",
+	    "AGENTTYPE_SKELETOID",     "AGENTTYPE_SPITTER",     "AGENTTYPE_POPPER",
+	    "AGENTTYPE_MEGASPAWN",     "AGENTTYPE_PSIMORPH"};
+	auto kindNumber = [](const BattleUnit &u)
 	{
-		return;
-	}
-	int countUnits = 0;
-	for (auto &u : units)
+		auto it = std::find(alienKinds.begin(), alienKinds.end(), u.agent->type.id);
+		return it == alienKinds.end() ? -1 : (int)(it - alienKinds.begin());
+	};
+	// Anthropods, Skeletoids, Spitters and Poppers that have been in the battle
+	std::vector<StateRef<AgentType>> kinds;
+	for (int k = 5; k <= 8; k++)
 	{
-		if (u.second->owner != locationOwner || u.second->retreated || u.second->isDead())
+		for (auto &u : units)
 		{
-			continue;
+			if (kindNumber(*u.second) == k)
+			{
+				kinds.push_back(u.second->agent->type);
+				break;
+			}
 		}
-		countUnits++;
 	}
-	if (countUnits >= MAX_UNITS_PER_SIDE)
+	if (kinds.empty())
 	{
 		return;
 	}
-	std::set<Vec3<int>> reinforcementLocations;
+	// The first pad from a random tile on, scanning the map row by row and wrapping round; a pad
+	// with a unit on it is passed over
+	auto tileIndex = [this](Vec3<int> p) { return (p.z * size.y + p.y) * size.x + p.x; };
+	std::map<int, Vec3<int>> pads;
 	for (auto &mp : map_parts)
 	{
-		if (!mp->type->reinforcementSpawner || mp->destroyed)
+		if (mp->type->reinforcementSpawner && !mp->destroyed &&
+		    !map->getTile(mp->position)->getUnitIfPresent(true, true))
 		{
-			continue;
+			pads[tileIndex(mp->position)] = mp->position;
 		}
-		Vec3<int> pos = mp->position;
-		if (map->getTile(pos)->getUnitIfPresent(true, true))
-		{
-			continue;
-		}
-		reinforcementLocations.insert(pos);
 	}
-	if (reinforcementLocations.empty())
+	if (pads.empty())
 	{
 		return;
 	}
-	// FIXME: Proper spawning algorithm for reinforcements, for now spawn 4 randoms
-	for (int i = 0; i < 4; i++)
+	auto pad = pads.lower_bound(randBoundsExclusive(state.rng, 0, size.x * size.y * size.z));
+	if (pad == pads.end())
 	{
-		auto pos = pickRandom(state.rng, reinforcementLocations);
-		reinforcementLocations.erase(pos);
-		auto type = pickRandom(state.rng, locationOwner->guard_types_reinforcements);
-		auto u = state.current_battle->spawnUnit(state, locationOwner, type,
-		                                         {pos.x + 0.5f, pos.y + 0.5f, pos.z + 0.1f}, {0, 0},
-		                                         type->bodyType->getFirstAllowedState());
-		score.addRatingPotential(state, *u, true);
-		if (++countUnits >= MAX_UNITS_PER_SIDE)
+		pad = pads.begin();
+	}
+	// The battle holds 60 units; when it is full the body of the dead alien of the lowest kind
+	// number is cleared to make room
+	int slots = 0;
+	sp<BattleUnit> body;
+	for (auto &u : units)
+	{
+		auto &unit = u.second;
+		if (unit->isDead() && unit->destroyed)
 		{
-			break;
+			continue;
+		}
+		slots++;
+		if (unit->isDead() && kindNumber(*unit) >= 0 &&
+		    (!body || kindNumber(*unit) < kindNumber(*body)))
+		{
+			body = unit;
 		}
 	}
+	if (slots >= MAX_UNITS_IN_BATTLE)
+	{
+		if (!body)
+		{
+			return;
+		}
+		body->markUnVisible(state);
+		if (body->shadowObject)
+		{
+			body->shadowObject->removeFromMap();
+		}
+		body->tileObject->removeFromMap();
+		body->destroyed = true;
+	}
+	auto type = pickRandom(state.rng, kinds);
+	auto pos = pad->second;
+	auto u = spawnUnit(state, locationOwner, type, {pos.x + 0.5f, pos.y + 0.5f, pos.z + 0.1f},
+	                   {0, 0}, type->bodyType->getFirstAllowedState());
+	score.addRatingPotential(state, *u, true);
 }
 
 void Battle::handleProjectileHit(GameState &state, sp<Projectile> projectile, bool displayDoodad,

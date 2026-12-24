@@ -241,6 +241,43 @@ piece worn down to nothing is lost during the battle belongs to the damage rules
   any downed unit dropped all its gear, armour after the rest.) What stays on a downed or dead
   unit is recovered after a win (section 3).
 
+## 8. Alien dimension reinforcements
+
+In a battle at an alien building (owner 1, building battle) the aliens get reinforcements
+(`0x24640`). In real time it runs every tick (caller `0x6AFA8`); in turn-based play it runs 400
+times at the end of each full round with the other between-round timers (loop at `0xB6F80`), so a
+round counts as 400 of the original's ticks, about 11 seconds. Each run lowers a countdown
+(`0x27AD10`) by the game-speed step; when it runs out:
+
+1. **Pad** (`0x247B0`): a random tile is picked and the map is scanned from there on, x fastest,
+   then y, then level, wrapping round to the start, for the first 2 x 2 square of ground parts
+   matching the function's pattern (table `0x281F7E`, four bytes a function: 208, 209 for x + 1,
+   210 for y + 1, 211 for x + 1 and y + 1, the same for all ten). The unit goes to the square's
+   first tile. The search does not look for units on the pad. A ground part destroyed into another
+   part no longer matches.
+2. **Kind** (`0x24A20`): one of the distinct kinds Anthropod, Skeletoid, Spitter and Popper
+   (battle kinds 6-9) among every unit that has been in the battle, alive, dead or gone, at
+   random. If there is none, nothing comes.
+3. **Room** (`0x246F0`): the battle holds 60 units. When it is full, the body of the dead alien
+   with the lowest kind number (kinds 1-11) is cleared to make room.
+4. **One** unit is made for the aliens with its built-in equipment (`0x1F9E0`, `0x24B30`).
+5. The countdown restarts from the building function's interval (scenario +0xB0: 20, 18, 35, 10,
+   40, 20, 12, 10, 30 and 5 seconds for 39incub .. 48gate).
+
+Each reinforcement adds its value and its items' scores to what the player could gain and what
+the aliens could lose (`0x24E90`, section 5).
+
+**OpenApoc** (`Battle::spawnReinforcements`, `Battle::update`, `Battle::updateTBBegin`): one unit
+at a time, of a kind found as above, on the first pad from a random tile in the same scan order;
+the extractor reads the pad table from TACP (`TACP::alien_building_pads`) and marks only the
+first part of the pattern, so each pad counts once. A body is cleared when 60 units are in the
+battle. A turn-based round takes 400 x 4 OpenApoc ticks off the countdown, once a round at the
+aliens' turn. Kept from OpenApoc: a pad with a unit standing on it is passed over (two units on one
+tile are not supported); the interval table stays typed in the extractor (it comes from the city
+program's scenario block, not from a TACP table). (Before: four units at once from the aliens'
+fixed list Anthropod, Spitter, Skeletoid on any of the pads' eight ground parts, at most 36 live
+aliens, and 4 seconds a turn.)
+
 ## 9. Promotions
 
 At the end of a campaign battle (`0xB26F0`, only when the campaign flag, scenario +0x34 at

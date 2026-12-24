@@ -438,6 +438,46 @@ void checkArmourRestored()
 	check(armour->armor == armour->type->armor, "worn armour is whole after the battle");
 }
 
+// Section 8: one reinforcement at a time, of a kind already in the battle, on a pad; turn-based
+// rounds run 400 of the original's ticks of the clock
+void checkReinforcements()
+{
+	auto state = prepare();
+	auto battle = startBattle(*state, 0, 0, "BUILDINGFUNCTION_MEGAPOD_CHAMBER",
+	                          {{{state.get(), "AGENTTYPE_SPITTER"}, 2}});
+	auto count = [&]() { return (int)unitsOf(*battle, state->getAliens()).size(); };
+	const int before = count();
+	battle->spawnReinforcements(*state);
+	check(count() == before + 1, "one reinforcement at a time");
+	for (auto &u : unitsOf(*battle, state->getAliens()))
+	{
+		check(u->agent->type.id == "AGENTTYPE_SPITTER",
+		      format("reinforcements are of the battle's kinds ({0})", u->agent->type.id));
+	}
+	auto newest = unitsOf(*battle, state->getAliens()).back();
+	bool onPad = false;
+	for (auto &mp : battle->map_parts)
+	{
+		onPad = onPad || (mp->type->reinforcementSpawner &&
+		                  Vec3<int>(mp->position) == Vec3<int>(newest->position));
+	}
+	check(onPad, "a reinforcement appears on a pad's first tile");
+	int pads = 0;
+	for (auto &mp : battle->map_parts)
+	{
+		pads += mp->type->reinforcementSpawner ? 1 : 0;
+	}
+	check(pads > 0 && pads <= 16, format("pads are counted once each ({0})", pads));
+	// The Megapod Chamber's interval is 10 s: one round of 400 original ticks (11 s) brings one
+	battle->ticksUntilNextReinforcement = battle->reinforcementsInterval;
+	battle->currentActiveOrganisation = state->getAliens();
+	const int beforeRound = count();
+	battle->updateTBBegin(*state);
+	check(count() == beforeRound + 1,
+	      format("a turn-based round brings a reinforcement ({0} -> {1})", beforeRound, count()));
+	state->current_battle.reset();
+}
+
 } // namespace
 
 int main(int argc, char **argv)
@@ -470,6 +510,7 @@ int main(int argc, char **argv)
 	checkMindControlEnd();
 	checkDownedUnitsItems();
 	checkArmourRestored();
+	checkReinforcements();
 
 	if (failed)
 	{
