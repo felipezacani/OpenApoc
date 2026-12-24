@@ -389,8 +389,12 @@ void UfopaediaCategoryView::setFormStats()
 							{
 								statsLabels[row]->setText(tr("Ammo type"));
 								statsValues[row++]->setText(ref->ammo_type->name);
-								statsLabels[row]->setText(tr("Ammo capacity"));
-								statsValues[row++]->setText(Strings::fromInteger(ref->max_ammo));
+								if (ref->getShownAmmoCapacity() > 0)
+								{
+									statsLabels[row]->setText(tr("Ammo capacity"));
+									statsValues[row++]->setText(
+									    Strings::fromInteger(ref->getShownAmmoCapacity()));
+								}
 							}
 							if (ref->turn_rate > 0)
 							{

@@ -69,6 +69,7 @@ void InitialGameStateExtractor::extractVehicleEquipment(GameState &state) const
 		// FIXME: max_ammo 0xffff is used for 'no ammo' (IE automatically-recharging stuff)
 
 		e->max_ammo = edata.max_ammo;
+		e->ammo_capacity_divisor = edata.ammo_capacity_divisor;
 		// This is wrong!?
 		// e->ammo_type = format("{0}", (int)edata.ammo_type);
 		// Force all sprites into the correct palette by using A_RANDOM_VEHICLES_BACKGROUND pcx

@@ -23,7 +23,9 @@ struct VehicleEquipmentData
 	uint16_t weight;
 	uint16_t max_ammo;
 	uint16_t ammo_type;
-	uint16_t unknown1;
+	// The Ufopaedia shows max_ammo divided by this as the capacity (doc/extracted-data-spec.md
+	// section 7)
+	uint16_t ammo_capacity_divisor;
 	uint16_t sprite_idx;
 	uint8_t size_x;
 	uint8_t size_y;

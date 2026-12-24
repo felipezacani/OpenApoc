@@ -197,3 +197,5 @@ OpenApoc goes through its sections in std::map key order, which is alphabetical 
   - the recruit screen columns;
   - the friendly-kill penalty;
   - OpenApoc's hard-coded 40spawn spawn locations (`extract_battlescape_map.cpp:249-263`) against the original.
+
+**Ammo capacity** (from the Ufopaedia lane, item record +0x0A): **Fixed** (commit "Ufopaedia: vehicle weapons show the original's ammo capacity"); the word is read only by this page, firing takes one unit per shot. Rule in [extracted-data-spec.md](../extracted-data-spec.md) section 7.

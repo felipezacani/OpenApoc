@@ -132,3 +132,19 @@ original. The hybrid keeps the Mutant row, whose numbers are the Human row's.
 so a taken-over organisation's guards were armed like any other's. Fixed: three tiers higher when
 `takenOver` is set. The highest set already covers every tech level above its own, so the clamp
 needs no code.
+
+## 7. Vehicle weapon ammunition capacity shown (confidence: high)
+
+- The vehicle equipment item record (UFO2P `0x1296A4`, 24 bytes per item) has a word at +0x0A
+  after the maximum ammunition (+0x06) and the ammunition type (+0x08). For the weapons that use
+  ammunition it is 1, except the Rendor Plasma Gun (2) and the Plasma Multi-System (3). It also
+  holds other numbers for engines and alien weapons, which no code reads as a divisor.
+- The only reader is the Ufopaedia's vehicle equipment page (`0x8AF8C`): after "Ammo type", when
+  the word is not 0, it shows "Ammo capacity" = maximum ammunition / the word (Rendor 140 shown as
+  70, Plasma Multi-System 90 shown as 30).
+- City combat does not use it: each shot takes one unit of ammunition (`0x5A378`), and reloading
+  fills up to the maximum (`0x5E758`). So the field changes only what the page shows.
+
+**OpenApoc.** The extractor did not read the word and the page showed the maximum. Fixed: it is
+extracted into `VEquipmentType::ammo_capacity_divisor` and the page shows
+`getShownAmmoCapacity()`; firing is unchanged.
