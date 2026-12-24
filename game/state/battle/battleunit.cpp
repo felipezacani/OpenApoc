@@ -1430,6 +1430,33 @@ bool BattleUnit::spendTU(GameState &state, int cost, bool ignoreKneelReserve,
 	return true;
 }
 
+bool BattleUnit::checkActionTU(GameState &state, int cost, const UString &text)
+{
+	if (state.current_battle->mode != Battle::Mode::TurnBased || canAfford(state, cost))
+	{
+		return true;
+	}
+	notifyReserve(state, false, false);
+	if (owner == state.current_battle->currentActiveOrganisation)
+	{
+		sendAgentMessage(state, format("{0}{1}", text, cost));
+	}
+	return false;
+}
+
+bool BattleUnit::orderPsiAttack(GameState &state, StateRef<BattleUnit> target, PsiStatus status,
+                                StateRef<AEquipmentType> item)
+{
+	// Psi energy is checked first; a paid attempt is spent even if the attack fails
+	if (agent->modified_stats.psi_energy < getPsiCost(status) ||
+	    !checkActionTU(state, getPsiAttemptCost(), tr("Not enough TU's - TU cost per attempt: ")) ||
+	    !spendTU(state, getPsiAttemptCost()))
+	{
+		return false;
+	}
+	return startAttackPsi(state, target, status, item);
+}
+
 void BattleUnit::spendRemainingTU(GameState &state, bool allowInterrupt)
 {
 	agent->modified_stats.time_units = 0;
@@ -1469,6 +1496,8 @@ int BattleUnit::getTeleporterCharge(Vec3<int> target) const
 	const int larger = std::max(horizontal, vertical), smaller = std::min(horizontal, vertical);
 	return (larger + smaller / 2) / 2;
 }
+
+int BattleUnit::getPsiAttemptCost() const { return getPercentageCost(40); }
 
 int BattleUnit::getTurnCost() const { return 1; }
 
@@ -5434,9 +5463,10 @@ bool BattleUnit::useItem(GameState &state, sp<AEquipment> item)
 				if (state.current_battle->mode == Battle::Mode::TurnBased)
 				{
 					// 10% of max TUs
-					if (!spendTU(state, getMotionScannerCost()))
+					if (!checkActionTU(state, getMotionScannerCost(),
+					                   tr("Not enough TU's - TU cost to activate: ")) ||
+					    !spendTU(state, getMotionScannerCost()))
 					{
-						LogWarning("Notify unsufficient TU for motion scanner");
 						return false;
 					}
 				}

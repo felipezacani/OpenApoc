@@ -240,7 +240,10 @@ original"); rules in [battle-rules-spec.md](../battle-rules-spec.md) section 4.
   (an auto shot of F = 15 was 3%, the original's 3.75%).
 - The "Not enough TUs - TU cost per ..." popups for throw, medikit, use, activate and psi
   (`0x3F059`, `0x400D5`, `0xAA477`, `0x3EBBD`, `0x3F5FF`) are missing; OpenApoc only has the
-  pick-up one (`aequipscreen.cpp:682`).
+  pick-up one (`aequipscreen.cpp:682`). **Fixed** on the fork ("Battle: Not enough TU messages, and
+  psi attempts cost 10% of the TUs"). Also found: the psi attempt itself costs 10% of the TUs
+  (`0x3F505`), which OpenApoc never charged. Rule in
+  [battle-rules-spec.md](../battle-rules-spec.md) section 3.7.
 
 ### 2.11 Stamina drain model (low, confidence medium)
 

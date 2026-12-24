@@ -2634,6 +2634,11 @@ void BattleView::orderThrow(Vec3<int> target, bool right)
 	{
 		return;
 	}
+	if (!unit->checkActionTU(*state, unit->getThrowCost(),
+	                         tr("Not enough TU's - TU cost per throw: ")))
+	{
+		return;
+	}
 
 	if (unit->setMission(*state, BattleUnitMission::throwItem(*unit, item, target)))
 	{
@@ -2904,8 +2909,9 @@ void BattleView::orderTeleport(Vec3<int> target, bool right)
 	auto item = unit->agent->getFirstItemInSlot(right ? EquipmentSlotType::RightHand
 	                                                  : EquipmentSlotType::LeftHand);
 
-	// FIXME: REMOVE TEMPORARY CHEAT
-	if (!item || item->type->type != AEquipmentType::Type::Teleporter)
+	// The free teleport is a debug cheat (debug hotkey mode, middle click) and never happens in
+	// play
+	if ((!item || item->type->type != AEquipmentType::Type::Teleporter) && debugHotkeyMode)
 	{
 		LogWarning("Using teleporter cheat!");
 		item = mksp<AEquipment>();
@@ -2914,7 +2920,12 @@ void BattleView::orderTeleport(Vec3<int> target, bool right)
 		item->ammo = item->type->max_ammo;
 	}
 
-	if (!item)
+	if (!item || item->type->type != AEquipmentType::Type::Teleporter)
+	{
+		return;
+	}
+	if (!unit->checkActionTU(*state, unit->getTeleporterCost(),
+	                         tr("Not enough TU's - TU cost to use: ")))
 	{
 		return;
 	}
@@ -3030,7 +3041,7 @@ void BattleView::orderPsiAttack(StateRef<BattleUnit> u, PsiStatus status, bool r
 	auto item = unit->agent->getFirstItemInSlot(right ? EquipmentSlotType::RightHand
 	                                                  : EquipmentSlotType::LeftHand);
 
-	if (unit->startAttackPsi(*state, u, status, item->type))
+	if (unit->orderPsiAttack(*state, u, status, item->type))
 	{
 		activeTab->findControlTyped<RadioButton>("BUTTON_CONTROL")->setChecked(false);
 		activeTab->findControlTyped<RadioButton>("BUTTON_PANIC")->setChecked(false);
@@ -3043,6 +3054,12 @@ void BattleView::orderPsiAttack(StateRef<BattleUnit> u, PsiStatus status, bool r
 void BattleView::orderHeal(BodyPart part)
 {
 	auto unit = battle.battleViewSelectedUnits.front();
+	if (unit->fatalWounds[part] > 0 &&
+	    !unit->checkActionTU(*state, unit->getMedikitCost(),
+	                         tr("Not enough TU's - TU cost per wound: ")))
+	{
+		return;
+	}
 
 	unit->useMedikit(*state, part);
 }

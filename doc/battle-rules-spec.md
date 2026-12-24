@@ -164,6 +164,26 @@ than 10 TU wraps round to about 250 TU. OpenApoc keeps the floor of 10.
 **OpenApoc** used the same formula with a floor of 8 and no leg wound effect. The body kind is
 extracted as `AgentType::bodyKind` (X-COM's own agent types, filled in by hand, are kind 0).
 
+### 3.7 "Not enough TU's" messages
+
+When the charge for one of these orders fails (`0xBADA0`, reserves counted), and the unit is the
+current player's and it is its side's turn, the original shows the text followed by the action's
+cost, without the unit's name (the reserve message of 3.5 may come first):
+
+| Order | Cost | Text | Site |
+|---|---|---|---|
+| Throw (on the click itself) | 20% | 35.103 "Not enough TU's - TU cost per throw: " | `0x3F002` |
+| Medikit, per wound | 37.5% | 35.108 "... per wound: " | `0x40068` |
+| Teleporter | 55% | 35.109 "... to use: " | `0xAA41B` |
+| Motion scanner | 10% | 35.110 "... to activate: " | `0x3EB61` |
+| Psi attack | 10% | 35.111 "... per attempt: " | `0x3F505` |
+
+A psi attempt costs 10% of the turn's TUs in the original, charged after the psi energy check and
+before the attack, so a failed attempt is paid for too. **OpenApoc** charged no TUs for psi and
+had only the pick-up message (`aequipscreen.cpp`). `BattleUnit::checkActionTU` (the check and
+message, called by the battle view for throw, medikit and teleporter and by the scanner's use) and
+`BattleUnit::orderPsiAttack` (used by the player and the AI) now do this.
+
 ## 4. Throwing
 
 ### 4.1 Range

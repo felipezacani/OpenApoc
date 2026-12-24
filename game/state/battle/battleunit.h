@@ -606,6 +606,14 @@ class BattleUnit : public StateObject<BattleUnit>, public std::enable_shared_fro
 	             bool ignoreShootReserve = false, bool allowInterrupt = false);
 	// Spend all remaining TUs for the unit
 	void spendRemainingTU(GameState &state, bool allowInterrupt = false);
+	// In turn-based play, whether the unit can afford an action; if not, the reserve message and
+	// the original's "Not enough TU's - ..." text followed by the cost
+	// (doc/battle-rules-spec.md 3.7)
+	bool checkActionTU(GameState &state, int cost, const UString &text);
+	// A psi attack as ordered: 10% of the turn's TUs per attempt in turn-based play, then the
+	// attack (doc/battle-rules-spec.md 3.7)
+	bool orderPsiAttack(GameState &state, StateRef<BattleUnit> target, PsiStatus status,
+	                    StateRef<AEquipmentType> item);
 	// Do routine that must be done at unit's turn start
 	// Called after updateTB was called
 	void beginTurn(GameState &state);
@@ -624,6 +632,8 @@ class BattleUnit : public StateObject<BattleUnit>, public std::enable_shared_fro
 	int getMotionScannerCost() const;
 	// Get cost to use teleporter
 	int getTeleporterCost() const;
+	// Get cost of a psi attempt
+	int getPsiAttemptCost() const;
 	// Teleporter charge a jump to the target uses: its distance in tiles
 	int getTeleporterCharge(Vec3<int> target) const;
 	// Get cost to turn 1 frame

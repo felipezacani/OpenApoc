@@ -210,6 +210,28 @@ void checkLegWound()
 	state->current_battle = nullptr;
 }
 
+// Actions refused for lack of TUs, and the psi attempt's cost (spec 3.7)
+void checkActions()
+{
+	auto state = prepare();
+	auto s = withTU(*state, 60);
+	check(s.unit->getPsiAttemptCost() == 6, "a psi attempt is 10%");
+	check(s.unit->checkActionTU(*state, s.unit->getThrowCost(), "throw: "),
+	      "a unit with the TUs may act");
+	s.agent->modified_stats.time_units = 5;
+	check(!s.unit->checkActionTU(*state, s.unit->getThrowCost(), "throw: "),
+	      "a unit without the TUs is refused");
+	s.agent->modified_stats.psi_energy = 100;
+	check(!s.unit->orderPsiAttack(*state, {}, PsiStatus::Panic, {}),
+	      "no psi attempt without its TUs");
+	check(s.agent->modified_stats.time_units == 5 && s.agent->modified_stats.psi_energy == 100,
+	      "a refused attempt costs nothing");
+	state->current_battle->mode = Battle::Mode::RealTime;
+	check(s.unit->checkActionTU(*state, s.unit->getThrowCost(), "throw: "),
+	      "real time has no TU check");
+	state->current_battle = nullptr;
+}
+
 } // namespace
 
 int main(int argc, char **argv)
@@ -236,6 +258,7 @@ int main(int argc, char **argv)
 	checkStance();
 	checkReserve();
 	checkLegWound();
+	checkActions();
 
 	if (failed)
 	{
