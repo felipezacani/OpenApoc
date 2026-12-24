@@ -582,3 +582,11 @@ battle end lane.
   far), landing pads can be destroyed, people travel leftovers (top-speed arrival, no closest
   building fallback, no route search limit), and destroying a lab removes it (a bug upstream has
   too).
+- 2026-12-24: morale lane, second part (merge after 2336ae26): the panic, berserk and frozen
+  states act as in the original, turn-based psionic links step between rounds, a player's Popper
+  never blows itself up, proximity fuses and Boomeroids follow the original, and the +20 at the
+  end of a state is not capped.
+- 2026-12-24: data lane, second part: the skirmish start regression (an upstream bug from
+  240bb71f) fixed in 2065fddf; the AI no longer stalls on a spare clip that adds nothing; an
+  equipment cell with no clips gives none; a vehicle's armour side comes from the hit voxel. The
+  quit crash was a test hook, not a game bug.
