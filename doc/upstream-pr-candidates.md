@@ -334,6 +334,22 @@ Our upstream PRs already open are #1790-#1811; they are not repeated here.
 - **Depends on:** none.
 - **Status:** candidate, not opened.
 
+### pr/og-crash-landing: Craft glide down below the crash constitution; wreck lifetime
+
+- **Fork commits:** "City: Craft glide down below the crash constitution; wrecks last 12-29 minutes"
+- **Scope:** `Vehicle::applyDamage`: strictly below `crash_health`, `crash()` for every type (no
+  physics fall); `Vehicle::crash`: Flying types get the Crash mission like UFOs; the Crash
+  mission only refuses ground types; the landing search covers the map (radius 100, bounds
+  checked). `VehicleMission::selfDestruct`: (50 + random(75)) x 2000 ticks for every type (the
+  per-type table goes). `VehicleAI::canBeTargeted` allows health equal to the threshold.
+- **Spec file:** doc/crash-landing-spec.md, from doc/city-rules-spec.md section 9
+- **Test:** tests/test_og_crash.cpp (upstream: add to TEST_LIST or a test_serialize-style block
+  until ci/auto-register-tests merges)
+- **Upstream code:** applyDamage, crash, the Crash mission, findTileToLandOn and selfDestruct are
+  the same; `VehicleAI::canBeTargeted` is fork-only (drop that line upstream).
+- **Depends on:** none.
+- **Status:** candidate, not opened.
+
 ## Bases
 
 <!-- lane: bases. Entries below this line. -->

@@ -392,6 +392,12 @@ fall that ploughs through scenery (`vehicle.cpp:972-1000`: tiles die, collision 
 destroy the craft), then `crash` -> SelfDestruct. So OpenApoc's downed craft wreck buildings and
 often leave no wreck. `UfoCrashed` is raised only for UFOs (`vehiclemission.cpp:1319`).
 
+**Fixed**: "City: Craft glide down below the crash constitution; wrecks last 12-29 minutes"
+(doc/city-rules-spec.md 9). Corrections: +0x54 is the wanted altitude, not the speed (the craft
+keeps its speed); the spot is a General tile, not a road; `UfoCrashed` was already raised for every
+type on landing; only the UFO types have a crash constitution in the data, so in play the change
+is the strict threshold and the landing search.
+
 #### B7. Wreck lifetime
 
 Original: on landing `+0x271` = 50 + random(75) (`0x39E84`-`0x39E96`) and the step counter +0x70
@@ -407,6 +413,9 @@ way how to extract"), 1 hour for others. Crashed UFOs are much easier to reach i
 
 Confidence medium: the per-tick rate of +0x70 depends on reading the speed switch right; the
 ultra speed (600) has no case and was not followed.
+
+**Fixed** in the same commit as B6 (doc/city-rules-spec.md 9). The speed switch was read again:
+every speed takes one step per 2 game ticks; ultra speed uses the time skip (not copied).
 
 #### B8. Base loss: the building
 

@@ -518,8 +518,10 @@ projectiles OpenApoc can hit (guided ones, which carry a voxel map) are candidat
   an alien going down (`0x58EFD`) and by `0x409C0`. So an X-COM craft that gave up and was
   repaired keeps flying at top speed until it next crosses a gate.
 - `0x409C0` is where a vehicle going down is sent: it searches outward from the vehicle in a
-  square spiral (sides up to 200 tiles) for a column with a road tile (scenery type 1, or type 2
-  below it) and takes it as a location order, clearing the flag. It is called by the damage
+  square spiral (sides up to 200 tiles) for a column it can come down in: a General tile it
+  stands in (walk type "Into") or the top of a General tile it stands on (walk type "Onto"), never
+  a landing pad or a road (the earlier reading "a road tile" took the walk-type byte for the tile
+  type; city-rules-spec.md 9), and takes it as a location order, clearing the flag. It is called by the damage
   routine `0x57A80` (`0x57FDF`) when a hit takes the health under the crash threshold, and by the
   movement routine (`0x3A4DE`) when such a vehicle finds its next tile blocked by a stopped vehicle
   standing on its order's location. So it is the crash-landing destination, not part of retreat;

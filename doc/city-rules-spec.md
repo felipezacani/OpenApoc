@@ -135,6 +135,33 @@ OpenApoc: `infiltrationscreen.cpp` draws the same, in a graphic placed at the cl
 `Organisation::updateDailyInfiltrationHistory` keeps the 55 past days (it kept every day, so
 saves grew).
 
+## 9. Going down and wrecks
+
+**Going down** (UFO2P `0x57A80`, at `0x57FC6`). When a hit leaves a vehicle's health **below**
+its type's crash constitution (strictly below; at it the craft still flies and can be targeted),
+the vehicle, whatever its type or owner, gets a wanted altitude of 0 and is sent to a landing
+spot (`0x409C0`): the first column, on a square spiral out from it up to the edge of the map,
+where its footprint fits on open ground or a roof (a General tile, not a road, not a landing pad;
+`0x40860`) and no other vehicle stands (`0x40D20`). It keeps its speed, does not fire and is not
+chosen as a target. On the way it lands wherever its footprint first fits (`0x39E06`). In the
+alien dimension it then explodes and is gone; in the human city it becomes a wreck, with a smoke
+effect and "UFO crash landed: name" (24.40, for every type, the text says UFO). Nobody aboard is
+hurt and no scenery is damaged on the way down. In the original's data only the ten UFO types
+have a crash constitution (15 to 350), so in practice only UFOs go down; every other vehicle is
+simply destroyed at 0.
+
+OpenApoc used `<=` and sent every non-UFO into a physics fall that ploughs through buildings;
+`Vehicle::crash` now gives every flying type the glide (the Crash mission) and the wreck timer,
+and the landing search covers the whole map instead of 10 tiles. Ground vehicles stop where they
+are.
+
+**Wrecks** (`0x39E84`, `0x39A41`-`0x39B84`). A wreck's timer is 50 + random(75) steps of 500
+original ticks (a step counter that falls by one every 2 game ticks, at every game speed), so it
+lasts 11.6 to 28.9 game minutes, the same for every type; then it explodes and is removed, and
+anyone still aboard dies with it (section 1). OpenApoc's guessed per-type table (10 minutes to 4
+hours) is replaced. Not copied: at the ultra speed the original's time skip takes 9 steps a
+minute off wrecks, about twice the normal rate.
+
 ## 11. Dimension gates
 
 **A craft that cannot pass** (UFO2P `0x3AC90`, test at `0x3AD45`). A craft tries to pass when it

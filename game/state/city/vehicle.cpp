@@ -1978,16 +1978,18 @@ void Vehicle::crash(GameState &state, StateRef<Vehicle> attacker)
 	}
 	// Actually crash
 	crashed = true;
-	health = std::min(health, (type->crash_health > 0) ? type->crash_health : type->health / 10);
+	health = std::min(
+	    health, std::max(1, (type->crash_health > 0) ? type->crash_health - 1 : type->health / 10));
 	switch (type->type)
 	{
+		// Every craft glides down to open ground (doc/city-rules-spec.md 9)
 		case VehicleType::Type::UFO:
+		case VehicleType::Type::Flying:
 		{
 			setMission(state, VehicleMission::crashLand(state, *this));
 			addMission(state, VehicleMission::selfDestruct(state, *this), true);
 			break;
 		}
-		case VehicleType::Type::Flying:
 		case VehicleType::Type::ATV:
 		case VehicleType::Type::Road:
 		case VehicleType::Type::Walker:
@@ -2580,7 +2582,8 @@ bool Vehicle::applyDamage(GameState &state, int damage, float armour, bool &soun
 		damage -= (int)armour;
 		if (damage > 0)
 		{
-			bool wasBelowCrashThreshold = health <= type->crash_health;
+			// Below the crash constitution a craft goes down (doc/city-rules-spec.md 9)
+			bool wasBelowCrashThreshold = health < type->crash_health;
 			const int healthBefore = health;
 			this->health -= damage;
 			VehicleAI::recordDamage(*this, damage);
@@ -2600,19 +2603,9 @@ bool Vehicle::applyDamage(GameState &state, int damage, float armour, bool &soun
 				soundHandled = true;
 				return true;
 			}
-			else if (!wasBelowCrashThreshold && health <= type->crash_health && !crashed)
+			else if (!wasBelowCrashThreshold && health < type->crash_health && !crashed && !falling)
 			{
-				if (type->type == VehicleType::Type::UFO)
-				{
-					crash(state, attacker);
-				}
-				else
-				{
-					if (!falling)
-					{
-						startFalling(state, attacker);
-					}
-				}
+				crash(state, attacker);
 				return false;
 			}
 		}
