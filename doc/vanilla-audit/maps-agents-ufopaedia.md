@@ -24,7 +24,7 @@ Training, healing and the training texts are in screens-and-periodic-steps-spec 
 | A6b | Cannot move when weight > 4 x strength (OpenApoc rule) | not checked in original | ? | - | low |
 | U1 | Ufopaedia entry set | correct (only never-unlocked entries absent) | - | - | high |
 | U1b | Bio-Transport Module (V32) visible from the start | wrong (needs research) | low | S | high |
-| U2 | Section order and entry order | wrong (alphabetical) | low | S | high |
+| U2 | Section order and entry order | **Fixed** (ufopaedia-spec sections 1-2) | low | S | high |
 | U3a | Vehicle, facility, organisation stat pages | correct | - | - | high |
 | U3b | Vehicle equipment pages: Teleports / Dimension shifts lines | missing | low | S | high |
 | U3c | Armour pages: Weight and Protection | missing | low-medium | S | high |
@@ -148,7 +148,12 @@ Original: entry 151 (V32) starts with its visible flag set (initial table `0x130
 
 Apart from this, the comparison script (`maps-agents-ufopaedia/scripts/paedia_cmp.py`) shows that OpenApoc lacks only the entries the original never unlocks: A-GEN, 21CELL-F, W28-W32, W38, W40, W53, W54 and PPL-GEN.
 
-### U2. Ufopaedia order (low)
+### U2. Ufopaedia order (low) - Fixed
+
+**Fixed** 2026-12-24: see [ufopaedia-spec.md](../ufopaedia-spec.md), sections 1 and 2.
+Correction: entries are shown in the order of their data index, not table order; the two differ
+for the buildings (the Sensodrome and Car Factory records are at the end of the table but are
+shown 9th and 24th).
 
 Original section order (`0xF6114`): Organisations, Vehicles, Vehicle equipment, Equipment, Facilities, UFOs, Aliens, Alien buildings, Buildings. Entries within a section are in table order (aliens: Brainsucker Pod, Brainsucker, its autopsy, Egg, ...).
 

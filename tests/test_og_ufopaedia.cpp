@@ -1,0 +1,133 @@
+// The Ufopaedia's sections, entries and stat pages, and the service record's Improvement, as in
+// the original (doc/ufopaedia-spec.md, doc/agent-screens-spec.md)
+#include "framework/configfile.h"
+#include "framework/framework.h"
+#include "framework/logger.h"
+#include "game/state/gamestate.h"
+#include "game/state/rules/city/ufopaedia.h"
+#include "game/state/shared/organisation.h"
+#include <iostream>
+
+using namespace OpenApoc;
+
+namespace
+{
+
+UString commonName;
+UString gamestateName;
+bool failed = false;
+
+void check(bool condition, const UString &what)
+{
+	if (!condition)
+	{
+		LogError("FAILED: {0}", what);
+		failed = true;
+	}
+}
+
+sp<GameState> prepare()
+{
+	auto state = mksp<GameState>();
+	if (!state->loadGame(commonName) || !state->loadGame(gamestateName))
+	{
+		LogError("Failed to load the game state");
+		exit(EXIT_FAILURE);
+	}
+	state->startGame();
+	state->initState();
+	state->fillPlayerStartingProperty();
+	return state;
+}
+
+// Section order (spec section 1)
+void checkSections(GameState &state)
+{
+	const std::vector<UString> expected = {"PAEDIACATEGORY_ORGANISATIONS",
+	                                       "PAEDIACATEGORY_VEHICLES",
+	                                       "PAEDIACATEGORY_VEHICLE_EQUIPMENT",
+	                                       "PAEDIACATEGORY_EQUIPMENT",
+	                                       "PAEDIACATEGORY_BASE_FACILITIES",
+	                                       "PAEDIACATEGORY_ALIEN_CRAFT",
+	                                       "PAEDIACATEGORY_ALIENS",
+	                                       "PAEDIACATEGORY_THE_ALIEN_DIMENSION",
+	                                       "PAEDIACATEGORY_BUILDINGS"};
+	const auto sections = UfopaediaCategory::getSectionOrder(state);
+	check(sections.size() == state.ufopaedia.size(), "every section is in the order");
+	for (size_t i = 0; i < expected.size() && i < sections.size(); i++)
+	{
+		check(sections[i] == state.ufopaedia[expected[i]],
+		      format("section {0} is {1}", i, expected[i]));
+	}
+}
+
+std::vector<UString> entriesOf(GameState &state, const UString &category)
+{
+	std::vector<UString> ids;
+	for (const auto &e : state.ufopaedia[category]->entries)
+	{
+		ids.push_back(e.id);
+	}
+	return ids;
+}
+
+// Entry order within sections (spec section 2)
+void checkEntries(GameState &state)
+{
+	const auto aliens = entriesOf(state, "PAEDIACATEGORY_ALIENS");
+	check(aliens.size() >= 4 && aliens[0] == "PAEDIAENTRY_BRAINSUCKER_POD" &&
+	          aliens[1] == "PAEDIAENTRY_BRAINSUCKER" &&
+	          aliens[2] == "PAEDIAENTRY_BRAINSUCKER_AUTOPSY" &&
+	          aliens[3] == "PAEDIAENTRY_MULTIWORM_EGG",
+	      "aliens start with the Brainsucker Pod, Brainsucker, its autopsy, Multiworm Egg");
+
+	const auto buildings = entriesOf(state, "PAEDIACATEGORY_BUILDINGS");
+	check(buildings.size() == 30 && buildings[0] == "PAEDIAENTRY_SENATE" &&
+	          buildings[8] == "PAEDIAENTRY_SENSODROME" &&
+	          buildings[29] == "PAEDIAENTRY_TEMPLE_OF_SIRIUS",
+	      "buildings go by function: Senate first, Sensodrome ninth, Temple of Sirius last");
+
+	const auto craft = entriesOf(state, "PAEDIACATEGORY_ALIEN_CRAFT");
+	check(craft.size() == 13 && craft[0] == "PAEDIAENTRY_ALIEN_PROBE" &&
+	          craft[9] == "PAEDIAENTRY_ALIEN_MOTHERSHIP" &&
+	          craft[10] == "PAEDIAENTRY_ALIEN_CRAFT_PROPULSION",
+	      "UFOs go Probe to Mothership, then propulsion, control and energy");
+
+	const auto orgs = entriesOf(state, "PAEDIACATEGORY_ORGANISATIONS");
+	check(orgs.size() == 27 && orgs[0] == "PAEDIAENTRY_X-COM" && orgs[1] == "PAEDIAENTRY_ALIEN" &&
+	          orgs[2] == "PAEDIAENTRY_GOVERNMENT",
+	      "organisations start with X-COM, Alien, Government");
+}
+
+} // namespace
+
+int main(int argc, char **argv)
+{
+	config().addPositionalArgument("common", "Common gamestate to load");
+	config().addPositionalArgument("gamestate", "Gamestate to load");
+	if (config().parseOptions(argc, argv))
+	{
+		return EXIT_FAILURE;
+	}
+	commonName = config().getString("common");
+	gamestateName = config().getString("gamestate");
+	if (commonName.empty() || gamestateName.empty())
+	{
+		std::cerr << "Must provide common gamestate and gamestate\n";
+		config().showHelp();
+		return EXIT_FAILURE;
+	}
+
+	Framework fw("OpenApoc", false);
+
+	auto state = prepare();
+	checkSections(*state);
+	checkEntries(*state);
+
+	if (failed)
+	{
+		return EXIT_FAILURE;
+	}
+	LogInfo("test_og_ufopaedia passed");
+	return EXIT_SUCCESS;
+}

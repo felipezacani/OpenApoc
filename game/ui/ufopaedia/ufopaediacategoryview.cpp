@@ -20,6 +20,7 @@
 #include "game/state/shared/organisation.h"
 #include "library/sp.h"
 #include "library/strings_format.h"
+#include <algorithm>
 
 namespace OpenApoc
 {
@@ -597,49 +598,39 @@ void UfopaediaCategoryView::setPreviousTopic()
 
 void UfopaediaCategoryView::setNextSection()
 {
-	auto it = state->ufopaedia.begin();
-	// First find myself
-	while (it->second != this->category)
+	const auto sections = UfopaediaCategory::getSectionOrder(*state);
+	auto it = std::find(sections.begin(), sections.end(), this->category);
+	if (it == sections.end())
 	{
-		it++;
-		if (it == state->ufopaedia.end())
-		{
-			LogError("Failed to find current category \"{0}\"", this->category->title);
-		}
+		LogError("Failed to find current category \"{0}\"", this->category->title);
+		return;
 	}
-	// Increment it once to get the next
+	// Increment it once to get the next, looping around to the beginning
 	it++;
-	// Loop around to the beginning
-	if (it == state->ufopaedia.end())
+	if (it == sections.end())
 	{
-		it = state->ufopaedia.begin();
+		it = sections.begin();
 	}
-	fw().stageQueueCommand(
-	    {StageCmd::Command::REPLACE, mksp<UfopaediaCategoryView>(state, it->second)});
+	fw().stageQueueCommand({StageCmd::Command::REPLACE, mksp<UfopaediaCategoryView>(state, *it)});
 	return;
 }
 
 void UfopaediaCategoryView::setPreviousSection()
 {
-	auto it = state->ufopaedia.begin();
-	// First find myself
-	while (it->second != this->category)
+	const auto sections = UfopaediaCategory::getSectionOrder(*state);
+	auto it = std::find(sections.begin(), sections.end(), this->category);
+	if (it == sections.end())
 	{
-		it++;
-		if (it == state->ufopaedia.end())
-		{
-			LogError("Failed to find current category \"{0}\"", this->category->title);
-		}
+		LogError("Failed to find current category \"{0}\"", this->category->title);
+		return;
 	}
-	// Loop around to the beginning
-	if (it == state->ufopaedia.begin())
+	// Loop around to the end, then decrement once to get the previous
+	if (it == sections.begin())
 	{
-		it = state->ufopaedia.end();
+		it = sections.end();
 	}
-	// Decrement it once to get the previous
 	it--;
-	fw().stageQueueCommand(
-	    {StageCmd::Command::REPLACE, mksp<UfopaediaCategoryView>(state, it->second)});
+	fw().stageQueueCommand({StageCmd::Command::REPLACE, mksp<UfopaediaCategoryView>(state, *it)});
 	return;
 }
 
