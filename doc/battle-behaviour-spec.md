@@ -72,7 +72,8 @@ made if the path to the best tile costs no more than the TUs left (`0xBBF50`).
 **Fork:** `UnitAIBehavior` (OpenApoc's empty behaviour AI) now makes the choice for a unit that is
 reacting (it runs after the default AI, whose attack is the "fire"):
 
-- the actor not in view but in line of sight: turn to it with more than 4 TUs;
+- the actor not in view but within sight range (doc/battle-vision-spec.md) and in line of sight,
+  and the unit not already facing it: turn to it, with more than 4 TUs;
 - aggressive: the default AI's attack;
 - cautious: the attack if a hand weapon can fire at the actor (`UnitAIBehavior::canFireAt`), else
   move away;

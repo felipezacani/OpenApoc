@@ -41,6 +41,254 @@ Our upstream PRs already open are #1790-#1811; they are not repeated here.
 
 <!-- lane: battle units. Entries below this line. -->
 
+All the entries below come from the units lane (branch `feat/og-vanilla-units`, merged into fork
+`master` without a rebase, so the hashes stay). They were checked with
+`git diff upstream/master <fork base> -- <file>`: every function they change is the same upstream
+as on the fork before the change, except where an entry says otherwise. Tests that share a file
+(`tests/test_og_tu_costs.cpp`, `test_og_aiming.cpp`, `test_og_stamina.cpp`) are split per PR:
+each PR takes its own `check...` function and the file's small helpers. Rules are in
+doc/battle-rules-spec.md unless an entry names another spec; the PR's spec file is the named
+section copied out.
+
+### fix/injury-aim-penalty: Battle: The aiming injury term divides by maximum health
+
+- **Fork commits:** 8fdcea4a
+- **Scope:** `AEquipment::getAccuracy`: the injury term divides lost health by the unit's maximum
+  health, not the current one.
+- **Spec file:** doc/battle-aiming-spec.md, from battle-rules-spec.md section 1 (injury term)
+- **Test:** `tests/test_og_aiming.cpp`, the injury check
+- **Upstream code:** same as the fork's.
+- **Depends on:** none.
+- **Status:** candidate, not opened.
+
+### pr/og-fire-rate: Battle: Real-time fire rate follows the original's hand timers
+
+- **Fork commits:** 5e276255
+- **Scope:** `AEquipment` fire delay in real time: F battle time units between snap shots, F/2 on
+  auto and 2F aimed (OpenApoc divided the delay by the mode, firing twice as fast).
+- **Spec file:** doc/battle-fire-rate-spec.md, from battle-rules-spec.md section 2
+- **Test:** `tests/test_og_fire_rate.cpp`
+- **Upstream code:** same as the fork's.
+- **Depends on:** none.
+- **Status:** candidate, not opened.
+
+### fix/tu-cost-minimum: Battle: Percentage TU costs in quarter percent, at least 1
+
+- **Fork commits:** 0a0459b5
+- **Scope:** `BattleUnit::getPercentageCost` (new): the original's cost of a share of the turn's
+  TUs, counted in quarter percent and never below 1; used for the fire cost.
+- **Spec file:** doc/battle-tu-costs-spec.md, from battle-rules-spec.md section 3
+- **Test:** `tests/test_og_tu_costs.cpp`, the percentage check
+- **Upstream code:** same as the fork's.
+- **Depends on:** none.
+- **Status:** candidate, not opened.
+
+### fix/throw-tu-cost: Battle: A throw costs 20% of the turn's TUs
+
+- **Fork commits:** 5ca9f355
+- **Scope:** `BattleUnit::getThrowCost`: 20% (80 quarter percent) instead of 18%.
+- **Spec file:** doc/battle-tu-costs-spec.md, section 3 (throw)
+- **Test:** `tests/test_og_tu_costs.cpp`, the throw cost check
+- **Upstream code:** same as the fork's.
+- **Depends on:** fix/tu-cost-minimum.
+- **Status:** candidate, not opened.
+
+### pr/og-stance-cost: Battle: Each stance step costs 10% of the turn's TUs
+
+- **Fork commits:** 72a96f3d
+- **Scope:** `BattleUnit::getBodyStateChangeCost` and the ChangeBodyState mission: each step
+  between standing, kneeling and prone costs 10%.
+- **Spec file:** doc/battle-tu-costs-spec.md, section 3 (stance)
+- **Test:** `tests/test_og_tu_costs.cpp`, the stance check
+- **Upstream code:** same as the fork's.
+- **Depends on:** fix/tu-cost-minimum.
+- **Status:** candidate, not opened.
+
+### pr/og-tu-reserve: Battle: TU reserves as in the original, with the reserve message
+
+- **Fork commits:** b9eae5d5
+- **Scope:** `BattleUnit::canAfford` / `notifyReserve`: the auto reserve holds three auto shots,
+  every shot reserve adds 4 TU, the kneel reserve is 10%, shots respect the reserve in the unit's
+  own turn; a blocked charge tells the player once a turn and switches to the reserved fire mode
+  (new `GameEventType` for agent messages); saved fields.
+- **Spec file:** doc/battle-tu-costs-spec.md, section 3 (reserves)
+- **Test:** `tests/test_og_tu_costs.cpp`, the reserve check
+- **Upstream code:** same as the fork's; `gamestate_serialize.xml` differs around the field (place
+  it next to the class's members).
+- **Depends on:** fix/tu-cost-minimum.
+- **Status:** candidate, not opened.
+
+### pr/og-leg-wound-tu: Battle: A leg wound costs humanoids 10 TU, floor 10 TU
+
+- **Fork commits:** 50fb0dc0
+- **Scope:** `AgentType::bodyKind` (extracted from the original's agent type data) and
+  `Agent::updateSpeed`: a fatal leg wound takes 10 TU from humanoid kinds, never below 10.
+- **Spec file:** doc/battle-tu-costs-spec.md, section 3 (wounds)
+- **Test:** `tests/test_og_tu_costs.cpp`, the leg wound check
+- **Upstream code:** same as the fork's; needs the data re-extracted (`extract_agent_types.cpp`).
+- **Depends on:** none.
+- **Status:** candidate, not opened.
+
+### pr/og-aim-moving: Battle: Aiming while moving, with a big item and under a brainsucker
+
+- **Fork commits:** 860a7d21
+- **Scope:** `AEquipment::getAccuracy`: walking at full pace aims like running, crawling is
+  unaffected; the big-item penalty applies when either hand's item is big; a brainsucker on the
+  head adds an error of 1000. Can be cut in two PRs by hunk (movement; big item and brainsucker).
+- **Spec file:** doc/battle-aiming-spec.md, battle-rules-spec.md section 1
+- **Test:** `tests/test_og_aiming.cpp`, the movement, big item and brainsucker checks
+- **Upstream code:** same as the fork's.
+- **Depends on:** none.
+- **Status:** candidate, not opened.
+
+### pr/og-throw-range: Battle: Throw range, accuracy and stance as in the original
+
+- **Fork commits:** 8617f323
+- **Scope:** `AEquipment::getThrowPower` / `getThrowRange` / `getThrowRise` /
+  `getThrowAccuracy`; the ThrowItem mission keeps the unit's stance (`returnBodyState`, saved).
+- **Spec file:** doc/battle-throw-spec.md, from battle-rules-spec.md section 4
+- **Test:** `tests/test_og_throw.cpp`
+- **Upstream code:** same as the fork's; `gamestate_serialize.xml` context differs.
+- **Depends on:** pr/og-leg-wound-tu (`bodyKind`).
+- **Status:** candidate, not opened.
+
+### fix/aim-wound-body-kind: Battle: Wounds spoil the aim of humanoid units only
+
+- **Fork commits:** 7f28f960
+- **Scope:** `AEquipment::getAccuracy` and the throw's wound term: arm wounds count only for
+  humanoid body kinds; an item not in a hand needs both arms wounded.
+- **Spec file:** doc/battle-aiming-spec.md, section 1 (wounds)
+- **Test:** `tests/test_og_aiming.cpp`, `checkWounds`
+- **Upstream code:** same as the fork's.
+- **Depends on:** pr/og-leg-wound-tu (`bodyKind`); the throw hunk on pr/og-throw-range.
+- **Status:** candidate, not opened.
+
+### pr/og-tile-aim-offset: Battle: A shot at a tile aims at the map part's aim offset
+
+- **Fork commits:** 722ae130
+- **Scope:** `BattleMapPartType::aimOffset` (extracted, saved) and
+  `BattleUnit::getTileAimPosition`, used when firing at a tile.
+- **Spec file:** doc/battle-tile-aim-spec.md, from battle-rules-spec.md section 5
+- **Test:** `tests/test_og_tile_aim.cpp`
+- **Upstream code:** same as the fork's; needs the tilesets re-extracted
+  (`extract_battlescape_map_parts.cpp`).
+- **Depends on:** none.
+- **Status:** candidate, not opened.
+
+### pr/og-stamina: Battle: Stamina as in the original
+
+- **Fork commits:** f7193582
+- **Scope:** `BattleUnit::updateStamina` (both modes), `getTurnStaminaRecovery`,
+  `getMovementSpeed`; running and exhausted movement costs; two saved fields.
+- **Spec file:** doc/battle-stamina-spec.md, from battle-rules-spec.md section 6
+- **Test:** `tests/test_og_stamina.cpp` (without `checkSteps`)
+- **Upstream code:** same as the fork's.
+- **Depends on:** none.
+- **Status:** candidate, not opened.
+
+### pr/og-tu-messages: Battle: Not enough TU messages, and psi attempts cost 10% of the TUs
+
+- **Fork commits:** facbca1e (without the teleporter hunk)
+- **Scope:** `BattleUnit::checkActionTU` and `orderPsiAttack`; BattleView calls them for throws,
+  teleports, medikits and psi attacks; the original's messages.
+- **Spec file:** doc/battle-tu-costs-spec.md, section 3.7
+- **Test:** `tests/test_og_tu_costs.cpp`, `checkActions`
+- **Upstream code:** same as the fork's for these functions; upstream has no
+  `battleaioriginal.cpp`, so leave out that hunk.
+- **Depends on:** fix/tu-cost-minimum.
+- **Status:** candidate, not opened.
+
+### fix/teleporter-cheat: Battle: The teleport without a teleporter needs the debug hotkeys
+
+- **Fork commits:** facbca1e (the `BattleView::orderTeleport` hunk only)
+- **Scope:** teleporting a unit that holds no teleporter is a debug cheat; it now needs
+  `debugHotkeyMode`.
+- **Spec file:** none (a bug).
+- **Test:** none (UI).
+- **Upstream code:** same as the fork's.
+- **Depends on:** none.
+- **Status:** candidate, not opened.
+
+### pr/og-hidden-movement-pause: Battle: Hidden movement can be paused, with the original's messages
+
+- **Fork commits:** 44e9fa49
+- **Scope:** `BattleView::update` honours the pause while the hidden-movement screen is up; space
+  in turn-based play adds the original's messages; `hidden.form` gets the "paused" label.
+- **Spec file:** doc/battle-hidden-movement-spec.md, from battle-rules-spec.md section 7
+- **Test:** none (UI); seen in a turn-based arena run.
+- **Upstream code:** `BattleView::update` and `handleKeyDown` differ from the fork's (other fork
+  changes nearby): rewrite the two hunks by hand.
+- **Depends on:** none.
+- **Status:** candidate, not opened.
+
+### pr/og-fall-damage: Battle: Units take fall damage as in the original
+
+- **Fork commits:** 9e89b067
+- **Scope:** `BattleUnit::getFallDamage` and `fallStartZ` (saved): a fall of more than one level
+  hurts the legs; brainsuckers are exempt.
+- **Spec file:** doc/battle-fall-spec.md, from battle-rules-spec.md section 8
+- **Test:** `tests/test_og_fall.cpp`
+- **Upstream code:** same as the fork's.
+- **Depends on:** none.
+- **Status:** candidate, not opened.
+
+### pr/og-tb-recharge: Battle: Recharging weapons regain 11 a round in turn-based play
+
+- **Fork commits:** 2cef7424
+- **Scope:** `AEquipment::updateInner` in turn-based play counts a full round of recharge ticks.
+- **Spec file:** doc/battle-recharge-spec.md, from battle-rules-spec.md section 9
+- **Test:** `tests/test_og_recharge.cpp`
+- **Upstream code:** same as the fork's.
+- **Depends on:** none.
+- **Status:** candidate, not opened.
+
+### pr/og-lift-jump-exit: Battle: Gravity lifts, jumps and flyers leaving the map as in the original
+
+- **Fork commits:** ffaaf337
+- **Scope:** `BattleUnitMission::getStepCost`, `getJumpCost`, `flyerAtEdgeExit`.
+- **Spec file:** doc/battle-movement-spec.md, from battle-rules-spec.md section 10
+- **Test:** `tests/test_og_stamina.cpp`, `checkSteps`
+- **Upstream code:** same as the fork's.
+- **Depends on:** pr/og-stamina (stamina thresholds in the step cost).
+- **Status:** candidate, not opened.
+
+### pr/og-cloak-scanner: Battle: Cloaking at once and the original's motion scanner
+
+- **Fork commits:** 07962053
+- **Scope:** `BattleUnit::updateCloak` (no warm-up, no reset on firing); `BattleScanner`
+  rewritten to the original's 41 x 41 grid and six-step cycle (saved), with the turn-based grid;
+  `Battle::notifyScanners` removed.
+- **Spec file:** doc/battle-scanner-spec.md, from battle-rules-spec.md section 11
+- **Test:** `tests/test_og_scanner.cpp`; the cloak check in `test_og_aiming.cpp`
+- **Upstream code:** same as the fork's.
+- **Depends on:** none. Can be cut in two (cloak; scanner).
+- **Status:** candidate, not opened.
+
+### pr/og-reactions: Battle: Turn-based reactions follow the original's rules and the behaviour setting
+
+- **Fork commits:** 6aedef21, 6145b345, c502212e
+- **Scope:** `Battle::giveInterruptChanceToUnit(s)` and `canAffordReaction`: the side that has seen
+  the actor reacts, if it can afford it; explosions let units react to an unseen attacker;
+  `BattleUnit::onReachGoal` drops OpenApoc's mutual surprise rule; `UnitAIBehavior` (empty
+  upstream) makes the safe / cautious / aggressive choice.
+- **Spec file:** doc/battle-behaviour-spec.md
+- **Test:** `tests/test_og_tu_costs.cpp`, `checkReactionCost` (move it to test_og_reactions.cpp)
+- **Upstream code:** same as the fork's.
+- **Depends on:** fix/tu-cost-minimum (fire cost); c502212e uses `getSightBudgetLeft` from
+  pr/og-sight-range.
+- **Status:** candidate, not opened.
+
+### pr/og-sight-range: Battle: Sight range as in the original
+
+- **Fork commits:** 054b7cf6
+- **Scope:** `VIEW_DISTANCE` 25, `BattleUnit::getSightDistance` / `getSightBudgetLeft`,
+  `isWithinVision` and `calculateVisionToUnit`; the spawn rule in `Battle` keeps its 20 tiles.
+- **Spec file:** doc/battle-vision-spec.md
+- **Test:** `tests/test_og_vision.cpp`. Upstream has no `test_battle_ai.cpp`; leave that hunk out.
+- **Upstream code:** same as the fork's.
+- **Depends on:** none.
+- **Status:** candidate, not opened.
+
 ## Battle end and recovery
 
 <!-- lane: battle end. Entries below this line. -->
