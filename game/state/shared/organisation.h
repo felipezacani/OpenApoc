@@ -12,6 +12,9 @@
 namespace OpenApoc
 {
 
+// Past days of infiltration kept for the graph (doc/city-rules-spec.md 6)
+static constexpr size_t INFILTRATION_HISTORY_DAYS = 55;
+
 // Original game checked one org every 5 minutes, which resulted in 125 minutes per check
 // We are going to randomize accumulated ticks instead and check every 125 minutes,
 // this would provide the same frequency (and thus the same takeover chance) regardless
@@ -112,6 +115,8 @@ class Organisation : public StateObject<Organisation>
 	int income = 0;
 	unsigned int rebuildingRate = 0;
 	int infiltrationValue = 0;
+	// Infiltration at the end of each past day, newest first; the original keeps 55 days besides
+	// the current value (doc/city-rules-spec.md 6)
 	std::list<int> infiltrationHistory;
 	// Modified for all infiltration attempts at this org
 	int infiltrationSpeed = 0;

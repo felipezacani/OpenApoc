@@ -564,6 +564,10 @@ void Organisation::updateInfiltration(GameState &state)
 void Organisation::updateDailyInfiltrationHistory()
 {
 	infiltrationHistory.push_front(this->infiltrationValue);
+	while (infiltrationHistory.size() > INFILTRATION_HISTORY_DAYS)
+	{
+		infiltrationHistory.pop_back();
+	}
 }
 
 void Organisation::updateVehicleAgentPark(GameState &state)

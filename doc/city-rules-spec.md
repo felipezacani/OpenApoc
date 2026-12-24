@@ -114,3 +114,19 @@ buildings (roads between them) score nothing.
 
 OpenApoc: `Scenery::scoreHit`, from `Scenery::handleCollision`. Destroying a tile no longer
 scores by itself.
+
+## 6. The alien infiltration graph
+
+Each organisation keeps 56 infiltration values (`0x13F4C8` + organisation x 0xE0): the current
+value first, then one for each of the 55 days before; the list is shifted once a day (`0x6FDD0`).
+The graph (`0x99DB0`) plots all 56, oldest on the left, 6 pixels a day, at y = 347 - 1.5 x
+value, so the full scale is 0 to 200 (the infiltration cap) over 300 pixels, and the background's
+middle line is 100. It is clipped to the rectangle (21, 51)-(357, 348) of the 640 x 480 screen.
+The line is a smooth curve: a uniform cubic B-spline over the points (`0x46840`, the 1/6
+(1, 4, 1) weights), each span drawn as 31 short lines, with the first and last points repeated
+at the ends. Up to ten organisations are shown, chosen as before (the "top ten" button:
+organisations with 0 < value < 200, highest first).
+
+OpenApoc: `infiltrationscreen.cpp` draws the same, in a graphic placed at the clip rectangle;
+`Organisation::updateDailyInfiltrationHistory` keeps the 55 past days (it kept every day, so
+saves grew).

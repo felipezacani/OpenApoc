@@ -539,6 +539,9 @@ segments (`// TODO: Make curved lines`). `Organisation::updateDailyInfiltrationH
 The top-ten button matches (`0x99880`: organisations 2..26 with 0 < value < 200, sorted,
 200 treated as 0; OpenApoc `reset_shown_orgs`).
 
+**Fixed** on the fork: "City: Draw the infiltration graph as the original does"
+(doc/city-rules-spec.md 6).
+
 #### C10-C11 Dimension gates
 
 Original. Gates are kept per city in `0x1439E0` (0x2D4 per city, 10 slots: x +4, y +0x18,

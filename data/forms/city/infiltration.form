@@ -10,8 +10,8 @@
         <size width="640" height="480"/>
       </graphic>
       <graphic id="GRAPH">
-        <position x="22" y="69"/>
-        <size width="336" height="279"/>
+        <position x="21" y="51"/>
+        <size width="337" height="298"/>
       </graphic>
       <label text="ALIEN INFILTRATION">
         <position x="113" y="0"/>

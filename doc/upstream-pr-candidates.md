@@ -144,6 +144,21 @@ Our upstream PRs already open are #1790-#1811; they are not repeated here.
 - **Depends on:** none.
 - **Status:** candidate, not opened.
 
+### pr/og-infiltration-graph: Infiltration graph on the original's scale, days and curves
+
+- **Fork commits:** "City: Draw the infiltration graph as the original does"
+- **Scope:** the graph shows 0..200 (not 0..100, which clipped every organisation over 100), 56
+  days at 6 pixels a day, as B-spline curves, placed on the original's clip rectangle
+  (`data/forms/city/infiltration.form`); organisations keep 55 past days instead of every day.
+- **Spec file:** doc/infiltration-graph-spec.md, from doc/city-rules-spec.md section 6
+- **Test:** tests/test_og_infiltration_history.cpp (the history length); the graph itself was
+  checked on screen. Upstream: add to TEST_LIST or a test_serialize-style block until
+  ci/auto-register-tests merges.
+- **Upstream code:** same as the fork's (infiltrationscreen.cpp, the form, organisation.cpp's
+  history function).
+- **Depends on:** none.
+- **Status:** candidate, not opened.
+
 ## Bases
 
 <!-- lane: bases. Entries below this line. -->
