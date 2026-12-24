@@ -193,3 +193,19 @@ for a few). Most doodads therefore ran twice as fast as the original's, type 4 s
 the subversion doodad stopped after 6 frames, and the infiltration doodads were one frame off.
 Fixed: the frames come from the two tables, each shown for 2 ticks. Doodads 16, 17 and the city's
 12 are OpenApoc's own (no matching record) and keep their hand-typed frames.
+
+## 10. The base minimap (confidence: high)
+
+- The city program's minimap colour table (one palette index per city tile type, file offset
+  `0x13D8D4`, 957 entries, one per `citymap.dat` record) is what the extractor reads. The base
+  screens draw the 100 by 100 city cells from it: for each cell, the highest of the 10 layers
+  whose tile has a non-zero colour gives the pixel; index 0 means no colour.
+- Bases are then drawn over it: for each base's building, the cells inside the building's
+  rectangle where any layer holds a tile with the basement flag (city tile record byte +0x20)
+  take palette index `0xFF` (yellow). Then one building takes `0xFC` (red) on the same cells:
+  the building held in `0xD4D78` when there is one (by its use, the building offered on the
+  buy screen; not traced further), otherwise the current base's building.
+
+**OpenApoc.** The colours, the layer rule and the two marker colours match. OpenApoc filled the
+whole building rectangle, so buildings that do not cover their rectangle showed square blocks.
+Fixed: only the cells with a basement tile are marked.

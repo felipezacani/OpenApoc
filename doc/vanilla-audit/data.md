@@ -289,6 +289,10 @@ it; nothing to do. Field +0x0A (engines 160..100) is never read.
   original's frames and timing"): both programs have a doodad frame table and show a frame every
   2 ticks; OpenApoc's hand-typed ranges ran most doodads twice as fast and cut some short
   ([extracted-data-spec.md](../extracted-data-spec.md) section 9).
+- Minimap colours: **checked 2026-12-24**: the table, its layer rule and the marker colours
+  match; the base markers filled the whole building rectangle, **fixed** (commit "Base minimap:
+  mark only the cells of a base's building", [extracted-data-spec.md](../extracted-data-spec.md)
+  section 10).
 - Not checked at all: doodads/explosions, scenery tile types and map parts, minimap colours, crew
   tables (`0xDCEBC`, `0x130500`), battle map sizes (`0xDFFBC`), building infiltration speeds
   (`0xE0D48`), alien building score (`0x1304D8`), vehicle equipment layouts (`0x12A31C`), the
