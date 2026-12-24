@@ -2261,9 +2261,10 @@ void Battle::updateTBBegin(GameState &state)
 	turnEndAllowed = false;
 	lowMoraleProcessed = false;
 
+	// The original's between-rounds timers run 400 of its ticks (doc/battle-end-spec.md section 8)
 	if (reinforcementsInterval > 0 && currentActiveOrganisation == locationOwner)
 	{
-		ticksUntilNextReinforcement -= TICKS_PER_TURN;
+		ticksUntilNextReinforcement -= 400 * TICKS_MULTIPLIER;
 		while (ticksUntilNextReinforcement <= 0)
 		{
 			ticksUntilNextReinforcement += reinforcementsInterval;
@@ -2370,66 +2371,59 @@ void Battle::notifyAction(Vec3<int> location, StateRef<BattleUnit> actorUnit)
 	}
 }
 
+// An aborting unit is lost if it is unconscious, in contact, or seen by or in sight of a conscious
+// hostile unit; everyone else gets away (doc/battle-end-spec.md section 2)
 int Battle::killStrandedUnits(GameState &state, StateRef<Organisation> org, bool preview)
 {
+	static const std::set<TileObject::Type> mapPartSet = {
+	    TileObject::Type::Ground, TileObject::Type::LeftWall, TileObject::Type::RightWall,
+	    TileObject::Type::Feature};
 	int countKilled = 0;
 
 	for (auto &u : units)
 	{
-		if (u.second->owner != org || u.second->isDead())
+		auto &unit = *u.second;
+		if (unit.owner != org || unit.isDead() || unit.retreated)
 		{
 			continue;
 		}
-		// Find closest exit
-		float distanceToExit = FLT_MAX;
-		for (auto &e : exits)
+		bool lost = unit.isUnconscious();
+		// In contact: sees a conscious enemy, or is attacking
+		for (auto &e : unit.visibleEnemies)
 		{
-			float distance = glm::length(u.second->position - (Vec3<float>)e);
-			if (distance < distanceToExit)
-			{
-				distanceToExit = distance;
-			}
+			lost = lost || e->isConscious();
 		}
-		// Find closest enemy from org that sees us
-		float distanceToEnemy = FLT_MAX;
-		for (auto &owner : participants)
+		lost = lost || unit.isAttacking() || unit.targetUnit || unit.focusUnit;
+		for (auto &h : units)
 		{
-			if (owner == org || owner->isRelatedTo(org) != Organisation::Relation::Hostile)
+			auto &enemy = *h.second;
+			if (lost)
+			{
+				break;
+			}
+			if (!enemy.isConscious() ||
+			    (enemy.owner->isRelatedTo(org) != Organisation::Relation::Hostile &&
+			     org->isRelatedTo(enemy.owner) != Organisation::Relation::Hostile))
 			{
 				continue;
 			}
-			for (auto &spotted : visibleUnits.at(owner))
+			// Seen by it, or in its line of sight whichever way it faces
+			if (enemy.visibleUnits.find({&state, u.first}) != enemy.visibleUnits.end())
 			{
-				if (spotted.id != u.first)
-				{
-					continue;
-				}
-				// Org sees this unit
-				// Look for closest unit from this org
-				for (auto &e : units)
-				{
-					if (e.second->owner != owner || e.second->isDead())
-					{
-						continue;
-					}
-					float distance = glm::length(u.second->position - e.second->position);
-					if (distance < distanceToEnemy)
-					{
-						distanceToEnemy = distance;
-					}
-				}
-				// No need to look further, we already processed this org
+				lost = true;
 				break;
 			}
+			auto c = map->findCollision(enemy.getEyeLocation(), unit.tileObject->getCenter(),
+			                            mapPartSet, enemy.tileObject, true, false, VIEW_DISTANCE);
+			lost = !c && !c.outOfRange;
 		}
-		// Exit must be three times closer than enemy for escape to be possible
-		if (distanceToEnemy / 3.0f < distanceToExit)
+		if (lost)
 		{
 			countKilled++;
 			if (!preview)
 			{
-				u.second->agent->modified_stats.health = 0;
-				u.second->die(state);
+				unit.agent->modified_stats.health = 0;
+				unit.die(state);
 			}
 		}
 	}
@@ -2450,6 +2444,23 @@ void Battle::abortMission(GameState &state)
 	}
 }
 
+namespace
+{
+// Eggs, chrysalises and the Corporate Boss do not keep their side in the battle
+// (doc/battle-end-spec.md section 4)
+bool keepsSideInBattle(const BattleUnit &u)
+{
+	if (!u.isConscious())
+	{
+		return false;
+	}
+	const auto &id = u.agent->type.id;
+	return id != "AGENTTYPE_MULTIWORM_EGG" && id != "AGENTTYPE_CHRYSALIS" &&
+	       id != "AGENTTYPE_CORPORATE_BOSS";
+}
+} // namespace
+
+// doc/battle-end-spec.md section 4
 void Battle::checkMissionEnd(GameState &state, bool retreated, bool forceReCheck)
 {
 	auto endBeginTimer = std::max((unsigned)1, missionEndTimer);
@@ -2464,69 +2475,41 @@ void Battle::checkMissionEnd(GameState &state, bool retreated, bool forceReCheck
 	loserHasRetreated = retreated;
 	auto civ = state.getCivilian();
 	auto player = state.getPlayer();
-	std::set<StateRef<Organisation>> orgsAlive;
-	for (auto &p : participants)
+	bool playerAlive = false;
+	bool enemyAlive = false;
+	for (auto &u : units)
 	{
-		if (p == civ)
+		auto org = u.second->owner;
+		if (org == civ || !keepsSideInBattle(*u.second))
 		{
 			continue;
 		}
-		for (auto &u : units)
+		if (org == player)
 		{
-			if (u.second->owner == p && u.second->isConscious())
-			{
-				bool normalUnit = false;
-				for (auto &mst : u.second->agent->type->bodyType->allowed_movement_states)
-				{
-					switch (mst)
-					{
-						case OpenApoc::MovementState::Normal:
-						case OpenApoc::MovementState::Running:
-						case OpenApoc::MovementState::Strafing:
-						case OpenApoc::MovementState::Reverse:
-						case OpenApoc::MovementState::Brainsuck:
-							normalUnit = true;
-							break;
-						default:
-							break;
-					}
-					if (normalUnit)
-						break;
-				}
-
-				if (normalUnit)
-				{
-					orgsAlive.insert(p);
-					break;
-				}
-			}
+			playerAlive = true;
+		}
+		else if (player->isRelatedTo(org) == Organisation::Relation::Hostile ||
+		         org->isRelatedTo(player) == Organisation::Relation::Hostile)
+		{
+			enemyAlive = true;
 		}
 	}
-	if (orgsAlive.find(player) == orgsAlive.end())
+	if (playerAlive)
 	{
-		playerWon = false;
-		missionEndTimer = endBeginTimer;
+		// Not over while an enemy fights on or the alien building still stands
+		playerWon = true;
+		const bool objectiveStands = buildingCanBeDisabled && !buildingDisabled;
+		missionEndTimer = enemyAlive || objectiveStands ? 0 : endBeginTimer;
 	}
 	else
 	{
-		playerWon = true;
+		// Won if the alien building has been disabled. With nobody left on either side the
+		// original waits for someone to wake up; OpenApoc ends the battle as a loss.
+		playerWon = buildingDisabled;
 		missionEndTimer = endBeginTimer;
-		for (auto &org : orgsAlive)
-		{
-			if (org == player)
-			{
-				continue;
-			}
-			if (player->isRelatedTo(org) == Organisation::Relation::Hostile)
-			{
-				missionEndTimer = 0;
-				break;
-			}
-		}
 	}
 }
-
-void Battle::checkIfBuildingDisabled(GameState &state [[maybe_unused]])
+void Battle::checkIfBuildingDisabled(GameState &state)
 {
 	if (!buildingCanBeDisabled || buildingDisabled || !tryDisableBuilding())
 	{
@@ -2534,33 +2517,32 @@ void Battle::checkIfBuildingDisabled(GameState &state [[maybe_unused]])
 	}
 	buildingDisabled = true;
 	fw().pushEvent(new GameEvent(GameEventType::BuildingDisabled));
+	checkMissionEnd(state, false, true);
 }
-
+// An alien building is disabled when its listed features are gone, or in the Spawning Chamber
+// when its Queenspawn and eggs are down (doc/battle-end-spec.md section 4)
 bool Battle::tryDisableBuilding()
 {
-	// Find a mission objective unit
-	for (auto &u : units)
+	if (mission_location_building &&
+	    mission_location_building->function.id == "BUILDINGFUNCTION_SPAWNING_CHAMBER")
 	{
-		if (u.second->owner != locationOwner)
+		for (auto &u : units)
 		{
-			continue;
+			if (u.second->owner == locationOwner && u.second->agent->type->missionObjective &&
+			    u.second->isConscious())
+			{
+				return false;
+			}
 		}
-		if (u.second->agent->type->missionObjective && !u.second->isDead())
-		{
-			// Mission objective unit found alive
-			return false;
-		}
+		return true;
 	}
-	// Find a mission objective object
 	for (auto &mp : map_parts)
 	{
 		if (mp->type->missionObjective && !mp->destroyed)
 		{
-			// Mission objective unit found alive
 			return false;
 		}
 	}
-	// Found nothing, building disabled
 	return true;
 }
 
@@ -2602,57 +2584,95 @@ void Battle::refreshLeadershipBonus(StateRef<Organisation> org)
 	}
 }
 
+// One unit of a kind already in the battle, on a pad (doc/battle-end-spec.md section 8)
 void Battle::spawnReinforcements(GameState &state)
 {
-	if (locationOwner->guard_types_reinforcements.empty())
+	// The original's alien kinds in the order of its battle numbers, egg (1) to psimorph (11)
+	static const std::vector<UString> alienKinds = {
+	    "AGENTTYPE_MULTIWORM_EGG", "AGENTTYPE_BRAINSUCKER", "AGENTTYPE_MULTIWORM",
+	    "AGENTTYPE_HYPERWORM",     "AGENTTYPE_CHRYSALIS",   "AGENTTYPE_ANTHROPOD",
+	    "AGENTTYPE_SKELETOID",     "AGENTTYPE_SPITTER",     "AGENTTYPE_POPPER",
+	    "AGENTTYPE_MEGASPAWN",     "AGENTTYPE_PSIMORPH"};
+	auto kindNumber = [](const BattleUnit &u)
 	{
-		return;
-	}
-	int countUnits = 0;
-	for (auto &u : units)
+		auto it = std::find(alienKinds.begin(), alienKinds.end(), u.agent->type.id);
+		return it == alienKinds.end() ? -1 : (int)(it - alienKinds.begin());
+	};
+	// Anthropods, Skeletoids, Spitters and Poppers that have been in the battle
+	std::vector<StateRef<AgentType>> kinds;
+	for (int k = 5; k <= 8; k++)
 	{
-		if (u.second->owner != locationOwner || u.second->retreated || u.second->isDead())
+		for (auto &u : units)
 		{
-			continue;
+			if (kindNumber(*u.second) == k)
+			{
+				kinds.push_back(u.second->agent->type);
+				break;
+			}
 		}
-		countUnits++;
 	}
-	if (countUnits >= MAX_UNITS_PER_SIDE)
+	if (kinds.empty())
 	{
 		return;
 	}
-	std::set<Vec3<int>> reinforcementLocations;
+	// The first pad from a random tile on, scanning the map row by row and wrapping round; a pad
+	// with a unit on it is passed over
+	auto tileIndex = [this](Vec3<int> p) { return (p.z * size.y + p.y) * size.x + p.x; };
+	std::map<int, Vec3<int>> pads;
 	for (auto &mp : map_parts)
 	{
-		if (!mp->type->reinforcementSpawner || mp->destroyed)
+		if (mp->type->reinforcementSpawner && !mp->destroyed &&
+		    !map->getTile(mp->position)->getUnitIfPresent(true, true))
 		{
-			continue;
+			pads[tileIndex(mp->position)] = mp->position;
 		}
-		Vec3<int> pos = mp->position;
-		if (map->getTile(pos)->getUnitIfPresent(true, true))
-		{
-			continue;
-		}
-		reinforcementLocations.insert(pos);
 	}
-	if (reinforcementLocations.empty())
+	if (pads.empty())
 	{
 		return;
 	}
-	// FIXME: Proper spawning algorithm for reinforcements, for now spawn 4 randoms
-	for (int i = 0; i < 4; i++)
+	auto pad = pads.lower_bound(randBoundsExclusive(state.rng, 0, size.x * size.y * size.z));
+	if (pad == pads.end())
 	{
-		auto pos = pickRandom(state.rng, reinforcementLocations);
-		reinforcementLocations.erase(pos);
-		auto type = pickRandom(state.rng, locationOwner->guard_types_reinforcements);
-		auto u = state.current_battle->spawnUnit(state, locationOwner, type,
-		                                         {pos.x + 0.5f, pos.y + 0.5f, pos.z + 0.1f}, {0, 0},
-		                                         type->bodyType->getFirstAllowedState());
-		if (++countUnits >= MAX_UNITS_PER_SIDE)
+		pad = pads.begin();
+	}
+	// The battle holds 60 units; when it is full the body of the dead alien of the lowest kind
+	// number is cleared to make room
+	int slots = 0;
+	sp<BattleUnit> body;
+	for (auto &u : units)
+	{
+		auto &unit = u.second;
+		if (unit->isDead() && unit->destroyed)
 		{
-			break;
+			continue;
+		}
+		slots++;
+		if (unit->isDead() && kindNumber(*unit) >= 0 &&
+		    (!body || kindNumber(*unit) < kindNumber(*body)))
+		{
+			body = unit;
 		}
 	}
+	if (slots >= MAX_UNITS_IN_BATTLE)
+	{
+		if (!body)
+		{
+			return;
+		}
+		body->markUnVisible(state);
+		if (body->shadowObject)
+		{
+			body->shadowObject->removeFromMap();
+		}
+		body->tileObject->removeFromMap();
+		body->destroyed = true;
+	}
+	auto type = pickRandom(state.rng, kinds);
+	auto pos = pad->second;
+	auto u = spawnUnit(state, locationOwner, type, {pos.x + 0.5f, pos.y + 0.5f, pos.z + 0.1f},
+	                   {0, 0}, type->bodyType->getFirstAllowedState());
+	score.addRatingPotential(state, *u, true);
 }
 
 void Battle::handleProjectileHit(GameState &state, sp<Projectile> projectile, bool displayDoodad,
@@ -2942,7 +2962,7 @@ void Battle::beginBattle(GameState &state, bool hotseat, StateRef<Organisation> 
 	}
 	b->hotseat = hotseat;
 	b->locationOwner = target_building->owner;
-	b->buildingCanBeDisabled = !b->tryDisableBuilding();
+	b->buildingCanBeDisabled = b->locationOwner == state.getAliens() && !b->tryDisableBuilding();
 	state.current_battle = b;
 }
 
@@ -3032,6 +3052,26 @@ void Battle::enterBattle(GameState &state)
 	// Only what the fighting damages counts, not the map settling at the start
 	state.current_battle->mapPartsDamaged = 0;
 
+	// What is at stake sets the rating's thresholds (doc/battle-end-spec.md section 5)
+	auto &score = state.current_battle->score;
+	score.ratingBest = 0;
+	score.ratingWorst.clear();
+	for (auto &u : state.current_battle->units)
+	{
+		score.addRatingPotential(state, *u.second);
+	}
+	for (auto &i : state.current_battle->items)
+	{
+		if (i->item->ownerOrganisation != state.getPlayer())
+		{
+			score.ratingBest += i->item->type->score;
+		}
+		if (i->item->ownerOrganisation)
+		{
+			score.ratingWorst[i->item->ownerOrganisation] -= i->item->type->score;
+		}
+	}
+
 	// Remember time
 	state.updateBeforeBattle();
 
@@ -3057,6 +3097,18 @@ void Battle::finishBattle(GameState &state)
 	auto aliens = state.getAliens();
 	state.current_battle->unloadResources(state);
 
+	// The player's soldiers by rank, those killed in the battle left out
+	// (doc/battle-end-spec.md section 9)
+	std::vector<int> rankCounts((int)Rank::Commander + 1, 0);
+	for (auto &a : state.agents)
+	{
+		if (a.second->owner == player && a.second->type->role == AgentType::Role::Soldier &&
+		    !a.second->isDead())
+		{
+			rankCounts[(int)a.second->rank]++;
+		}
+	}
+
 	// Remove active battle scanners and deactivate medikits and motion scanners
 	// and unprime any grenades or proximity mines
 	for (auto &u : state.current_battle->units)
@@ -3073,6 +3125,19 @@ void Battle::finishBattle(GameState &state)
 			{
 				e->ammo = payload->max_ammo;
 			}
+		}
+	}
+
+	// A win at an alien building by its disabling alone, with none of the player's units left
+	// fighting, recovers no aliens, alive or dead (doc/battle-end-spec.md section 4)
+	bool aliensRecovered = true;
+	if (state.current_battle->buildingCanBeDisabled)
+	{
+		aliensRecovered = false;
+		for (auto &u : state.current_battle->units)
+		{
+			aliensRecovered =
+			    aliensRecovered || (u.second->owner == player && keepsSideInBattle(*u.second));
 		}
 	}
 
@@ -3126,6 +3191,21 @@ void Battle::finishBattle(GameState &state)
 		}
 	}
 
+	// Unless the player won, unconscious agents are lost with what they carry
+	// (doc/battle-end-spec.md section 1)
+	const bool playerSecured =
+	    state.current_battle->playerWon && !state.current_battle->winnerHasRetreated;
+	if (!playerSecured)
+	{
+		for (auto &u : state.current_battle->units)
+		{
+			if (u.second->owner == player && !u.second->retreated && u.second->isUnconscious())
+			{
+				u.second->agent->modified_stats.health = 0;
+			}
+		}
+	}
+
 	// Process player agents
 	// - strip them of bio items and artifacts
 	// - strip dead ones
@@ -3140,6 +3220,11 @@ void Battle::finishBattle(GameState &state)
 		std::list<sp<AEquipment>> itemsToStrip;
 		for (auto &e : u.second->agent->equipment)
 		{
+			if (u.second->isDead() && !playerSecured)
+			{
+				// Lost with the agent
+				continue;
+			}
 			if (u.second->isDead() || e->type->bioStorage || !e->type->canBeUsed(state, player) ||
 			    (e->payloadType && !e->payloadType->canBeUsed(state, player)))
 			{
@@ -3151,6 +3236,11 @@ void Battle::finishBattle(GameState &state)
 				if (e->ownerOrganisation != player)
 				{
 					state.current_battle->score.equipmentCaptured += e->type->score;
+				}
+				// Worn armour comes back whole (doc/battle-end-spec.md section 6)
+				if (e->type->type == AEquipmentType::Type::Armor)
+				{
+					e->armor = e->type->armor;
 				}
 			}
 		}
@@ -3199,6 +3289,21 @@ void Battle::finishBattle(GameState &state)
 
 		const auto playerHasAlienStorage = playerHasCraftBioStorage || baseDefenseWithAlienStorage;
 
+		if (!aliensRecovered)
+		{
+			liveAliens.clear();
+			deadAliens.clear();
+		}
+		// Hostile humans left unconscious count as beaten (doc/battle-end-spec.md section 5)
+		for (auto &u : state.current_battle->units)
+		{
+			if (u.second->owner != player && u.second->owner != aliens &&
+			    u.second->isUnconscious() && !u.second->retreated &&
+			    player->isRelatedTo(u.second->owner) == Organisation::Relation::Hostile)
+			{
+				state.current_battle->score.combatRating += u.second->agent->type->score;
+			}
+		}
 		// Live alien loot
 		for (auto &u : liveAliens)
 		{
@@ -3244,6 +3349,27 @@ void Battle::finishBattle(GameState &state)
 		for (auto &e : state.current_battle->items)
 		{
 			loot.push_back(e->item);
+		}
+		// What the other sides' units still on the map carry becomes the player's too
+		// (doc/battle-end-spec.md section 3)
+		for (auto &u : state.current_battle->units)
+		{
+			if (u.second->owner == player || u.second->retreated ||
+			    !u.second->agent->type->inventory)
+			{
+				continue;
+			}
+			auto carried = u.second->agent->equipment;
+			for (auto &e : carried)
+			{
+				u.second->agent->removeEquipment(state, e);
+				auto clip = e->unloadAmmo();
+				if (clip)
+				{
+					loot.push_back(clip);
+				}
+				loot.push_back(e);
+			}
 		}
 		LogWarning("Implement UFO parts loot");
 	}
@@ -3302,9 +3428,9 @@ void Battle::finishBattle(GameState &state)
 		state.current_battle->units.erase(u->id);
 	}
 
-	// Apply experience to stats of living agents + promotions
-	// Create list of units ranked by combatRating
-	std::map<int, std::list<sp<BattleUnit>>> unitsByRating;
+	// Apply experience to stats of living agents
+	std::vector<sp<BattleUnit>> candidates;
+	std::vector<std::pair<int, int>> candidateScores;
 	for (auto &u : state.current_battle->units)
 	{
 		if (!u.second->agent->type->allowsDirectControl)
@@ -3313,79 +3439,91 @@ void Battle::finishBattle(GameState &state)
 		}
 		u.second->processExperience(state);
 		u.second->completedMission();
-		unitsByRating[-u.second->combatRating].push_back(u.second);
-	}
-	// Create count of ranks
-	std::map<Rank, int> countRanks;
-	for (auto &a : state.agents)
-	{
-		if (!a.second->type->allowsDirectControl ||
-		    a.second->type->role != AgentType::Role::Soldier)
+		// Promotions: the player's soldiers still alive, conscious unless the player won
+		// (doc/battle-end-spec.md section 9)
+		if (u.second->owner == player && u.second->agent->type->role == AgentType::Role::Soldier &&
+		    !u.second->isDead() && (playerSecured || !u.second->isUnconscious()))
 		{
-			continue;
+			candidates.push_back(u.second);
+			candidateScores.push_back({u.second->combatRating, (int)u.second->agent->rank});
 		}
-		countRanks[a.second->rank]++;
 	}
-	// Rank up top 5 units from list that can accept promotion
-	for (auto &l : unitsByRating)
+	if (!state.current_battle->skirmish)
 	{
-		for (auto &u : l.second)
+		for (auto i : pickPromotions(candidateScores, rankCounts))
 		{
-			switch (u->agent->rank)
-			{
-				case Rank::Rookie:
-					if (u->combatRating < 9)
-					{
-						continue;
-					}
-					break;
-				case Rank::Squaddie:
-					if ((countRanks[Rank::Rookie] + countRanks[Rank::Squaddie]) /
-					        (countRanks[Rank::SquadLeader] + 1) <=
-					    4)
-					{
-						continue;
-					}
-					break;
-				case Rank::SquadLeader:
-					if (countRanks[Rank::SquadLeader] / (countRanks[Rank::Sergeant] + 1) <= 2)
-					{
-						continue;
-					}
-					break;
-				case Rank::Sergeant:
-					if (countRanks[Rank::Sergeant] / (countRanks[Rank::Captain] + 1) <= 2)
-					{
-						continue;
-					}
-					break;
-				case Rank::Captain:
-					if (countRanks[Rank::Captain] / (countRanks[Rank::Colonel] + 1) <= 2)
-					{
-						continue;
-					}
-					break;
-				case Rank::Colonel:
-					if (countRanks[Rank::Commander] > 0 || countRanks[Rank::Colonel] <= 1)
-					{
-						continue;
-					}
-					break;
-				case Rank::Commander:
-					continue;
-			}
+			auto &u = candidates[i];
 			u->agent->rank = (Rank)(((int)u->agent->rank) + 1);
 			state.current_battle->unitsPromoted.push_back({&state, u->id});
-			if (state.current_battle->unitsPromoted.size() >= 5)
-			{
-				break;
-			}
-		}
-		if (state.current_battle->unitsPromoted.size() >= 5)
-		{
-			break;
 		}
 	}
+}
+
+std::vector<size_t> Battle::pickPromotions(const std::vector<std::pair<int, int>> &candidates,
+                                           std::vector<int> rankCounts)
+{
+	enum
+	{
+		ROOKIE,
+		SQUADDIE,
+		SQUAD_LEADER,
+		SERGEANT,
+		CAPTAIN,
+		COLONEL,
+		COMMANDER
+	};
+	rankCounts.resize(COMMANDER + 1, 0);
+	auto &n = rankCounts;
+	std::vector<size_t> promoted;
+	int best = 0;
+	for (auto &c : candidates)
+	{
+		best = std::max(best, c.first);
+	}
+	// From the best score down to 5, then in the order of the units; at most 7 promotions
+	for (int score = best; score >= 5 && promoted.size() < 7; score--)
+	{
+		for (size_t i = 0; i < candidates.size() && promoted.size() < 7; i++)
+		{
+			if (candidates[i].first != score)
+			{
+				continue;
+			}
+			const int rank = candidates[i].second;
+			bool promote = false;
+			switch (rank)
+			{
+				case ROOKIE:
+					promote = score > 8;
+					break;
+				case SQUADDIE:
+					// As the original computes it (see the spec)
+					promote = n[SQUADDIE] / (n[SQUAD_LEADER] + 1) + n[ROOKIE] > 4;
+					break;
+				case SQUAD_LEADER:
+					promote = n[SQUAD_LEADER] / (n[SERGEANT] + 1) > 3;
+					break;
+				case SERGEANT:
+					promote = n[SERGEANT] / (n[CAPTAIN] + 1) > 2;
+					break;
+				case CAPTAIN:
+					promote = n[CAPTAIN] / (n[COLONEL] + 1) > 2;
+					break;
+				case COLONEL:
+					promote = n[COMMANDER] == 0 && n[COLONEL] > 1;
+					break;
+				default:
+					break;
+			}
+			if (promote)
+			{
+				// The new rank's count rises; the old one's is not lowered
+				n[rank + 1]++;
+				promoted.push_back(i);
+			}
+		}
+	}
+	return promoted;
 }
 
 // To be called after battle was finished, score screen was shown and before returning to cityscape
@@ -4314,9 +4452,11 @@ const std::list<StateRef<Vehicle>> Battle::getPlayerVehicles(GameState &state)
 		playerVehicles.push_back(playerCraft);
 	}
 
-	if (config().getBool("OpenApoc.NewFeature.AllowNearbyVehicleLootPickup"))
+	// At a building every craft of the player's there takes loot; at a UFO only the craft that
+	// landed, unless the option lets nearby craft help (doc/battle-end-spec.md section 3)
+	if (state.current_battle->mission_type == Battle::MissionType::UfoRecovery)
 	{
-		if (state.current_battle->mission_type == Battle::MissionType::UfoRecovery)
+		if (config().getBool("OpenApoc.NewFeature.AllowNearbyVehicleLootPickup"))
 		{
 			StateRef<City> city;
 			StateRef<Vehicle> location = state.current_battle->mission_location_vehicle;
@@ -4343,16 +4483,16 @@ const std::list<StateRef<Vehicle>> Battle::getPlayerVehicles(GameState &state)
 				}
 			}
 		}
-		else
+	}
+	else if (state.current_battle->mission_location_building)
+	{
+		StateRef<Building> location = state.current_battle->mission_location_building;
+		for (const auto &v : location->currentVehicles)
 		{
-			StateRef<Building> location = state.current_battle->mission_location_building;
-			for (const auto &v : location->currentVehicles)
+			// Player's vehicle was already added and has priority
+			if (v->owner == state.player && v != playerCraft)
 			{
-				// Player's vehicle was already added and has priority
-				if (v->owner == state.player && v != playerCraft)
-				{
-					playerVehicles.push_back(v);
-				}
+				playerVehicles.push_back(v);
 			}
 		}
 	}
@@ -4386,9 +4526,10 @@ const bool Battle::isBioCarrierPresent(const std::list<StateRef<Vehicle>> &playe
 	return false;
 }
 
+// doc/battle-end-spec.md section 5
 int BattleScore::getLeadershipBonus()
 {
-	return (100 + 3 * casualtyPenalty) * (combatRating + friendlyFire + liveAlienCaptured) / 100;
+	return std::max(0, 100 + 3 * casualtyPenalty) * (combatRating + liveAlienCaptured) / 100;
 }
 
 int BattleScore::getTotal()
@@ -4397,28 +4538,65 @@ int BattleScore::getTotal()
 	       equipmentCaptured + equipmentLost;
 }
 
+// The thresholds come from what was at stake (doc/battle-end-spec.md section 5)
 UString BattleScore::getText()
 {
 	auto total = getTotal();
-	if (total > 500)
+	int worst = -999;
+	for (auto &w : ratingWorst)
 	{
-		return tr("Very Good");
+		worst = std::max(worst, w.second);
 	}
-	else if (total > 200)
+	if (total < worst / 2)
 	{
-		return tr("Good");
+		return tr("Very Poor");
 	}
-	else if (total > 0)
-	{
-		return tr("OK");
-	}
-	else if (total > -200)
+	if (total < 1)
 	{
 		return tr("Poor");
 	}
-	else
+	if (total < ratingBest / 3 + 1)
 	{
-		return tr("Very Poor");
+		return tr("Average");
+	}
+	if (total < ratingBest / 3 * 2 + 1)
+	{
+		return tr("Good");
+	}
+	return tr("Very Good");
+}
+
+void BattleScore::addRatingPotential(GameState &state, BattleUnit &unit, bool reinforcement)
+{
+	auto player = state.getPlayer();
+	int value = unit.agent->type->score;
+	// A Multiworm is worth the Hyperworms it would release too
+	if (unit.agent->type.id == "AGENTTYPE_MULTIWORM")
+	{
+		value += 4 * StateRef<AgentType>(&state, "AGENTTYPE_HYPERWORM")->score;
+	}
+	// Reinforcements count once, toward the player whatever their side
+	if (reinforcement)
+	{
+		ratingBest += value;
+	}
+	else if (unit.owner != player &&
+	         (player->isRelatedTo(unit.owner) == Organisation::Relation::Hostile ||
+	          unit.owner->isRelatedTo(player) == Organisation::Relation::Hostile))
+	{
+		ratingBest += 2 * value;
+	}
+	ratingWorst[unit.owner] -= value;
+	for (auto &e : unit.agent->equipment)
+	{
+		if (reinforcement || e->ownerOrganisation != player)
+		{
+			ratingBest += e->type->score;
+		}
+		if (e->ownerOrganisation)
+		{
+			ratingWorst[e->ownerOrganisation] -= e->type->score;
+		}
 	}
 }
 

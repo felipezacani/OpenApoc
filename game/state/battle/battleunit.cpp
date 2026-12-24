@@ -1269,6 +1269,8 @@ void BattleUnit::changeOwner(GameState &state, StateRef<Organisation> newOwner)
 	owner = newOwner;
 	assignToSquad(*state.current_battle);
 	refreshUnitVisibilityAndVision(state);
+	// Taking or losing control of a unit can end the battle (doc/battle-end-spec.md section 7)
+	state.current_battle->checkMissionEnd(state, false, true);
 }
 
 void BattleUnit::setReserveShotMode(GameState &state, ReserveShotMode mode)
@@ -1936,8 +1938,6 @@ BodyPart BattleUnit::determineBodyPartHit(StateRef<DamageType> damageType, Vec3<
 
 bool BattleUnit::handleCollision(GameState &state, Collision &c)
 {
-	std::ignore = state;
-
 	// Corpses do not handle collision
 	if (isDead())
 		return false;
@@ -1977,6 +1977,16 @@ bool BattleUnit::handleCollision(GameState &state, Collision &c)
 				{
 					projectile->firerUnit->experience.reactionHits++;
 				}
+			}
+			// Shooting X-COM makes a side X-COM's enemy for the battle
+			// (doc/battle-end-spec.md section 10)
+			auto player = state.getPlayer();
+			if (projectile->firerUnit && owner == player &&
+			    projectile->firerUnit->owner != player &&
+			    player->isRelatedTo(projectile->firerUnit->owner) !=
+			        Organisation::Relation::Hostile)
+			{
+				player->current_relations[projectile->firerUnit->owner] = -50;
 			}
 			return applyDamage(state, projectile->damage, projectile->damageType, partHit,
 			                   DamageSource::Impact, projectile->firerUnit);
@@ -2358,12 +2368,16 @@ void BattleUnit::updateRegen(GameState &state, unsigned int ticks)
 	while (regenTicksAccumulated >= TICKS_PER_SECOND)
 	{
 		regenTicksAccumulated -= TICKS_PER_SECOND;
-		// Stun removal
-		if (stunDamage > 0)
+		// Stun removal: none once the battle's outcome is decided, and the Spawning Chamber's
+		// objectives stay down once it is disabled (doc/battle-end-spec.md sections 4 and 7)
+		const bool outcomeDecided = state.current_battle->missionEndTimer > 0;
+		const bool objectiveDown =
+		    state.current_battle->buildingDisabled && agent->type->missionObjective;
+		if (stunDamage > 0 && !outcomeDecided && !objectiveDown)
 		{
 			stunDamage--;
 		}
-		if (!isConscious() && !isUnconscious() && !isDead())
+		if (!isConscious() && !isUnconscious() && !isDead() && !outcomeDecided)
 		{
 			tryToRiseUp(state);
 		}
@@ -4706,14 +4720,17 @@ void BattleUnit::dropDown(GameState &state)
 	}
 	setBodyState(state, proposedBodyState);
 	cancelMissions(state, true);
-	// Drop all gear
+	// A dead unit drops everything but its armour; a stunned one only a primed item in a hand
+	// (doc/battle-end-spec.md section 7)
 	if (agent->type->inventory)
 	{
 		auto it = agent->equipment.begin();
 		while (it != agent->equipment.end())
 		{
 			auto e = *it++;
-			if (e->type->type != AEquipmentType::Type::Armor)
+			const bool inHand = e->equippedSlotType == EquipmentSlotType::RightHand ||
+			                    e->equippedSlotType == EquipmentSlotType::LeftHand;
+			if (isDead() ? e->type->type != AEquipmentType::Type::Armor : inHand && e->primed)
 			{
 				addMission(state, BattleUnitMission::dropItem(*this, e));
 			}
@@ -4721,17 +4738,6 @@ void BattleUnit::dropDown(GameState &state)
 	}
 	// Drop down
 	addMission(state, BattleUnitMission::changeStance(*this, targetState));
-	// Drop all armor after going down
-	if (agent->type->inventory)
-	{
-		for (auto e : agent->equipment)
-		{
-			if (e->type->type == AEquipmentType::Type::Armor)
-			{
-				addMission(state, BattleUnitMission::dropItem(*this, e), true);
-			}
-		}
-	}
 
 	this->markUnVisible(state);
 }
@@ -4923,32 +4929,36 @@ void BattleUnit::die(GameState &state, StateRef<BattleUnit> attacker, bool viole
 			    10 * state.current_battle->leadershipBonus[attackerOrg]);
 		}
 	}
-	// Adjust relationships
-	if (attacker)
+	// Adjust relationships by the victim's value: its organisation turns against the killer's,
+	// its allies too, its enemies warm to the killer (doc/battle-end-spec.md section 10)
+	// The sides are the ones in control of the units
+	if (attacker && attacker->owner != owner)
 	{
-		// If we're hostile to attacker - lose 5 points
-		if (ourOrg->isRelatedTo(attackerOrg) == Organisation::Relation::Hostile)
+		auto killerOrg = attacker->owner;
+		auto victimOrg = owner;
+		const int value = agent->type->score;
+		auto civilian = state.getCivilian();
+		if (victimOrg != civilian)
 		{
-			ourOrg->adjustRelationTo(state, attackerOrg, -5.0f);
+			victimOrg->adjustRelationTo(
+			    state, killerOrg,
+			    victimOrg->isRelatedTo(killerOrg) == Organisation::Relation::Hostile ? -(value / 2)
+			                                                                         : -3 * value);
 		}
-		// If we're not hostile to attacker - lose 30 points
-		else
-		{
-			ourOrg->adjustRelationTo(state, attackerOrg, -30.0f);
-		}
-		// Our allies lose 5 points, enemies gain 2 points
 		for (auto &org : state.organisations)
 		{
-			if (org.first != attackerOrg.id && org.first != state.getCivilian().id)
+			if (org.first == victimOrg.id || org.first == civilian.id)
 			{
-				if (org.second->isRelatedTo(ourOrg) == Organisation::Relation::Hostile)
-				{
-					org.second->adjustRelationTo(state, attackerOrg, 2.0f);
-				}
-				else if (org.second->isRelatedTo(ourOrg) == Organisation::Relation::Allied)
-				{
-					org.second->adjustRelationTo(state, attackerOrg, -5.0f);
-				}
+				continue;
+			}
+			const auto relation = org.second->isRelatedTo(victimOrg);
+			if (relation == Organisation::Relation::Allied)
+			{
+				org.second->adjustRelationTo(state, killerOrg, -(value / 2));
+			}
+			else if (relation == Organisation::Relation::Hostile)
+			{
+				org.second->adjustRelationTo(state, killerOrg, value / 4);
 			}
 		}
 	}

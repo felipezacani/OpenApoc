@@ -72,8 +72,14 @@ class BattleScore
 	int liveAlienCaptured = 0;
 	int equipmentCaptured = 0;
 	int equipmentLost = 0;
+	// What the player could gain at most, and per side what it could lose at most, in this
+	// battle; they set the rating's thresholds (doc/battle-end-spec.md section 5)
+	int ratingBest = 0;
+	std::map<StateRef<Organisation>, int> ratingWorst;
 	int getTotal();
 	UString getText();
+	// Count a unit, with what it carries, toward ratingBest and ratingWorst
+	void addRatingPotential(GameState &state, BattleUnit &unit, bool reinforcement = false);
 };
 
 class Battle : public std::enable_shared_from_this<Battle>
@@ -259,6 +265,10 @@ class Battle : public std::enable_shared_from_this<Battle>
 	// Notify about action happening
 	void notifyAction(Vec3<int> location = {-1, -1, -1}, StateRef<BattleUnit> actorUnit = nullptr);
 
+	// Which of the candidates (battle score, rank number) are promoted, in order, given how many
+	// soldiers hold each rank (doc/battle-end-spec.md section 9)
+	static std::vector<size_t> pickPromotions(const std::vector<std::pair<int, int>> &candidates,
+	                                          std::vector<int> rankCounts);
 	int killStrandedUnits(GameState &state, StateRef<Organisation> org, bool preview = false);
 	void abortMission(GameState &state);
 	void checkMissionEnd(GameState &state, bool retreated, bool forceReCheck = false);

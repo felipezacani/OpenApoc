@@ -410,6 +410,9 @@ void InitialGameStateExtractor::extractAgentTypes(GameState &state) const
 				a->growthOptions.emplace_back(
 				    100, std::pair<StateRef<AgentType>, int>({&state, "AGENTTYPE_MULTIWORM"}, 1));
 				a->detectionWeight = 1;
+				// With the Queenspawn, the Spawning Chamber's objective
+				// (doc/battle-end-spec.md section 4)
+				a->missionObjective = true;
 				a->movementPercent = 40;
 				break;
 			case UNIT_TYPE_CHRYSALIS:
