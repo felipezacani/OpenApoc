@@ -324,7 +324,7 @@ it; nothing to do. Field +0x0A (engines 160..100) is never read.
   section 10).
 - Scenery tile types and map parts: **spot-checked 2026-12-24**: the field layouts match, except
   that the map part bytes +0x37..+0x39 (`unused01`) are the aim offset used when a unit fires
-  at a map cell; not read by OpenApoc, left to the fire code
+  at a map cell; **Fixed** by commit 722ae130 (`aimOffset`, the same field)
   ([extracted-data-spec.md](../extracted-data-spec.md) section 11).
 - Crew tables, battle map sizes, building infiltration speeds, alien building score: **checked
   2026-12-24**, every row matches. Vehicle equipment layouts (`0x12A31C`): **checked**, the

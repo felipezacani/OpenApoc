@@ -225,6 +225,6 @@ Fixed: only the cells with a basement tile are marked.
 - The three bytes at +0x37 to +0x39, which the extractor calls `unused01`, are read: they are a
   signed x, y, z offset added to a cell's position to make the point a unit fires at when it
   fires at a map cell rather than at a unit (the scenery part's when the cell has one, else the
-  ground's). OpenApoc does not read them; it aims at the cell or voxel picked. This changes only
-  where shots at map parts are aimed, and belongs to the fire code (battle lane); it is recorded
-  here, not changed.
+  ground's). **Fixed** by the units lane (commit 722ae130): the extractor reads them into
+  `BattleMapPartType::aimOffset` and `BattleUnit::getTileAimPosition` aims there
+  (doc/battle-rules-spec.md section 5); it is the same field.
