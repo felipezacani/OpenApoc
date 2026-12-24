@@ -135,6 +135,61 @@ void BattleUnit::init(GameState &state)
 	owner = agent->owner;
 	agent->unit = {&state, id};
 	aiList.init(state, *this);
+	// Disruptor shields start every battle fully charged (doc/damage-spec.md, "Shield")
+	for (auto &e : agent->equipment)
+	{
+		if (e->type->type == AEquipmentType::Type::DisruptorShield)
+		{
+			e->ammo = e->type->max_ammo;
+		}
+	}
+}
+
+int BattleUnit::getShieldPoints(GameState &state) const
+{
+	int points = 0;
+	for (auto &e : agent->equipment)
+	{
+		if (e->type->type == AEquipmentType::Type::DisruptorShield && e->canBeUsed(state))
+		{
+			points += std::max(0, e->ammo);
+		}
+	}
+	return points;
+}
+
+void BattleUnit::drainShields(GameState &state, int damage)
+{
+	// Taken from the shields in order; a drained shield is destroyed
+	auto equipmentCopy = agent->equipment;
+	for (auto &e : equipmentCopy)
+	{
+		if (e->type->type != AEquipmentType::Type::DisruptorShield || !e->canBeUsed(state))
+		{
+			continue;
+		}
+		if (damage < e->ammo)
+		{
+			e->ammo -= damage;
+			return;
+		}
+		damage -= e->ammo;
+		agent->removeEquipment(state, e);
+	}
+}
+
+void BattleUnit::rechargeShields(GameState &state)
+{
+	// One point a second for the first shield that is not full
+	for (auto &e : agent->equipment)
+	{
+		if (e->type->type == AEquipmentType::Type::DisruptorShield && e->canBeUsed(state) &&
+		    e->ammo < e->type->max_ammo)
+		{
+			e->ammo++;
+			return;
+		}
+	}
 }
 
 void BattleUnit::destroy()
@@ -1686,7 +1741,8 @@ void BattleUnit::applyDamageDirect(GameState &state, int damage, bool generateFa
 	// Deal stun damage
 	if (stunPower > 0)
 	{
-		stunDamage += clamp(damage, 0, std::max(0, stunPower + agent->getMaxHealth() - stunDamage));
+		// At most 255 (doc/damage-spec.md, "Stun")
+		stunDamage = std::min(255, stunDamage + std::max(0, damage));
 	}
 	// Deal health damage
 	else
@@ -1807,22 +1863,37 @@ bool BattleUnit::applyDamage(GameState &state, int power, StateRef<DamageType> d
 		damage = randDamage050150(state.rng, power);
 	}
 
-	// Hit shield if present
+	// Hit shield if present (doc/damage-spec.md, "Shield")
 	if (!damageType->ignore_shield)
 	{
 		auto shield = agent->getFirstShield(state);
 		if (shield)
 		{
+			const int points = getShieldPoints(state);
 			damage = damageType->dealDamage(damage, shield->type->damage_modifier);
-			shield->ammo -= damage;
-			// Shield destroyed
-			if (shield->ammo <= 0)
-			{
-				agent->removeEquipment(state, shield);
-			}
 			state.current_battle->placeDoodad(shield->type->shield_graphic,
 			                                  tileObject->getCenter());
-			return true;
+			if (damageType->effectType == DamageType::EffectType::Stun)
+			{
+				// Stun is reduced by the shield's points but does not drain it
+				if (damage < points)
+				{
+					return true;
+				}
+				damage -= points;
+			}
+			else if (damage < points)
+			{
+				drainShields(state, damage);
+				return true;
+			}
+			else
+			{
+				// The hit breaks every shield. Only what is left over goes on: the original lets
+				// the whole hit through, which is not followed
+				drainShields(state, points);
+				damage -= points;
+			}
 		}
 	}
 
@@ -1879,7 +1950,19 @@ bool BattleUnit::applyDamage(GameState &state, int power, StateRef<DamageType> d
 			fireDebuffTicksAccumulated = 0;
 		}
 	}
-	damage = damageType->dealDamage(damage, damageModifier);
+	if (damageType->effectType == DamageType::EffectType::Stun)
+	{
+		// Stun: armour by its type's rating, then the unit's own modifier
+		// (doc/damage-spec.md, "Stun")
+		damage = damageType->dealDamage(damage, damageModifier) -
+		         (armor ? armor->type->armor : armorValue);
+		damage = damageType->dealDamage(std::max(0, damage), agent->type->damage_modifier);
+		armorValue = 0;
+	}
+	else
+	{
+		damage = damageType->dealDamage(damage, damageModifier);
+	}
 
 	// Smoke, fire and stun damage does not damage armor.
 	// Worn armor loses damage x 3 / its armor value on every hit, whether or not the hit gets
@@ -2061,19 +2144,9 @@ void BattleUnit::update(GameState &state, unsigned int ticks)
 	}
 
 	// Update Items
-	bool updatedShield = false;
 	auto equipmentCopy = agent->equipment;
 	for (auto &item : equipmentCopy)
 	{
-		if (item->type->type == AEquipmentType::Type::DisruptorShield &&
-		    item->ammo < item->getPayloadType()->max_ammo)
-		{
-			if (updatedShield)
-			{
-				continue;
-			}
-			updatedShield = true;
-		}
 		item->update(state, ticks);
 	}
 
@@ -2177,18 +2250,8 @@ void BattleUnit::updateTB(GameState &state)
 	}
 
 	// Update Items
-	bool updatedShield = false;
 	for (auto &item : agent->equipment)
 	{
-		if (item->type->type == AEquipmentType::Type::DisruptorShield &&
-		    item->ammo < item->getPayloadType()->max_ammo)
-		{
-			if (updatedShield)
-			{
-				continue;
-			}
-			updatedShield = true;
-		}
 		item->updateTB(state);
 	}
 
@@ -2472,6 +2535,7 @@ void BattleUnit::updateRegen(GameState &state, unsigned int ticks)
 			agent->modified_stats.psi_energy++;
 		}
 		agent->updateMindShield();
+		rechargeShields(state);
 		// Sta regen or expenditure RT
 		if (realTime)
 		{

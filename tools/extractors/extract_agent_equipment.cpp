@@ -684,9 +684,12 @@ void InitialGameStateExtractor::extractAgentEquipment(GameState &state) const
 					case AGENT_GENERAL_TYPE_DISRUPTOR_SHIELD:
 						e->type = AEquipmentType::Type::DisruptorShield;
 						e->damage_modifier = {&state, data_t.getDModId(16)};
+						// Charged to 100 at the start of a battle; the item itself does not
+						// recharge (its table values are 0), the unit's shield regains 1 point
+						// a second (doc/damage-spec.md, "Shield")
 						e->max_ammo = 100;
-						e->recharge = 1;
-						e->rechargeTB = 12;
+						e->recharge = gdata.ammo_recharge;
+						e->rechargeTB = gdata.ammo_recharge;
 						e->shield_graphic = {&state, "DOODAD_27_SHIELD"};
 						break;
 					case AGENT_GENERAL_TYPE_TELEPORTER:

@@ -119,6 +119,13 @@ target. So: fixed 4 instead of 0-6, no spread over targets, slower fragments.
 
 ### 2.4 Personal Disruptor Shield (medium, medium-low confidence)
 
+**Fixed** in the fork ("The disruptor shield follows the original"); rule in
+[damage-spec.md](../damage-spec.md), "Shield". **Correction:** record 25 (rounds 120, recharge 40)
+is the teleporter's (item kind 9); the shield's record is 24 (kind 8) with rounds 0 and recharge 0,
+so the item recharge never changes a shield. The shield's only recharge is the unit's +1 point a
+second; the re-sum runs on inventory changes and when an item is destroyed, and a charge never
+exceeds 100.
+
 **Original.** General item record 25 (TACP `0x2B2E70`, stride 41) has rounds 120, recharge 40.
 At battle start shield items are set to 100 (`0x12E50`, `0x57664`); the unit's shield value is the
 sum of its usable shield items' charge, each capped at 100 (`0x576B0`, run on inventory changes);
@@ -254,7 +261,7 @@ it; nothing to do. Field +0x0A (engines 160..100) is never read.
 - TACP `0x6D56D` calls the built-in set routine `0x250E0` for a unit created mid-battle; which units
   (and whether inventory types 4-13 and 39-40, which have built-in sets 8-19, ever use them) not
   checked.
-- Shield re-sum timing (2.4).
+- Shield re-sum timing (2.4): settled 2026-12-24, see 2.4.
 - Vehicle type armour direction mapping (`0x57A80`, cases 0..5) vs the extractor's
   rear/top/right/left/bottom/front order not verified.
 - Not checked at all: doodads/explosions, scenery tile types and map parts, minimap colours, crew

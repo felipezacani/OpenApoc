@@ -211,6 +211,9 @@ OpenApoc: `useMedikit` (`battleunit.cpp:5326`) TB also gives +5 health; RT heals
 
 ### 2.12 Stun damage (low)
 
+**Fixed** in the fork ("The disruptor shield follows the original"); rule in
+[damage-spec.md](../damage-spec.md), "Stun".
+
 Original stun routine (`0x5FEA0`): the shield reduces stun by its points but is not drained; armour
 modifier then armour value; the unit's own modifier; stun capped at 255. OpenApoc
 (`applyDamage` / `applyDamageDirect`, `battleunit.cpp:1745`, 1627) drains the shield with stun

@@ -457,6 +457,12 @@ class BattleUnit : public StateObject<BattleUnit>, public std::enable_shared_fro
 	// Attempts to use item, returns if success
 	bool useItem(GameState &state, sp<AEquipment> item);
 	// Use medikit on bodypart
+	// The unit's shield points: the sum of its usable disruptor shields' charges
+	int getShieldPoints(GameState &state) const;
+	// Take damage off the shields in order, destroying drained ones
+	void drainShields(GameState &state, int damage);
+	// Once a second: +1 to the first shield that is not full (doc/damage-spec.md, "Shield")
+	void rechargeShields(GameState &state);
 	// Heal a body part with the medikit in the right or left hand
 	bool useMedikit(GameState &state, BodyPart part, bool right = true);
 	// Is either hand's medikit healing this body part (any part if none is given)

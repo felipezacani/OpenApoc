@@ -205,3 +205,30 @@ Our upstream PRs already open are #1790-#1811; they are not repeated here.
 - **Upstream code:** same as the fork's.
 - **Depends on:** pr/og-bleeding (the same function; the old +6 offset assumed the old bleed tick).
 - **Status:** candidate, not opened.
+
+### pr/og-disruptor-shield: The disruptor shield follows the original
+
+- **Fork commits:** "The disruptor shield follows the original"
+- **Scope:** the unit's shield points are the sum of its usable shield items; a hit smaller than
+  that drains them in order, a bigger one breaks them all and only the excess goes on (the
+  original passes the whole hit: not copied); the first item that is not full regains 1 point a
+  second (`BattleUnit::rechargeShields` in the regen loop); items are full at the start of a battle
+  (`BattleUnit::init`); the extractor reads the shield's recharge from its general record (0)
+  instead of hard-coding 1 / 12, and the one-shield-at-a-time update in `BattleUnit::update` /
+  `updateTB` goes.
+- **Spec file:** doc/damage-spec.md, "Shield".
+- **Test:** `checkShields` in tests/test_og_shields.cpp.
+- **Upstream code:** same as the fork's in the shield block and extractor lines.
+- **Depends on:** none.
+- **Status:** candidate, not opened.
+
+### pr/og-stun-damage: Stun damage follows the original
+
+- **Fork commits:** "The disruptor shield follows the original" (the stun part)
+- **Scope:** stun is reduced by the shield's points without draining it, goes through the armour
+  type's rating and the unit's own modifier, and is capped at 255.
+- **Spec file:** doc/damage-spec.md, "Stun".
+- **Test:** `checkStun` in tests/test_og_shields.cpp.
+- **Upstream code:** same as the fork's.
+- **Depends on:** pr/og-disruptor-shield (same block in `applyDamage`).
+- **Status:** candidate, not opened.
