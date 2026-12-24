@@ -114,7 +114,10 @@ int BattleHazard::getIntensity() const
 	return getKind() == KIND_FIRE ? BattleHazardMap::fireIntensity(power) : power;
 }
 
-// Spec 3.7: smoke and gas frame 7 - strength / 8, fire frame 11 - min(intensity / 8, 11)
+int64_t BattleHazard::flickerPeriod = -1;
+
+// Spec 3.7: smoke and gas frame 7 - strength / 8, fire frame 11 - min(intensity / 8, 11); in
+// turn-based play a frame above 0 is one lower half of the time, chosen per tile and period
 sp<Image> BattleHazard::getFrame() const
 {
 	if (!hazardType || !hazardType->doodadType || hazardType->doodadType->frames.empty())
@@ -124,6 +127,20 @@ sp<Image> BattleHazard::getFrame() const
 	auto &frames = hazardType->doodadType->frames;
 	int frame = getKind() == KIND_FIRE ? 11 - std::min(getIntensity() / 8, 11) : 7 - power / 8;
 	int count = getKind() == KIND_FIRE ? 12 : 8;
+	if (flickerPeriod >= 0 && frame > 0)
+	{
+		// A hash of the tile and the period, so drawing does not use the game's random numbers
+		Vec3<int> tile = position;
+		uint32_t h = (uint32_t)tile.x * 73856093u ^ (uint32_t)tile.y * 19349663u ^
+		             (uint32_t)tile.z * 83492791u ^ (uint32_t)flickerPeriod * 2654435761u;
+		h ^= h >> 15;
+		h *= 0x2C1B3C6Du;
+		h ^= h >> 12;
+		if (h & 1)
+		{
+			frame--;
+		}
+	}
 	frame = clamp(frame * (int)frames.size() / count, 0, (int)frames.size() - 1);
 	return frames[frame].image;
 }

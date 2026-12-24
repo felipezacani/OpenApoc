@@ -2035,6 +2035,10 @@ void Battle::update(GameState &state, unsigned int ticks)
 	{
 		BattleHazardMap::update(state, ticks);
 	}
+	// Turn-based flicker of hazard pictures, a new choice every 72 original ticks (spec 3.7)
+	BattleHazard::flickerPeriod =
+	    mode == Mode::TurnBased ? (int64_t)(state.gameTime.getTicks() / (72 * TICKS_MULTIPLIER))
+	                            : -1;
 	for (auto it = this->explosions.begin(); it != this->explosions.end();)
 	{
 		auto d = *it++;

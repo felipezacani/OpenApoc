@@ -19,6 +19,7 @@
 #include "game/state/rules/battle/battlemap.h"
 #include "game/state/rules/battle/battlemapparttype.h"
 #include "game/state/rules/battle/damage.h"
+#include "game/state/rules/doodadtype.h"
 #include "game/state/shared/aequipment.h"
 #include "game/state/shared/agent.h"
 #include "game/state/shared/organisation.h"
@@ -417,6 +418,43 @@ void checkCrashSite()
 	}
 }
 
+// Spec 3.7: in turn-based play a frame above 0 is one lower half of the time
+void checkFlicker()
+{
+	auto state = prepare();
+	newBattle(*state, {3, 3, 1});
+	auto &b = *state->current_battle;
+	BattleHazardMap::set(*state, {1, 1, 0}, BattleHazardMap::make(SMOKE, 40));
+	BattleHazardMap::set(*state, {0, 1, 0}, BattleHazardMap::make(SMOKE, 63));
+	sp<BattleHazard> thin, thick;
+	for (auto &h : b.hazards)
+	{
+		(h->power == 40 ? thin : thick) = h;
+	}
+	check(thin && thick && thin->hazardType && thin->hazardType->doodadType &&
+	          thin->hazardType->doodadType->frames.size() == 8,
+	      "smoke has 8 frames");
+	if (!thin || !thick || !thin->hazardType || !thin->hazardType->doodadType ||
+	    thin->hazardType->doodadType->frames.size() != 8)
+	{
+		return;
+	}
+	auto &frames = thin->hazardType->doodadType->frames;
+	BattleHazard::flickerPeriod = -1;
+	check(thin->getFrame() == frames[2].image, "real time: strength 40 is frame 7 - 5 = 2");
+	int lower = 0;
+	for (int period = 0; period < 200; period++)
+	{
+		BattleHazard::flickerPeriod = period;
+		auto image = thin->getFrame();
+		check(image == frames[2].image || image == frames[1].image, "turn-based: frame 2 or 1");
+		lower += image == frames[1].image ? 1 : 0;
+		check(thick->getFrame() == frames[0].image, "frame 0 does not flicker");
+	}
+	check(lower > 60 && lower < 140, format("about half the periods are one lower: {0}", lower));
+	BattleHazard::flickerPeriod = -1;
+}
+
 // Spec 5.1: what items destroyed by damage do
 void checkDestroyedItems()
 {
@@ -715,6 +753,7 @@ int main(int argc, char **argv)
 	checkItemsInFire();
 	checkDebris();
 	checkCrashSite();
+	checkFlicker();
 	checkDestroyedItems();
 	checkUnits();
 

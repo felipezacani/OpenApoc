@@ -172,8 +172,12 @@ random neighbours (3.3).
 ### 3.7 Drawing and sight
 
 Smoke and gas (`0x7ABF0`) use the 8-frame pictures 18 (smoke), 19 (anti-alien gas) and 20 (stun
-gas), frame 7 - strength / 8; fire uses the 12-frame picture 17, frame 11 - min(I / 8, 11). Turn
-based play adds a random one-frame flicker.
+gas), frame 7 - strength / 8; fire uses the 12-frame picture 17, frame 11 - min(I / 8, 11). In
+turn-based play, where the hazards do not change between rounds, a frame above 0 is drawn one
+lower half of the time: the choice is a coin toss per tile that changes every 72 ticks (at game
+speed 1; the counter goes up by the game speed every loop). The original gets its coin by
+seeding the game's random numbers with 1800 x tile number + counter / 72 while drawing (7.11);
+OpenApoc uses a hash of the tile and the period and leaves the game's random numbers alone.
 
 Line of sight (`0x73578`): crossing a smoke tile costs 8 x strength of the 1200 sight budget,
 anti-alien and stun gas 4 x strength, fire nothing.
@@ -307,6 +311,9 @@ Each of these is fixed in OpenApoc. They are listed so the decision can be check
 10. **Stray shot directions** (5.1): the line starts at (120, 120, 200) while the random box's
     centre is (108, 108, 180), so destroyed ammunition fires more often towards -x, -y and down.
     OpenApoc centres the box.
+11. **Drawing reseeds the random numbers** (3.7): in turn-based play the original seeds the game's
+    random number generator from the tile and a display counter for every hazard tile it draws,
+    so what is on screen changes the rolls that follow. OpenApoc's flicker does not touch them.
 
 ## 8. Kept as in the original (questions to ask)
 
@@ -336,8 +343,6 @@ These look odd but are kept because they shape how blasts and clouds behave in t
 - The burning picture on units: OpenApoc shows it while B is above 0; the original's frame rule
   was not read.
 - The AI blast forecasts `0x7D910` / `0x7DC50` use the same grid (battle AI lane).
-- Turn-based drawing: the original shows hazard frames with a random one-frame flicker in turn
-  based play (3.7); OpenApoc draws the plain frame in both modes.
 - Smoke trails of moving units: the original's movement code (`0x46300`) leaves smoke of
   3 x speed through the rule of 3.6 (`0x225E0`) for units whose field +0x22 is 9 and a per-unit
   flag is set. Which OpenApoc agent type that is was not settled; OpenApoc keeps its popper trail
