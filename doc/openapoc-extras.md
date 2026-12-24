@@ -40,7 +40,7 @@ only in the fork-only `ATVUFOMission` and in options that are not about play).
 |---|---|---|---|---|
 | **Battle** | | | | |
 | InstantExplosionDamage | blasts hurt at once, without the original's short delay | one pass after a delay | off | on |
-| PayloadExplosion | destroyed ammunition explodes or fires | yes, differently | on (closer) | on |
+| PayloadExplosion | destroyed items go off as in the original | yes | on | on |
 | NoInstantThrows | stand and turn before throwing | throws at once, stance kept | off | on |
 | GravliftLineOfFire | lift floor pads never block fire or sight | they block | off | on |
 | AllowForceFiringParallel | fire at a tile at muzzle height | aims at the tile's aim point | off | on |
@@ -101,20 +101,27 @@ Options kept on as help for the player, and options that are not about play, are
 - **Question:** none; the original is clear.
 
 ### PayloadExplosion (`OpenApoc.NewFeature.PayloadExplosion`)
-- **What it does:** on: a weapon or clip lying on the ground that is destroyed by a blast or fire
-  explodes once at full power if its ammunition is explosive, otherwise fires up to 10 rounds
-  upwards in random directions (`aequipment.cpp:672-725`). Off: nothing. Grenades explode either way.
-- **Original:** destroyed ammunition does go off (TACP `0x59540`), but differently:
-  - a grenade or mine on the ground: one in three nothing, one in three a normal blast, one in three
-    a smaller blast (doubled falloff);
-  - a loaded gun or clip: each round has a 1 in 9 chance to fire one shot in a random direction;
-    explosive rounds explode where they land, never as one big blast;
-  - six items blow up with a fixed power and falloff from the item table (+0x0F, +0x10): Power
-    Sword, Dimension Missile, Vortex Mine, Energy Pod, Entropy Pod and one built-in alien weapon;
-  - triggers: blasts and fire on items on the ground, the entropy enzyme eating carried items,
-    damage type 0x22 on carried shield items. Blasts and fire never touch carried items.
-- **Fork default:** on (much closer than off). **Upstream default:** on.
-- **Question:** none on the rule; the details belong to the explosions work.
+- **What it does (fork):** on: an item destroyed by damage does what the original's item removal
+  does (TACP `0x59540` with its "set off" flag;
+  [explosions-and-hazards-spec.md](explosions-and-hazards-spec.md) section 5.1):
+  - a grenade or mine: one in three nothing, one in three its blast, one in three its blast with
+    doubled falloff;
+  - a loaded gun or a clip: each round has a 1 in 9 chance to fire one shot in a random
+    direction; explosive rounds explode where they land;
+  - six items blow up with a fixed power and falloff from the item table (+0x0F, +0x10, now
+    extracted as `destroyed_blast_power` and `destroyed_blast_depletion`): Power Sword, Dimension
+    Missile, Energy Pod and Entropy Pod when empty (the Vortex Mine and the popper's bomb have
+    values too but go off as grenades);
+  - triggers: blasts and fire on items on the ground, the entropy enzyme eating carried items, a
+    carried shield used up by a hit (`AEquipment::destroyedByDamage`).
+  Off: only grenades go off, at full power; guns and clips do nothing.
+- **What it did before (upstream):** on: a weapon or clip lying on the ground destroyed by a blast
+  or fire exploded once at full power if its ammunition was explosive, otherwise fired up to 10
+  rounds upwards; grenades always exploded at full power.
+- **Original:** as "on" above.
+- **Fork default:** on (the original). **Upstream default:** on.
+- **Question:** none on the rule. The shot direction leans one way in the original (spec 7.10,
+  not copied).
 
 ### NoInstantThrows (`OpenApoc.NewFeature.NoInstantThrows`)
 - **What it does:** OpenApoc's throw always stands the unit up and turns it step by step first.

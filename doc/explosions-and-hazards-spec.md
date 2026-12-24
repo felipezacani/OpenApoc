@@ -212,7 +212,41 @@ knocked out.
 Once every 36 ticks, in both modes (`0x7B4B0`, `0x7B410`), each item lying on a fire tile of
 intensity I loses d - d x r / 100 armour points, where d = (I + 19) / 20 and r is the item type's
 fire resistance (item field +0x0E, the extractor's `unknown01`; 87 records of 18 bytes at
-`0x2B2852`). It is destroyed at 0.
+`0x2B2852`). It is destroyed at 0 (5.1).
+
+### 5.1 What a destroyed item does
+
+The original removes an item destroyed by damage with `0x59540` and its "set off" flag. A carried
+item is first dropped at its carrier's tile, so the rules are the same in hand and on the ground.
+The flag is set by:
+
+- blasts on items on the ground (2.5) and fire (5);
+- the entropy enzyme eating a carried item (`0x222A0`);
+- a carried shield item used up by a hit (`0x57870`, from the unit damage routine).
+
+Blasts and fire never touch carried items. The item table gives the class (record byte 2) and,
+in bytes +0x0F and +0x10, a power and falloff for a high explosive blast of the item's own:
+
+- **Grenades and mines** (a weapon whose record has a grenade payload; OpenApoc types Grenade and
+  Popper): random(2) picks nothing, the item's blast (payload power, damage type and falloff), or
+  the same blast with doubled falloff.
+- **Guns** (any other weapon): each loaded round goes off with a chance of 1 in 9 (random(8) is
+  0), as one shot of the loaded payload in a random direction (`0x59970`); explosive shots explode
+  where they land. Then the item's own blast if its power is above 0.
+- **Clips** (general items with an ammunition type): with rounds left, each round goes off with a
+  chance of 1 in 9 as above, and there is no blast of its own; an empty clip blows up with the
+  item's own blast if it has one.
+- **Anything else**: the item's own blast if it has one.
+
+Six items have an own blast: Power Sword 90 / 20, Dimension Missile 100 / 25, Energy Pod 40 / 10,
+Entropy Pod 50 / 15, Vortex Mine 50 / 15 and the popper's bomb 100 / 0. The mine and the bomb are
+grenades, so theirs is never used.
+
+The direction of a shot: a line from voxel (120, 120, 200) towards a random voxel of
+(0..216, 0..216, 0..360), with 24 voxels to a tile across and 40 to a level. OpenApoc uses a
+random point of the same box around its centre (7.10). Shots have no firer. The original fires a
+brainsucker pod's payload too; OpenApoc has no projectile for a pod (the launcher throws it) and
+fires nothing for it.
 
 ## 6. Terrain damage and collapse
 
@@ -270,6 +304,9 @@ Each of these is fixed in OpenApoc. They are listed so the decision can be check
    updated from the wrong place. OpenApoc updates every tile once.
 9. **Small maps** (3.2): fewer than 72 rows would give 0 rows a tick and freeze all hazards.
    OpenApoc scans at least one row a tick.
+10. **Stray shot directions** (5.1): the line starts at (120, 120, 200) while the random box's
+    centre is (108, 108, 180), so destroyed ammunition fires more often towards -x, -y and down.
+    OpenApoc centres the box.
 
 ## 8. Kept as in the original (questions to ask)
 
@@ -305,8 +342,5 @@ These look odd but are kept because they shape how blasts and clouds behave in t
   3 x speed through the rule of 3.6 (`0x225E0`) for units whose field +0x22 is 9 and a per-unit
   flag is set. Which OpenApoc agent type that is was not settled; OpenApoc keeps its popper trail
   (1 + random(10) through the same rule).
-- Items destroyed by fire (5) or by a blast (2.5) go through OpenApoc's item destruction, which
-  sets off grenades; the original's item removal (`0x59540`) is called with its flag for this set,
-  and what it does then was not compared in detail.
 - The delay of 2.1 is applied unless the OpenApoc option `OpenApoc.NewFeature.InstantExplosionDamage`
   is on; it is off by default (see `doc/openapoc-extras.md`).

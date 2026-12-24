@@ -553,7 +553,7 @@ void BattleHazardMap::damageItemsInFire(GameState &state)
 	}
 	for (auto &item : burnt)
 	{
-		item->die(state);
+		item->destroyByDamage(state);
 	}
 }
 

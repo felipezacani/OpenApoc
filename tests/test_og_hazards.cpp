@@ -4,6 +4,7 @@
 #include "framework/logger.h"
 #include "game/state/battle/battle.h"
 #include "game/state/battle/battledoor.h"
+#include "game/state/battle/battleexplosion.h"
 #include "game/state/battle/battlehazard.h"
 #include "game/state/battle/battleitem.h"
 #include "game/state/battle/battlemappart.h"
@@ -21,7 +22,9 @@
 #include "game/state/shared/aequipment.h"
 #include "game/state/shared/agent.h"
 #include "game/state/shared/organisation.h"
+#include "game/state/shared/projectile.h"
 #include "game/state/tilemap/tilemap.h"
+#include "game/state/tilemap/tileobject_projectile.h"
 #include <iostream>
 #include <set>
 
@@ -414,6 +417,96 @@ void checkCrashSite()
 	}
 }
 
+// Spec 5.1: what items destroyed by damage do
+void checkDestroyedItems()
+{
+	auto state = prepare();
+	newBattle(*state, {9, 9, 3});
+	auto &b = *state->current_battle;
+	auto make = [&](const UString &id, int ammo)
+	{
+		auto e = mksp<AEquipment>();
+		e->type = {state.get(), id};
+		e->ammo = ammo;
+		return e;
+	};
+	const Vec3<float> at = {4.5f, 4.5f, 1.0f};
+	auto clear = [&]()
+	{
+		b.explosions.clear();
+		for (auto &p : b.projectiles)
+		{
+			p->tileObject->removeFromMap();
+			p->tileObject.reset();
+		}
+		b.projectiles.clear();
+	};
+	config().set("OpenApoc.NewFeature.PayloadExplosion", true);
+
+	// A grenade: one in three nothing, the blast, or the blast with doubled falloff
+	auto grenade = make("AEQUIPMENTTYPE_MEGAPOL_AP_GRENADE", 1);
+	const int depletion = grenade->type->explosion_depletion_rate;
+	std::map<int, int> outcomes;
+	for (int i = 0; i < 900; i++)
+	{
+		clear();
+		grenade->destroyedByDamage(*state, at);
+		int result = b.explosions.empty() ? 0 : (*b.explosions.begin())->depletionRate;
+		check(b.explosions.size() <= 1, "at most one blast");
+		check(result == 0 || result == depletion || result == 2 * depletion,
+		      format("grenade falloff {0}", result));
+		outcomes[result]++;
+	}
+	for (int result : {0, depletion, 2 * depletion})
+	{
+		check(outcomes[result] > 240 && outcomes[result] < 360,
+		      format("each grenade outcome about a third: {0} for {1}", outcomes[result], result));
+	}
+
+	// A full clip: each round fires with a chance of 1 in 9, no blast
+	auto pod = make("AEQUIPMENTTYPE_ENERGY_POD", 18);
+	int shots = 0;
+	for (int i = 0; i < 300; i++)
+	{
+		clear();
+		pod->destroyedByDamage(*state, at);
+		check(b.explosions.empty(), "a clip with rounds does not blow up");
+		shots += (int)b.projectiles.size();
+	}
+	check(shots > 480 && shots < 720,
+	      format("18 rounds fire 2 shots on average: {0} / 300", shots));
+
+	// An empty one blows up with the item table's power and falloff
+	clear();
+	auto empty = make("AEQUIPMENTTYPE_ENERGY_POD", 0);
+	empty->destroyedByDamage(*state, at);
+	check(b.explosions.size() == 1 && (*b.explosions.begin())->power == 40 &&
+	          (*b.explosions.begin())->depletionRate == 10 &&
+	          (*b.explosions.begin())->damageType.id == "DAMAGETYPE_EXPLOSIVE",
+	      "an empty energy pod blows up with power 40 and falloff 10");
+
+	// Plain items do nothing
+	clear();
+	make("AEQUIPMENTTYPE_MEGAPOL_BODY_ARMOR", 0)->destroyedByDamage(*state, at);
+	check(b.explosions.empty() && b.projectiles.empty(), "armour does nothing");
+
+	// Without the option: grenades go off at full, nothing else does
+	config().set("OpenApoc.NewFeature.PayloadExplosion", false);
+	for (int i = 0; i < 20; i++)
+	{
+		clear();
+		grenade->destroyedByDamage(*state, at);
+		check(b.explosions.size() == 1 && (*b.explosions.begin())->depletionRate == depletion,
+		      "option off: the grenade goes off as thrown");
+	}
+	clear();
+	empty->destroyedByDamage(*state, at);
+	pod->destroyedByDamage(*state, at);
+	check(b.explosions.empty() && b.projectiles.empty(), "option off: clips do nothing");
+	config().set("OpenApoc.NewFeature.PayloadExplosion", true);
+	clear();
+}
+
 // A real battle for the unit effects
 BattleState startBattle()
 {
@@ -622,6 +715,7 @@ int main(int argc, char **argv)
 	checkItemsInFire();
 	checkDebris();
 	checkCrashSite();
+	checkDestroyedItems();
 	checkUnits();
 
 	if (failed)

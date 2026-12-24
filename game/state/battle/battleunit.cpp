@@ -1751,10 +1751,12 @@ bool BattleUnit::applyDamage(GameState &state, int power, StateRef<DamageType> d
 		{
 			damage = damageType->dealDamage(damage, shield->type->damage_modifier);
 			shield->ammo -= damage;
-			// Shield destroyed
+			// Shield destroyed (doc/explosions-and-hazards-spec.md 5.1)
 			if (shield->ammo <= 0)
 			{
+				shield->ownerUnit = {&state, id};
 				agent->removeEquipment(state, shield);
+				shield->destroyedByDamage(state, position);
 			}
 			state.current_battle->placeDoodad(shield->type->shield_graphic,
 			                                  tileObject->getCenter());
@@ -1935,9 +1937,13 @@ bool BattleUnit::handleCollision(GameState &state, Collision &c)
 		}
 		else
 		{
-			state.current_battle->giveInterruptChanceToUnit(
-			    state, {&state, id}, {&state, id},
-			    projectile->firerUnit->agent->getReactionValue());
+			// Stray shots of destroyed ammunition have no firer (explosions-and-hazards-spec 5.1)
+			if (projectile->firerUnit)
+			{
+				state.current_battle->giveInterruptChanceToUnit(
+				    state, {&state, id}, {&state, id},
+				    projectile->firerUnit->agent->getReactionValue());
+			}
 			notifyHit(position - glm::normalize(projectile->velocity) * 1.41f);
 			if (projectile->firerUnit)
 			{
@@ -4204,17 +4210,12 @@ void BattleUnit::applyEnzymeEffect(GameState &state)
 		auto item = pickRandom(state.rng, agent->equipment);
 		item->armor -= enzymeDebuffIntensity / 2;
 
-		// Item destroyed
+		// Item destroyed (doc/explosions-and-hazards-spec.md 5.1)
 		if (item->armor <= 0)
 		{
-			if (item->type->type == AEquipmentType::Type::Grenade)
-			{
-				item->explode(state);
-			}
-			else
-			{
-				agent->removeEquipment(state, item);
-			}
+			item->ownerUnit = {&state, id};
+			agent->removeEquipment(state, item);
+			item->destroyedByDamage(state, position);
 		}
 	}
 

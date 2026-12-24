@@ -2592,10 +2592,11 @@ void Battle::handleProjectileHit(GameState &state, sp<Projectile> projectile, bo
 {
 	if (projectile->damageType->explosive)
 	{
-		auto explosion =
-		    addExplosion(state, projectile->position, projectile->doodadType,
-		                 projectile->damageType, projectile->damage, projectile->depletionRate,
-		                 projectile->firerUnit->owner, projectile->firerUnit);
+		auto explosion = addExplosion(
+		    state, projectile->position, projectile->doodadType, projectile->damageType,
+		    projectile->damage, projectile->depletionRate,
+		    projectile->firerUnit ? projectile->firerUnit->owner : StateRef<Organisation>(),
+		    projectile->firerUnit);
 	}
 	if (displayDoodad && projectile->doodadType)
 	{

@@ -527,7 +527,7 @@ void BattleExplosion::applyEffect(GameState &state)
 		}
 		for (auto &i : destroyed)
 		{
-			i->die(state);
+			i->destroyByDamage(state);
 		}
 	}
 }

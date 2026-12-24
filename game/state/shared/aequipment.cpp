@@ -641,6 +641,106 @@ void AEquipment::prime(bool onImpact, int triggerDelay, float triggerRange)
 	this->primed = true;
 }
 
+// doc/explosions-and-hazards-spec.md 5.1
+void AEquipment::destroyedByDamage(GameState &state, Vec3<float> position)
+{
+	auto owner =
+	    ownerUnit ? ownerUnit->owner : (ownerAgent ? ownerAgent->owner : ownerOrganisation);
+	const bool grenade =
+	    type->type == AEquipmentType::Type::Grenade || type->type == AEquipmentType::Type::Popper;
+	if (!config().getBool("OpenApoc.NewFeature.PayloadExplosion"))
+	{
+		// Without the option only grenades go off, as if thrown
+		if (grenade)
+		{
+			state.current_battle->addExplosion(state, position, type->explosion_graphic,
+			                                   type->damage_type, type->damage,
+			                                   type->explosion_depletion_rate, owner, ownerUnit);
+		}
+		return;
+	}
+	// A fixed high explosive blast from the item table
+	auto fixedBlast = [&]()
+	{
+		if (type->destroyed_blast_power > 0)
+		{
+			StateRef<DamageType> explosive = {&state, "DAMAGETYPE_EXPLOSIVE"};
+			state.current_battle->addExplosion(state, position, explosive->explosionDoodad,
+			                                   explosive, type->destroyed_blast_power,
+			                                   type->destroyed_blast_depletion, owner, ownerUnit);
+		}
+	};
+	// Each round goes off with the given chance, as one shot in a random direction
+	auto strayShots = [&](StateRef<AEquipmentType> payload, int rounds)
+	{
+		// A pod has no projectile of its own in OpenApoc
+		if (!payload || !payload->damage_type ||
+		    payload->damage_type->effectType == DamageType::EffectType::Brainsucker)
+		{
+			return;
+		}
+		for (int i = 0; i < rounds; i++)
+		{
+			if (randBoundsInclusive(state.rng, 0, 8) != 0)
+			{
+				continue;
+			}
+			// A random point of a box 9 tiles and 9 levels across (spec 7.10)
+			auto velocity = Vec3<float>{randBoundsInclusive(state.rng, -108, 108) / 24.0f,
+			                            randBoundsInclusive(state.rng, -108, 108) / 24.0f,
+			                            randBoundsInclusive(state.rng, -180, 180) / 40.0f};
+			if (velocity == Vec3<float>{0.0f, 0.0f, 0.0f})
+			{
+				continue;
+			}
+			velocity =
+			    glm::normalize(velocity) * (float)payload->speed * PROJECTILE_VELOCITY_MULTIPLIER;
+			auto p = mksp<Projectile>(
+			    payload->guided ? Projectile::Type::Missile : Projectile::Type::Beam,
+			    StateRef<BattleUnit>(), nullptr, Vec3<float>{0.0f, 0.0f, 0.0f},
+			    position + Vec3<float>{0.0f, 0.0f, 0.125f}, velocity, 0, payload->ttl,
+			    payload->damage, /*delay*/ 0, payload->explosion_depletion_rate, payload->tail_size,
+			    payload->projectile_sprites, payload->impact_sfx, payload->explosion_graphic,
+			    payload->damage_type);
+			state.current_battle->map->addObjectToMap(p);
+			state.current_battle->projectiles.insert(p);
+		}
+	};
+	switch (type->type)
+	{
+		case AEquipmentType::Type::Grenade:
+		case AEquipmentType::Type::Popper:
+		{
+			// One in three nothing, one in three the blast, one in three with doubled falloff
+			int roll = randBoundsInclusive(state.rng, 0, 2);
+			if (roll > 0)
+			{
+				state.current_battle->addExplosion(
+				    state, position, type->explosion_graphic, type->damage_type, type->damage,
+				    type->explosion_depletion_rate * roll, owner, ownerUnit);
+			}
+			break;
+		}
+		case AEquipmentType::Type::Weapon:
+			strayShots(getPayloadType(), ammo);
+			fixedBlast();
+			break;
+		case AEquipmentType::Type::Ammo:
+			if (ammo > 0)
+			{
+				strayShots(type, ammo);
+			}
+			else
+			{
+				fixedBlast();
+			}
+			break;
+		default:
+			fixedBlast();
+			break;
+	}
+}
+
 void AEquipment::explode(GameState &state)
 {
 	Vec3<float> position;
@@ -672,56 +772,8 @@ void AEquipment::explode(GameState &state)
 			break;
 		case AEquipmentType::Type::Weapon:
 		case AEquipmentType::Type::Ammo:
-		{
-			auto payload = getPayloadType();
-			// If no payload or brainsucker then nothing
-			if (!payload || payload->damage_type->effectType == DamageType::EffectType::Brainsucker)
-			{
-				break;
-			}
-			if (!config().getBool("OpenApoc.NewFeature.PayloadExplosion"))
-			{
-				break;
-			}
-			// If explosive just blow up
-			if (payload->damage_type->explosive)
-			{
-				state.current_battle->addExplosion(
-				    state, position, payload->explosion_graphic, payload->damage_type,
-				    payload->damage, payload->explosion_depletion_rate,
-				    ownerUnit ? ownerUnit->owner
-				              : (ownerAgent ? ownerAgent->owner : ownerOrganisation),
-				    ownerUnit);
-				break;
-			}
-			// Otherwise shoot stray shots into air
-			auto shots = std::min(ammo, (int)MAX_PAYLOAD_EXPLOSION_SHOTS);
-			auto bItem = ownerItem.lock();
-			if (!bItem)
-			{
-				LogError("WTF? Exploding ammo/weapon in agent inventory???");
-				break;
-			}
-			while (shots-- > 0)
-			{
-				auto velocity =
-				    Vec3<float>{(float)randBoundsInclusive(state.rng, -1000, 1000) / 1000.0f,
-				                (float)randBoundsInclusive(state.rng, -1000, 1000) / 1000.0f,
-				                (float)randBoundsInclusive(state.rng, 1, 1000) / 1000.0f};
-				velocity = glm::normalize(velocity);
-				velocity *= payload->speed * PROJECTILE_VELOCITY_MULTIPLIER;
-				auto p = mksp<Projectile>(
-				    payload->guided ? Projectile::Type::Missile : Projectile::Type::Beam, ownerUnit,
-				    nullptr, Vec3<float>{0.0f, 0.0f, 0.0f},
-				    position + Vec3<float>{0.0f, 0.0f, 0.33f}, velocity, 0, payload->ttl,
-				    payload->damage, /*delay*/ 0, payload->explosion_depletion_rate,
-				    payload->tail_size, payload->projectile_sprites, payload->impact_sfx,
-				    payload->explosion_graphic, payload->damage_type);
-				state.current_battle->map->addObjectToMap(p);
-				state.current_battle->projectiles.insert(p);
-			}
+			destroyedByDamage(state, position);
 			break;
-		}
 		default:
 			LogWarning("Implement blown up payload firing in all directions etc.");
 			break;
