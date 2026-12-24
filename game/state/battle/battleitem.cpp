@@ -46,6 +46,14 @@ void BattleItem::die(GameState &state, bool violently, bool scoreAsLost)
 	this->shadowObject.reset();
 }
 
+void BattleItem::destroyByDamage(GameState &state)
+{
+	auto equipment = item;
+	auto at = position;
+	die(state, false);
+	equipment->destroyedByDamage(state, at);
+}
+
 void BattleItem::hopTo(GameState &state, Vec3<float> targetPosition)
 {
 	if (falling)
@@ -102,7 +110,7 @@ bool BattleItem::applyDamage(GameState &state, int power, StateRef<DamageType> d
 		case DamageType::EffectType::None:
 			if (item->armor <= power)
 			{
-				die(state);
+				destroyByDamage(state);
 			}
 			break;
 		case DamageType::EffectType::Fire:
@@ -114,7 +122,7 @@ bool BattleItem::applyDamage(GameState &state, int power, StateRef<DamageType> d
 			item->armor -= power;
 			if (item->armor <= 0)
 			{
-				die(state);
+				destroyByDamage(state);
 			}
 			break;
 		default:

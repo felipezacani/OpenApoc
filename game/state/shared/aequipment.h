@@ -13,7 +13,6 @@ namespace OpenApoc
 static const unsigned TICKS_PER_RECHARGE = TICKS_PER_TURN;
 
 // How many shots does an exploded payload fire (max)
-static const unsigned MAX_PAYLOAD_EXPLOSION_SHOTS = 10;
 
 class BattleItem;
 class BattleScanner;
@@ -67,6 +66,9 @@ class AEquipment : public std::enable_shared_from_this<AEquipment>, public Equip
 
 	void prime(bool onImpact = true, int triggerDelay = 0, float triggerRange = 0.0f);
 	void explode(GameState &state);
+	// What the item does when damage destroys it at the given place, in the original's way when
+	// the PayloadExplosion option is on (doc/explosions-and-hazards-spec.md 5.1)
+	void destroyedByDamage(GameState &state, Vec3<float> position);
 
 	// Ticks until recharge rate is added to ammo for anything that recharges
 	unsigned int recharge_ticks_accumulated = 0;

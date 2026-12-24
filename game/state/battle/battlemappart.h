@@ -9,7 +9,6 @@
 #include <set>
 
 #define TICKS_PER_FRAME_MAP_PART 8
-#define FALLING_ACCELERATION_MAP_PART 0.16666667f // 1/6th
 
 namespace OpenApoc
 {

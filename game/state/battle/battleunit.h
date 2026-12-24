@@ -749,6 +749,11 @@ class BattleUnit : public StateObject<BattleUnit>, public std::enable_shared_fro
 	void applyEntropyHit(GameState &state, int damage);
 	// Spawn enzyme smoke on this unit
 	void spawnEnzymeSmoke(GameState &state);
+	// Frame of the burning picture: 3 - burning / 25, 0 to 3
+	// (doc/explosions-and-hazards-spec.md 4.2)
+	int getBurningFrame() const { return clamp(3 - burning / 25, 0, 3); }
+	// The popper's smoke trail after moving out of a tile (doc/explosions-and-hazards-spec.md 3.8)
+	void leaveSmokeTrail(GameState &state, Vec3<int> left);
 	// The effect of the hazard on this unit's tile and of burning, once a second in real time
 	// (doc/explosions-and-hazards-spec.md 4.1)
 	void applyHazardEffect(GameState &state);

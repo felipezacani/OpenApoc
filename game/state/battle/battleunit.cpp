@@ -175,7 +175,10 @@ void BattleUnit::drainShields(GameState &state, int damage)
 			return;
 		}
 		damage -= e->ammo;
+		// Shield destroyed (doc/explosions-and-hazards-spec.md 5.1)
+		e->ownerUnit = {&state, id};
 		agent->removeEquipment(state, e);
+		e->destroyedByDamage(state, position);
 	}
 }
 
@@ -327,17 +330,11 @@ void BattleUnit::setPosition(GameState &state, const Vec3<float> &pos, bool goal
 			// Notify motion scanners
 			state.current_battle->notifyScanners(position);
 			tilesMoved++;
-			// Spread hazards if this agent does so
-			// (doc/explosions-and-hazards-spec.md 3.3; how much smoke the original's moving
-			// units leave was not mapped to OpenApoc's agent types). Entropy gas comes from the
-			// Entropy steps, not from moving (doc/entropy-spec.md section 2)
+			// The popper's smoke trail (doc/explosions-and-hazards-spec.md 3.8). Entropy gas comes
+			// from the Entropy steps, not from moving (doc/entropy-spec.md section 2)
 			if (agent->type->spreadHazardDamageType)
 			{
-				BattleHazardMap::addSmoke(
-				    state, oldPosition,
-				    randBoundsInclusive(state.rng, 0, 10) +
-				        randBoundsInclusive(state.rng, agent->type->spreadHazardMinPower,
-				                            agent->type->spreadHazardMaxPower));
+				leaveSmokeTrail(state, oldPosition);
 			}
 		}
 	}
@@ -2077,9 +2074,13 @@ bool BattleUnit::handleCollision(GameState &state, Collision &c)
 		}
 		else
 		{
-			state.current_battle->giveInterruptChanceToUnit(
-			    state, {&state, id}, {&state, id},
-			    projectile->firerUnit->agent->getReactionValue());
+			// Stray shots of destroyed ammunition have no firer (explosions-and-hazards-spec 5.1)
+			if (projectile->firerUnit)
+			{
+				state.current_battle->giveInterruptChanceToUnit(
+				    state, {&state, id}, {&state, id},
+				    projectile->firerUnit->agent->getReactionValue());
+			}
 			notifyHit(position - glm::normalize(projectile->velocity) * 1.41f);
 			if (projectile->firerUnit)
 			{
@@ -4391,9 +4392,12 @@ void BattleUnit::applyEnzymeEffect(GameState &state)
 			auto piece = pickRandom(state.rng, worn);
 			piece->armor -= intensity;
 			carry = std::max(0, -piece->armor);
+			// Armour destroyed (doc/explosions-and-hazards-spec.md 5.1)
 			if (piece->armor <= 0)
 			{
+				piece->ownerUnit = {&state, id};
 				agent->removeEquipment(state, piece);
+				piece->destroyedByDamage(state, position);
 			}
 		}
 	}
@@ -4426,16 +4430,12 @@ void BattleUnit::applyEnzymeEffect(GameState &state)
 				}
 				item->armor -=
 				    item->type->equipscreen_size.x * item->type->equipscreen_size.y * perSize;
+				// Item destroyed (doc/explosions-and-hazards-spec.md 5.1)
 				if (item->armor <= 0)
 				{
-					if (item->type->type == AEquipmentType::Type::Grenade)
-					{
-						item->explode(state);
-					}
-					else
-					{
-						agent->removeEquipment(state, item);
-					}
+					item->ownerUnit = {&state, id};
+					agent->removeEquipment(state, item);
+					item->destroyedByDamage(state, position);
 				}
 			}
 		}
@@ -4451,11 +4451,31 @@ void BattleUnit::spawnEnzymeSmoke(GameState &state)
 	                          randBoundsInclusive(state.rng, 0, 10) + 2 * enzymeDebuffIntensity);
 }
 
-// doc/explosions-and-hazards-spec.md 4.2
+// doc/explosions-and-hazards-spec.md 3.8
+void BattleUnit::leaveSmokeTrail(GameState &state, Vec3<int> left)
+{
+	auto &b = *state.current_battle;
+	auto player = state.getPlayer();
+	if (owner != player && b.visibleUnits[player].count({&state, id}) == 0)
+	{
+		return;
+	}
+	// Top speed: the speed stat / 8 rounded, 5 to 14; a third of it prone, half walking
+	int stat = agent->current_stats.speed;
+	int top = clamp(stat / 8 + (stat % 8 > 4 ? 1 : 0), 5, 14);
+	int speed = movement_mode == MovementMode::Running ? top
+	            : movement_mode == MovementMode::Prone ? std::max(1, top / 3)
+	                                                   : std::max(1, top / 2);
+	// In real time the smoke goes on the tile left, in turn-based play on the tile entered
+	Vec3<int> at = b.mode == Battle::Mode::TurnBased ? (Vec3<int>)position : left;
+	BattleHazardMap::addSmoke(state, at, randBoundsInclusive(state.rng, 0, 10) + 3 * speed);
+}
+
+// doc/explosions-and-hazards-spec.md 4.2; random(4) is the original's body part number (4.4)
 void BattleUnit::applyBurnHit(GameState &state, int strength)
 {
-	static const BodyPart PARTS[] = {BodyPart::Body, BodyPart::Legs, BodyPart::Helmet,
-	                                 BodyPart::LeftArm, BodyPart::RightArm};
+	static const BodyPart PARTS[] = {BodyPart::Legs, BodyPart::Body, BodyPart::LeftArm,
+	                                 BodyPart::RightArm, BodyPart::Helmet};
 	applyDamage(state, (strength + 19) / 20, {&state, "DAMAGETYPE_INCENDIARY"},
 	            PARTS[randBoundsInclusive(state.rng, 0, 4)], DamageSource::Hazard, burningAttacker);
 }
@@ -4467,8 +4487,9 @@ void BattleUnit::applyHazardEffect(GameState &state)
 	{
 		return;
 	}
-	static const BodyPart PARTS[] = {BodyPart::Body, BodyPart::Legs, BodyPart::Helmet,
-	                                 BodyPart::LeftArm, BodyPart::RightArm};
+	// The original's body part numbers (spec 4.4)
+	static const BodyPart PARTS[] = {BodyPart::Legs, BodyPart::Body, BodyPart::LeftArm,
+	                                 BodyPart::RightArm, BodyPart::Helmet};
 	auto &b = *state.current_battle;
 	Vec3<int> tile = position;
 	auto cool = [this](int amount)

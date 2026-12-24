@@ -60,6 +60,9 @@ class BattleItem : public std::enable_shared_from_this<BattleItem>
 	bool applyDamage(GameState &state, int power, StateRef<DamageType> damageType);
 
 	void die(GameState &state, bool violently = true, bool scoreAsLost = true);
+	// Destroyed by a blast, fire or a hit: removed, then what the item does when destroyed
+	// (doc/explosions-and-hazards-spec.md 5.1)
+	void destroyByDamage(GameState &state);
 
 	void hopTo(GameState &state, Vec3<float> targetPosition);
 
