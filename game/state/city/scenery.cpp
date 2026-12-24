@@ -1232,12 +1232,6 @@ bool Scenery::applyDamage(GameState &state, int power, StateRef<Organisation> at
 		// Already falling, just continue
 		return false;
 	}
-	// Landing pads are invincible to direct damage
-	if (type->isLandingPad)
-	{
-		return false;
-	}
-
 	int damage = randDamage050150(state.rng, power);
 
 	if (type->tile_type == SceneryTileType::TileType::Road)

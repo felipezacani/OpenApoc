@@ -564,6 +564,7 @@
     <member>timeToSnooze</member>
     <member>currentPlannedPath</member>
     <member>cancelled</member>
+    <member>stuck</member>
   </object>
   <object>
     <name>BattleUnitMission</name>
@@ -921,6 +922,13 @@
     <member>moraleState</member>
     <member>moraleStateTicksRemaining</member>
     <member>moraleTicksAccumulated</member>
+    <member>moraleSavedBehavior</member>
+    <member>moraleSavedAimingMode</member>
+    <member>moraleSavedFirePermission</member>
+    <member>moraleSavedMovementMode</member>
+    <member>moraleActionPending</member>
+    <member>moraleHasGoal</member>
+    <member>moraleGoal</member>
     <member>initialTU</member>
     <member>reserveShotCost</member>
     <member>cloakTicksAccumulated</member>
@@ -982,6 +990,9 @@
     <member>collisionIgnoredTicks</member>
     <member>ticksUntilCollapse</member>
     <member>hatchTicksAccumulated</member>
+    <member>proximityFuseTicks</member>
+    <member>boomeroidTarget</member>
+    <member>boomeroidDistance</member>
     <member>owner</member>
   </object>
   <object>

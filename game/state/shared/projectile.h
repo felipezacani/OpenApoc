@@ -19,6 +19,10 @@
 // Tests with cityscape shown this to work similar to vanilla
 #define PROJECTILE_VELOCITY_MULTIPLIER 4.0f
 
+// A city projectile of speed S moves S / 8 fine units an OpenApoc tick along its longest axis (the
+// original's S / 2 a game tick, doc/city-rules-spec.md 8); velocities are per TICK_SCALE ticks
+#define CITY_PROJECTILE_VELOCITY_MULTIPLIER ((float)TICK_SCALE / 8.0f)
+
 namespace OpenApoc
 {
 
@@ -63,6 +67,10 @@ class Projectile : public std::enable_shared_from_this<Projectile>
 	           std::list<StateRef<AEquipmentType>> splitIntoTypes = {}, bool manualFire = false);
 	Projectile();
 	virtual void update(GameState &state, unsigned int ticks);
+	// The velocity of a city projectile of the given speed along a direction in fine units
+	static Vec3<float> cityVelocity(Vec3<float> fineDirection, float speed);
+	// The original's age cost of a city projectile's flight over the given ticks
+	static float cityAge(Vec3<float> velocity, unsigned int ticks);
 	void die(GameState &state, bool displayDoodad = true, bool playSound = true,
 	         bool expired = false);
 

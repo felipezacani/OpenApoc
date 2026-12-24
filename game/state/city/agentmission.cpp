@@ -325,7 +325,7 @@ bool AgentMission::callTaxi(GameState &state, Agent &a)
 			return false;
 		}
 	}
-	else if (from->landingPadLocations.empty())
+	else if (!from->hasIntactLandingPad())
 	{
 		return false;
 	}
@@ -362,6 +362,10 @@ bool AgentMission::getNextDestination(GameState &state, Agent &a, Vec3<float> &d
 		case MissionType::GotoBuilding:
 		case MissionType::InvestigateBuilding:
 		{
+			if (stuck)
+			{
+				return false;
+			}
 			return advanceAlongPath(state, a, destPos);
 		}
 		case MissionType::Snooze:
@@ -492,35 +496,29 @@ void AgentMission::start(GameState &state, Agent &a)
 					cancelled = false;
 					if (!a.currentBuilding)
 					{
-						// Stopped in the tubes: into the closest building, and a taxi from there
-						float closestDistance = FLT_MAX;
-						StateRef<Building> closestBuilding;
+						// Stopped in the tubes with no way on: into the first building whose
+						// footprint holds the agent, and a taxi from there; outside every
+						// footprint it stays until time is skipped (doc/city-rules-spec.md 10)
+						const Vec2<int> tile = {(int)a.position.x, (int)a.position.y};
 						for (auto &b : a.city->buildings)
 						{
-							auto distance = glm::length(a.position - (Vec3<float>)b->crewQuarters);
-							if (distance < closestDistance)
+							if (b->bounds.within(tile))
 							{
-								closestDistance = distance;
-								closestBuilding = b;
+								a.enterBuilding(state, b);
+								break;
 							}
 						}
-						if (closestBuilding)
+						if (!a.currentBuilding)
 						{
-							a.enterBuilding(state, closestBuilding);
+							stuck = true;
+							return;
 						}
 					}
 					if (a.currentBuilding == targetBuilding)
 					{
 						return;
 					}
-					if (a.currentBuilding)
-					{
-						requestTaxi(state, a);
-					}
-					else
-					{
-						cancelled = true;
-					}
+					requestTaxi(state, a);
 					return;
 				}
 			}
@@ -569,7 +567,10 @@ void AgentMission::setPathTo(GameState &state [[maybe_unused]], Agent &a, StateR
 	}
 	else
 	{
-		path = map.findShortestPath(a.position, b->crewQuarters, 2000, AgentTileHelper{map});
+		// No step limit: the original finds a route whenever the tubes connect the two buildings
+		// (doc/city-rules-spec.md 10)
+		const unsigned limit = map.size.x * map.size.y * map.size.z;
+		path = map.findShortestPath(a.position, b->crewQuarters, limit, AgentTileHelper{map});
 		map.agentPathCache[key] = path;
 	}
 	if (path.empty() || path.back() != b->crewQuarters)

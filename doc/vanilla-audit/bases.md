@@ -240,6 +240,15 @@ again: the original also has its own refusal texts for living quarters, stores a
 base holds specimens even with no facility. Rules in [bases-spec.md](../bases-spec.md) sections
 1 and 2. Test: `tests/test_og_containment_empty.cpp` (the texts themselves are not tested).
 
+### 2.10 Destroying a lab left its lab behind (OpenApoc bug)
+
+Not an original rule, found by the city lane while reading `Base::destroyFacility`: it cleared
+the facility's lab reference before erasing the lab by that reference's id, so the erase removed
+nothing and the lab stayed in `state.research.labs` with its list of assigned staff. Upstream has
+the same code. **Fixed** (commit "Bases: Destroying a lab removes its lab"): the lab is erased
+first and its staff list is cleared, as `Base::die` already did. Test:
+`tests/test_og_destroy_lab.cpp`.
+
 ## 3. Open questions
 
 1. The order-time check in the workshop screen ("You do not have enough: Storage Space",

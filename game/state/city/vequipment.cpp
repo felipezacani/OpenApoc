@@ -135,10 +135,7 @@ bool VEquipment::fire(GameState &state, Vec3<float> targetPosition, Vec3<float> 
 			    VehicleAI::spread(*owner, *type, targetVehicle && targetVehicle->isCloaked()));
 		}
 
-		Vec3<float> velocity = toScaled - fromScaled;
-		velocity = glm::normalize(velocity);
-		// I believe this is the correct formula
-		velocity *= type->speed * PROJECTILE_VELOCITY_MULTIPLIER;
+		Vec3<float> velocity = Projectile::cityVelocity(toScaled - fromScaled, type->speed);
 
 		const auto projectile_type =
 		    type->guided ? Projectile::Type::Missile : Projectile::Type::Beam;

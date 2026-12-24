@@ -24,8 +24,25 @@ workspace.
 | [organisations-spec.md](organisations-spec.md) | Companion of game-sequence-spec.md: the organisations' relations and their ripple, every cause of a relation change, bribes, settlements and alliances, the daily event planner and its events, the after-battle damage measure, vehicle purchases, police replacement, recruits, the market and the Mutant Alliance release |
 | [screens-and-periodic-steps-spec.md](screens-and-periodic-steps-spec.md) | Companion of game-sequence-spec.md: how the city program draws text, the end, city switch and takeover screens, score category 7, healing, training and repair, and how music groups are chosen in the city and in battle |
 | [music-spec.md](music-spec.md) | The original's music groups, how it changes group and picks tracks, and its alien, explosion and button sounds |
-| [vanilla-gaps.md](vanilla-gaps.md) | What OpenApoc still lacks to play like the original, across bases, the city, battle rules and effects, maps, agents, the Ufopaedia and the extracted data: the 30 most noticeable gaps ranked, the rest by area, decisions needed and what is not covered. Full findings in [vanilla-audit/](vanilla-audit/) |
+| [vanilla-gaps.md](vanilla-gaps.md) | What OpenApoc lacked to play like the original, across bases, the city, battle rules and effects, maps, agents, the Ufopaedia and the extracted data: the 30 most noticeable gaps ranked with the commit that fixed each, the rest by area, and the decisions. Full findings in [vanilla-audit/](vanilla-audit/), the second audit in [vanilla-audit/second-audit.md](vanilla-audit/second-audit.md) |
 | [briefings-and-front-end-spec.md](briefings-and-front-end-spec.md) | Companion of game-sequence-spec.md: the 23 battle briefings and how the kind is chosen, the main and difficulty menus, the loading picture, the battle options, message and save screens, and the per-map palettes (unused) |
+| [bases-spec.md](bases-spec.md) | Bases: facilities and their costs, the lab and workshop cap, stores and goods in transit, alien containment and its sizes, manufacturing when stores are full, buying a base, purchases and transfers, losing a base |
+| [city-rules-spec.md](city-rules-spec.md) | The city outside the vehicle AI: fuel, beam weapons, base loss, investigate and raid refusals, the city damage score, the infiltration graph, tiles, workforce, crashes and wrecks, people and taxis, dimension gates, the Multi-Bomb, acceleration and the speed scale |
+| [battle-rules-spec.md](battle-rules-spec.md) | Battle rules: aiming, the real-time fire rate, time unit costs and reserves, stamina, throwing, falls, lifts and jumps, cloaking, the motion scanner and their messages |
+| [battle-behaviour-spec.md](battle-behaviour-spec.md) | The behaviour buttons (safe, cautious, aggressive) and turn-based reactions |
+| [battle-vision-spec.md](battle-vision-spec.md) | How far a unit sees |
+| [battle-end-spec.md](battle-end-spec.md) | How a battle ends: win and loss in each kind of battle, abort, unconscious agents, recovery of items and armour, the rating, promotions, relations after kills, reinforcements |
+| [morale-spec.md](morale-spec.md) | Morale, panic and psionics in battle: wound and death losses, the break check, states and recovery, psionic attacks and the link, mind control, the Mind Shield, medal points |
+| [wounds-spec.md](wounds-spec.md) | Fatal wounds, bleeding and the medikit |
+| [entropy-spec.md](entropy-spec.md) | The Entropy enzyme: its gas, what it eats and in which order |
+| [brainsucker-pod-spec.md](brainsucker-pod-spec.md) | Brainsucker pods and when they hatch |
+| [alien-specials-spec.md](alien-specials-spec.md) | Multiworm births, the Popper, proximity mines and the Boomeroid |
+| [explosions-and-hazards-spec.md](explosions-and-hazards-spec.md) | Explosions, fire, smoke, gas and terrain damage: the blast model and its delay, hazards and how they spread and hurt, destroyed items, falling parts and debris, body part numbers; with the original's bugs that are not copied |
+| [battle-maps-spec.md](battle-maps-spec.md) | How a battle map is picked and built: sector placement, alien dimension fillers and closed edges, the base defence map, the Power Station map |
+| [extracted-data-spec.md](extracted-data-spec.md) | The data tables whose extraction or patches were corrected: recruits, weapons, trails, equipment sets, damage rows, takeover tiers, base turrets, vehicle armour, doodads, the base minimap, and the tables that were checked and match |
+| [ufopaedia-spec.md](ufopaedia-spec.md) | The Ufopaedia: sections, entry order and the stat pages |
+| [agent-screens-spec.md](agent-screens-spec.md) | The service record, the assign screen and the equipment screen |
+| [openapoc-extras.md](openapoc-extras.md) | The options OpenApoc adds that change play: what each does, what the original does, the defaults (off in the fork) and the question to ask others about it |
 
 ## Plans
 
@@ -35,7 +52,8 @@ workspace.
 | [battle-ai-plan.md](battle-ai-plan.md) | Steps to replace OpenApoc's battle AI with the original's: the reverse engineering still needed (model inputs first), then implementation in order |
 | [vehicle-ai-plan.md](vehicle-ai-plan.md) | Steps to replace OpenApoc's city vehicle AI with the original's: two decisions first (movement model, which original bugs to copy), then 14 implementation steps, then the Overspawn |
 | [game-sequence-plan.md](game-sequence-plan.md) | Nine milestones to fix the 29 differences in game-sequence-spec.md, bugs first, each with the upstream PRs it produces, the reverse engineering it needs and its tests; six decisions agreed 2026-12-23 |
-| [vanilla-plan.md](vanilla-plan.md) | Twelve milestones to close the gaps in vanilla-gaps.md: check the original first, then one isolated upstream PR per rule or bug, branched from upstream master, with its own spec and test files; three decisions pending |
+| [vanilla-plan.md](vanilla-plan.md) | Twelve milestones to close the gaps in vanilla-gaps.md, run as parallel lanes on the fork: check the original first, then one commit per rule or bug with its own spec and test; four decisions agreed 2026-12-24 (no copied bugs, extras off, the original's hazard models, upstream PRs held back) |
+| [upstream-pr-candidates.md](upstream-pr-candidates.md) | Every fork change that could go upstream, mapped to its fork commits, cut into isolated PRs with their dependencies, while upstream PRs are held back |
 
 ## Tools
 
@@ -470,3 +488,50 @@ loop that plays the human city's date in full afterwards.)
 ### Combat experience (see combat-experience-spec.md)
 
 - See the spec's "Comparison with OpenApoc" section (`BattleUnit::processExperience`).
+
+### Vanilla plan (see vanilla-gaps.md and vanilla-plan.md)
+
+The 30 ranked gaps of the 2026-12-24 audit and the second audit's items are fixed on the fork;
+vanilla-gaps.md gives the commit for each. OpenApoc's extras that change play are off by default
+and listed in [openapoc-extras.md](openapoc-extras.md). What still differs from the original, on
+purpose:
+
+**The original's bugs, not copied** (decision 1; each spec gives the original's behaviour so it
+can be discussed):
+
+- City: a hit that breaks a craft's shield carries on with only the excess (the original lets the
+  whole hit through); the Dimension Shifter grants gate passage (it does nothing in the original).
+  [city-rules-spec.md](city-rules-spec.md).
+- Battle: a hit that breaks a unit's shields carries on with only what is left over (the original
+  lets the whole hit through). [damage-spec.md](damage-spec.md).
+- Bases: the original's tables of 80 vehicles and 256 cargo entries are not a limit; stale cargo
+  entries, the slot 86 overwrite and the Airtrans dropping specimens are not copied.
+  [bases-spec.md](bases-spec.md).
+- Battle end: when both sides are down the battle is a loss (the original can wait for ever); a
+  reinforcement whose pad is taken uses the next free pad, as OpenApoc allows one unit a tile.
+  [battle-end-spec.md](battle-end-spec.md).
+- Explosions and hazards: the original bugs listed in section 7 of
+  [explosions-and-hazards-spec.md](explosions-and-hazards-spec.md), among them stray shots from a
+  destroyed clip leaning one way (OpenApoc centres them) and the turn-based flicker reseeding the
+  game's random numbers while drawing.
+- Battle maps: the map generator's double weight on the first candidate sector.
+  [battle-maps-spec.md](battle-maps-spec.md).
+- City: an agent whose destination is cut off from a large part of the tube network calls a taxi
+  (the original can wander for ever); an agent that enters its destination by the footprint rule
+  finishes its mission normally (the original skips the investigation arrival check on that
+  path). [city-rules-spec.md](city-rules-spec.md).
+- Battle: the turn-based motion scanner's centre, one tile off in the original.
+  [battle-rules-spec.md](battle-rules-spec.md).
+
+**Kept from OpenApoc:**
+
+- Units of the original's body kind 2 have a sixth body part that OpenApoc does not model; only
+  the Multiworm is affected, slightly ([explosions-and-hazards-spec.md](explosions-and-hazards-spec.md) 4.4).
+- A unit in a morale state takes no positioning moves of its own and shoots at the nearest enemy
+  its side sees: the original's engine positioning (`0x67110` / `0x673A0`) and target scoring
+  (`0x67B60`) are not ported yet ([morale-spec.md](morale-spec.md) section 8; the units lane's
+  flee tile work covers part of it).
+- Line-of-sight block links differ by unit type in OpenApoc; the original's are the same for
+  every unit ([morale-spec.md](morale-spec.md) section 8).
+- Two unused fields stay in saves: `BattleUnit::moraleStateTicksRemaining` and
+  `AgentType::spreadHazardMinPower` / `spreadHazardMaxPower`.

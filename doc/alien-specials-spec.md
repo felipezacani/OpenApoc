@@ -41,6 +41,13 @@ of Poppers times the game speed, times 0.5), about 1 - (1 - v / (v + 1000)) ^ 0.
 tick; it then explodes and is removed without the death routine (`0x6CAE0`). In turn-based play it
 blows up as soon as v is above 0 (`0xBD3E0`, `0xC1470`, `0xBE931`).
 
+Only Poppers the computer controls take part: the routine skips a Popper whose controlling side
+(unit +0x24) is not the side the AI is working for (`0xE6D64`, set by the AI layers), unless the
+debug switch `0xE6D66` (a command-line option, `0x1046E`) is on. A Popper under the player's
+control, mind-controlled for instance, never blows itself up; the player sets its bomb off from
+the hand (`0x3C600` -> `0x58D60` -> `0x6CAE0`), the same explosion and removal without the death
+routine.
+
 ## 4. Proximity mines and Boomeroids (`0x58830`, `0x581C0`, `0x58CA0`)
 
 On every step of a moving unit (`0x58830`), each armed proximity item lying on the ground on the
@@ -50,11 +57,15 @@ On every step of a moving unit (`0x58830`), each armed proximity item lying on t
 - within the item's range: the range is cleared and the item's timer is set to
   (damage / falloff, rounded down to an even number) + 10 ticks: 18 ticks (half a second) for the
   Proximity Mine, 16 for the Boomeroid. The event loop (`0x581C0`) explodes it when the timer runs
-  out.
-- a Boomeroid out of range remembers the nearest such unit, starting from 15 tiles when primed.
-  The event loop then throws it (`0x7E4E0`) towards that unit: the difference in x and y is
-  halved until both are under 5 tiles, so a hop is at most 4 tiles along each axis, and the
-  remembered distance goes back to 15 tiles.
+  out. In turn-based play the same loop runs in the ticks the game plays while units act
+  (`0xBCD00`, `0xBDC30`, `0xBE780`, `0xBFF00`; the movement twin `0xBEC00` calls `0x58830`), so
+  the fuse is the same half second of game time there.
+- a Boomeroid out of range remembers the unit if it is nearer than the one it remembers (the
+  distance starts at 30, 15 tiles straight, when primed). On its next tick with a remembered
+  distance under 30, the event loop throws it (`0x7E4E0`) towards that unit: the difference in x
+  and y is halved until both are under 5 tiles, so a hop is at most 4 tiles along each axis, and
+  the remembered distance goes back to 30. So it chases the nearest of the units that moved since
+  its last hop.
 
 Nothing checks whether the unit is organic.
 
@@ -71,12 +82,15 @@ Fixed in the fork (commit "Multiworms, Poppers and proximity items follow the or
   that was not flying and blew it up within about 2 tiles, always. Now
   `BattleAIOriginal::popperStep` weighs the blast (`blastValue`, the Popper left out) and rolls the
   chance per original tick; the blowing up does not count as a death for morale. It runs for
-  Poppers of the organisations the original's AI controls; a Popper under the player's control
-  does not blow itself up (the player sets its bomb off from the hand).
+  Poppers of the organisations the original's AI controls, as in the original (above).
+- **Popper set off by the player** (section 3): OpenApoc's use of the bomb killed the Popper
+  through the normal death, so the player's squad took the death's morale loss; now it is the
+  blast without the death's morale effects ("A Popper under the player's control", fork commit).
 - **Proximity items** (section 4): OpenApoc set them off at once, for a unit on any level. Now
-  only for a unit on the item's level, and in real time after the fuse above (in turn-based play
-  OpenApoc's item timers count whole turns, so the item still goes off at once there).
-- **Boomeroid** (section 4): OpenApoc hopped towards a unit within 14 tiles on any level by a
-  random 1 to 4 tiles. Now within 15 tiles on its level, by the halved difference.
-- Not followed: the Boomeroid chases the nearest of the units that moved since its last hop; in
-  OpenApoc it hops towards the unit whose step called it.
+  only for a unit on the item's level, after the fuse above, counted in game ticks in both modes
+  (`BattleItem::proximityFuseTicks`; OpenApoc's grenade timers count whole turns in turn-based
+  play, so the fuse has its own counter).
+- **Boomeroid** (section 4): OpenApoc hopped at once towards the unit whose step called it, within
+  14 tiles on any level, by a random 1 to 4 tiles. Now it remembers the nearest unit that moved
+  within 15 tiles on its level (`boomeroidTarget`, `boomeroidDistance`) and hops towards it on its
+  next update, by the halved difference.

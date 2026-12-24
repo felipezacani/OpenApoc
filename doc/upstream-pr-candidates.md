@@ -565,7 +565,8 @@ its own. Upstream's hostility bands are `x < -50` (the fork's organisations work
 
 ### pr/og-fuel-rate: Fuel burns and refuels as in the original
 
-- **Fork commits:** "City: Fuel burns and refuels as in the original"
+- **Fork commits:** "City: Fuel burns and refuels as in the original", "City: The starting craft
+  have a full tank" (fix of the first: the new-game craft got the tank size in stores)
 - **Scope:** every 5 minutes an X-COM craft out in the city burns its weight / 50 points from a
   tank of 1000 x the engine's capacity, moving or not; one step or less left sends it home and
   refuses a launch; refuelling adds one unit of stores (1000 points) per 5 minutes with the
@@ -912,6 +913,67 @@ its own. Upstream's hostility bands are `x < -50` (the fork's organisations work
 - **Upstream code:** same in agentmission.cpp/.h, agent.cpp and building.cpp (upstream's ferry
   code is the fork's); the option default differs (upstream on).
 - **Depends on:** pr/og-out-of-fuel-crew for "Unit killed" when a taxi is destroyed (optional).
+- **Status:** candidate, not opened.
+
+### fix/destroy-facility-lab: Destroying a lab removes its lab
+
+- **Fork commits:** "Bases: Destroying a lab removes its lab"
+- **Scope:** `Base::destroyFacility` erased `state.research.labs` by the id of a reference it had
+  just cleared, so the lab stayed; it now erases first and clears the staff list.
+- **Spec file:** none (an OpenApoc bug); doc/vanilla-audit/bases.md 2.10
+- **Test:** tests/test_og_destroy_lab.cpp (upstream: add to TEST_LIST or a test_serialize-style
+  block until ci/auto-register-tests merges)
+- **Upstream code:** same (upstream base.cpp has the identical two lines).
+- **Depends on:** none.
+- **Status:** candidate, not opened.
+
+### pr/og-landing-pads-destructible: Landing pads can be destroyed
+
+- **Fork commits:** "City: Landing pads can be destroyed"
+- **Scope:** `Scenery::applyDamage` no longer makes pads immune; new
+  `Building::hasIntactLandingPad` used where a flyer's building is chosen (fork vehicle AI) and
+  for the Airtaxi call.
+- **Spec file:** doc/city-rules-spec.md section 14 (tile damage)
+- **Test:** tests/test_og_tile_damage.cpp, checkLandingPads (upstream: add to TEST_LIST or a
+  test_serialize-style block until ci/auto-register-tests merges)
+- **Upstream code:** the scenery.cpp change and the helper are the same; the two callers are
+  fork-only (vehicle AI, people travel). Upstream's landing code already skips destroyed pads.
+- **Depends on:** pr/og-tile-damage-threshold (same test file).
+- **Status:** candidate, not opened.
+
+### pr/og-city-speed-scale: Craft and projectiles move at the original's speed
+
+- **Fork commits:** "City: Craft and projectiles move at the original's speed"
+- **Scope:** flying and ground movers: each tile step lasts 1536 / (3 x speed) ticks, 1536 /
+  (2 x speed) on a diagonal (`cityVelocity`, `VEHICLE_STEP_PROGRESS`, turbo tiles per tick).
+  City projectiles: `Projectile::cityVelocity` (S / 8 fine units a tick along the longest axis),
+  `Projectile::cityAge` (the original's step costs, expiry when age > lifetime), speed kept along
+  the longest axis after a guided turn; fire, Multi-Bomb fragments, aiming leads and point defence
+  use the helper; the weapon range test takes the longest axis.
+- **Spec file:** doc/city-speed-spec.md, from doc/city-rules-spec.md section 8
+- **Test:** tests/test_og_vehicle_speed.cpp (upstream: add to TEST_LIST or a test_serialize-style
+  block until ci/auto-register-tests merges)
+- **Upstream code:** the projectile parts are the same (projectile.cpp/.h, vequipment.cpp, the
+  lead in vehicle.cpp, city.cpp's split if pr/og-multi-bomb is in). The movers differ: upstream
+  uses `getSpeed()` where the fork has `getMoveSpeed()` and the ramp; the factor goes in the same
+  lines. The point-defence aim (vehicleai.cpp) is fork-only.
+- **Depends on:** pr/og-vehicle-acceleration (mover lines), pr/og-multi-bomb (city.cpp split).
+- **Status:** candidate, not opened.
+
+### pr/og-people-travel-leftovers: Top-speed arrival, tube dead ends and no route step limit
+
+- **Fork commits:** "City: People arrive at once at the top speed and stay stuck in the tubes as
+  in the original"
+- **Scope:** `GameState::updateTurbo` puts agents going to a building (or waiting for a taxi),
+  not aboard a vehicle, into their target in the human city. `AgentMission::start` in the field
+  with no route: the first building whose footprint holds the agent, else a new saved
+  `AgentMission::stuck` that stops it. `setPathTo` searches without the 2000-step limit.
+- **Spec file:** doc/people-travel-spec.md, from doc/city-rules-spec.md section 10
+- **Test:** tests/test_og_people_travel.cpp, checkLeftovers and checkLongRoute (upstream: add to
+  TEST_LIST or a test_serialize-style block until ci/auto-register-tests merges)
+- **Upstream code:** the turbo and limit parts are the same; the dead-end part replaces code that
+  pr/og-people-travel changes.
+- **Depends on:** pr/og-people-travel.
 - **Status:** candidate, not opened.
 
 ## Bases
@@ -1761,12 +1823,12 @@ its own. Upstream's hostility bands are `x < -50` (the fork's organisations work
   `handleCollision`), at most 255; the counter steps every 24 ticks (1600 ticks per turn-based
   round) and eats one worn armour piece, or every part's natural armour (new saved map
   `naturalArmorLoss`, read by the damage routine), then the carried items by width x height; no
-  body damage.
+  body damage. Destroyed pieces go through `AEquipment::destroyedByDamage` (pr/og-destroyed-items).
 - **Spec file:** doc/entropy-spec.md.
 - **Test:** tests/test_og_entropy.cpp.
 - **Upstream code:** same as the fork's. Uses `getShieldPoints` / `drainShields` from
   pr/og-disruptor-shield and `TICKS_SIMULATED_PER_TB_ROUND` from pr/og-bleeding.
-- **Depends on:** pr/og-disruptor-shield, pr/og-bleeding.
+- **Depends on:** pr/og-disruptor-shield, pr/og-bleeding, pr/og-destroyed-items.
 - **Status:** candidate, not opened.
 
 ### pr/og-brainsucker-pods: Brainsucker pods hatch as in the original
@@ -1849,4 +1911,79 @@ its own. Upstream's hostility bands are `x < -50` (the fork's organisations work
 - **Test:** `checkGas` in tests/test_og_entropy.cpp.
 - **Upstream code:** same as the fork's.
 - **Depends on:** pr/og-entropy (same test file).
+- **Status:** candidate, not opened.
+
+### pr/og-morale-states: Low morale states act as in the original
+
+- **Fork commits:** "Low morale states act as in the original"
+- **Scope:** `BattleUnit::setMoraleState` (substitutions, saved settings, messages),
+  `applyMoraleState` (settings and real-time actions at each check), `getPanicRunDestination`,
+  `getBerserkTarget`, `getLowMoraleTarget`, `actLowMoraleTurnBased`; `endLowMorale` restores the
+  settings and resumes a frozen unit's move; `UnitAILowMorale` rewritten (shooting between checks,
+  the turn-based action); new saved members in `gamestate_serialize.xml`.
+- **Spec file:** doc/morale-spec.md section 4.
+- **Test:** tests/test_og_morale_states.cpp.
+- **Upstream code:** differs: upstream's `checkMorale`/`startLowMorale` are the old ones; this
+  needs pr/og-morale-check first.
+- **Depends on:** pr/og-morale-check.
+- **Status:** candidate, not opened.
+
+### pr/og-player-popper: A Popper set off by the player has no death morale
+
+- **Fork commits:** "A Popper under the player's control follows the original"
+- **Scope:** `BattleUnit::useItem` for the Popper's bomb calls `die(state, nullptr, true, false)`.
+- **Spec file:** doc/alien-specials-spec.md section 3.
+- **Test:** `checkPlayerPopper` in tests/test_og_alien_specials.cpp (its first half needs the
+  fork's original battle AI; upstream keeps only the hand use).
+- **Upstream code:** `die` has no `deathMorale` parameter upstream; it comes with
+  pr/og-popper-blast.
+- **Depends on:** pr/og-popper-blast for the parameter.
+- **Status:** candidate, not opened.
+
+### pr/og-proximity-fuse-tb: Proximity fuses run in game ticks in both modes
+
+- **Fork commits:** "Proximity fuses run in game ticks in turn-based play too"
+- **Scope:** `BattleItem::proximityFuseTicks`, counted down in `BattleItem::update` in both modes;
+  `triggerProximity` sets it instead of a Timed trigger.
+- **Spec file:** doc/alien-specials-spec.md section 4.
+- **Test:** `checkProximity` in tests/test_og_alien_specials.cpp.
+- **Upstream code:** same as the fork's after pr/og-proximity-fuse.
+- **Depends on:** pr/og-proximity-fuse.
+- **Status:** candidate, not opened.
+
+### pr/og-boomeroid-chase: A Boomeroid chases the nearest unit that moved
+
+- **Fork commits:** "A Boomeroid chases the nearest unit that moved"
+- **Scope:** `BattleItem::boomeroidTarget` / `boomeroidDistance` (original map distance, start
+  30); `triggerProximity` remembers the nearer unit; `BattleItem::update` hops and resets;
+  `BOOMEROID_RANGE` removed.
+- **Spec file:** doc/alien-specials-spec.md section 4.
+- **Test:** `checkBoomeroid` in tests/test_og_alien_specials.cpp.
+- **Upstream code:** same as the fork's after pr/og-proximity-fuse.
+- **Depends on:** pr/og-proximity-fuse; the distance helper comes with pr/og-morale-states (or
+  move it with this change).
+- **Status:** candidate, not opened.
+
+### pr/og-psi-links-tb: Turn-based psionic links step between rounds
+
+- **Fork commits:** "Turn-based psionic links step between rounds"
+- **Scope:** `applyPsiAttack` no longer repeats in turn-based play (8 a step in both modes);
+  `startAttackPsi` keeps the link; `updatePsi` steps with `TICKS_SIMULATED_PER_TB_ROUND` from
+  `updateTB`.
+- **Spec file:** doc/morale-spec.md section 5.
+- **Test:** `checkTurnBased` in tests/test_og_psi_panic.cpp.
+- **Upstream code:** same as the fork's; upstream lacks `TICKS_SIMULATED_PER_TB_ROUND`
+  (pr/og-bleeding adds it).
+- **Depends on:** pr/og-psi-link-rate, pr/og-bleeding.
+- **Status:** candidate, not opened.
+
+### pr/og-morale-recovery-uncapped: Back to normal adds 20 morale with no cap
+
+- **Fork commits:** "Back to normal adds 20 morale with no cap, as in the original"
+- **Scope:** `BattleUnit::endLowMorale` adds 20 to morale directly instead of `gainMorale`.
+- **Spec file:** doc/morale-spec.md section 4.5 ("Morale limits").
+- **Test:** `checkPanic` in tests/test_og_morale_states.cpp.
+- **Upstream code:** upstream's `endLowMorale` has no +20 at all; this rides on
+  pr/og-morale-check.
+- **Depends on:** pr/og-morale-check, pr/og-morale-states.
 - **Status:** candidate, not opened.

@@ -9,6 +9,7 @@
 #include "game/state/city/city.h"
 #include "game/state/city/vehicle.h"
 #include "game/state/gamestate.h"
+#include "game/state/rules/aequipmenttype.h"
 #include "game/state/rules/agenttype.h"
 #include "game/state/rules/battle/battlemap.h"
 #include "game/state/shared/aequipment.h"
@@ -125,6 +126,55 @@ void checkPanicStep()
 	check(TICKS_PER_PSI_CHECK == 76, "a link acts every 19 original ticks");
 }
 
+void checkTurnBased()
+{
+	auto state = startBattle();
+	state->current_battle->mode = Battle::Mode::TurnBased;
+	auto attacker = firstUnit(*state, state->getAliens());
+	auto target = firstUnit(*state, state->getPlayer());
+	StateRef<AEquipmentType> bender;
+	for (auto &e : state->agent_equipment)
+	{
+		if (e.second->type == AEquipmentType::Type::MindBender)
+		{
+			bender = {state.get(), e.first};
+			break;
+		}
+	}
+	check((bool)bender, "a mind bender");
+	for (auto slot : {EquipmentSlotType::LeftHand, EquipmentSlotType::RightHand})
+	{
+		while (auto e = attacker->agent->getFirstItemInSlot(slot))
+		{
+			attacker->agent->removeEquipment(*state, e);
+		}
+	}
+	attacker->agent->addEquipmentByType(*state, bender, EquipmentSlotType::RightHand, false);
+	// A panic link that has taken hold
+	attacker->psiTarget = {state.get(), target->id};
+	attacker->psiStatus = PsiStatus::Panic;
+	attacker->psiItem = bender;
+	attacker->ticksAccumulatedToNextPsiCheck = 0;
+	target->psiAttackers[attacker->id] = PsiStatus::Panic;
+	attacker->agent->modified_stats.psi_energy = 100;
+	target->agent->modified_stats.morale = 100;
+	// Nothing happens during the turn
+	attacker->updatePsi(*state, TICKS_PER_SECOND * 10);
+	check(target->agent->modified_stats.morale == 100, "no link steps during a turn");
+	// Between rounds a link steps 21 times (400 original ticks, a step every 19): a probe link
+	// pays 3 a step
+	attacker->psiStatus = PsiStatus::Probe;
+	target->psiAttackers[attacker->id] = PsiStatus::Probe;
+	attacker->updatePsi(*state, TICKS_SIMULATED_PER_TB_ROUND);
+	check(attacker->agent->modified_stats.psi_energy == 100 - 21 * 3,
+	      format("21 steps a round ({0} energy left)", attacker->agent->modified_stats.psi_energy));
+	// The panic link acts at the start of the attacker's turn
+	attacker->psiStatus = PsiStatus::Panic;
+	target->psiAttackers[attacker->id] = PsiStatus::Panic;
+	attacker->updateTB(*state);
+	check(target->agent->modified_stats.morale < 100, "the link acts between rounds");
+}
+
 } // namespace
 
 int main(int argc, char **argv)
@@ -147,6 +197,7 @@ int main(int argc, char **argv)
 	Framework fw("OpenApoc", false);
 
 	checkPanicStep();
+	checkTurnBased();
 
 	if (failed)
 	{

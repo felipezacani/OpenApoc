@@ -13,6 +13,7 @@
 #include "game/state/rules/city/vequipmenttype.h"
 #include "game/state/shared/agent.h"
 #include "game/state/shared/organisation.h"
+#include "library/strings_format.h"
 #include <cstdio>
 #include <iostream>
 
