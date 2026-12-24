@@ -80,6 +80,19 @@ Our upstream PRs already open are #1790-#1811; they are not repeated here.
 - **Depends on:** #1798 for the low-fuel return home and launch refusal parts.
 - **Status:** candidate, not opened.
 
+### pr/og-investigate-refusal: Refuse to investigate or raid a building below 10% intact
+
+- **Fork commits:** "City: Refuse to investigate or raid a destroyed building"
+- **Scope:** `Building::isDestroyed` (human city, below 10% intact); the building screen refuses
+  Investigate and Raid with their own texts when it is true, instead of only when no part is left.
+- **Spec file:** doc/investigate-refusal-spec.md, from doc/city-rules-spec.md section 4
+- **Test:** tests/test_og_building_destroyed.cpp (upstream: add to TEST_LIST or a
+  test_serialize-style block until ci/auto-register-tests merges)
+- **Upstream code:** upstream's buildingscreen.cpp is the same; upstream has no
+  `isAtLeastTenPercentIntact`/`originalStructure` (they come with #1738).
+- **Depends on:** #1738 (the 10% measure).
+- **Status:** candidate, not opened.
+
 ## Bases
 
 <!-- lane: bases. Entries below this line. -->

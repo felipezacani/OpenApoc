@@ -100,11 +100,16 @@ void BuildingScreen::eventOccurred(Event *e)
 		if (e->forms().RaisedBy->Name == "BUTTON_EXTERMINATE" ||
 		    e->forms().RaisedBy->Name == "BUTTON_RAID")
 		{
-			if (!building->isAlive())
+			// The original refuses both below 10% intact, in the human city only
+			// (doc/city-rules-spec.md 4)
+			if (building->isDestroyed())
 			{
+				const bool investigate = e->forms().RaisedBy->Name == "BUTTON_EXTERMINATE";
 				fw().stageQueueCommand(
 				    {StageCmd::Command::PUSH,
-				     mksp<MessageBox>(tr("No Entrance"), tr("Cannot raid as building destroyed"),
+				     mksp<MessageBox>(tr("No Entrance"),
+				                      investigate ? tr("Cannot investigate as building destroyed")
+				                                  : tr("Cannot raid as building destroyed"),
 				                      MessageBox::ButtonOptions::Ok)});
 				return;
 			}

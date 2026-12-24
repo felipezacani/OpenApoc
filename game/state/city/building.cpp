@@ -169,6 +169,11 @@ bool Building::isAtLeastTenPercentIntact() const
 	return currentStructure() * 10 >= originalStructure;
 }
 
+bool Building::isDestroyed() const
+{
+	return city.id == "CITYMAP_HUMAN" && !isAtLeastTenPercentIntact();
+}
+
 void Building::countDownDetectionTimeOut(unsigned int ticks)
 {
 	ticksDetectionTimeOut = ticksDetectionTimeOut > ticks ? ticksDetectionTimeOut - ticks : 0;

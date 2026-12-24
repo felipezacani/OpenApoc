@@ -60,3 +60,15 @@ their capacity is never used.
 
 OpenApoc treats a weapon with `max_ammo` 0 as one that never runs dry, so the extractor gives
 these weapons `max_ammo` 0. Saves made before the change keep the old rules data.
+
+## 4. Investigate and Raid refused for a destroyed building
+
+A building counts as **destroyed** when it is in the human city and below 10% intact: 10 x the
+value of its general tiles still standing (levels 0-9 of its footprint) is below the total it
+had at new game (`0x70B70`; the same measure as doc/first-infestation-spec.md 4). The building
+screen's Investigate button (`0x714B6`) and Raid button (`0x717E1`) test it before anything else
+and refuse with "Cannot investigate as building destroyed" (37.371) and "Cannot raid as building
+destroyed" (37.372), each in a box with an OK button. Buildings in the alien dimension are never
+refused this way.
+
+OpenApoc: `Building::isDestroyed`; the building screen uses it for both buttons.

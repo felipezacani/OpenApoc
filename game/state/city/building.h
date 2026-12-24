@@ -124,6 +124,9 @@ class Building : public StateObject<Building>, public std::enable_shared_from_th
 	// At least 10% of the building's original structure still stands. The original game requires
 	// this of UFO infiltration and alien movement targets (doc/first-infestation-spec.md 4 and 6).
 	bool isAtLeastTenPercentIntact() const;
+	// A human-city building below 10% intact: the original refuses to investigate or raid it and
+	// loses an X-COM base in it (doc/city-rules-spec.md 3 and 4)
+	bool isDestroyed() const;
 	void updateWorkforce();
 	int calculateIncome() const;
 

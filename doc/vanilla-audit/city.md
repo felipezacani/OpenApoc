@@ -317,6 +317,9 @@ Original: the building screen's Investigate button (`0x714B6`) and Raid button (
 OpenApoc: `game/ui/city/buildingscreen.cpp:101-110` refuses both buttons only when
 `!building->isAlive()` (no part left), always with the raid text.
 
+**Fixed** on the fork: "City: Refuse to investigate or raid a destroyed building"
+(doc/city-rules-spec.md 4).
+
 #### B4. Buying a building for a base
 
 Original (`0x66780`, result switch `0x66B99`): price = building +0xBA x 2000 (`0x66829`-`0x6684D`).
