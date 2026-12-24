@@ -131,6 +131,10 @@ All the others match.
 
 How I know: table dump, the readers above, extractor read.
 
+**Fixed** (commit "Extractor: Read alien containment sizes from the original's table"). The
+extractor reads the table and gives the dead Multiworm 1; rule in
+[bases-spec.md](../bases-spec.md) section 1. Test: `tests/test_og_containment_sizes.cpp`.
+
 ### 2.6 Base loss when other bases remain (partial)
 
 Original: `0xB3DE0` gives the building back (owner byte +0xC8 set to 2, the Government; +0xC9
