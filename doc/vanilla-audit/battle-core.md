@@ -199,7 +199,8 @@ plus a height term, capped at 30, anything of weight <= 2 goes 30 tiles. No hand
 
 ### 2.10 Small TU differences (low, confidence high)
 
-- Throw: 20% of max TU (`0x3EFEB`); OpenApoc 18% (`battleunit.cpp:1363`).
+- Throw: 20% of max TU (`0x3EFEB`); OpenApoc 18% (`battleunit.cpp:1363`). **Fixed** on the fork
+  ("Battle: A throw costs 20% of the turn's TUs").
 - Running at half cost needs stamina >= 20 (`0x46FE8`); OpenApoc only needs `canRun()`
   (internal stamina > 5, original 0.5) (`battleunitmission.cpp:2346`).
 - Crawling with stamina below 5 costs tile x distance x movement speed / 4 (`0x46FBD`); not in

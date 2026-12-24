@@ -1367,7 +1367,7 @@ int BattleUnit::getPercentageCost(int quarterPercent) const
 
 int BattleUnit::getPickupCost() const { return getPercentageCost(40); }
 
-int BattleUnit::getThrowCost() const { return initialTU * 18 / 100; }
+int BattleUnit::getThrowCost() const { return getPercentageCost(80); }
 
 int BattleUnit::getMedikitCost() const { return getPercentageCost(150); }
 

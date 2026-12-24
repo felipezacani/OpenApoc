@@ -118,6 +118,15 @@ void checkPercentages()
 	state->current_battle = nullptr;
 }
 
+// A throw costs 20% (spec 3.2)
+void checkThrow()
+{
+	auto state = prepare();
+	auto s = withTU(*state, 60);
+	check(s.unit->getThrowCost() == 12, "a throw costs 20% of the turn's TUs");
+	state->current_battle = nullptr;
+}
+
 } // namespace
 
 int main(int argc, char **argv)
@@ -140,6 +149,7 @@ int main(int argc, char **argv)
 	Framework fw("OpenApoc", false);
 
 	checkPercentages();
+	checkThrow();
 
 	if (failed)
 	{
