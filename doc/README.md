@@ -42,6 +42,7 @@ workspace.
 | [extracted-data-spec.md](extracted-data-spec.md) | The data tables whose extraction or patches were corrected: recruits, weapons, trails, equipment sets, damage rows, takeover tiers, base turrets, vehicle armour, doodads, the base minimap, and the tables that were checked and match |
 | [ufopaedia-spec.md](ufopaedia-spec.md) | The Ufopaedia: sections, entry order and the stat pages |
 | [agent-screens-spec.md](agent-screens-spec.md) | The service record, the assign screen and the equipment screen |
+| [stage-commands-spec.md](stage-commands-spec.md) | How OpenApoc carries out queued screen changes, and the upstream regression that stopped a skirmish from starting |
 | [openapoc-extras.md](openapoc-extras.md) | The options OpenApoc adds that change play: what each does, what the original does, the defaults (off in the fork) and the question to ask others about it |
 
 ## Plans
