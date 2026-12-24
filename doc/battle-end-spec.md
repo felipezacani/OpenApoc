@@ -163,6 +163,51 @@ The upstream pull requests #1756 (Andre Faria: no win while the objectives stand
 done when not conscious) and #1781 (Jari: the four corrected lists) make the same corrections;
 the fork reads the lists from the executable instead of typing them.
 
+## 5. End rating
+
+The debriefing (`0xB20B0` -> `0xB22F0`, picture `tacdata/debrief.pcx`) shows the rows the end
+check (`0x23190`) computes for the player's side, then a rating.
+
+- **Combat rating**: the player's side's kill table (`0x279F68`, one entry per other side: + the
+  victim's value for a hostile kill, - the value for any other kill), plus on a win the values of
+  hostile units left down but alive that are not aliens. Downed aliens go to "aliens captured"
+  in the campaign when the player can keep them (`0x1ED350`), else to the combat rating.
+- **Casualties**: minus the values of the player's own units lost (`0x27A068`).
+- **Leadership bonus**: the positive kill table entries plus, on a win, the values of all hostile
+  units left down, times (100 - 3 x casualties) / 100, and 0 when that factor is below 0
+  (casualties above 33).
+- **Equipment captured / lost**: item scores, for items held at the end by a conscious unit of
+  another side than the item's owner, and for ground items (on a win those not the player's are
+  captured, on a loss the player's are lost).
+- **Total**: the sum of the rows.
+
+The rating compares the total with what was at stake (`0x23A40`, computed once the units are
+deployed; `0x23940` and `0x23890`):
+
+- best = 2 x the values of every unit hostile to the player + the scores of every item that is not
+  the player's; reinforcements later add their value and their items' scores once (`0x24E90`);
+- each side's worst = minus (its units' values + its items' scores), lowered again by its
+  reinforcements;
+- a Multiworm counts 4 x the bytes at `0x2B01FC`/`0x2B01FD` on top of its own value. Those bytes
+  are the value of agent type table entry 4 (a human, 10 + 0), so a Multiworm adds 40; this looks
+  like a slip for the Hyperworms a Multiworm releases (4 x 5). **Question for others.** OpenApoc
+  adds 4 x the Hyperworm's value, not the slip.
+
+With T = the player's best and W = the highest worst of the sides in the battle (at least -999),
+the rating is Very Poor below W / 2, Poor below 1, Average below T / 3 + 1, Good below
+(T / 3) x 2 + 1 (integer division), else Very Good (TACP strings 35.89-35.93).
+
+**OpenApoc** (`BattleScore`): the thresholds above, from `ratingBest` and `ratingWorst` (saved
+with the battle; counted in `Battle::enterBattle` and in `spawnReinforcements`), the label
+"Average", the leadership factor clamped at 0 and without the friendly fire penalty, and the
+values of hostile humans left unconscious added to the combat rating on a win. (Before: fixed
+thresholds 500/200/0/-200, the label "OK", and a leadership bonus that went negative.)
+
+Differences kept: OpenApoc's kill score only counts kills by the player's own units, keeps its own
+-10 friendly fire row, scores captured live aliens by their species item, and gives every rank of
+an agent the same value (the original's unit value rises by 2 a promotion, section 9). A battle
+saved before this change has no stakes and rates every positive total Very Good.
+
 ## 7. Tracker items: control changes, stun recovery, downed units' items
 
 - **Control changes end the battle (#1736).** Taking or losing control of a unit (`0x6C2C0`, at the

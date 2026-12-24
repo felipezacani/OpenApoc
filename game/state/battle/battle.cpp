@@ -2629,6 +2629,7 @@ void Battle::spawnReinforcements(GameState &state)
 		auto u = state.current_battle->spawnUnit(state, locationOwner, type,
 		                                         {pos.x + 0.5f, pos.y + 0.5f, pos.z + 0.1f}, {0, 0},
 		                                         type->bodyType->getFirstAllowedState());
+		score.addRatingPotential(state, *u, true);
 		if (++countUnits >= MAX_UNITS_PER_SIDE)
 		{
 			break;
@@ -3013,6 +3014,26 @@ void Battle::enterBattle(GameState &state)
 	// Only what the fighting damages counts, not the map settling at the start
 	state.current_battle->mapPartsDamaged = 0;
 
+	// What is at stake sets the rating's thresholds (doc/battle-end-spec.md section 5)
+	auto &score = state.current_battle->score;
+	score.ratingBest = 0;
+	score.ratingWorst.clear();
+	for (auto &u : state.current_battle->units)
+	{
+		score.addRatingPotential(state, *u.second);
+	}
+	for (auto &i : state.current_battle->items)
+	{
+		if (i->item->ownerOrganisation != state.getPlayer())
+		{
+			score.ratingBest += i->item->type->score;
+		}
+		if (i->item->ownerOrganisation)
+		{
+			score.ratingWorst[i->item->ownerOrganisation] -= i->item->type->score;
+		}
+	}
+
 	// Remember time
 	state.updateBeforeBattle();
 
@@ -3217,6 +3238,16 @@ void Battle::finishBattle(GameState &state)
 		{
 			liveAliens.clear();
 			deadAliens.clear();
+		}
+		// Hostile humans left unconscious count as beaten (doc/battle-end-spec.md section 5)
+		for (auto &u : state.current_battle->units)
+		{
+			if (u.second->owner != player && u.second->owner != aliens &&
+			    u.second->isUnconscious() && !u.second->retreated &&
+			    player->isRelatedTo(u.second->owner) == Organisation::Relation::Hostile)
+			{
+				state.current_battle->score.combatRating += u.second->agent->type->score;
+			}
 		}
 		// Live alien loot
 		for (auto &u : liveAliens)
@@ -4421,9 +4452,10 @@ const bool Battle::isBioCarrierPresent(const std::list<StateRef<Vehicle>> &playe
 	return false;
 }
 
+// doc/battle-end-spec.md section 5
 int BattleScore::getLeadershipBonus()
 {
-	return (100 + 3 * casualtyPenalty) * (combatRating + friendlyFire + liveAlienCaptured) / 100;
+	return std::max(0, 100 + 3 * casualtyPenalty) * (combatRating + liveAlienCaptured) / 100;
 }
 
 int BattleScore::getTotal()
@@ -4432,28 +4464,65 @@ int BattleScore::getTotal()
 	       equipmentCaptured + equipmentLost;
 }
 
+// The thresholds come from what was at stake (doc/battle-end-spec.md section 5)
 UString BattleScore::getText()
 {
 	auto total = getTotal();
-	if (total > 500)
+	int worst = -999;
+	for (auto &w : ratingWorst)
 	{
-		return tr("Very Good");
+		worst = std::max(worst, w.second);
 	}
-	else if (total > 200)
+	if (total < worst / 2)
 	{
-		return tr("Good");
+		return tr("Very Poor");
 	}
-	else if (total > 0)
-	{
-		return tr("OK");
-	}
-	else if (total > -200)
+	if (total < 1)
 	{
 		return tr("Poor");
 	}
-	else
+	if (total < ratingBest / 3 + 1)
 	{
-		return tr("Very Poor");
+		return tr("Average");
+	}
+	if (total < ratingBest / 3 * 2 + 1)
+	{
+		return tr("Good");
+	}
+	return tr("Very Good");
+}
+
+void BattleScore::addRatingPotential(GameState &state, BattleUnit &unit, bool reinforcement)
+{
+	auto player = state.getPlayer();
+	int value = unit.agent->type->score;
+	// A Multiworm is worth the Hyperworms it would release too
+	if (unit.agent->type.id == "AGENTTYPE_MULTIWORM")
+	{
+		value += 4 * StateRef<AgentType>(&state, "AGENTTYPE_HYPERWORM")->score;
+	}
+	// Reinforcements count once, toward the player whatever their side
+	if (reinforcement)
+	{
+		ratingBest += value;
+	}
+	else if (unit.owner != player &&
+	         (player->isRelatedTo(unit.owner) == Organisation::Relation::Hostile ||
+	          unit.owner->isRelatedTo(player) == Organisation::Relation::Hostile))
+	{
+		ratingBest += 2 * value;
+	}
+	ratingWorst[unit.owner] -= value;
+	for (auto &e : unit.agent->equipment)
+	{
+		if (reinforcement || e->ownerOrganisation != player)
+		{
+			ratingBest += e->type->score;
+		}
+		if (e->ownerOrganisation)
+		{
+			ratingWorst[e->ownerOrganisation] -= e->type->score;
+		}
 	}
 }
 

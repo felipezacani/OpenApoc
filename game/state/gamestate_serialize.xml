@@ -663,6 +663,8 @@
     <member>liveAlienCaptured</member>
     <member>equipmentCaptured</member>
     <member>equipmentLost</member>
+    <member>ratingBest</member>
+    <member>ratingWorst</member>
   </object>
   <object>
     <name>Battle</name>

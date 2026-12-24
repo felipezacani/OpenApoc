@@ -239,6 +239,11 @@ OpenApoc: `BattleScore::getText` (`battle.cpp:4396`) uses fixed thresholds 500/2
 label "OK" (the original's string is "Average", TACP 35.91); `getLeadershipBonus` goes negative
 instead of 0. The screen layout itself was not compared.
 
+**Fixed** (commit "Battle: Rate the battle against what was at stake"; rule in
+[battle-end-spec.md](../battle-end-spec.md) section 5). Correction: "half the best other side's
+score" is half the highest worst-case (least negative) stake of all sides in the battle, the
+player's included.
+
 ### 2.16 Item recovery (low)
 
 Original (`0x156A0`): built-in alien weapons (items 75-83, 86) are always destroyed; items carried
