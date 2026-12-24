@@ -159,11 +159,13 @@ Every other entry's starting state matches OpenApoc's research links.
   original's order.
 - Building pages find their building function through its `ufopaedia_entry`.
 - Armour pages list the pieces with the same damage modifier as the set's body piece.
-- Not matched: OpenApoc writes money with thousands separators everywhere; the original does not.
-  The vehicle equipment "Ammo capacity" shows the maximum ammunition, because the per-shot field
-  (+0x0A of the item record) is not extracted. It is 1 for every weapon with ammunition except the
-  Rendor Plasma Gun (2: 140 shown as 70) and the Plasma Multi-System (3: 90 shown as 30). Firing
-  takes one unit per shot in both games (`0x5A378`), so this changes only the page.
+- Money: the original writes plain "$" and digits; OpenApoc adds thousands separators while the
+  option `OpenApoc.NewFeature.formatAsCurrency` is on (an OpenApoc extra, options lane).
+- Not matched: the vehicle equipment "Ammo capacity" shows the maximum ammunition, because the
+  per-shot field (+0x0A of the item record at `0x1296A4`, 24 bytes per item) is not extracted. It
+  is 1 for every weapon with ammunition except the Rendor Plasma Gun (2: 140 shown as 70) and the
+  Plasma Multi-System (3: 90 shown as 30). Firing takes one unit per shot in both games
+  (`0x5A378`), so this changes only the page.
 
 ## Addresses (GOG city program)
 
