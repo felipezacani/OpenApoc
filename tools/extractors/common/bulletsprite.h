@@ -11,7 +11,8 @@ static_assert(sizeof(struct BulletSprite) == 9, "Invalid bullet_sprite size");
 
 struct ProjectileSprites
 {
-	uint8_t sprites[36]; // Index into bullet_sprites[] - 255 == no sprite
+	uint8_t length;      // Trail length in the battle; the city takes it from the weapon instead
+	uint8_t sprites[35]; // Index into bullet_sprites[] - 255 == no sprite
 };
 
 static_assert(sizeof(struct ProjectileSprites) == 36, "Invalid projectile_sprites size");

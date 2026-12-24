@@ -33,4 +33,9 @@ sp<VEquipmentType> StateObject<VEquipmentType>::get(const GameState &state, cons
 int VEquipmentType::getRangeInTiles() const { return range / 2 / (int)VELOCITY_SCALE_CITY.x; }
 int VEquipmentType::getRangeInMetres() const { return range / 2; }
 
+int VEquipmentType::getShownAmmoCapacity() const
+{
+	return ammo_capacity_divisor > 0 ? max_ammo / ammo_capacity_divisor : 0;
+}
+
 } // namespace OpenApoc

@@ -123,6 +123,8 @@ TACP::TACP(std::string file_name)
 	    file, ALIEN_BUILDING_PADS_OFFSET_START, ALIEN_BUILDING_PADS_OFFSET_END));
 	this->alien_building_objectives.reset(new DataChunk<AlienBuildingObjectives>(
 	    file, ALIEN_BUILDING_OBJECTIVES_OFFSET_START, ALIEN_BUILDING_OBJECTIVES_OFFSET_END));
+	this->doodads.reset(new DataChunk<BattleDoodadData>(file, BATTLE_DOODAD_DATA_OFFSET_START,
+	                                                    BATTLE_DOODAD_DATA_OFFSET_END));
 }
 
 } // namespace OpenApoc

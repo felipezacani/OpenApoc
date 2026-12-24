@@ -35,10 +35,10 @@ offset - 0x616A4); TACP likewise (VA = file offset - 0x4FAA4).
 | Facility types (values, buildable flags, Cells never unlocked) | correct | - | - | high |
 | Economy (items, ammo; spot check) | correct | - | - | medium |
 | Vehicle weapons (fire delay, accuracy, arcs, ttl) | correct apart from the rows above | - | - | medium |
-| Vehicle types | partial check: dump only, armour direction mapping not verified | ? | - | low |
+| Vehicle types | partial check: dump only; armour direction mapping **Fixed** 2026-12-24 (extracted-data-spec.md section 8) | - | - | medium |
 | Organisations, raid loot, relations, vehicle park | covered by organisations-spec, not redone | - | - | - |
 | Research / manufacture | covered by research-spec, not redone | - | - | - |
-| Doodads/explosions, scenery/map parts, minimap colours, crew tables, battle map sizes, building infiltration speeds, alien building score, vehicle equipment layouts | not checked | ? | - | - |
+| Doodads/explosions, scenery/map parts, minimap colours, crew tables, battle map sizes, building infiltration speeds, alien building score, vehicle equipment layouts | checked 2026-12-24 (see 2. Gaps): doodads and the base minimap **Fixed**; map part aim offset unread; the rest match | - | - | high |
 
 ## 2. Gaps
 
@@ -69,6 +69,9 @@ inverted, bravery x10 as the extractor does). The extracted, unpatched `AGENTTYP
 type +0x0A/+0x0B for stamina in `0x79350` and the extractor mapping in
 `tools/extractors/extract_agent_types.cpp:1031-1056`.
 
+**Fixed** (commit "X-COM recruits get the original's stamina and strength"); rule in
+[extracted-data-spec.md](../extracted-data-spec.md) section 1.
+
 ### 2.2 Score-based equipment sets: empty rows dropped (medium)
 
 **Original.** Armed units with an inventory get their loadout from the score-based sets: aliens
@@ -91,6 +94,11 @@ more grenades than in the original.
 
 **How I know.** Decompiled the three routines; dumped both tables and counted empty rows.
 Fix: keep empty rows (or store a per-set "nothing" weight of empty/10).
+
+**Fixed** (commit "Equipment sets keep their empty rows"). Checked again 2026-12-24: the three
+`random(9)` picks in `0x25370` and `0xB5430` and the empty-row counts above hold. One human cell
+(row 9, tier 4) has a clip count of 0; OpenApoc keeps giving one clip there (a data slip, not a
+rule). Rule in [extracted-data-spec.md](../extracted-data-spec.md) section 4.
 
 The tier choices themselves match: alien tier = number of the 7 difficulty thresholds
 (`0x2B305C` / `0x13A810`, identical in both programs) at or below the tactical-missions score
@@ -165,6 +173,11 @@ anti-alien gas, 20% stun damage, 60% fire. In the original androids take full da
 special case for androids elsewhere in TACP (several compares with the type index checked, none
 relevant), but did not search exhaustively.
 
+**Fixed** (commit "X-COM androids take damage by the human row"). Checked again 2026-12-24: the
+battle unit's row is written only from the unit file (`0x155B9`), cleared at unit creation
+(`0x1F7D4`) and set from the type for units made in battle (`0x202BC`), so no android case
+exists in the damage path. Rule in [extracted-data-spec.md](../extracted-data-spec.md) section 5.
+
 ### 2.6 Airguard Anti-Air Cannon burst 2 (low-medium)
 
 **Original.** The vehicle fire routine `0x59E20` creates one projectile per shot (one call to
@@ -178,6 +191,10 @@ fire, doubling its damage rate.
 
 **How I know.** Read the fire path; medium-high confidence (I did not check whether the projectile
 routine is called again from somewhere else for this weapon).
+
+**Fixed** (commit "Airguard Anti-Air Cannon fires one projectile per shot"). Checked again
+2026-12-24: the other three callers of `0x543D0` make one projectile each, so the claim holds.
+Rule in [extracted-data-spec.md](../extracted-data-spec.md) section 2.
 
 ### 2.7 Items lying in fire (low-medium)
 
@@ -213,6 +230,11 @@ trail length, the sprites follow from byte 1 (battle `0x5C7D2` stores row+0 as t
 `extract_vehicle_equipment.cpp` (around 262) treat byte 0 as the first sprite: the head is drawn
 with the sprite whose number equals the length, the battle tail is one too long, the city one drops
 its last sprite. Cosmetic.
+
+**Fixed** (commit "Extractor: projectile trail rows start with their length"). Checked again
+2026-12-24: the trail grows to the row's length (`0x5D693`), so the battle length is byte 0 and the
+sprites after it are never drawn. Rule in [extracted-data-spec.md](../extracted-data-spec.md)
+section 3.
 
 ### 2.9 Base purchase price (low)
 
@@ -251,6 +273,9 @@ see [bases-spec.md](../bases-spec.md) section 8.
 `0xB5430` adds 3 to the tier when the organisation is taken over by the aliens (record +0x11).
 OpenApoc (`agent.cpp:170-174`) uses `tech_level` only.
 
+**Fixed** (commit "Taken-over organisations arm their people three tiers higher"); checked again
+2026-12-24 in `0xB5430`. Rule in [extracted-data-spec.md](../extracted-data-spec.md) section 6.
+
 ### 2.12 Vehicle equipment per-slot damage (no impact)
 
 Vehicle equipment +0x10 (destroy threshold, e.g. 100/200) and +0x12 (stop-working threshold, 60
@@ -286,10 +311,27 @@ it; nothing to do. Field +0x0A (engines 160..100) is never read.
 - Shield re-sum timing (2.4): settled 2026-12-24, see 2.4.
 - Vehicle type armour direction mapping (`0x57A80`, cases 0..5) vs the extractor's
   rear/top/right/left/bottom/front order not verified.
-- Not checked at all: doodads/explosions, scenery tile types and map parts, minimap colours, crew
-  tables (`0xDCEBC`, `0x130500`), battle map sizes (`0xDFFBC`), building infiltration speeds
-  (`0xE0D48`), alien building score (`0x1304D8`), vehicle equipment layouts (`0x12A31C`), the
-  vehicle_ammo patch beyond a value spot check, economy beyond a spot check.
+  **Checked 2026-12-24 and fixed** (commit "Extractor: vehicle armour by the original's side
+  order"): the order is front, rear, right, left, top, bottom ([extracted-data-spec.md](../extracted-data-spec.md)
+  section 8).
+- Doodads/explosions: **checked 2026-12-24 and fixed** (commit "Extractor: doodads take the
+  original's frames and timing"): both programs have a doodad frame table and show a frame every
+  2 ticks; OpenApoc's hand-typed ranges ran most doodads twice as fast and cut some short
+  ([extracted-data-spec.md](../extracted-data-spec.md) section 9).
+- Minimap colours: **checked 2026-12-24**: the table, its layer rule and the marker colours
+  match; the base markers filled the whole building rectangle, **fixed** (commit "Base minimap:
+  mark only the cells of a base's building", [extracted-data-spec.md](../extracted-data-spec.md)
+  section 10).
+- Scenery tile types and map parts: **spot-checked 2026-12-24**: the field layouts match, except
+  that the map part bytes +0x37..+0x39 (`unused01`) are the aim offset used when a unit fires
+  at a map cell; not read by OpenApoc, left to the fire code
+  ([extracted-data-spec.md](../extracted-data-spec.md) section 11).
+- Crew tables, battle map sizes, building infiltration speeds, alien building score: **checked
+  2026-12-24**, every row matches. Vehicle equipment layouts (`0x12A31C`): **checked**, the
+  struct matches (its +5 flag is used only by the equip screen's hit test, which OpenApoc does by
+  item bounds).
+- Not checked at all: the vehicle_ammo patch beyond a value spot check, economy beyond a spot
+  check. (The other tables first listed here were checked 2026-12-24, above.)
 - Organisations, research and the vehicle AI tables are covered by their specs and were not redone.
 - Per the brief's doc rule, the findings above should go into the fork's doc/ (not done here: read
   only).

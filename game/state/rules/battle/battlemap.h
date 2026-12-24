@@ -12,6 +12,7 @@
 namespace OpenApoc
 {
 
+class Base;
 class Building;
 class AgentType;
 class Agent;
@@ -96,11 +97,14 @@ class BattleMap : public StateObject<BattleMap>
 	                        StateRef<Building> mission_location_building,
 	                        StateRef<Vehicle> mission_location_vehicle);
 
-	// With originalSize, the map is built at that size (the original's choice by unit count)
 	bool generateMap(std::vector<sp<BattleMapSector>> &sec_map, Vec3<int> &size, GameState &state,
-	                 GenerationSize genSize, const Vec3<int> *originalSize = nullptr);
+	                 GenerationSize genSize);
 
   public:
+	// The original's sector placement on a map of the given size: mandatory sectors largest
+	// first, then optional ones at random; chunks may stay empty
+	void generateOriginalMap(std::vector<sp<BattleMapSector>> &sec_map, const Vec3<int> &size,
+	                         GameState &state) const;
 	// The original's size for a battle with this many units (non-civilians, civilians); null when
 	// the map has no size table
 	const Vec3<int> *getOriginalSize(int nonCivilians, int civilians) const;
@@ -108,11 +112,14 @@ class BattleMap : public StateObject<BattleMap>
 	// units already in it
 	static int getCivilianCount(GameState &state, StateRef<Building> building, int otherUnits);
 	static constexpr int MAX_CIVILIANS_IN_BATTLE = 20;
-
-  private:
+	// The original's defenders of a base: the people in it and the agents in its craft, cut in
+	// proportion by type to leave places for the turrets
+	static std::list<StateRef<Agent>> getBaseDefenders(GameState &state, StateRef<Base> base);
+	// The base defence map: the base cells in use, at most 36 of them filled
 	bool generateBase(std::vector<sp<BattleMapSector>> &sec_map, Vec3<int> &size, GameState &state,
 	                  StateRef<Building> mission_location);
 
+  private:
 	sp<Battle> fillMap(std::vector<std::list<std::pair<Vec3<int>, sp<BattleMapPart>>>> &doors,
 	                   bool &spawnCivilians, std::vector<sp<BattleMapSector>> sec_map,
 	                   Vec3<int> size, GameState &state, StateRef<Organisation> propertyOwner,

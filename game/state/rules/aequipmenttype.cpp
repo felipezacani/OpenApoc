@@ -58,10 +58,15 @@ std::list<const AEquipmentType *> EquipmentSet::generateEquipmentList(GameState 
 {
 	std::list<const AEquipmentType *> output;
 
+	// Weapon, grenades and equipment each come from a row picked at random, and an empty row gives
+	// nothing (doc/extracted-data-spec.md section 4)
 	if (weapons.size() > 0)
 	{
 		auto wd = weapons[randBoundsExclusive(state.rng, 0, (int)weapons.size())];
-		output.push_back(wd.weapon.get());
+		if (wd.weapon)
+		{
+			output.push_back(wd.weapon.get());
+		}
 		if (wd.clip)
 		{
 			for (int i = 0; i < wd.clip_amount; i++)
@@ -73,7 +78,7 @@ std::list<const AEquipmentType *> EquipmentSet::generateEquipmentList(GameState 
 	if (grenades.size() > 0)
 	{
 		auto gd = grenades[randBoundsExclusive(state.rng, 0, (int)grenades.size())];
-		for (int i = 0; i < gd.grenade_amount; i++)
+		for (int i = 0; gd.grenade && i < gd.grenade_amount; i++)
 		{
 			output.push_back(gd.grenade.get());
 		}

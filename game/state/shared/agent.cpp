@@ -166,12 +166,13 @@ StateRef<Agent> AgentGenerator::createAgent(GameState &state, StateRef<Organisat
 			                                            state.totalScore.tacticalMissions)
 			                       ->generateEquipmentList(state);
 		}
-		// Every human org but civilians and player gets equipment based on tech level
+		// Every human org but civilians and player gets equipment based on tech level, three
+		// tiers higher once the aliens have taken it over (doc/extracted-data-spec.md section 6)
 		else if (org != state.getCivilian())
 		{
-			initialEquipment =
-			    EquipmentSet::getForType(state, EquipmentSet::Type::Human, org->tech_level)
-			        ->generateEquipmentList(state);
+			const int techLevel = org->tech_level + (org->takenOver ? 3 : 0);
+			initialEquipment = EquipmentSet::getForType(state, EquipmentSet::Type::Human, techLevel)
+			                       ->generateEquipmentList(state);
 		}
 	}
 	else

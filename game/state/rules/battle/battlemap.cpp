@@ -11,6 +11,7 @@
 #include "game/state/city/facility.h"
 #include "game/state/city/vehicle.h"
 #include "game/state/gamestate.h"
+#include "game/state/rules/aequipmenttype.h"
 #include "game/state/rules/agenttype.h"
 #include "game/state/rules/battle/battlecommonsamplelist.h"
 #include "game/state/rules/battle/battlemapparttype.h"
@@ -50,13 +51,10 @@ int getCorridorSectorID(const Base &base, Vec2<int> pos)
 	{
 		// We need to cap any facilities
 		// For that we need to find where facilities are
-		std::array<std::array<bool, Base::SIZE>, Base::SIZE> facilities;
+		// Facilities still being built show their construction site, which is capped too
+		std::array<std::array<bool, Base::SIZE>, Base::SIZE> facilities = {};
 		for (auto &facility : base.facilities)
 		{
-			if (facility->buildTime > 0)
-			{
-				continue;
-			}
 			for (int x = 0; x < facility->type->size; x++)
 			{
 				for (int y = 0; y < facility->type->size; y++)
@@ -212,6 +210,64 @@ BattleMap::pickBattleAliens(GameState &state, const std::map<StateRef<AgentType>
 	return picked;
 }
 
+std::list<StateRef<Agent>> BattleMap::getBaseDefenders(GameState &state, StateRef<Base> base)
+{
+	// The original's rule (doc/battle-maps-spec.md section 2). Four places per turret facility
+	// cell are left for its turrets, at most 12. OpenApoc numbers the base sectors from the
+	// original's files + 15 (extract_battlescape_map.cpp), so the original's turret sectors 23
+	// and 24 are 38 and 39.
+	int turretPlaces = 0;
+	for (auto &facility : base->facilities)
+	{
+		if (facility->buildTime == 0 &&
+		    (facility->type->sector == 38 || facility->type->sector == 39))
+		{
+			turretPlaces += 4 * facility->type->size * facility->type->size;
+		}
+	}
+	const int places = MAX_UNITS_PER_SIDE - std::min(turretPlaces, 12);
+
+	// Agents in the base or in a craft parked there; staff only in the base
+	std::map<AgentType::Role, std::list<StateRef<Agent>>> people;
+	for (auto &agent : state.agents)
+	{
+		auto &a = agent.second;
+		if (a->owner != state.getPlayer())
+		{
+			continue;
+		}
+		const bool inBase = !a->currentVehicle && a->currentBuilding == base->building;
+		const bool inCraft = a->currentVehicle && a->type->role == AgentType::Role::Soldier &&
+		                     a->currentVehicle->currentBuilding == base->building;
+		if (inBase || inCraft)
+		{
+			people[a->type->role].emplace_back(&state, agent.first);
+		}
+	}
+	int total = 0;
+	for (auto &p : people)
+	{
+		total += (int)p.second.size();
+	}
+
+	// Too many: each type is cut in proportion, rounding down
+	std::list<StateRef<Agent>> defenders;
+	for (auto &p : people)
+	{
+		const int count = (int)p.second.size();
+		int taken = total > places ? count * places / total : count;
+		for (auto &a : p.second)
+		{
+			if (taken-- <= 0)
+			{
+				break;
+			}
+			defenders.push_back(a);
+		}
+	}
+	return defenders;
+}
+
 // Create UFO battle
 sp<Battle> BattleMap::createBattle(GameState &state, StateRef<Organisation> opponent,
                                    std::list<StateRef<Agent>> &player_agents,
@@ -294,56 +350,7 @@ sp<Battle> BattleMap::createBattle(GameState &state, StateRef<Organisation> oppo
 		// investigation passes the agents already in the building, who would be added twice)
 		player_agents.clear();
 
-		// Add combat personnel
-		int playerAgentsCount = 0;
-
-		for (auto &v : base->building->currentVehicles)
-		{
-			for (auto &agent : v->currentAgents)
-			{
-				player_agents.emplace_back(&state, agent);
-				if (++playerAgentsCount >= MAX_UNITS_PER_SIDE)
-				{
-					break;
-				}
-			}
-		}
-		for (auto &agent : state.agents)
-		{
-			if (agent.second->currentBuilding != base->building)
-			{
-				continue;
-			}
-			if (agent.second->type->role != AgentType::Role::Soldier)
-			{
-				continue;
-			}
-			player_agents.emplace_back(&state, agent.first);
-			if (++playerAgentsCount >= MAX_UNITS_PER_SIDE)
-			{
-				break;
-			}
-		}
-		// Add non-combat personnel
-		if (playerAgentsCount < MAX_UNITS_PER_SIDE)
-		{
-			for (auto &agent : state.agents)
-			{
-				if (agent.second->homeBuilding->base != base)
-				{
-					continue;
-				}
-				if (agent.second->type->role == AgentType::Role::Soldier)
-				{
-					continue;
-				}
-				player_agents.emplace_back(&state, agent.first);
-				if (++playerAgentsCount >= MAX_UNITS_PER_SIDE)
-				{
-					break;
-				}
-			}
-		}
+		player_agents = getBaseDefenders(state, base);
 
 		missionType = Battle::MissionType::BaseDefense;
 	}
@@ -688,8 +695,111 @@ bool placeSector(GameState &state, std::vector<sp<BattleMapSector>> &sec_map,
 }
 } // namespace
 
+void BattleMap::generateOriginalMap(std::vector<sp<BattleMapSector>> &sec_map,
+                                    const Vec3<int> &size, GameState &state) const
+{
+	// doc/battle-maps-spec.md section 5
+	struct Candidate
+	{
+		sp<BattleMapSector> sector;
+		int copiesNeeded;
+		int copiesLeft;
+	};
+	std::vector<Candidate> candidates;
+	for (auto &s : sectors)
+	{
+		candidates.push_back({s.second, s.second->occurrence_min, s.second->occurrence_max});
+	}
+	sec_map = std::vector<sp<BattleMapSector>>(size.x * size.y * size.z, nullptr);
+	std::vector<bool> taken(size.x * size.y * size.z, false);
+	auto cell = [&size](int x, int y, int z) { return x + y * size.x + z * size.x * size.y; };
+	auto fitsMap = [&size](const Candidate &c)
+	{
+		return c.sector->size.x <= size.x && c.sector->size.y <= size.y &&
+		       c.sector->size.z <= size.z;
+	};
+	auto isFree = [&](const Vec3<int> &s, const Vec3<int> &origin)
+	{
+		for (int x = origin.x; x < origin.x + s.x; x++)
+			for (int y = origin.y; y < origin.y + s.y; y++)
+				for (int z = origin.z; z < origin.z + s.z; z++)
+					if (taken[cell(x, y, z)])
+						return false;
+		return true;
+	};
+	// A random origin first, then the first free one scanning x, then y, then z
+	auto place = [&](Candidate &c)
+	{
+		const auto &s = c.sector->size;
+		Vec3<int> origin = {randBoundsInclusive(state.rng, 0, size.x - s.x),
+		                    randBoundsInclusive(state.rng, 0, size.y - s.y),
+		                    randBoundsInclusive(state.rng, 0, size.z - s.z)};
+		bool found = isFree(s, origin);
+		for (int x = 0; !found && x <= size.x - s.x; x++)
+			for (int y = 0; !found && y <= size.y - s.y; y++)
+				for (int z = 0; !found && z <= size.z - s.z; z++)
+					if (isFree(s, {x, y, z}))
+					{
+						origin = {x, y, z};
+						found = true;
+					}
+		if (!found)
+			return false;
+		for (int x = origin.x; x < origin.x + s.x; x++)
+			for (int y = origin.y; y < origin.y + s.y; y++)
+				for (int z = origin.z; z < origin.z + s.z; z++)
+					taken[cell(x, y, z)] = true;
+		sec_map[cell(origin.x, origin.y, origin.z)] = c.sector;
+		if (c.copiesNeeded > 0)
+			c.copiesNeeded--;
+		c.copiesLeft--;
+		return true;
+	};
+
+	// Mandatory sectors: one of the largest that fit, until one cannot be placed
+	while (true)
+	{
+		int largest = 0;
+		std::vector<int> picks;
+		for (int i = 0; i < (int)candidates.size(); i++)
+		{
+			if (candidates[i].copiesNeeded <= 0 || !fitsMap(candidates[i]))
+				continue;
+			const auto &s = candidates[i].sector->size;
+			const int volume = s.x * s.y * s.z;
+			if (volume > largest)
+			{
+				largest = volume;
+				picks.clear();
+			}
+			if (volume == largest)
+				picks.push_back(i);
+		}
+		if (picks.empty() || !place(candidates[pickRandom(state.rng, picks)]))
+			break;
+	}
+	// Then any sector with copies left, at random; one that cannot be placed is dropped
+	while (true)
+	{
+		std::vector<int> picks;
+		for (int i = 0; i < (int)candidates.size(); i++)
+		{
+			if (candidates[i].copiesLeft > 0 && fitsMap(candidates[i]))
+				picks.push_back(i);
+		}
+		if (picks.empty())
+			break;
+		auto &c = candidates[pickRandom(state.rng, picks)];
+		if (!place(c))
+		{
+			c.copiesNeeded = 0;
+			c.copiesLeft = 0;
+		}
+	}
+}
+
 bool BattleMap::generateMap(std::vector<sp<BattleMapSector>> &sec_map, Vec3<int> &size,
-                            GameState &state, GenerationSize genSize, const Vec3<int> *originalSize)
+                            GameState &state, GenerationSize genSize)
 {
 	// Vanilla had vertical stacking of sectors planned, but not implemented. I will implement both
 	// algorithms because I think that would be great to have. We could make it an extended game
@@ -738,13 +848,6 @@ bool BattleMap::generateMap(std::vector<sp<BattleMapSector>> &sec_map, Vec3<int>
 	// Vertical stacking is also randomized, and disabled if the map does not allow it
 	allow_vertical_stacking =
 	    allow_vertical_stacking && max_battle_size.z > 1 && randBool(state.rng);
-	// With the original's size (chosen by unit count) nothing is random: the size is used as it
-	// is, stacked when it has more than one level (doc/first-infestation-spec.md section 7)
-	if (originalSize)
-	{
-		size_mod = 0;
-		allow_vertical_stacking = originalSize->z > 1;
-	}
 	// This switch is only relevant if we're vertically stacking
 	require_only_largest_mandatory_sector =
 	    require_only_largest_mandatory_sector && allow_vertical_stacking;
@@ -780,7 +883,7 @@ bool BattleMap::generateMap(std::vector<sp<BattleMapSector>> &sec_map, Vec3<int>
 	}
 
 	// Determine size in chunks
-	size = originalSize ? *originalSize : this->max_battle_size;
+	size = this->max_battle_size;
 
 	// Apply vertical stacking flag
 	if (!allow_vertical_stacking)
@@ -1058,36 +1161,88 @@ bool BattleMap::generateBase(std::vector<sp<BattleMapSector>> &sec_map, Vec3<int
 		secRefs.push_back(s.second);
 	}
 
-	size = {Base::SIZE, Base::SIZE, 1};
+	// The original's map is the bounding box of the base cells in use (corridors and facilities).
+	// While it is more than 36 chunks its longer side is cut from the far edge; the map keeps the
+	// box's size and the cut cells stay empty (doc/battle-maps-spec.md section 7).
+	std::array<std::array<bool, Base::SIZE>, Base::SIZE> used = {};
+	for (int x = 0; x < Base::SIZE; x++)
+	{
+		for (int y = 0; y < Base::SIZE; y++)
+		{
+			used[x][y] = base->corridors[x][y];
+		}
+	}
+	for (auto &facility : base->facilities)
+	{
+		for (int x = facility->pos.x; x < facility->pos.x + facility->type->size; x++)
+		{
+			for (int y = facility->pos.y; y < facility->pos.y + facility->type->size; y++)
+			{
+				used[x][y] = true;
+			}
+		}
+	}
+	Vec2<int> boxMin = {Base::SIZE, Base::SIZE};
+	Vec2<int> boxMax = {0, 0};
+	for (int x = 0; x < Base::SIZE; x++)
+	{
+		for (int y = 0; y < Base::SIZE; y++)
+		{
+			if (used[x][y])
+			{
+				boxMin = {std::min(boxMin.x, x), std::min(boxMin.y, y)};
+				boxMax = {std::max(boxMax.x, x), std::max(boxMax.y, y)};
+			}
+		}
+	}
+	if (boxMin.x > boxMax.x)
+	{
+		LogError("Base {0} has no cells in use", base.id);
+		return false;
+	}
+	size = {boxMax.x - boxMin.x + 1, boxMax.y - boxMin.y + 1, 1};
+	Vec2<int> kept = {size.x, size.y};
+	while (kept.x * kept.y > 36)
+	{
+		if (kept.x > kept.y)
+			kept.x--;
+		else
+			kept.y--;
+	}
 	sec_map = {(unsigned)size.x * size.y * size.z, nullptr};
 
 	// Fill corridors and earth
 	Vec2<int> i;
-	for (i.x = 0; i.x < Base::SIZE; i.x++)
+	for (i.x = boxMin.x; i.x < boxMin.x + kept.x; i.x++)
 	{
-		for (i.y = 0; i.y < Base::SIZE; i.y++)
+		for (i.y = boxMin.y; i.y < boxMin.y + kept.y; i.y++)
 		{
-			sec_map[i.x + i.y * size.x] = secRefs[getCorridorSectorID(*base, i)];
+			sec_map[i.x - boxMin.x + (i.y - boxMin.y) * size.x] =
+			    secRefs[getCorridorSectorID(*base, i)];
 		}
 	}
 
-	// Replace with facilities
+	// Replace with facilities; one still being built is its construction site (the original's
+	// sectors 34 and 35, OpenApoc's 49 and 50)
 	for (auto &facility : base->facilities)
 	{
-		if (facility->buildTime > 0)
+		const Vec2<int> at = facility->pos - boxMin;
+		if (at.x >= kept.x || at.y >= kept.y)
 		{
 			continue;
 		}
 		// Clean ground under facility (for 2x2's)
-		for (i.x = facility->pos.x; i.x < facility->pos.x + facility->type->size; i.x++)
+		for (i.x = at.x; i.x < at.x + facility->type->size; i.x++)
 		{
-			for (i.y = facility->pos.y; i.y < facility->pos.y + facility->type->size; i.y++)
+			for (i.y = at.y; i.y < at.y + facility->type->size; i.y++)
 			{
 				sec_map[i.x + i.y * size.x] = nullptr;
 			}
 		}
 		// Facility itself
-		sec_map[facility->pos.x + facility->pos.y * size.x] = secRefs[facility->type->sector];
+		const int sector = facility->buildTime > 0 ? (facility->type->size == 1 ? 49 : 50)
+		                                           : facility->type->sector;
+		sec_map[at.x + at.y * size.x] = secRefs[sector];
 	}
 
 	return true;
@@ -1118,6 +1273,24 @@ BattleMap::fillMap(std::vector<std::list<std::pair<Vec3<int>, sp<BattleMapPart>>
 	b->loadResources(state);
 	b->reinforcementsInterval = reinforcementsInterval * TICKS_PER_SECOND;
 	b->ticksUntilNextReinforcement = reinforcementsInterval * TICKS_PER_SECOND;
+	// In the alien dimension a 2x2 sector closes the map edges it touches to the player's entry,
+	// except at the Dimension Gate Generator (doc/battle-maps-spec.md section 6)
+	if (mission_location_building && mission_location_building->city.id == "CITYMAP_ALIEN" &&
+	    mission_location_building->function.id != "BUILDINGFUNCTION_DIMENSION_GATE_GENERATOR")
+	{
+		for (int x = 0; x < size.x; x++)
+			for (int y = 0; y < size.y; y++)
+				for (int z = 0; z < size.z; z++)
+				{
+					auto sec = sec_map[x + y * size.x + z * size.x * size.y];
+					if (!sec || sec->size.x != 2 || sec->size.y != 2)
+						continue;
+					b->closedEntrances |= (y == 0 ? 1 : 0) | (x + 2 == size.x ? 2 : 0) |
+					                      (y + 2 == size.y ? 4 : 0) | (x == 0 ? 8 : 0);
+				}
+	}
+	auto entranceOpen = [&](MapDirection direction, int bit)
+	{ return allow_entrance[direction] && !(b->closedEntrances & bit); };
 
 	for (int x = 0; x < size.x; x++)
 	{
@@ -1301,11 +1474,11 @@ BattleMap::fillMap(std::vector<std::list<std::pair<Vec3<int>, sp<BattleMapPart>>
 							if (canSpawn)
 							{
 								canSpawn =
-								    (allow_entrance[MapDirection::West] && lb->start.x == 0) ||
-								    (allow_entrance[MapDirection::North] && lb->start.y == 0) ||
-								    (allow_entrance[MapDirection::East] &&
+								    (entranceOpen(MapDirection::West, 8) && lb->start.x == 0) ||
+								    (entranceOpen(MapDirection::North, 1) && lb->start.y == 0) ||
+								    (entranceOpen(MapDirection::East, 2) &&
 								     lb->end.x == size.x * chunk_size.x) ||
-								    (allow_entrance[MapDirection::South] &&
+								    (entranceOpen(MapDirection::South, 4) &&
 								     lb->end.y == size.y * chunk_size.y);
 							}
 							if (!canSpawn)
@@ -1324,6 +1497,14 @@ BattleMap::fillMap(std::vector<std::list<std::pair<Vec3<int>, sp<BattleMapPart>>
 						    state.agent_generator.createAgent(state, propertyOwner, entry.first));
 						agents.back()->destroyAfterBattle = true;
 						agents.back()->applyDifficultyScaling(state);
+						// The original gives a plasma turret two Plasma Pods: the left built-in
+						// one loads its gun, a second is kept (doc/battle-maps-spec.md section 3)
+						auto &spare = entry.first->built_in_weapon_left;
+						if (spare && spare->type == AEquipmentType::Type::Ammo)
+						{
+							agents.back()->addEquipmentByType(state, spare,
+							                                  EquipmentSlotType::LeftHand, true);
+						}
 					}
 				}
 				for (auto &entry : sec->spawnLocations)
@@ -1605,17 +1786,14 @@ sp<Battle> BattleMap::createBattle(GameState &state, StateRef<Organisation> prop
 		}
 		originalSize = getOriginalSize(nonCivilians, civilians);
 	}
-	if (originalSize && generateMap(sec_map, size, state, GenerationSize::Normal, originalSize))
+	if (originalSize)
 	{
+		size = *originalSize;
+		generateOriginalMap(sec_map, size, state);
 		b = fillMap(doors, spawnCivilians, sec_map, size, state, propertyOwner, target_organisation,
 		            agents, player_craft, mission_type, mission_location_building,
 		            mission_location_vehicle);
 		b->initMap();
-	}
-	else if (originalSize)
-	{
-		LogWarning("Failed to build map {0} at the original's size {1}, falling back", id,
-		           *originalSize);
 	}
 
 	int genSize = 0;

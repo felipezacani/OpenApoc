@@ -580,6 +580,7 @@ bool Battle::initialUnitSpawnOriginal(GameState &state)
 		entranceMask |= battle_map->allow_entrance[MapDirection::East] ? 2 : 0;
 		entranceMask |= battle_map->allow_entrance[MapDirection::South] ? 4 : 0;
 		entranceMask |= battle_map->allow_entrance[MapDirection::West] ? 8 : 0;
+		entranceMask &= ~closedEntrances;
 		entryMin = battle_map->entrance_level_min;
 		entryMax = battle_map->entrance_level_max;
 	}

@@ -234,6 +234,10 @@ foreach(SRC ${OG_TESTS})
 	add_executable(${TEST} ${SRC})
 	target_link_libraries(${TEST} OpenApoc_Library OpenApoc_Framework
 			OpenApoc_GameState)
+	# The tests of screen drawing need the game UI
+	if ("${TEST}" STREQUAL "test_og_base_minimap")
+		target_link_libraries(${TEST} OpenApoc_GameUI)
+	endif()
 	target_compile_definitions(${TEST} PRIVATE -DUNIT_TEST)
 	add_test(NAME ${TEST} COMMAND ${TEST}
 			${CMAKE_SOURCE_DIR}/data/mods/base/data/submods/org.openapoc.base/difficulty0

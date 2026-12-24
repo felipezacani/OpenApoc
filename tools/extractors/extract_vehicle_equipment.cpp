@@ -179,11 +179,13 @@ static void fillWeapon(GameState &state, const UFO2P &data, sp<VEquipmentType> e
 		e->explosion_graphic = {&state, doodad_id};
 	}
 
+	// The row's sprites follow its length byte; the city takes the length from the weapon
+	// (doc/extracted-data-spec.md section 3)
 	auto projectile_sprites = data.projectile_sprites->get(wData.projectile_image);
 	for (int i = 0; i < e->tail_size; i++)
 	{
 		UString sprite_path = "";
-		if (projectile_sprites.sprites[i] != 255)
+		if (i < 35 && projectile_sprites.sprites[i] != 255)
 		{
 			sprite_path =
 			    format("bulletsprites/city/{0:02}.png", (unsigned)projectile_sprites.sprites[i]);
@@ -255,6 +257,7 @@ void InitialGameStateExtractor::extractVehicleEquipment(GameState &state) const
 		{
 			e->max_ammo = 0;
 		}
+		e->ammo_capacity_divisor = edata.ammo_capacity_divisor;
 		// This is wrong!?
 		// e->ammo_type = format("{0}", (int)edata.ammo_type);
 		// Force all sprites into the correct palette by using A_RANDOM_VEHICLES_BACKGROUND pcx
