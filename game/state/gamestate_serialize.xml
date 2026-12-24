@@ -898,6 +898,7 @@
     <member>enzymeDebuffTicksAccumulated</member>
     <member>fireDebuffTicksAccumulated</member>
     <member>enzymeDebuffIntensity</member>
+    <member>naturalArmorLoss</member>
     <member>fireDebuffTicksRemaining</member>
     <member>moraleState</member>
     <member>moraleStateTicksRemaining</member>

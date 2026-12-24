@@ -304,6 +304,11 @@ are made up. Not compared number by number.
 
 ### 2.19 Entropy enzyme (medium)
 
+**Fixed** in the fork ("Entropy follows the original"); rule in
+[entropy-spec.md](../entropy-spec.md). **Corrections:** the 5 or 6 body hits are unreachable (what
+is left is cleared at the items step); items are eaten by width x height, not weight; each hit adds
+the Entropy Pod's fixed damage (18) after a shield check of its own.
+
 Original (`0x222A0`, every 6 ticks in real time): with counter E (+0x25A): a random worn armour
 piece loses E points (destroyed at 0; units with natural armour lose it on every part); any excess
 eats the unit's carried items by weight x size; any remaining excess hits the unit 5 or 6 times

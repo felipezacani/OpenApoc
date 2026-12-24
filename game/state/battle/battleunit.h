@@ -50,7 +50,8 @@ static const unsigned TICKS_PER_WOUND_EFFECT = 400;
 static const unsigned TICKS_PER_MEDIKIT_HEAL = 600;
 // The original simulates 400 of its ticks between turn-based rounds (doc/wounds-spec.md section 1)
 static const unsigned TICKS_SIMULATED_PER_TB_ROUND = 1600;
-static const unsigned TICKS_PER_ENZYME_EFFECT = TICKS_PER_SECOND / 9;
+// Entropy acts every 6 original ticks (doc/entropy-spec.md section 2)
+static const unsigned TICKS_PER_ENZYME_EFFECT = 24;
 static const unsigned TICKS_PER_FIRE_EFFECT = TICKS_PER_SECOND;
 // Real-time morale check: every 100 original ticks (doc/morale-spec.md section 3.1)
 static const unsigned LOWMORALE_CHECK_INTERVAL = 400;
@@ -266,6 +267,8 @@ class BattleUnit : public StateObject<BattleUnit>, public std::enable_shared_fro
 	unsigned int enzymeDebuffTicksAccumulated = 0;
 	// Enzyme debuff intensity remaining
 	int enzymeDebuffIntensity = 0;
+	// Natural armour eaten by Entropy, per body part (doc/entropy-spec.md section 2)
+	std::map<BodyPart, int> naturalArmorLoss;
 	// Ticks accumulated towards next fire hit
 	unsigned int fireDebuffTicksAccumulated = 0;
 	// Fire debuff intensity remaining
@@ -742,6 +745,8 @@ class BattleUnit : public StateObject<BattleUnit>, public std::enable_shared_fro
 	                    Vec3<int> pos);
 	// Apply enzyme to this unit
 	void applyEnzymeEffect(GameState &state);
+	// An Entropy hit raises the unit's Entropy counter (doc/entropy-spec.md section 1)
+	void applyEntropyHit(GameState &state, int damage);
 	// Spawn enzyme smoke on this unit
 	void spawnEnzymeSmoke(GameState &state);
 	// Send AgentEvent of specified type

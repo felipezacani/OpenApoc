@@ -232,3 +232,19 @@ Our upstream PRs already open are #1790-#1811; they are not repeated here.
 - **Upstream code:** same as the fork's.
 - **Depends on:** pr/og-disruptor-shield (same block in `applyDamage`).
 - **Status:** candidate, not opened.
+
+### pr/og-entropy: Entropy follows the original
+
+- **Fork commits:** "Entropy follows the original"
+- **Scope:** an Entropy projectile hit adds the projectile's damage (18 for the Pod) to the unit's
+  counter after a shield check of its own (`BattleUnit::applyEntropyHit`, called from
+  `handleCollision`), at most 255; the counter steps every 24 ticks (1600 ticks per turn-based
+  round) and eats one worn armour piece, or every part's natural armour (new saved map
+  `naturalArmorLoss`, read by the damage routine), then the carried items by width x height; no
+  body damage.
+- **Spec file:** doc/entropy-spec.md.
+- **Test:** tests/test_og_entropy.cpp.
+- **Upstream code:** same as the fork's. Uses `getShieldPoints` / `drainShields` from
+  pr/og-disruptor-shield and `TICKS_SIMULATED_PER_TB_ROUND` from pr/og-bleeding.
+- **Depends on:** pr/og-disruptor-shield, pr/og-bleeding.
+- **Status:** candidate, not opened.

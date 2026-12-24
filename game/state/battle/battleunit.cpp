@@ -1897,14 +1897,6 @@ bool BattleUnit::applyDamage(GameState &state, int power, StateRef<DamageType> d
 		}
 	}
 
-	// Apply enzyme if penetrated shields
-	if (damageType->effectType == DamageType::EffectType::Enzyme)
-	{
-		enzymeDebuffIntensity += power * 2;
-		enzymeDebuffTicksAccumulated = 0;
-		applyEnzymeEffect(state);
-	}
-
 	// Find out armor type
 	auto armor = agent->getArmor(bodyPart);
 	int armorValue = 0;
@@ -1916,7 +1908,8 @@ bool BattleUnit::applyDamage(GameState &state, int power, StateRef<DamageType> d
 	}
 	else
 	{
-		armorValue = agent->getNaturalArmor(state, bodyPart);
+		armorValue = std::max(0, agent->getNaturalArmor(state, bodyPart) -
+		                             naturalArmorLoss[bodyPart]);
 		damageModifier = agent->type->damage_modifier;
 	}
 
@@ -2123,11 +2116,34 @@ bool BattleUnit::handleCollision(GameState &state, Collision &c)
 					projectile->firerUnit->experience.reactionHits++;
 				}
 			}
-			return applyDamage(state, projectile->damage, projectile->damageType, partHit,
-			                   DamageSource::Impact, projectile->firerUnit);
+			const bool shielded = applyDamage(state, projectile->damage, projectile->damageType,
+			                                  partHit, DamageSource::Impact, projectile->firerUnit);
+			// An Entropy hit also infects the unit (doc/entropy-spec.md section 1)
+			if (projectile->damageType->effectType == DamageType::EffectType::Enzyme && !isDead())
+			{
+				applyEntropyHit(state, projectile->damage);
+			}
+			return shielded;
 		}
 	}
 	return false;
+}
+
+void BattleUnit::applyEntropyHit(GameState &state, int damage)
+{
+	// The shield takes it first, without its damage modifier. A hit that breaks the shield lets
+	// only the excess through: the original lets all of it through, which is not followed
+	const int points = getShieldPoints(state);
+	if (points > 0)
+	{
+		const int taken = std::min(damage, points);
+		drainShields(state, taken);
+		damage -= taken;
+	}
+	if (damage > 0)
+	{
+		enzymeDebuffIntensity = std::min(255, enzymeDebuffIntensity + damage);
+	}
 }
 
 void BattleUnit::update(GameState &state, unsigned int ticks)
@@ -2305,10 +2321,10 @@ void BattleUnit::updateStateAndStats(GameState &state, unsigned int ticks)
 		updateWoundsAndHealing(state, realTime ? ticks : TICKS_SIMULATED_PER_TB_ROUND);
 	}
 
-	// Process enzyme
+	// Process enzyme (doc/entropy-spec.md section 2)
 	if (enzymeDebuffIntensity > 0)
 	{
-		enzymeDebuffTicksAccumulated += ticks;
+		enzymeDebuffTicksAccumulated += realTime ? ticks : TICKS_SIMULATED_PER_TB_ROUND;
 		while (enzymeDebuffTicksAccumulated >= TICKS_PER_ENZYME_EFFECT && enzymeDebuffIntensity > 0)
 		{
 			enzymeDebuffTicksAccumulated -= TICKS_PER_ENZYME_EFFECT;
@@ -4389,29 +4405,99 @@ void BattleUnit::requestGiveWay(const BattleUnit &requestor,
 
 void BattleUnit::applyEnzymeEffect(GameState &state)
 {
+	// doc/entropy-spec.md section 2
 	spawnEnzymeSmoke(state);
+	const int intensity = enzymeDebuffIntensity;
+	int carry = intensity;
 
-	// Damage random item
-	if (agent->type->inventory && !agent->equipment.empty())
+	// Units with natural armour lose it on every part, others lose one worn armour piece
+	std::list<BodyPart> naturalParts;
+	for (auto &a : agent->type->armor)
 	{
-		auto item = pickRandom(state.rng, agent->equipment);
-		item->armor -= enzymeDebuffIntensity / 2;
-
-		// Item destroyed
-		if (item->armor <= 0)
+		if (a.second > 0)
 		{
-			if (item->type->type == AEquipmentType::Type::Grenade)
+			naturalParts.push_back(a.first);
+		}
+	}
+	if (!naturalParts.empty())
+	{
+		carry = 0;
+		int remaining = (int)naturalParts.size();
+		for (auto part : naturalParts)
+		{
+			const int loss = std::max(1, intensity / remaining--);
+			const int value =
+			    std::max(0, agent->getNaturalArmor(state, part) - naturalArmorLoss[part]);
+			naturalArmorLoss[part] += std::min(loss, value);
+			carry += std::max(0, loss - value);
+		}
+	}
+	else
+	{
+		std::vector<sp<AEquipment>> worn;
+		for (auto part : {BodyPart::Body, BodyPart::Legs, BodyPart::Helmet, BodyPart::LeftArm,
+		                  BodyPart::RightArm})
+		{
+			auto e = agent->getArmor(part);
+			if (e && std::find(worn.begin(), worn.end(), e) == worn.end())
 			{
-				item->explode(state);
+				worn.push_back(e);
 			}
-			else
+		}
+		if (!worn.empty())
+		{
+			auto piece = pickRandom(state.rng, worn);
+			piece->armor -= intensity;
+			carry = std::max(0, -piece->armor);
+			if (piece->armor <= 0)
 			{
-				agent->removeEquipment(state, item);
+				agent->removeEquipment(state, piece);
 			}
 		}
 	}
 
-	// Finally, reduce debuff
+	// What gets through eats the carried items by their size; built-in weapons are spared
+	if (carry > 0)
+	{
+		auto isEaten = [this](const sp<AEquipment> &e)
+		{
+			return e->type != agent->type->built_in_weapon_left &&
+			       e->type != agent->type->built_in_weapon_right;
+		};
+		int totalSize = 0;
+		for (auto &e : agent->equipment)
+		{
+			if (isEaten(e))
+			{
+				totalSize += e->type->equipscreen_size.x * e->type->equipscreen_size.y;
+			}
+		}
+		if (totalSize > 0)
+		{
+			const int perSize = std::max(1, carry / totalSize);
+			auto equipment = agent->equipment;
+			for (auto &item : equipment)
+			{
+				if (!isEaten(item))
+				{
+					continue;
+				}
+				item->armor -=
+				    item->type->equipscreen_size.x * item->type->equipscreen_size.y * perSize;
+				if (item->armor <= 0)
+				{
+					if (item->type->type == AEquipmentType::Type::Grenade)
+					{
+						item->explode(state);
+					}
+					else
+					{
+						agent->removeEquipment(state, item);
+					}
+				}
+			}
+		}
+	}
 
 	enzymeDebuffIntensity--;
 }
