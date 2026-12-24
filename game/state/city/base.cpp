@@ -602,6 +602,31 @@ int Base::getCapacityUsed(GameState &state, FacilityType::Capacity type) const
 				StateRef<VAmmoType> va = {&state, e.first};
 				total += va->store_space * e.second;
 			}
+			// Goods on their way to this base count too, so purchases and transfers cannot
+			// overbook the stores (doc/bases-spec.md, "Stores")
+			{
+				auto inTransit = [this, &total](const Cargo &c)
+				{
+					if (c.count > 0 && c.type != Cargo::Type::Bio && c.destination == building)
+					{
+						total += c.space * ((c.count + c.divisor - 1) / c.divisor);
+					}
+				};
+				for (const auto &b : state.buildings)
+				{
+					for (const auto &c : b.second->cargo)
+					{
+						inTransit(c);
+					}
+				}
+				for (const auto &v : state.vehicles)
+				{
+					for (const auto &c : v.second->cargo)
+					{
+						inTransit(c);
+					}
+				}
+			}
 			break;
 		case FacilityType::Capacity::Aliens:
 		{

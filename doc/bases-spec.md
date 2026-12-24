@@ -90,3 +90,29 @@ and the halt pop-up shows the matching text (`GameManufactureEvent::storageFull`
 select screen refuses an order whose first unit does not fit ("You do not have enough:\nStorage
 Space"), next to its existing funds refusal. Not reproduced: the original also stalls a craft
 order when its vehicle table (80 records) is full; OpenApoc has no such table.
+
+## 4. Stores
+
+**Capacity** (`0x5F110`): the sum of the capacity of the base's finished Stores (a facility still
+being built adds nothing). **Free space** (`0x5F230`) is capacity minus usage.
+
+**Usage** (`0x5EEA0`) is the sum of:
+
+- each vehicle equipment item held x its size;
+- each agent equipment item held x its size; clips are held as rounds, and count as rounds
+  divided by the clip's capacity (integer division) x the clip's size;
+- each vehicle ammo unit held x its size;
+- **goods in transit**: the cargo on every Airtrans (vehicle type 14, whoever owns it) whose
+  standing order is "go to building" with this base's building as the target, counted the same
+  way by kind (agent equipment, vehicle equipment, vehicle ammo).
+
+Specimens are not stores: they count against alien containment (section 1), and specimens in
+transit do not count anywhere. The buy screen (`0x8ECA0`), the manufacturing checks (section 3)
+and the destroy check for a Stores facility all use this usage, so two quick purchases cannot
+overfill the stores before the first delivery arrives.
+
+OpenApoc: purchases wait as cargo in the supplier's building until a vehicle carries them, and
+transfers are cargo too. `Base::getCapacityUsed` for stores now adds every cargo item, other
+than specimens, whose destination is the base's building, wherever it waits or travels: that is
+what the original's Airtrans cargo is, since the original loads purchases onto a vehicle at
+once.

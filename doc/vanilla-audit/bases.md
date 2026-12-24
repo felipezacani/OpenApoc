@@ -131,6 +131,12 @@ only, so two quick purchases before delivery can overfill the stores.
 How I know: decompile of `0x5EEA0`. Medium confidence on the exact transit test (type 14 and the
 order target field); the inventory part is certain.
 
+**Fixed** (commit "Bases: Count goods in transit against the stores"). Checked again in the
+disassembly (`0x5EFD0`-`0x5F009`): a vehicle record in use, of type 14 (Airtrans), with standing
+order 0 (go to building) whose target is the base's building; its cargo entries are counted by
+kind. Rule in [bases-spec.md](../bases-spec.md) section 4. Test:
+`tests/test_og_stores_in_transit.cpp`.
+
 ### 2.5 Alien containment sizes (wrong)
 
 Original: size table `0xDEF0D`, indexed by alien id % 15, alive and dead alike:
