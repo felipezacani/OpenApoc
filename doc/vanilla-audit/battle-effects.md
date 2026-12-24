@@ -220,7 +220,7 @@ to 5, X-COM human units that are alive and conscious (or any alive if X-COM won)
 rookie -> squaddie if rating > 8; squaddie -> squad leader if squaddies / (leaders + 1) + `[0x1ED310]`
 > 4; leader -> sergeant if leaders / (sergeants + 1) > 3; sergeant -> captain and captain ->
 colonel if the ratio > 2; colonel -> commander if there is none and colonels > 1. At most 7
-promotions (corrected: the counter starts at -1 and stops at 6, `0xB29DC`). Each promotion adds 2 to field +0x44 (not identified). Counts come from the scenario
+promotions (corrected: the counter starts at -1 and stops at 6, `0xB29DC`). Each promotion adds 2 to field +0x44 (**settled**: the unit's value, battle-end-spec.md section 9; followed). Counts come from the scenario
 block and rise as promotions are made.
 
 OpenApoc (`battle.cpp:3305-3390`): rookie needs 9 (same); squaddie uses

@@ -163,9 +163,11 @@ the results, so no alien is taken, alive or dead; the items are recovered as for
   such a block does not count in a base defence. (Before: OpenApoc dropped those blocks' type,
   and an alien in the containment kept the battle going.) Civilians are left out of the check, as
   before.
-- With nobody fighting on either side OpenApoc ends the battle as a loss (or a win at a disabled
-  alien building), where the original waits. The original's wait only ends when someone wakes up
-  or the player aborts, so OpenApoc keeps its own outcome here.
+- Deliberate difference, kept: with nobody fighting on either side OpenApoc ends the battle as a
+  loss (or a win at a disabled alien building), where the original stays undecided. That state is
+  a bug in the original: it only ends when someone wakes up or the player aborts, and with every
+  unit down nobody may ever wake up, so the battle can hang. OpenApoc's ending is the one the
+  original reaches when the player then aborts.
 - `buildingCanBeDisabled` is set only at buildings owned by the aliens; `tryDisableBuilding` uses
   the Spawning Chamber's units (eggs are now mission objectives, as the Queenspawn was) or the
   features read from TACP's table by the extractor (`TACP::alien_building_objectives`); disabling
@@ -292,8 +294,10 @@ at a time, of a kind found as above, on the first pad from a random tile in the 
 the extractor reads the pad table from TACP (`TACP::alien_building_pads`) and marks only the
 first part of the pattern, so each pad counts once. A body is cleared when 60 units are in the
 battle. A turn-based round takes 400 x 4 OpenApoc ticks off the countdown, once a round at the
-aliens' turn. Kept from OpenApoc: a pad with a unit standing on it is passed over (two units on one
-tile are not supported); the interval table stays typed in the extractor (it comes from the city
+aliens' turn. Deliberate difference, kept from OpenApoc: a pad with a unit standing on it is
+passed over, where the original places the new alien there anyway. OpenApoc does not support two
+units on one tile (movement, line of fire and the map's unit lists assume one), so the next free
+pad in the same scan order is used instead. The interval table stays typed in the extractor (it comes from the city
 program's scenario block, not from a TACP table). (Before: four units at once from the aliens'
 fixed list Anthropod, Spitter, Skeletoid on any of the pads' eight ground parts, at most 36 live
 aliens, and 4 seconds a turn.)
