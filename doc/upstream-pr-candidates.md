@@ -1761,12 +1761,12 @@ its own. Upstream's hostility bands are `x < -50` (the fork's organisations work
   `handleCollision`), at most 255; the counter steps every 24 ticks (1600 ticks per turn-based
   round) and eats one worn armour piece, or every part's natural armour (new saved map
   `naturalArmorLoss`, read by the damage routine), then the carried items by width x height; no
-  body damage.
+  body damage. Destroyed pieces go through `AEquipment::destroyedByDamage` (pr/og-destroyed-items).
 - **Spec file:** doc/entropy-spec.md.
 - **Test:** tests/test_og_entropy.cpp.
 - **Upstream code:** same as the fork's. Uses `getShieldPoints` / `drainShields` from
   pr/og-disruptor-shield and `TICKS_SIMULATED_PER_TB_ROUND` from pr/og-bleeding.
-- **Depends on:** pr/og-disruptor-shield, pr/og-bleeding.
+- **Depends on:** pr/og-disruptor-shield, pr/og-bleeding, pr/og-destroyed-items.
 - **Status:** candidate, not opened.
 
 ### pr/og-brainsucker-pods: Brainsucker pods hatch as in the original
