@@ -86,6 +86,8 @@ class Framework
 	sp<Stage> stageGetPrevious(sp<Stage> From);
 
 	void stageQueueCommand(const StageCmd &cmd);
+	// Carries out the queued stage commands, including those they queue in turn
+	void processStageCommands();
 
 	ApocCursor &getCursor();
 

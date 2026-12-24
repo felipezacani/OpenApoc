@@ -42,6 +42,7 @@ workspace.
 | [extracted-data-spec.md](extracted-data-spec.md) | The data tables whose extraction or patches were corrected: recruits, weapons, trails, equipment sets, damage rows, takeover tiers, base turrets, vehicle armour, doodads, the base minimap, and the tables that were checked and match |
 | [ufopaedia-spec.md](ufopaedia-spec.md) | The Ufopaedia: sections, entry order and the stat pages |
 | [agent-screens-spec.md](agent-screens-spec.md) | The service record, the assign screen and the equipment screen |
+| [stage-commands-spec.md](stage-commands-spec.md) | How OpenApoc carries out queued screen changes, and the upstream regression that stopped a skirmish from starting |
 | [openapoc-extras.md](openapoc-extras.md) | The options OpenApoc adds that change play: what each does, what the original does, the defaults (off in the fork) and the question to ask others about it |
 
 ## Plans
@@ -257,9 +258,9 @@ grading and learning that carries over between battles and games. What still dif
     unit's order target.
   - Aiming error is 100 - OpenApoc's accuracy (as for the unit layer). Up to three ammo kinds are
     taken in the order of the weapon's ammo list.
-  - A carried clip, when chosen, is loaded into a gun in hand that takes it and holds fewer
-    rounds, else nothing happens (spec open question 5). So a unit with a spare clip rarely throws
-    grenades.
+  - A carried clip is an option only when it adds rounds or another ammo kind to a gun in hand
+    (an original bug not copied: the original moves a useless full clip about and never uses its
+    other items).
   - `UnitAIVanilla::routine` still reloads every gun that needs it and sets the turn-based
     reserve settings, as OpenApoc did; the original reloads only through the item layer.
   - Acting: an item goes into the right hand (the left when only it is free) with OpenApoc's
@@ -515,11 +516,18 @@ can be discussed):
   destroyed clip leaning one way (OpenApoc centres them) and the turn-based flicker reseeding the
   game's random numbers while drawing.
 - Battle maps: the map generator's double weight on the first candidate sector.
+- Framework: stage commands queued while other stage commands run are carried out (upstream
+  240bb71f dropped them, so a skirmish never left the equip screen); not an original rule, an
+  OpenApoc regression, fixed in 2065fddf. [stage-commands-spec.md](stage-commands-spec.md).
   [battle-maps-spec.md](battle-maps-spec.md).
 - City: an agent whose destination is cut off from a large part of the tube network calls a taxi
   (the original can wander for ever); an agent that enters its destination by the footprint rule
   finishes its mission normally (the original skips the investigation arrival check on that
   path). [city-rules-spec.md](city-rules-spec.md).
+- City, top time speed: the original also puts flyers with a location order straight onto
+  their goal, puts X-COM craft bound for a wreck above it and cuts wreck timers; OpenApoc plays
+  those out over the leap instead, which ends the same way ([city-rules-spec.md](city-rules-spec.md)
+  section 10).
 - Battle: the turn-based motion scanner's centre, one tile off in the original.
   [battle-rules-spec.md](battle-rules-spec.md).
 

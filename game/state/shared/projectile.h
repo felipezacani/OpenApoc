@@ -23,6 +23,11 @@
 // original's S / 2 a game tick, doc/city-rules-spec.md 8); velocities are per TICK_SCALE ticks
 #define CITY_PROJECTILE_VELOCITY_MULTIPLIER ((float)TICK_SCALE / 8.0f)
 
+// A guided city projectile re-steers once every 2 game ticks by up to its turn rate in slope
+// points (100 = 45 degrees), about 0.45 degrees a point on average: 8.1 x rate degrees a game
+// second (doc/city-rules-spec.md 8)
+#define CITY_PROJECTILE_TURN_PER_TICK ((float)(0.45 * M_PI / 180.0) / (float)(2 * TICKS_MULTIPLIER))
+
 namespace OpenApoc
 {
 

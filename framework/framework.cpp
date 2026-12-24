@@ -303,44 +303,7 @@ void Framework::run(sp<Stage> initialStage)
 			p->ProgramStages.current()->update();
 		}
 
-		// Iterate a copy. REPLACEALL and QUIT below clear the stage stack, which destroys
-		// every stage and everything it owns; anything in that teardown that queues another
-		// stage command appends to this very vector mid-iteration and invalidates the
-		// range-for. Copying keeps the existing semantics -- commands raised while processing
-		// this batch are still discarded by the clear() below -- without the undefined
-		// behaviour.
-		const auto commandsThisFrame = stageCommands;
-		for (const StageCmd &cmd : commandsThisFrame)
-		{
-			switch (cmd.cmd)
-			{
-				case StageCmd::Command::CONTINUE:
-					break;
-				case StageCmd::Command::REPLACE:
-					p->ProgramStages.pop();
-					p->ProgramStages.push(cmd.nextStage);
-					break;
-				case StageCmd::Command::REPLACEALL:
-					p->ProgramStages.clear();
-					p->ProgramStages.push(cmd.nextStage);
-					break;
-				case StageCmd::Command::PUSH:
-					p->ProgramStages.push(cmd.nextStage);
-					break;
-				case StageCmd::Command::POP:
-					p->ProgramStages.pop();
-					break;
-				case StageCmd::Command::QUIT:
-					p->quitProgram = true;
-					p->ProgramStages.clear();
-					break;
-			}
-			if (p->quitProgram)
-			{
-				break;
-			}
-		}
-		stageCommands.clear();
+		processStageCommands();
 
 		auto surface = p->scaleSurface ? p->scaleSurface : p->defaultSurface;
 		RendererSurfaceBinding b(*this->renderer, surface);
@@ -373,6 +336,47 @@ void Framework::run(sp<Stage> initialStage)
 			p->quitProgram = true;
 		}
 	}
+}
+
+void Framework::processStageCommands()
+{
+	// Commands queued while these are carried out (a stage resumed by a POP that starts the next
+	// screen, or a stage torn down by REPLACEALL) are carried out in the same pass, as the list
+	// iteration did before it was changed to iterate a copy. Taking each command off the front
+	// keeps that safe when the stage stack is cleared.
+	while (!stageCommands.empty())
+	{
+		const StageCmd cmd = stageCommands.front();
+		stageCommands.pop_front();
+		switch (cmd.cmd)
+		{
+			case StageCmd::Command::CONTINUE:
+				break;
+			case StageCmd::Command::REPLACE:
+				p->ProgramStages.pop();
+				p->ProgramStages.push(cmd.nextStage);
+				break;
+			case StageCmd::Command::REPLACEALL:
+				p->ProgramStages.clear();
+				p->ProgramStages.push(cmd.nextStage);
+				break;
+			case StageCmd::Command::PUSH:
+				p->ProgramStages.push(cmd.nextStage);
+				break;
+			case StageCmd::Command::POP:
+				p->ProgramStages.pop();
+				break;
+			case StageCmd::Command::QUIT:
+				p->quitProgram = true;
+				p->ProgramStages.clear();
+				break;
+		}
+		if (p->quitProgram)
+		{
+			break;
+		}
+	}
+	stageCommands.clear();
 }
 
 void Framework::processEvents()

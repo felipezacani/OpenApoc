@@ -574,9 +574,11 @@ Candidates, depending on the payload:
   when the throw is possible (`0x7E3C0`, `0x803A0`); a cloaking field is switched on (command
   0x11). After throwing at an opening on its route the unit resumes its move (order state 1).
 - A carried clip (it often wins: with r = k, its value is 15k times the base): command 8 moves it
-  into the right hand, which in the game's inventory loads it into the gun held there. What
-  happens with a gun that is already full, and with a clip whose gun is not in that hand, is not
-  analysed (open question 5).
+  into a hand (the right one when free, else the left; `0x8D130`). The value does not ask
+  whether the clip adds anything: a full clip of the ammo a full gun already holds still wins,
+  every pass, so the unit's other items (a cloaking field, a grenade) are never used. **Not copied** (an original bug): OpenApoc
+  counts a carried clip only when a gun in a hand takes it and holds other ammo or fewer rounds,
+  the rule the gun's own value applies to its clip to load (test `test_og_ai_spare_clip`).
 - On the ground or on an unconscious unit: walk to it (command 1, order state 3) and pick it up
   when within 1 tile on the same level (command 8). The unit's previous move and settings are
   restored afterwards (`0x8E420`).
@@ -872,10 +874,8 @@ numerics, the row-1 measure and the give-up formula.
    blast evaluation simulates (`0x7BCA0`), the fuse chosen for a throw (`0x58CA0`), the proximity
    mine path search (`0x48350`), and the engine's automatic fire target choice
    (`0x614C0` and the per-tick fire routine), which decides whom an AI unit shoots when the item
-   layer has not named a target; and the act routine's handling of a chosen carried clip
-   (`0x8D130`, slot test on item +3). With the values of this section a unit carrying a spare
-   clip for its gun nearly always picks that clip, so it rarely throws a grenade; whether the
-   original behaves so is worth checking in play (aliens carrying spare ammunition and grenades).
+   layer has not named a target. The act routine's handling of a chosen carried clip
+   (`0x8D130`, slot test on item +3) is settled in section 8, "Acting on the chosen item".
 6. Resolved in the third pass (section 8). Open: the psi path checks `0x63100` and `0x73780`.
 7. Panic and berserk are the morale states of section 8 (`0xB15B0`..`0xB1C70`). Resolved
    2026-12-24: their moves and triggers are in morale-spec.md sections 3 and 4.

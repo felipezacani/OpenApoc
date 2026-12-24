@@ -164,7 +164,10 @@ void Projectile::update(GameState &state, unsigned int ticks)
 			{
 				rate -= randBoundsInclusive(state.rng, 0, turnRate * 7 / 4);
 			}
-			float maxAngleToTurn = (float)ticks * std::abs(rate) * PROJECTILE_TURN_PER_TICK;
+			const float turnPerTick = velocityScale == VELOCITY_SCALE_CITY
+			                              ? CITY_PROJECTILE_TURN_PER_TICK
+			                              : PROJECTILE_TURN_PER_TICK;
+			float maxAngleToTurn = (float)ticks * std::abs(rate) * turnPerTick;
 			// angle is always > 0, turning direction determined by cross product
 			float angleToTarget =
 			    rate < 0 ? -maxAngleToTurn

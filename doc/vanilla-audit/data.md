@@ -97,8 +97,8 @@ Fix: keep empty rows (or store a per-set "nothing" weight of empty/10).
 
 **Fixed** (commit "Equipment sets keep their empty rows"). Checked again 2026-12-24: the three
 `random(9)` picks in `0x25370` and `0xB5430` and the empty-row counts above hold. One human cell
-(row 9, tier 4) has a clip count of 0; OpenApoc keeps giving one clip there (a data slip, not a
-rule). Rule in [extracted-data-spec.md](../extracted-data-spec.md) section 4.
+(row 10, tier 4) has a clip count of 0: the original gives the gun with no clip; OpenApoc gave
+one clip. **Fixed** (commit "Extractor: an equipment cell with no clips gives none"). Rule in [extracted-data-spec.md](../extracted-data-spec.md) section 4.
 
 The tier choices themselves match: alien tier = number of the 7 difficulty thresholds
 (`0x2B305C` / `0x13A810`, identical in both programs) at or below the tactical-missions score
@@ -313,7 +313,9 @@ it; nothing to do. Field +0x0A (engines 160..100) is never read.
   rear/top/right/left/bottom/front order not verified.
   **Checked 2026-12-24 and fixed** (commit "Extractor: vehicle armour by the original's side
   order"): the order is front, rear, right, left, top, bottom ([extracted-data-spec.md](../extracted-data-spec.md)
-  section 8).
+  section 8). The side a hit meets is now also picked as in the original, from the hit voxel
+  rather than the projectile's direction: **Fixed** (commit "Vehicles: the armour side comes from
+  the hit voxel").
 - Doodads/explosions: **checked 2026-12-24 and fixed** (commit "Extractor: doodads take the
   original's frames and timing"): both programs have a doodad frame table and show a frame every
   2 ticks; OpenApoc's hand-typed ranges ran most doodads twice as fast and cut some short
@@ -324,7 +326,7 @@ it; nothing to do. Field +0x0A (engines 160..100) is never read.
   section 10).
 - Scenery tile types and map parts: **spot-checked 2026-12-24**: the field layouts match, except
   that the map part bytes +0x37..+0x39 (`unused01`) are the aim offset used when a unit fires
-  at a map cell; not read by OpenApoc, left to the fire code
+  at a map cell; **Fixed** by commit 722ae130 (`aimOffset`, the same field)
   ([extracted-data-spec.md](../extracted-data-spec.md) section 11).
 - Crew tables, battle map sizes, building infiltration speeds, alien building score: **checked
   2026-12-24**, every row matches. Vehicle equipment layouts (`0x12A31C`): **checked**, the
@@ -335,3 +337,20 @@ it; nothing to do. Field +0x0A (engines 160..100) is never read.
 - Organisations, research and the vehicle AI tables are covered by their specs and were not redone.
 - Per the brief's doc rule, the findings above should go into the fork's doc/ (not done here: read
   only).
+- Found in play checks, 2026-12-24:
+  - Skirmish: OK on the equip screen never started the battle. Stage commands queued while
+    another one ran (Skirmish::resume queues REPLACEALL to the briefing when the equip screen
+    pops) were dropped since upstream commit 240bb71f iterated a copy of the queue. **Fixed**
+    (commit "Framework: carry out stage commands queued while commands run",
+    [stage-commands-spec.md](../stage-commands-spec.md)); it predates the vanilla lanes and is
+    in upstream master too.
+  - Crash quitting the game during an alien-dimension battle (`Battle::exitBattle` →
+    `Building::collapse` → `Scenery::findSupport`, `map::at`): **not a game bug**. It came
+    only from a test hook that kept the GameState in a static, so it was destroyed after
+    scenery.cpp's static direction tables at exit. Quitting from the same battle without the
+    hook exits cleanly; no change.
+  - Battle AI item layer stalling on a full spare clip for a full gun: **Fixed** (commit "Battle
+    AI: a spare clip that adds nothing is no item option", [battle-ai-spec.md](../battle-ai-spec.md)
+    section 8); the original's value has the same blind spot, an original bug not copied.
+  - Human equipment cell with a clip count of 0: **Fixed** (commit "Extractor: an equipment cell
+    with no clips gives none"), above in 2.

@@ -14,6 +14,7 @@
 #include "library/strings_format.h"
 #include <cmath>
 #include <glm/glm.hpp>
+#include <glm/gtx/vector_angle.hpp>
 #include <iostream>
 
 using namespace OpenApoc;
@@ -166,6 +167,32 @@ void checkProjectile()
 	check(std::abs(ticks - 168) <= 2, format("expires after {0} ticks", ticks));
 }
 
+// A guided city projectile turns about 8.1 x its turn rate degrees a game second
+void checkTurn()
+{
+	auto state = prepare();
+	auto firer =
+	    state->current_city->placeVehicle(*state, {state.get(), "VEHICLETYPE_HAWK_AIR_WARRIOR"},
+	                                      state->getPlayer(), Vec3<float>{20.5f, 20.5f, 12.5f});
+	const Vec3<float> from = {50.5f, 30.5f, 12.5f};
+	const Vec3<float> target = {50.5f, 135.5f, 12.5f};
+	const Vec3<float> start = Projectile::cityVelocity({1.0f, 0.0f, 0.0f}, 16.0f);
+	const int rate = 5;
+	auto p = mksp<Projectile>(Projectile::Type::Missile, StateRef<Vehicle>{state.get(), firer},
+	                          StateRef<Vehicle>{}, target, from, start, rate, 100000.0f, 1, 0, 0, 1,
+	                          std::list<sp<Image>>{}, sp<Sample>{}, StateRef<DoodadType>{});
+	state->current_city->map->addObjectToMap(p);
+	state->current_city->projectiles.insert(p);
+	for (int i = 0; i < (int)TICKS_PER_SECOND; i++)
+	{
+		p->update(*state, 1);
+	}
+	const float degrees =
+	    glm::degrees(glm::angle(glm::normalize(start), glm::normalize(p->velocity)));
+	check(std::abs(degrees - 8.1f * rate) < 1.0f,
+	      format("turned {0} degrees in a game second at rate {1}", degrees, rate));
+}
+
 } // namespace
 
 int main(int argc, char **argv)
@@ -189,6 +216,7 @@ int main(int argc, char **argv)
 
 	checkSpeed();
 	checkProjectile();
+	checkTurn();
 
 	if (failed)
 	{

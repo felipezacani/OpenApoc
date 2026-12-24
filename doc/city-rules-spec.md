@@ -196,11 +196,24 @@ axis after each turn, the aiming leads use the same speed, and the range test ta
 axis. With craft and projectiles both on the original's scale the ratio between them, and so the
 hit geometry, is the original's.
 
-**Remaining small differences.** Guided turning: the original re-steers once every 2 game ticks
-by up to the turn rate in slope points (100 = 45 degrees), about 8.1 x rate degrees a game second
-on average; OpenApoc turns smoothly at 9 x rate degrees a second (within about 10 %, left). The
-speeds of falling and crash-landing craft were not compared (OpenApoc's own falling model is
-kept).
+**Guided turning** (`0x566B0`). A guided projectile re-steers once every 2 game ticks, moving
+each of its two direction slopes (x/y, and horizontal/height) by up to its turn rate in slope
+points towards the target (100 points = 45 degrees). A point is about 0.57 degrees near an axis
+and 0.29 near a diagonal, 0.45 on average, so the turn is about 8.1 x rate degrees a game second.
+OpenApoc turned 9 x rate; city projectiles now turn at the original's average,
+`CITY_PROJECTILE_TURN_PER_TICK` (0.45 degrees a rate point every 8 OpenApoc ticks), still as a
+smooth turn (the octant-and-slope stepping itself is not copied).
+
+**Falling and going down.** The original has no falling vehicles: nothing moves a vehicle's
+height by gravity (a road vehicle off its road and a craft out of fuel are destroyed; only
+scenery falls). A craft below its crash constitution glides down as an ordinary flight
+(`0x409C0` gives it a location order to the landing spot and ends its giving up): its own speed,
+the usual acceleration and the usual tile steps, so OpenApoc's Crash mission, which uses the
+normal mover, already moves at the original's rate. Fixed with it: a crashed craft of the Flying
+type (the human-built flyers) was handed to OpenApoc's wreck-falling check instead of its Crash
+mission and hung in the air, and only the aliens stopped giving up when going down. OpenApoc's
+physical fall stays only on its own paths (the Crashing options, sliding wrecks, dropped carried
+vehicles), none of which the original has.
 
 ## 9. Going down and wrecks
 
@@ -261,7 +274,18 @@ person who is not aboard a vehicle and is not at its destination straight into i
 people stuck in the tubes alike, with the investigation arrival check. OpenApoc now does the same
 at the start of `GameState::updateTurbo` for agents whose front mission is going to a building,
 investigating one or waiting for a taxi; the normal mission finish then runs. (The original also
-moves vehicles with building orders straight in during a leap; OpenApoc's turbo flies them.)
+moves vehicles straight in during a leap, see below.)
+
+**Vehicles at the top speed** (`0x11520`, `0x4D9B0`, arrival `0x5EB20`). Each leap also puts
+every vehicle of the human city that is out and on its way to a building (any owner, any order
+aimed at a building: going home, taxis, ferries, deliveries, the player's orders) straight into
+it: a road vehicle always, even with no road route; a flyer when the building has a standing pad
+tile (occupied or not), otherwise it stays out until a later leap. The arrival is the normal one
+(unloading, base arrival). OpenApoc now does this at the start of `GameState::updateTurbo` for
+vehicles whose next order, behind only the steps it is made of (taking off, flying, landing,
+waiting), is going to or investigating a building; the order then finishes as usual. Not copied
+from the same routine: flyers with a location order or an X-COM craft heading for a wreck are
+also put on their goal, and wreck timers are cut (left to OpenApoc's simulated leap).
 
 **Dead ends in the tubes** (`0x32DD0`). The first dead end turns the person round to look for the
 next building on its route; OpenApoc re-plans from where the agent stands, which finds a way on

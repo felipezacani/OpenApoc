@@ -360,6 +360,9 @@ class Vehicle : public StateObject<Vehicle>,
 	bool applyDamage(GameState &state, int damage, float armour, bool &soundHandled,
 	                 StateRef<Vehicle> attacker = nullptr);
 	bool handleCollision(GameState &state, Collision &c, bool &soundHandled);
+	// The armour side a hit at this point (in map tiles, on the vehicle's voxel model) meets
+	// (doc/extracted-data-spec.md section 8)
+	VehicleType::ArmourDirection hitSide(Vec3<float> point) const;
 
 	void fireWeaponsManual(GameState &state);
 	// `only`: fire that weapon or none
