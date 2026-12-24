@@ -356,11 +356,13 @@ victim's organisation, -5 for its allies and +2 for its enemies, whatever was ki
 death changed the civilians' attitude; the sides were the agents' owners, not the units' current
 controllers.)
 
-**Shooting X-COM.** When a projectile from a unit of another side hits an X-COM unit and X-COM is
-not already hostile to that side, X-COM's attitude to it is set to -50 (`0x5DBB0`), so that side
-counts as an enemy for the rest of the battle (end check, section 4). The city program mirrors
-X-COM's row from the others' attitudes afterwards, so it does not last. OpenApoc
-(`BattleUnit::handleCollision`) does the same; OpenApoc's mirror runs again whenever another
-organisation's attitude to X-COM changes, which can undo it earlier in the battle. One condition of
-the original's test (projectile field +0x13A against `0x2D181C`) was not identified; OpenApoc
-applies the rule to every hit.
+**Shooting X-COM.** When a projectile from a unit of another side hits the X-COM unit it was
+aimed at (the projectile's target unit, +0x13A, set when the shot is fired at a unit, `0x5C640`
+from `0x61C74`; the hit loop at `0x5D6D1` walks the units with index `0x2D181C`) and X-COM is not
+already hostile to that side, X-COM's attitude to it is set to -50 (`0x5DBB0`). A stray shot or a
+blast that hits an X-COM unit it was not aimed at changes nothing. That side then counts as an
+enemy for the rest of the battle (end check, section 4). The city program mirrors X-COM's row from
+the others' attitudes afterwards, so it does not last. OpenApoc (`BattleUnit::handleCollision`)
+does the same, with the projectile's `trackedUnit` as the target; OpenApoc's mirror runs again
+whenever another organisation's attitude to X-COM changes, which can undo it earlier in the
+battle.

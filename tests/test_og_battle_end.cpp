@@ -514,6 +514,18 @@ void checkKillRelations()
 	player->current_relations[guardOrg] = 0;
 	auto projectile = mksp<Projectile>();
 	projectile->firerUnit = {state.get(), shooter->id};
+	// A stray shot aimed elsewhere changes nothing
+	projectile->trackedUnit = {state.get(), unitsOf(*battle, player).back()->id};
+	projectile->damageType = {state.get(), "DAMAGETYPE_STUN"};
+	projectile->velocity = {1.0f, 0.0f, 0.0f};
+	{
+		Collision stray;
+		stray.projectile = projectile;
+		stray.position = killer->position;
+		killer->handleCollision(*state, stray);
+	}
+	check(player->getRelationTo(guardOrg) == 0, "a stray shot does not make the side hostile");
+	projectile->trackedUnit = {state.get(), killer->id};
 	projectile->damageType = {state.get(), "DAMAGETYPE_STUN"};
 	projectile->velocity = {1.0f, 0.0f, 0.0f};
 	projectile->damage = 1;

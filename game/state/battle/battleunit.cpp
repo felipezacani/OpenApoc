@@ -1977,11 +1977,11 @@ bool BattleUnit::handleCollision(GameState &state, Collision &c)
 					projectile->firerUnit->experience.reactionHits++;
 				}
 			}
-			// Shooting X-COM makes a side X-COM's enemy for the battle
-			// (doc/battle-end-spec.md section 10)
+			// Shooting at X-COM makes a side X-COM's enemy for the battle; only a shot aimed at
+			// this unit counts (doc/battle-end-spec.md section 10)
 			auto player = state.getPlayer();
-			if (projectile->firerUnit && owner == player &&
-			    projectile->firerUnit->owner != player &&
+			if (projectile->firerUnit && owner == player && projectile->trackedUnit &&
+			    projectile->trackedUnit.id == id && projectile->firerUnit->owner != player &&
 			    player->isRelatedTo(projectile->firerUnit->owner) !=
 			        Organisation::Relation::Hostile)
 			{
