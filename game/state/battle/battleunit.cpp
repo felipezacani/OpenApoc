@@ -1392,48 +1392,34 @@ int BattleUnit::getTurnCost() const { return 1; }
 
 int BattleUnit::getBodyStateChangeCost(BodyState from, BodyState to) const
 {
-	// If not within these conditions, it costs nothing!
-	switch (to)
+	if (to == BodyState::Throwing)
 	{
-		case BodyState::Flying:
-		case BodyState::Standing:
-			switch (from)
-			{
-				case BodyState::Kneeling:
-					return 8;
-				case BodyState::Prone:
-					return 16;
-				default:
-					return 0;
-			}
-			break;
-		case BodyState::Kneeling:
-			switch (from)
-			{
-				case BodyState::Prone:
-				case BodyState::Standing:
-				case BodyState::Flying:
-					return 8;
-				default:
-					return 0;
-			}
-			break;
-		case BodyState::Prone:
-			switch (from)
-			{
-				case BodyState::Kneeling:
-				case BodyState::Standing:
-				case BodyState::Flying:
-					return 8;
-				default:
-					return 0;
-			}
-			break;
-		case BodyState::Throwing:
-			return getThrowCost();
-		default:
-			return 0;
+		return getThrowCost();
 	}
+	// Stance level: standing (flying is a separate flag in the original), kneeling, prone. Each
+	// step costs 10% of the turn's TUs (doc/battle-rules-spec.md 3.3)
+	auto level = [](BodyState state)
+	{
+		switch (state)
+		{
+			case BodyState::Standing:
+			case BodyState::Flying:
+				return 0;
+			case BodyState::Kneeling:
+				return 1;
+			case BodyState::Prone:
+				return 2;
+			default:
+				return -1;
+		}
+	};
+	const int fromLevel = level(from);
+	const int toLevel = level(to);
+	if (fromLevel < 0 || toLevel < 0 || fromLevel == toLevel)
+	{
+		return 0;
+	}
+	return std::abs(fromLevel - toLevel) * getPercentageCost(40);
 }
 
 void BattleUnit::beginTurn(GameState &state)

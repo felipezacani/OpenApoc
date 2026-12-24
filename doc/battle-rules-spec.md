@@ -98,3 +98,17 @@ F is the payload's fire delay (payload record +8). The shot cost is computed in 
 
 **OpenApoc** (`BattleUnit::getPercentageCost`, `AEquipment::getFireCost`) computes the same
 quarter-percent costs with the minimum of 1.
+
+### 3.3 Stance changes
+
+The stance (+0x21C: 0 standing, 1 kneeling, 2 prone) moves one step at a time towards the wanted
+stance (+0x228, `0x4AD40`), and each step costs 10% of the turn's TUs (`0x45FE1`..`0x460AC`), so
+standing to prone or back costs 20%. Flying is a separate flag (+0x2BD), not a stance: taking off
+and landing are not stance steps. Kneeling down from standing while the kneel reserve is set is
+paid without counting the reserve (that is what the reserve is for); if the stance then did not
+change, the TUs are given back.
+
+**OpenApoc** (`BattleUnit::getBodyStateChangeCost`) charged a flat 8 TU a step.
+`BattleUnitMission::advanceBodyState` already goes through kneeling, so the cost per call is one
+step; only standing to kneeling ignores the kneel reserve. The refund is not modelled (a stance
+change in OpenApoc does not fail once paid).

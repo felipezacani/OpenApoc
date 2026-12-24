@@ -2543,8 +2543,10 @@ bool BattleUnitMission::advanceBodyState(GameState &state, BattleUnit &u, BodySt
 	int cost =
 	    type == Type::ReachGoal ? 0 : u.getBodyStateChangeCost(u.target_body_state, targetState);
 	// If insufficient TUs - cancel missions other than GotoLocation
+	// Only kneeling down from standing is paid from the kneel reserve
 	if (!spendAgentTUs(state, u, cost, type != Type::GotoLocation,
-	                   targetState == BodyState::Kneeling))
+	                   targetState == BodyState::Kneeling &&
+	                       u.target_body_state == BodyState::Standing))
 	{
 		return false;
 	}

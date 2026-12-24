@@ -153,6 +153,9 @@ OpenApoc: stance costs are flat 8 TU per step, 16 prone to standing
 (`battleunit.cpp:1291`) and the kneel reserve is the 8-TU kneel cost (`battleunit.cpp:1318`);
 no reserve message.
 
+Stance cost **Fixed** on the fork ("Battle: Each stance step costs 10% of the turn's TUs");
+rule in [battle-rules-spec.md](../battle-rules-spec.md) section 3.3.
+
 ### 2.5 Turn-based stamina recovery (medium, confidence high)
 
 Original (`0xB71AF`..`0xB7211`, turn start): stamina += max(1, max stamina / 64) x

@@ -127,6 +127,25 @@ void checkThrow()
 	state->current_battle = nullptr;
 }
 
+// Each stance step costs 10% (spec 3.3)
+void checkStance()
+{
+	auto state = prepare();
+	auto s = withTU(*state, 60);
+	check(s.unit->getBodyStateChangeCost(BodyState::Standing, BodyState::Kneeling) == 6,
+	      "kneeling costs 10%");
+	check(s.unit->getBodyStateChangeCost(BodyState::Kneeling, BodyState::Prone) == 6,
+	      "kneeling to prone costs 10%");
+	check(s.unit->getBodyStateChangeCost(BodyState::Prone, BodyState::Standing) == 12,
+	      "prone to standing is two steps");
+	check(s.unit->getBodyStateChangeCost(BodyState::Standing, BodyState::Flying) == 0,
+	      "taking off is no stance change");
+	auto strong = withTU(*state, 120);
+	check(strong.unit->getBodyStateChangeCost(BodyState::Standing, BodyState::Kneeling) == 12,
+	      "the stance cost grows with the turn's TUs");
+	state->current_battle = nullptr;
+}
+
 } // namespace
 
 int main(int argc, char **argv)
@@ -150,6 +169,7 @@ int main(int argc, char **argv)
 
 	checkPercentages();
 	checkThrow();
+	checkStance();
 
 	if (failed)
 	{
