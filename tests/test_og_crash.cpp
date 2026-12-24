@@ -9,6 +9,7 @@
 #include "game/state/gamestate.h"
 #include "game/state/rules/city/vehicletype.h"
 #include "game/state/shared/organisation.h"
+#include "library/strings_format.h"
 #include <iostream>
 
 using namespace OpenApoc;
@@ -64,12 +65,22 @@ void goDown(GameState &state, sp<Vehicle> v)
 	check(v->health == crashHealth, "health at the crash constitution");
 	check(!v->crashed && !v->falling, "at the threshold it still flies");
 	check(VehicleAI::canBeTargeted(*v), "and can still be targeted");
+	v->givingUp = true;
 	v->applyDamage(state, 1, 0.0f);
 	check(v->crashed, "below it, it goes down");
+	check(!v->givingUp, "going down ends giving up");
 	check(!v->falling, "it glides down, it does not fall");
 	check(hasMission(*v, VehicleMission::MissionType::Crash), "to a landing spot");
 	check(hasMission(*v, VehicleMission::MissionType::SelfDestruct), "and becomes a wreck");
 	check(!VehicleAI::canBeTargeted(*v), "nobody targets it");
+	// It flies down at its own speed: lower after a few game seconds
+	const float height = v->position.z;
+	for (int i = 0; i < 5 * (int)TICKS_PER_SECOND; i++)
+	{
+		v->update(state, 1);
+	}
+	check(v->position.z < height - 1.0f,
+	      format("{0} glides down ({1} to {2})", v->type.id, height, v->position.z));
 }
 
 void checkGoingDown()

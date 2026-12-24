@@ -204,8 +204,16 @@ OpenApoc turned 9 x rate; city projectiles now turn at the original's average,
 `CITY_PROJECTILE_TURN_PER_TICK` (0.45 degrees a rate point every 8 OpenApoc ticks), still as a
 smooth turn (the octant-and-slope stepping itself is not copied).
 
-**Not compared yet.** The speeds of falling and crash-landing craft were not compared (OpenApoc's own falling model is
-kept).
+**Falling and going down.** The original has no falling vehicles: nothing moves a vehicle's
+height by gravity (a road vehicle off its road and a craft out of fuel are destroyed; only
+scenery falls). A craft below its crash constitution glides down as an ordinary flight
+(`0x409C0` gives it a location order to the landing spot and ends its giving up): its own speed,
+the usual acceleration and the usual tile steps, so OpenApoc's Crash mission, which uses the
+normal mover, already moves at the original's rate. Fixed with it: a crashed craft of the Flying
+type (the human-built flyers) was handed to OpenApoc's wreck-falling check instead of its Crash
+mission and hung in the air, and only the aliens stopped giving up when going down. OpenApoc's
+physical fall stays only on its own paths (the Crashing options, sliding wrecks, dropped carried
+vehicles), none of which the original has.
 
 ## 9. Going down and wrecks
 

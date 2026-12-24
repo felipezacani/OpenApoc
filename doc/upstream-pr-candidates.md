@@ -989,6 +989,19 @@ its own. Upstream's hostility bands are `x < -50` (the fork's organisations work
 - **Depends on:** pr/og-city-speed-scale (same test file and constants block).
 - **Status:** candidate, not opened.
 
+### pr/og-flyer-crash-glide: Human-built craft glide down when crashed
+
+- **Fork commits:** "City: Crashed craft glide down and stop giving up"
+- **Scope:** `FlyingVehicleMover::update` no longer sends crashed Flying craft to `updateCrashed`
+  (they follow their Crash mission like UFOs); `Vehicle::crash` clears `givingUp` for every owner.
+- **Spec file:** doc/city-rules-spec.md sections 8 (falling) and 9
+- **Test:** tests/test_og_crash.cpp, goDown (upstream: add to TEST_LIST or a test_serialize-style
+  block until ci/auto-register-tests merges)
+- **Upstream code:** differs: upstream's `crash()` makes Flying craft fall, the glide is
+  pr/og-crash-landing; `givingUp` is fork-only.
+- **Depends on:** pr/og-crash-landing.
+- **Status:** candidate, not opened.
+
 ## Bases
 
 <!-- lane: bases. Entries below this line. -->

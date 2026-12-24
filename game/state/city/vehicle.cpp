@@ -220,7 +220,9 @@ class FlyingVehicleMover : public VehicleMover
 			{
 				vehicle.smokeDoodad->update(state, ticks);
 			}
-			if (vehicle.type->type != VehicleType::Type::UFO)
+			// Craft glide down like any flight (doc/city-rules-spec.md 9); nothing falls
+			if (vehicle.type->type != VehicleType::Type::UFO &&
+			    vehicle.type->type != VehicleType::Type::Flying)
 			{
 				updateCrashed(state, ticks);
 				return;
@@ -2027,6 +2029,8 @@ void Vehicle::crash(GameState &state, StateRef<Vehicle> attacker)
 		case VehicleType::Type::UFO:
 		case VehicleType::Type::Flying:
 		{
+			// Going down ends giving up, whoever the owner (`0x409C0`)
+			givingUp = false;
 			setMission(state, VehicleMission::crashLand(state, *this));
 			addMission(state, VehicleMission::selfDestruct(state, *this), true);
 			break;
