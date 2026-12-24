@@ -24,6 +24,7 @@ workspace.
 | [organisations-spec.md](organisations-spec.md) | Companion of game-sequence-spec.md: the organisations' relations and their ripple, every cause of a relation change, bribes, settlements and alliances, the daily event planner and its events, the after-battle damage measure, vehicle purchases, police replacement, recruits, the market and the Mutant Alliance release |
 | [screens-and-periodic-steps-spec.md](screens-and-periodic-steps-spec.md) | Companion of game-sequence-spec.md: how the city program draws text, the end, city switch and takeover screens, score category 7, healing, training and repair, and how music groups are chosen in the city and in battle |
 | [music-spec.md](music-spec.md) | The original's music groups, how it changes group and picks tracks, and its alien, explosion and button sounds |
+| [vanilla-gaps.md](vanilla-gaps.md) | What OpenApoc still lacks to play like the original, across bases, the city, battle rules and effects, maps, agents, the Ufopaedia and the extracted data: the 30 most noticeable gaps ranked, the rest by area, decisions needed and what is not covered. Full findings in [vanilla-audit/](vanilla-audit/) |
 | [briefings-and-front-end-spec.md](briefings-and-front-end-spec.md) | Companion of game-sequence-spec.md: the 23 battle briefings and how the kind is chosen, the main and difficulty menus, the loading picture, the battle options, message and save screens, and the per-map palettes (unused) |
 
 ## Plans

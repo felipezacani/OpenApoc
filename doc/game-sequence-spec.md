@@ -166,7 +166,7 @@ time, without the switch and its random time.
 | Every minute | `0x49A10` | Building detection cooldown |
 | | `0x9A420` | Starts a queued organisation raid on an X-COM base as a base defence |
 | Every 30 minutes | `0x6BD50`, `0x6BEC0`, each called twice | Per base, count medical, training and psi capacity; add healing and training progress to each agent there, min(10, 10 x capacity / occupants) per call |
-| Every 5 minutes | `0x62780` | X-COM craft flying in the current city burn their engines' power / a global divisor (`[0xE7320]`, not read) from the engine's fuel; at one step or less left the craft is ordered home, with the low fuel message unless it was already going there; at 0 it explodes (section 6) |
+| Every 5 minutes | `0x62780` | X-COM craft out in the current city, moving or not, burn their weight (`+0x176`, the type's and every item's) / 50 (`[0xE7320]`) from the first engine's fuel, which holds 1000 x the engine's capacity (vanilla-audit/city.md 2.1); at one step or less left the craft is ordered home, with the low fuel message unless it was already going there; at 0 it explodes (section 6) |
 | | `0x5E690` | Craft at a base rearm and refuel from its stores |
 | | `0x87B70` | Agents at a base top up each clip and loaded weapon that is not full: its rounds go back to the base's stores and it takes up to its capacity from them; "Agent(s) rearmed" once per base when a clip took rounds |
 | | `0x92970` | Organisation event queue (raids, attacks, treaties; section 5.6) |
