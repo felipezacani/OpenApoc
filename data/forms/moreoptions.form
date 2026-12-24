@@ -44,18 +44,6 @@
 					<size width="280" height="1"/>
 					<alignment horizontal="centre"/>
 				</graphic>
-				<!-- TODO: Add this option
-				<checkbox id="VANILLA_TOGGLE">
-					<position x="40" y="296"/>
-					<size width="250" height="16"/>
-					<image>BUTTON_CHECKBOX_FALSE</image>
-					<imagechecked>BUTTON_CHECKBOX_TRUE</imagechecked>
-					<label text="Toggle vanilla mode">
-						<position x="24" y="0"/>
-						<font>smalfont</font>
-						<size width="250" height="16"/>
-					</label>
-				</checkbox> -->
 				<!-- Left side -->
 				<checkbox id="DEBUGVIS_TOGGLE">
 					<position x="40" y="316"/>
@@ -124,6 +112,12 @@
 					</label>
 				</checkbox>
 				<!-- Right side -->
+				<textbutton text="Reset to defaults" id="BUTTON_RESET_DEFAULTS">
+					<tooltip text="Set the options on this screen back to their defaults, which follow the original game" font="smallset"/>
+					<font>smalfont</font>
+					<position x="311" y="404"/>
+					<size width="140" height="28"/>
+				</textbutton>
 				<checkbox id="MOUSEGRAB_TOGGLE">
 					<position x="311" y="316"/>
 					<size width="270" height="16"/>

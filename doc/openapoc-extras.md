@@ -18,11 +18,15 @@ only in the fork-only `ATVUFOMission` and in options that are not about play).
 - A new install gets them: the defaults are in `framework/options.cpp`.
 - **An existing settings file keeps its values.** OpenApoc writes every option shown in the More
   Options screen into the settings file when that screen is closed, so anyone who ever opened it
-  keeps the old OpenApoc settings. To get the original's rules back, delete the
+  keeps the old OpenApoc settings. To get the original's rules back, press **Reset to defaults** in
+  More Options (it resets every option on that screen, but not the mouse grab), or delete the
   `[OpenApoc.NewFeature]` and `[OpenApoc.Mod]` sections from `settings.conf` (by default in
   OpenApoc's preferences folder, for example `~/Library/Application Support/OpenApoc/OpenApoc/` on
   macOS, `~/.local/share/OpenApoc/OpenApoc/` on Linux, `%APPDATA%\OpenApoc\OpenApoc\` on Windows;
   next to the program when a `portable.txt` file is there).
+- The button replaced the "vanilla mode" switch that was planned in `moreoptions.cpp` (a TODO with
+  an unused list): with the original's rules as the defaults, resetting to the defaults is the
+  vanilla mode.
 - The rule for the defaults: an option that changes the rules defaults to what the original does.
   An option that only helps the player see or order things (more information on screen, extra
   shortcuts) may stay on; each one is listed with the reason. Options that replace one of the

@@ -1,4 +1,5 @@
-// The rule-changing options default to what the original does (doc/openapoc-extras.md)
+// The rule-changing options default to what the original does, and "Reset to defaults" in the
+// More Options screen brings a changed option back (doc/openapoc-extras.md)
 #include "framework/configfile.h"
 #include "framework/logger.h"
 #include "framework/options.h"
@@ -82,6 +83,15 @@ int main(int argc, char **argv)
 	{
 		check(option->get() == original, format("{0} defaults to {1}", option->getKey(), original));
 	}
+
+	// Reset to defaults
+	const UString key = Options::optionRunAndKneel.getKey();
+	config().set(key, true);
+	check(config().getBool(key), "the option can be switched on");
+	check(config().resetToDefault(key), "a known option can be reset");
+	check(!config().getBool(key), "the reset option is back to its default");
+	check(!config().resetToDefault("OpenApoc.NewFeature.NoSuchOption"),
+	      "an unknown option cannot be reset");
 
 	if (failed)
 	{
