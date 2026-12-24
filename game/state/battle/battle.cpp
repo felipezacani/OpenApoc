@@ -4447,9 +4447,11 @@ const std::list<StateRef<Vehicle>> Battle::getPlayerVehicles(GameState &state)
 		playerVehicles.push_back(playerCraft);
 	}
 
-	if (config().getBool("OpenApoc.NewFeature.AllowNearbyVehicleLootPickup"))
+	// At a building every craft of the player's there takes loot; at a UFO only the craft that
+	// landed, unless the option lets nearby craft help (doc/battle-end-spec.md section 3)
+	if (state.current_battle->mission_type == Battle::MissionType::UfoRecovery)
 	{
-		if (state.current_battle->mission_type == Battle::MissionType::UfoRecovery)
+		if (config().getBool("OpenApoc.NewFeature.AllowNearbyVehicleLootPickup"))
 		{
 			StateRef<City> city;
 			StateRef<Vehicle> location = state.current_battle->mission_location_vehicle;
@@ -4476,16 +4478,16 @@ const std::list<StateRef<Vehicle>> Battle::getPlayerVehicles(GameState &state)
 				}
 			}
 		}
-		else
+	}
+	else if (state.current_battle->mission_location_building)
+	{
+		StateRef<Building> location = state.current_battle->mission_location_building;
+		for (const auto &v : location->currentVehicles)
 		{
-			StateRef<Building> location = state.current_battle->mission_location_building;
-			for (const auto &v : location->currentVehicles)
+			// Player's vehicle was already added and has priority
+			if (v->owner == state.player && v != playerCraft)
 			{
-				// Player's vehicle was already added and has priority
-				if (v->owner == state.player && v != playerCraft)
-				{
-					playerVehicles.push_back(v);
-				}
+				playerVehicles.push_back(v);
 			}
 		}
 	}

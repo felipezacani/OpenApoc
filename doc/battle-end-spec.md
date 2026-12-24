@@ -70,6 +70,21 @@ takes them (UFO2P `0xB34A0`):
 Units that left the map (evacuated by an abort or fled) are no longer in the battle and take their
 items with them.
 
+**Which craft carry the loot.** The city program (UFO2P `0xB2E80`..`0xB42FC`) puts each recovered
+item on a craft: at a base defence into the base; at a UFO (scenario type 3) only on the craft that
+landed there (`0x244088`); at a building on any of X-COM's craft at the building, the first that
+can take it (`0xB33A0`, `0xB3400`). A craft takes items only with a cargo module, and aliens only
+with a bio-transport module (module capacity sums `0x72F00`, `0x72F80`); there is no space limit
+beyond that. Loot no craft can take is lost without a message; only alien containment is checked
+at the base.
+
+**OpenApoc** (`Battle::getPlayerVehicles`): at a building every craft of the player's there takes
+loot; at a UFO only the craft that landed, unless the `AllowNearbyVehicleLootPickup` option adds
+craft nearby. (Before: the other craft at a building only took loot with that option on.) The
+module requirement was already OpenApoc's. Kept as options, OpenApoc's extras:
+`AllowNearbyVehicleLootPickup` at a UFO and `AllowBuildingLootDeposit` (loot no craft can take is
+left in the building for collection instead of being lost).
+
 **OpenApoc** (`Battle::finishBattle`): on a win the equipment of every non-player unit that is
 still on the map and has an inventory is added to the loot, as the ground items already were.
 (Before: only ground items were recovered; units that went down dropped everything on the ground
@@ -319,3 +334,25 @@ battles have none). The debriefing has room for 7 names. (Before: no minimum sco
 organisation's soldiers and never updated, unconscious agents promoted after a loss, at most 5.)
 Not done here: the +2 value per rank, which belongs with the units' values (commendations,
 maps-agents-ufopaedia.md A3).
+
+## 10. Relations after a kill
+
+When a unit is killed by another unit (`0x60080`), with V the victim's value (+0x44), the sides
+being the ones in control of the two units, and nothing done when both are on the same side:
+
+- the victim's side's attitude to the killer's side drops by 3 x V, or by V / 2 if it is already
+  hostile (at -50 or below), never below -100; not when the victim is a civilian (side 27);
+- every other side except the civilians, the killer's included, reacts to how it stands with the
+  victim's side: allied (75 or more) it loses V / 2 towards the killer's side, hostile it gains
+  V / 4 (never above 100), otherwise nothing. Fractions are dropped.
+
+The battle program writes the relation table back for the city program (UFO2P `0xB2AB9`), so the
+changes last. The victim's value is 10 for a human, more with rank (section 9), and the alien
+values of the header.
+
+**OpenApoc** (`BattleUnit::die`): the rule above with the agent type's value. X-COM's own row is
+left to OpenApoc's mirror of the others' attitudes, as everywhere. (Before: fixed -30 or -5 for the
+victim's organisation, -5 for its allies and +2 for its enemies, whatever was killed; a civilian's
+death changed the civilians' attitude; the sides were the agents' owners, not the units' current
+controllers.) Not done here: a hit on an X-COM unit by a side not hostile to X-COM makes X-COM's
+attitude to it -50 in the battle (`0x5DBB0`); OpenApoc's mirror would overwrite it.

@@ -478,6 +478,64 @@ void checkReinforcements()
 	state->current_battle.reset();
 }
 
+// Section 10: a kill changes relations by the victim's value; killing a civilian leaves the
+// civilians' own attitude alone
+void checkKillRelations()
+{
+	auto state = prepare();
+	auto battle = startBattle(*state, 4, 3);
+	auto player = state->getPlayer();
+	auto killer = unitsOf(*battle, player).front();
+	auto guards = unitsOf(*battle, battle->locationOwner);
+	auto civilians = unitsOf(*battle, state->getCivilian());
+	check(!guards.empty() && !civilians.empty(), "guards and civilians in the battle");
+	if (guards.empty() || civilians.empty())
+	{
+		return;
+	}
+	auto guardOrg = battle->locationOwner;
+	guardOrg->current_relations[player] = 0;
+	guards.front()->agent->type->score = 20;
+	guards.front()->agent->modified_stats.health = 0;
+	guards.front()->die(*state, {state.get(), killer->id});
+	check(guardOrg->getRelationTo(player) == -60,
+	      format("the victim's organisation loses 3 x its value towards the killer's ({0})",
+	             guardOrg->getRelationTo(player)));
+	auto civ = state->getCivilian();
+	const float civBefore = civ->getRelationTo(player);
+	civilians.front()->agent->modified_stats.health = 0;
+	civilians.front()->die(*state, {state.get(), killer->id});
+	check(civ->getRelationTo(player) == civBefore,
+	      "killing a civilian leaves the civilians' attitude alone");
+	state->current_battle.reset();
+}
+
+// Section 3: at a building every craft of the player's there takes loot
+void checkLootCraft()
+{
+	auto state = prepare();
+	config().set("OpenApoc.NewFeature.AllowNearbyVehicleLootPickup", false);
+	auto battle = startBattle(*state);
+	StateRef<Vehicle> other;
+	for (auto &v : state->vehicles)
+	{
+		if (v.second->owner == state->getPlayer() && v.first != battle->player_craft.id && !other)
+		{
+			other = {state.get(), v.first};
+		}
+	}
+	check((bool)other, "the player has a second craft");
+	if (other)
+	{
+		battle->mission_location_building->currentVehicles.insert(other);
+		auto vehicles = Battle::getPlayerVehicles(*state);
+		check(std::find(vehicles.begin(), vehicles.end(), other) != vehicles.end(),
+		      "a craft of the player's at the building takes loot");
+	}
+	config().set("OpenApoc.NewFeature.AllowNearbyVehicleLootPickup", true);
+	state->current_battle.reset();
+}
+
 } // namespace
 
 int main(int argc, char **argv)
@@ -511,6 +569,8 @@ int main(int argc, char **argv)
 	checkDownedUnitsItems();
 	checkArmourRestored();
 	checkReinforcements();
+	checkKillRelations();
+	checkLootCraft();
 
 	if (failed)
 	{
