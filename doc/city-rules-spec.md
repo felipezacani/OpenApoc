@@ -170,20 +170,37 @@ game ticks, under a game second, so the effect is small. OpenApoc moved at the w
 once; `Vehicle::updateSpeed` now ramps `currentSpeed` (saved), the movers use it, and at turbo
 speed it is set at once.
 
-**Found, not changed: the speed scale.** The original moves a flyer through a tile step by 3 x
-speed a game tick (2 x speed on a diagonal), and a step is one tile at 384 (`0x39960`,
-`0x39D4F`-`0x39DB8`); a road vehicle by speed a tick against 128 for a straight road piece
-(`0x33CF0`, table `0xD6A04`). That is speed / 128 tiles a game tick, 36 ticks a game second
-(clock `0x4AB30`). OpenApoc's flying and road movers move speed / 8 tiles a game second. So
-OpenApoc's craft are **2.25 times slower** straight on (2.12 on diagonals, 1.125 climbing): a Hawk
-(speed 14) crosses the 100-tile map in about 25 game seconds in the original and 57 in OpenApoc,
-and flies 2.25 times less far on a tank (fuel burns by time). Not changed here: projectile speeds
-were not compared (the original steps them in 1/16 units and counts their range in its own
-steps), and making craft faster without settling projectiles would change hit rates as well as
-travel; both belong in one item. The fix would be a per-step speed factor in the flying and
-ground movers (each step lasting 1536 / (3 x speed) OpenApoc ticks, 1536 / (2 x speed) on a
-diagonal) and the same factor in their turbo tiles-per-tick; the Overspawn's walker keeps its own
-rules.
+**The speed scale.** The original moves a flyer through a tile step by 3 x speed a game tick
+(2 x speed on a diagonal), and a step is one tile at 384 (`0x39960`, `0x39D4F`-`0x39DB8`); a road
+vehicle by speed a tick against 128 for a straight road piece (`0x33CF0`, table `0xD6A04`). That
+is speed / 128 tiles a game tick, 36 ticks a game second (clock `0x4AB30`): a Hawk (speed 14)
+crosses the 100-tile map in about 25 game seconds. OpenApoc's movers moved speed / 8 tiles a game
+second, 2.25 times slower straight on (2.12 on diagonals, 1.125 climbing), and a craft flew 2.25
+times less far on a tank (fuel burns by time). Now each step lasts the original's 1536 / (3 x
+speed) OpenApoc ticks, or 1536 / (2 x speed) on a diagonal, in the flying and road movers
+(`cityVelocity` in vehicle.cpp, also the turbo tiles per tick). The Overspawn's walker keeps its
+own rules.
+
+**Projectiles** (`0x546D0`, once a frame like the craft mover). A projectile of speed S takes
+S / 2 steps a game tick; each step moves one fine unit (32 a tile across, 16 a level) along the
+longest axis of its direction, the other axes following on a line. Its age grows by 2 a straight
+step, 3 a diagonal one, and 3 more when the step also changes height; it expires when the age
+passes its lifetime, so a straight shot reaches lifetime / 2 fine units (weapon 0: speed 38,
+lifetime 1600, 25 tiles in 1.2 game seconds). Beams and point defence follow the same rule. The
+fire decision (`0x59FF8` and three similar sites) compares the weapon's range with the longest
+axis of the offset to the target in fine units. OpenApoc moved S / 9 fine units an OpenApoc tick
+along the straight direction (1.125 times slower straight, 1.59 on a diagonal), reached the whole
+lifetime (twice as far) and measured the range straight. Now `Projectile::cityVelocity` and
+`Projectile::cityAge` follow the original, guided projectiles keep their speed along the longest
+axis after each turn, the aiming leads use the same speed, and the range test takes the longest
+axis. With craft and projectiles both on the original's scale the ratio between them, and so the
+hit geometry, is the original's.
+
+**Remaining small differences.** Guided turning: the original re-steers once every 2 game ticks
+by up to the turn rate in slope points (100 = 45 degrees), about 8.1 x rate degrees a game second
+on average; OpenApoc turns smoothly at 9 x rate degrees a second (within about 10 %, left). The
+speeds of falling and crash-landing craft were not compared (OpenApoc's own falling model is
+kept).
 
 ## 9. Going down and wrecks
 
@@ -238,11 +255,34 @@ tube home is no longer sent home every second. The closest-building fallback in 
 takes the closest building. Soldiers waiting for a taxi at once instead of walking is an extra:
 `OpenApoc.NewFeature.AllowSoldierTaxiUse`, off by default.
 
-**Remaining differences** (small, not changed): people in transit do not arrive at once when time
-is skipped at the highest speed (the original puts them straight into their destination); a
-person stopped in the tubes enters the closest building instead of walking back; OpenApoc's tile
-route search (2000 steps) may give up on long routes where the original's 10-building search finds
-one (not measured).
+**Top speed** (UFO2P `0x50AE0`, `0x11520`). The sixth time button, in the human city only, leaps
+the clock to the next 5-minute mark each frame (OpenApoc's turbo, Speed5). Each leap puts every
+person who is not aboard a vehicle and is not at its destination straight into it, walkers and
+people stuck in the tubes alike, with the investigation arrival check. OpenApoc now does the same
+at the start of `GameState::updateTurbo` for agents whose front mission is going to a building,
+investigating one or waiting for a taxi; the normal mission finish then runs. (The original also
+moves vehicles with building orders straight in during a leap; OpenApoc's turbo flies them.)
+
+**Dead ends in the tubes** (`0x32DD0`). The first dead end turns the person round to look for the
+next building on its route; OpenApoc re-plans from where the agent stands, which finds a way on
+whenever one exists. At the second, the person enters the first building (in list order) whose
+footprint holds its tile and calls a taxi from there, or, if it is in that building's destination,
+stops there; outside every footprint it stays where it is until the top speed brings it in.
+OpenApoc now does the same (`AgentMission::stuck`, saved) instead of entering the closest building.
+Deliberate difference: an agent entering its destination this way finishes its mission normally
+(an investigation starts), where the original skips the arrival check on this path.
+
+**Route search** (`0x30540`). An exhaustive depth-first search over the building graph, at most 10
+links deep, with no step limit; while no complete route is known, a route of 9 links ending
+nearest the destination is kept and followed, and the person searches again at its end. OpenApoc's
+tile search had a 2000-step limit, and in the human city about one pair of buildings in ten is
+beyond it (47 of 469 sampled pairs, all of them joined by tubes), so those agents took a taxi
+where the original walks. The limit is now the map's tile count, so a route is found exactly when
+the tubes join the two buildings. Not copied (an original bug): a person whose destination is cut
+off from a large part of the network walks partial routes for ever and never calls a taxi;
+OpenApoc's agent calls the taxi. The original picks the route with the fewest link lengths plus 4
+a link; OpenApoc's search the shortest in tiles; between two nearly equal routes the tube taken
+may differ.
 
 ## 11. Dimension gates
 
@@ -337,9 +377,12 @@ lists them with the questions to ask about them.
   half the weapon's damage plus a random 0 to the full damage (OpenApoc's 50-150%). The tile is
   destroyed when that reaches its constitution; a constitution of 255 never breaks. OpenApoc
   destroyed it only above the constitution and did not know 255. The routine has no landing-pad
-  test: the human city's pad tiles have constitution 30 and can be destroyed in the original,
-  while OpenApoc keeps pads immune (a remaining difference; destroying a base's pads would need
-  OpenApoc's landing code to cope with it).
+  test: the human city's pad tiles have constitution 30 and can be destroyed in the original.
+  OpenApoc kept pads immune; now they break like any tile. The original looks for a standing pad
+  tile whenever a craft is to land or a vehicle is made for a building (`0x4CDB0` scans the
+  building's area for a tile whose type is a pad), so a building whose pads are all gone takes no
+  flyers. OpenApoc's landing code already skipped destroyed pads; the vehicle AI's choice of a
+  home building for flyers and the Airtaxi call now ask `Building::hasIntactLandingPad` too.
 - **Building workforce** (UFO2P `0x14FC0`, new game only). Each building's maximum workforce is
   workers per tile x building tiles / 2; 70% of it is staffed and 30% joins the city's unemployed.
   The maximum is never lowered afterwards: the only other writers are the debug editor and the

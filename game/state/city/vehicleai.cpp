@@ -730,8 +730,10 @@ bool VehicleAI::firePointDefence(GameState &state, Vehicle &v, const sp<VEquipme
 	}
 	// Half the flight time ahead along the missile's current motion, in scaled units per tick
 	const Vec3<float> muzzle = v.getMuzzleLocation();
-	const float speed = weapon->type->speed * PROJECTILE_VELOCITY_MULTIPLIER / (float)TICK_SCALE;
 	Vec3<float> aim = missile->position;
+	const float speed = glm::length(Projectile::cityVelocity((aim - muzzle) * VELOCITY_SCALE_CITY,
+	                                                         weapon->type->speed)) /
+	                    (float)TICK_SCALE;
 	if (speed > 0.0f)
 	{
 		const float ticks = glm::length((aim - muzzle) * VELOCITY_SCALE_CITY) / speed;
@@ -884,7 +886,7 @@ bool VehicleAI::sendHome(GameState &state, Vehicle &v)
 		}
 		hasAny = true;
 		const bool canEnter =
-		    v.type->isGround() ? b->carEntranceLocation.x != -1 : !b->landingPadLocations.empty();
+		    v.type->isGround() ? b->carEntranceLocation.x != -1 : b->hasIntactLandingPad();
 		if (canEnter)
 		{
 			own.push_back(b);

@@ -221,10 +221,7 @@ void City::handleProjectileHit(GameState &state, sp<Projectile> projectile, bool
 					continue;
 				}
 				auto velocity = projectile->velocity;
-				velocity =
-				    glm::length(velocity) > 0
-				        ? glm::normalize(velocity) * (p->speed * PROJECTILE_VELOCITY_MULTIPLIER)
-				        : velocity;
+				velocity = Projectile::cityVelocity(velocity, p->speed);
 				auto newProj = mksp<Projectile>(
 				    p->guided ? Projectile::Type::Missile : Projectile::Type::Beam,
 				    projectile->firerVehicle, StateRef<Vehicle>{&state, pair.first}, v->position,

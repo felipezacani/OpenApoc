@@ -128,6 +128,8 @@ class Building : public StateObject<Building>, public std::enable_shared_from_th
 	// A human-city building below 10% intact: the original refuses to investigate or raid it and
 	// loses an X-COM base in it (doc/city-rules-spec.md 3 and 4)
 	bool isDestroyed() const;
+	// A landing pad of the building is still standing (pads can be destroyed)
+	bool hasIntactLandingPad() const;
 	int calculateIncome() const;
 
 	void underAttack(GameState &state, StateRef<Organisation> attacker);
