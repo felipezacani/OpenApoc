@@ -8,6 +8,7 @@
 #include "game/state/rules/aequipmenttype.h"
 #include "game/state/rules/city/ufopaedia.h"
 #include "game/state/rules/city/vequipmenttype.h"
+#include "game/state/shared/agent.h"
 #include "game/state/shared/organisation.h"
 #include <iostream>
 
@@ -185,6 +186,32 @@ void checkVehicleEquipment(GameState &state)
 	      "the Dimension Shifter shifts dimensions");
 }
 
+// The service record's Improvement (agent-screens-spec section 1)
+void checkImprovement(GameState &state)
+{
+	auto agent =
+	    state.agent_generator.createAgent(state, state.getPlayer(), AgentType::Role::Soldier);
+	agent->current_stats = agent->initial_stats;
+	check(agent->getImprovement() == 0, "a new agent has improved 0%");
+
+	auto total = [](const AgentStats &s)
+	{
+		return s.health + s.accuracy + s.reactions + s.speed + s.getDisplayStaminaValue() +
+		       s.bravery + s.strength + s.psi_energy + s.psi_attack + s.psi_defence;
+	};
+	const int initial = total(agent->initial_stats);
+	// Raise health by a tenth of the total: +10%
+	agent->current_stats.health += initial / 10;
+	const int expected = total(agent->current_stats) * 100 / initial - 100;
+	check(agent->getImprovement() == expected,
+	      format("improvement {0}% (expected {1}%)", agent->getImprovement(), expected));
+	check(expected >= 9 && expected <= 10, "a tenth more is about 10%");
+
+	// Wounds do not count: health counts at its maximum
+	agent->modified_stats.health = 1;
+	check(agent->getImprovement() == expected, "wounds do not change the improvement");
+}
+
 } // namespace
 
 int main(int argc, char **argv)
@@ -213,6 +240,7 @@ int main(int argc, char **argv)
 	checkBuildings(*state);
 	checkArmour(*state);
 	checkVehicleEquipment(*state);
+	checkImprovement(*state);
 
 	if (failed)
 	{

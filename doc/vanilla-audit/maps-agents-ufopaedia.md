@@ -18,7 +18,7 @@ Training, healing and the training texts are in screens-and-periodic-steps-spec 
 | M4 | Power Station buildings use the Space Port map | wrong | medium | S | high |
 | M1 | Sector placement algorithm (mandatory by size, optional random, gaps allowed) | partial (own algorithm) | low-medium | M | high |
 | A1b | Human strength at hire 40..55 | wrong (40..60) | low | S | high |
-| A4 | Service record "Improvement" percentage | missing | low | S | high |
+| A4 | Service record "Improvement" percentage | **Fixed** (agent-screens-spec section 1) | low | S | high |
 | A5 | Stat bars (1 px per point, three segments) | correct (close enough) | low | - | medium |
 | A6 | Encumbered speed formula | correct | - | - | high |
 | A6b | Cannot move when weight > 4 x strength (OpenApoc rule) | not checked in original | ? | - | low |
@@ -138,7 +138,10 @@ Original (`0xB0F70` driving `0xB1820`, `0xB1A00`, `0xB1AE0`, `0xB1C60`):
 
 OpenApoc (`BattleMap::generateMap`, `battlemap.cpp:690` onward) uses its own algorithm. It requires a complete map (`isMapComplete`, `battlemap.cpp:934/1013/1019`), picks uniformly among all locations, and falls back to other sizes when it cannot complete a map. The layouts are statistically different: the original puts large rooms first and allows gaps. The fallback is what turns M2 into a smaller map.
 
-### A4. Service record Improvement (low)
+### A4. Service record Improvement (low) - Fixed
+
+**Fixed** 2026-12-24: see [agent-screens-spec.md](../agent-screens-spec.md), section 1. The
+original's label is "Days service"; OpenApoc's was "Days In Service".
 
 Original (`0x863F0`, string 29.17 near `0x86CF0`): the service record shows days of service, missions, kills, and "Improvement", which is the sum of current stats x 100 / sum of initial stats - 100, then the medals. OpenApoc's `AgentSheet::displayHistory` (`game/ui/general/agentsheet.cpp`) has no Improvement line, and no form contains such a label.
 
