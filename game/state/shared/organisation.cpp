@@ -877,6 +877,19 @@ void Organisation::mirrorPlayerRelations(GameState &state)
 	alienOrg->current_relations[playerOrg] = -100.0f;
 }
 
+void Organisation::raidedByPlayer(GameState &state)
+{
+	// The original drops the owner's attitude to X-COM to -60 if it was higher, with no ripple
+	// to other organisations (doc/organisations-spec.md 4)
+	static const float RAID_ATTITUDE = -60.0f;
+	StateRef<Organisation> playerOrg = state.getPlayer();
+	if (current_relations[playerOrg] > RAID_ATTITUDE)
+	{
+		current_relations[playerOrg] = RAID_ATTITUDE;
+	}
+	mirrorPlayerRelations(state);
+}
+
 Organisation::Relation Organisation::isRelatedTo(const StateRef<Organisation> &other) const
 {
 	float x = this->getRelationTo(other);
