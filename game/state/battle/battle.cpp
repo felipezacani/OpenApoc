@@ -2370,66 +2370,59 @@ void Battle::notifyAction(Vec3<int> location, StateRef<BattleUnit> actorUnit)
 	}
 }
 
+// An aborting unit is lost if it is unconscious, in contact, or seen by or in sight of a conscious
+// hostile unit; everyone else gets away (doc/battle-end-spec.md section 2)
 int Battle::killStrandedUnits(GameState &state, StateRef<Organisation> org, bool preview)
 {
+	static const std::set<TileObject::Type> mapPartSet = {
+	    TileObject::Type::Ground, TileObject::Type::LeftWall, TileObject::Type::RightWall,
+	    TileObject::Type::Feature};
 	int countKilled = 0;
 
 	for (auto &u : units)
 	{
-		if (u.second->owner != org || u.second->isDead())
+		auto &unit = *u.second;
+		if (unit.owner != org || unit.isDead() || unit.retreated)
 		{
 			continue;
 		}
-		// Find closest exit
-		float distanceToExit = FLT_MAX;
-		for (auto &e : exits)
+		bool lost = unit.isUnconscious();
+		// In contact: sees a conscious enemy, or is attacking
+		for (auto &e : unit.visibleEnemies)
 		{
-			float distance = glm::length(u.second->position - (Vec3<float>)e);
-			if (distance < distanceToExit)
-			{
-				distanceToExit = distance;
-			}
+			lost = lost || e->isConscious();
 		}
-		// Find closest enemy from org that sees us
-		float distanceToEnemy = FLT_MAX;
-		for (auto &owner : participants)
+		lost = lost || unit.isAttacking() || unit.targetUnit || unit.focusUnit;
+		for (auto &h : units)
 		{
-			if (owner == org || owner->isRelatedTo(org) != Organisation::Relation::Hostile)
+			auto &enemy = *h.second;
+			if (lost)
+			{
+				break;
+			}
+			if (!enemy.isConscious() ||
+			    (enemy.owner->isRelatedTo(org) != Organisation::Relation::Hostile &&
+			     org->isRelatedTo(enemy.owner) != Organisation::Relation::Hostile))
 			{
 				continue;
 			}
-			for (auto &spotted : visibleUnits.at(owner))
+			// Seen by it, or in its line of sight whichever way it faces
+			if (enemy.visibleUnits.find({&state, u.first}) != enemy.visibleUnits.end())
 			{
-				if (spotted.id != u.first)
-				{
-					continue;
-				}
-				// Org sees this unit
-				// Look for closest unit from this org
-				for (auto &e : units)
-				{
-					if (e.second->owner != owner || e.second->isDead())
-					{
-						continue;
-					}
-					float distance = glm::length(u.second->position - e.second->position);
-					if (distance < distanceToEnemy)
-					{
-						distanceToEnemy = distance;
-					}
-				}
-				// No need to look further, we already processed this org
+				lost = true;
 				break;
 			}
+			auto c = map->findCollision(enemy.getEyeLocation(), unit.tileObject->getCenter(),
+			                            mapPartSet, enemy.tileObject, true, false, VIEW_DISTANCE);
+			lost = !c && !c.outOfRange;
 		}
-		// Exit must be three times closer than enemy for escape to be possible
-		if (distanceToEnemy / 3.0f < distanceToExit)
+		if (lost)
 		{
 			countKilled++;
 			if (!preview)
 			{
-				u.second->agent->modified_stats.health = 0;
-				u.second->die(state);
+				unit.agent->modified_stats.health = 0;
+				unit.die(state);
 			}
 		}
 	}

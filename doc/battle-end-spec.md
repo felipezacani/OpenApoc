@@ -26,3 +26,29 @@ already been counted by then, so these deaths add no casualty penalty.
 still on the map dies, and the equipment of the player's dead agents is not recovered. (Before:
 unconscious agents came home after a defeat with everything they carried, and what a dead agent
 still carried was always returned.)
+
+## 2. Abort
+
+The abort routine (`0x127F0`, from the abort button of the battle's options) goes through the
+units of the side in control that are alive. A unit is **lost** if any of these holds:
+
+- it is down (stun at least its health);
+- it is in contact (`0x69750`): one of its seen-unit slots holds a conscious unit, it has a target,
+  it is under threat, or one of three combat-state flags is set (+0x286 hits made, +0x2A6,
+  +0x2A8; their exact meaning was not needed);
+- it is in the seen-unit slots of a conscious unit of a hostile side (hostile in either direction
+  of the relation table);
+- a conscious hostile unit has a clear line of sight to it (`0x73780`, the original's sight line
+  test from the enemy's eyes, within sight range; the enemy's facing does not matter).
+
+The routine counts the lost units and asks for confirmation ("Units lost"). When confirmed, every
+lost unit is killed (`0x60080`, a normal death with its score) and every other unit leaves the map
+at once, wherever it stands. There is no rule about the distance to an exit.
+
+**OpenApoc** (`Battle::killStrandedUnits`, used for the count and by `abortMission`): the rule
+above. In contact is "sees a conscious enemy, is firing, or has a target or a unit it is told to
+attack"; OpenApoc keeps no hit counter or threat flags, so those parts of the original's test have
+nothing to read. The line of sight uses OpenApoc's sight line and range (`VIEW_DISTANCE`) without
+the vision cone. (Before: a unit was lost only if a hostile organisation saw it and its nearest
+exit was farther than a third of the distance to the nearest enemy; unconscious units nobody saw
+were carried out.)

@@ -82,6 +82,9 @@ organisation sees it and its nearest exit is farther than a third of the distanc
 enemy (an invented rule); unconscious agents nobody sees are evacuated by `abortMission`
 (`battle.cpp:2439`), so aborting rescues knocked-out agents.
 
+**Fixed** (commit "Battle: Abort loses the agents the original loses"; rule in
+[battle-end-spec.md](../battle-end-spec.md) section 2).
+
 ### 2.3 Morale loss when wounded (high)
 
 Original (`0xB1E50`, kind 0, called from the damage routine `0x5F240`): loss =

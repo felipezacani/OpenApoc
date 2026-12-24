@@ -132,6 +132,54 @@ void checkUnconsciousAgents(bool won)
 	check(agentExists(*state, standing), "a conscious agent comes home");
 }
 
+// Clears what a unit sees and targets, so only the rules under test decide
+void blind(Battle &battle, BattleUnit &u)
+{
+	u.visibleUnits.clear();
+	u.visibleEnemies.clear();
+	u.targetUnit.clear();
+	u.focusUnit.clear();
+	u.stopAttacking();
+	battle.visibleUnits[u.owner].clear();
+	battle.visibleEnemies[u.owner].clear();
+}
+
+// Section 2: an unconscious agent is lost; with every enemy down the others get away; an agent in
+// a conscious enemy's line of sight is lost even when the enemy does not see it
+void checkAbort()
+{
+	auto state = prepare();
+	auto battle = startBattle(*state);
+	auto agents = unitsOf(*battle, state->getPlayer());
+	auto aliens = unitsOf(*battle, state->getAliens());
+	check(agents.size() >= 3 && !aliens.empty(), "agents and aliens in the battle");
+	for (auto &a : aliens)
+	{
+		knockOut(*a);
+		blind(*battle, *a);
+	}
+	for (auto &a : agents)
+	{
+		blind(*battle, *a);
+	}
+	knockOut(*agents[0]);
+	check(battle->killStrandedUnits(*state, state->getPlayer(), true) == 1,
+	      "with every enemy down only the unconscious agent would be lost");
+	// One alien wakes up where the second agent stands, facing any way, seeing nothing
+	auto &alien = *aliens[0];
+	alien.stunDamage = 0;
+	alien.setPosition(*state, agents[1]->position);
+	blind(*battle, alien);
+	check(battle->killStrandedUnits(*state, state->getPlayer(), true) >= 2,
+	      "an agent in a conscious enemy's line of sight would be lost");
+	const UString downed = agents[0]->agent.id, sighted = agents[1]->agent.id;
+	battle->abortMission(*state);
+	Battle::finishBattle(*state);
+	state->current_battle.reset();
+	check(!agentExists(*state, downed), "the unconscious agent is lost on abort");
+	check(!agentExists(*state, sighted), "the agent in sight of an enemy is lost on abort");
+}
+
 } // namespace
 
 int main(int argc, char **argv)
@@ -155,6 +203,7 @@ int main(int argc, char **argv)
 
 	checkUnconsciousAgents(false);
 	checkUnconsciousAgents(true);
+	checkAbort();
 
 	if (failed)
 	{
