@@ -208,6 +208,20 @@ Differences kept: OpenApoc's kill score only counts kills by the player's own un
 an agent the same value (the original's unit value rises by 2 a promotion, section 9). A battle
 saved before this change has no stakes and rates every positive total Very Good.
 
+## 6. Worn armour after the battle
+
+Armour loses value in the battle as it is hit, but the wear does not leave the battle. The city
+program keeps, for each agent, only the item types of its equipment and worn armour, with the
+ammunition of each (UFO2P `0xB34A0` copies type, ammo and ammo type back into the agent record at
+`0x173DC8`; the per-body-part armour of the agent record holds types only, cleared and refilled in
+`0xB2E80`). The armour's current value (battle item +0x0E) is not stored, so every battle starts
+with the armour whole. There is no repair step and no repair cost: the original simply does not
+keep the damage.
+
+**OpenApoc** (`Battle::finishBattle`): the armour each agent brings home gets its type's full
+value back. (Before: the wear stayed for the rest of the campaign, upstream issue #717.) Whether a
+piece worn down to nothing is lost during the battle belongs to the damage rules, not to this one.
+
 ## 7. Tracker items: control changes, stun recovery, downed units' items
 
 - **Control changes end the battle (#1736).** Taking or losing control of a unit (`0x6C2C0`, at the

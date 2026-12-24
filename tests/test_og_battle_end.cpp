@@ -410,6 +410,34 @@ void checkDownedUnitsItems()
 	state->current_battle.reset();
 }
 
+// Section 6: armour worn down in a battle is whole again after it
+void checkArmourRestored()
+{
+	auto state = prepare();
+	auto battle = startBattle(*state);
+	sp<AEquipment> armour;
+	for (auto &u : unitsOf(*battle, state->getPlayer()))
+	{
+		for (auto &e : u->agent->equipment)
+		{
+			if (!armour && e->type->type == AEquipmentType::Type::Armor && e->type->armor > 1)
+			{
+				armour = e;
+			}
+		}
+	}
+	check(armour != nullptr, "an agent wears armour");
+	if (!armour)
+	{
+		return;
+	}
+	armour->armor = 1;
+	battle->playerWon = true;
+	Battle::finishBattle(*state);
+	state->current_battle.reset();
+	check(armour->armor == armour->type->armor, "worn armour is whole after the battle");
+}
+
 } // namespace
 
 int main(int argc, char **argv)
@@ -441,6 +469,7 @@ int main(int argc, char **argv)
 	checkNoRecoveryAfterOutcome();
 	checkMindControlEnd();
 	checkDownedUnitsItems();
+	checkArmourRestored();
 
 	if (failed)
 	{

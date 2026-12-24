@@ -3187,6 +3187,11 @@ void Battle::finishBattle(GameState &state)
 				{
 					state.current_battle->score.equipmentCaptured += e->type->score;
 				}
+				// Worn armour comes back whole (doc/battle-end-spec.md section 6)
+				if (e->type->type == AEquipmentType::Type::Armor)
+				{
+					e->armor = e->type->armor;
+				}
 			}
 		}
 		for (auto &e : itemsToStrip)
