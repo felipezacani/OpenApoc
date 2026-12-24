@@ -13,6 +13,46 @@
 namespace OpenApoc
 {
 
+namespace
+{
+// The alien dimension maps also take the sectors of a shared filler map, drawn with their own
+// tiles (doc/battle-maps-spec.md section 4). Returns the sector files to read for a map: pairs of
+// the directory and the file name.
+std::vector<std::pair<UString, UString>> getSectorFiles(const UString &mapPrefix,
+                                                        const UString &dirName)
+{
+	static const std::map<UString, UString> FILLERS = {
+	    {"39incub", "60alien2"},  {"43sleep", "60alien2"}, {"44organ", "60alien2"},
+	    {"47maint", "60alien2"},  {"40spawn", "59alien1"}, {"41food", "59alien1"},
+	    {"42megapd", "59alien1"}, {"45farm", "59alien1"},  {"46contrl", "59alien1"}};
+	std::vector<std::pair<UString, UString>> files;
+	for (const auto &f : fw().data->fs.enumerateDirectory(mapPrefix + "/" + dirName, ".sdt"))
+	{
+		files.emplace_back(dirName, f);
+	}
+	auto filler = FILLERS.find(dirName);
+	if (filler != FILLERS.end())
+	{
+		for (const auto &f :
+		     fw().data->fs.enumerateDirectory(mapPrefix + "/" + filler->second, ".sdt"))
+		{
+			files.emplace_back(filler->second, f);
+		}
+	}
+	return files;
+}
+
+// A filler sector's name carries the filler map's number: "40spawn_59_06" for 59ALIEN1's sector 06
+UString getSectorName(const UString &dirName, const UString &sourceDir, const UString &sector)
+{
+	if (sourceDir == dirName)
+	{
+		return format("{0}_{1}", dirName, sector);
+	}
+	return format("{0}_{1}_{2}", dirName, sourceDir.substr(0, 2), sector);
+}
+} // namespace
+
 void InitialGameStateExtractor::extractBattlescapeMapFromPath(GameState &state,
                                                               const UString dirName,
                                                               const int index) const
@@ -184,9 +224,9 @@ void InitialGameStateExtractor::extractBattlescapeMapFromPath(GameState &state,
 
 	// Trying all possible names, because game actually has some maps missing sectors in the middle
 	// (like, 05RESCUE has no SEC04 but has SEC05 and on)
-	auto sdtFiles = fw().data->fs.enumerateDirectory(map_prefix + "/" + dirName, ".sdt");
+	auto sdtFiles = getSectorFiles(map_prefix, dirName);
 	int fileCounter = -1;
-	for (const auto &sdtFile : sdtFiles)
+	for (const auto &[sourceDir, sdtFile] : sdtFiles)
 	{
 		fileCounter++;
 		LogInfo("Reading map {0}", sdtFile);
@@ -216,13 +256,14 @@ void InitialGameStateExtractor::extractBattlescapeMapFromPath(GameState &state,
 			}
 			else
 			{
-				tilesName = format("{0}_{1}", dirName, sector);
-				secID = format("SEC{0}", sector);
+				tilesName = getSectorName(dirName, sourceDir, sector);
+				secID = sourceDir == dirName ? format("SEC{0}", sector)
+				                             : format("SEC{0}_{1}", sourceDir.substr(0, 2), sector);
 			}
 
 			SecSdtStructure sdata;
 			{
-				auto fileName = dirName + UString("/") + sdtFile;
+				auto fileName = sourceDir + UString("/") + sdtFile;
 
 				auto fullPath = map_prefix + fileName;
 				auto inFile = fw().data->fs.open(fullPath);
@@ -303,10 +344,10 @@ InitialGameStateExtractor::extractMapSectors(GameState &state, const UString &ma
 			return {};
 		}
 	}
-	auto sdtFiles = fw().data->fs.enumerateDirectory(map_prefix + "/" + dirName, ".sdt");
+	auto sdtFiles = getSectorFiles(map_prefix, dirName);
 
 	int fileCounter = -1;
-	for (const auto &sdtFile : sdtFiles)
+	for (const auto &[sourceDir, sdtFile] : sdtFiles)
 	{
 		fileCounter++;
 		LogInfo("Reading map {0}", sdtFile);
@@ -334,12 +375,12 @@ InitialGameStateExtractor::extractMapSectors(GameState &state, const UString &ma
 			}
 			else
 			{
-				tilesName = format("{0}_{1}", dirName, sector);
+				tilesName = getSectorName(dirName, sourceDir, sector);
 			}
 			up<BattleMapSectorTiles> tiles(new BattleMapSectorTiles());
 			SecSdtStructure sdata;
 			{
-				auto fileName = dirName + UString("/") + secName + UString(".sdt");
+				auto fileName = sourceDir + UString("/") + secName + UString(".sdt");
 
 				auto fullPath = map_prefix + fileName;
 				auto inFile = fw().data->fs.open(fullPath);
@@ -359,7 +400,7 @@ InitialGameStateExtractor::extractMapSectors(GameState &state, const UString &ma
 
 			// Read LOS blocks
 			{
-				auto fileName = dirName + UString("/") + secName + UString(".sls");
+				auto fileName = sourceDir + UString("/") + secName + UString(".sls");
 
 				auto fullPath = map_prefix + fileName;
 				auto inFile = fw().data->fs.open(fullPath);
@@ -498,7 +539,7 @@ InitialGameStateExtractor::extractMapSectors(GameState &state, const UString &ma
 
 			// Read Loot locations
 			{
-				auto fileName = dirName + UString("/") + secName + UString(".sob");
+				auto fileName = sourceDir + UString("/") + secName + UString(".sob");
 
 				auto fullPath = map_prefix + fileName;
 				auto inFile = fw().data->fs.open(fullPath);
@@ -545,7 +586,7 @@ InitialGameStateExtractor::extractMapSectors(GameState &state, const UString &ma
 
 			// Read sector map
 			{
-				auto fileName = dirName + UString("/") + secName + UString(".smp");
+				auto fileName = sourceDir + UString("/") + secName + UString(".smp");
 
 				auto expectedFileSize = bdata.chunk_x * bdata.chunk_y * bdata.chunk_z *
 				                        sdata.chunks_x * sdata.chunks_y * sdata.chunks_z * 4;

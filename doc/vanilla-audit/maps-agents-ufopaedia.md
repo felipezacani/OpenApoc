@@ -51,6 +51,8 @@ OpenApoc:
 
 Fix: extract the 59/60 sectors (they use their own tileset, so each alien map needs them added as extra sectors) and add them to the alien maps.
 
+**Fixed** (commit "Extractor: alien dimension maps take their filler sectors"): checked again 2026-12-24 at `0xB0FB1`-`0xB0FED`; the claims hold, with one correction: the filler maps have no tile set of their own (no `BUILDING.DAT` or `MAPUNITS`), so their sectors use the building's tiles. Rule in [battle-maps-spec.md](../battle-maps-spec.md) section 4.
+
 ### M6. Base defence map extent (medium, confidence medium)
 
 Original (`0xB4590`, with `0xB48D0` computing the extent):

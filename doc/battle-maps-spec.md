@@ -101,3 +101,23 @@ spare); the disruptor turret holds a Disruptor Gun; both have armour 35 on every
 made-up weapons are gone. The other stats in the patch already matched record 5. A destroyed
 turret's items are recovered like any dead X-COM unit's; whether the original recovers them was
 not traced.
+
+## 4. Alien dimension filler sectors (confidence: high)
+
+- The map builder (UFO2P `0xB0F70`) loads the building map's own sector list and then, for the
+  alien buildings, appends the sectors of a shared filler map:
+  - maps 39 Incubator, 43 Sleeping Chamber, 44 Organic Factory and 47 Maintenance Factory take
+    `60ALIEN2` (15 sectors, all 1x1 except sector 03, 1x2; each 0 to 1 copies);
+  - maps 40 Spawning Chamber, 41 Food Chamber, 42 Megapod Chamber, 45 Alien Farm and 46 Control
+    Chamber take `59ALIEN1` (16 sectors, all 1x1, each 0 to 1 copies);
+  - 48 Dimension Gate Generator takes none.
+- The filler directories have no `BUILDING.DAT` and no `MAPUNITS`: their tiles are numbers into
+  the building's own tile set, so the same filler room looks different in each building. The two
+  groups match the two chunk sizes (24x24x7 for the 60ALIEN2 group, 28x28x5 for 59ALIEN1).
+- The building's own sectors are one 2x2 and two 1x1 sectors, all mandatory, and the size table
+  (`0xDFFBC`) gives 3x3x1 at every unit count; the fillers fill the other three chunks.
+
+**OpenApoc.** The extractor never read the two filler maps, so a 3x3 map could not be completed
+and the battle fell back to a 3x2 map of the building's own three sectors. Fixed: the extractor
+adds the filler sectors to each of the nine maps as `SEC59_nn` / `SEC60_nn`, with tiles from the
+building's tile set (sector files `<map>_59_nn` / `<map>_60_nn`), and the maps are built at 3x3.
