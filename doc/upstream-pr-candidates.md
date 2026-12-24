@@ -960,6 +960,17 @@ its own. Upstream's hostility bands are `x < -50` (the fork's organisations work
 - **Depends on:** pr/og-popper-blast for the parameter.
 - **Status:** candidate, not opened.
 
+### pr/og-proximity-fuse-tb: Proximity fuses run in game ticks in both modes
+
+- **Fork commits:** "Proximity fuses run in game ticks in turn-based play too"
+- **Scope:** `BattleItem::proximityFuseTicks`, counted down in `BattleItem::update` in both modes;
+  `triggerProximity` sets it instead of a Timed trigger.
+- **Spec file:** doc/alien-specials-spec.md section 4.
+- **Test:** `checkProximity` in tests/test_og_alien_specials.cpp.
+- **Upstream code:** same as the fork's after pr/og-proximity-fuse.
+- **Depends on:** pr/og-proximity-fuse.
+- **Status:** candidate, not opened.
+
 ### pr/og-psi-links-tb: Turn-based psionic links step between rounds
 
 - **Fork commits:** "Turn-based psionic links step between rounds"

@@ -49,6 +49,9 @@ class BattleItem : public std::enable_shared_from_this<BattleItem>
 
 	// Ticks towards the next hatching roll of a Brainsucker pod
 	unsigned int hatchTicksAccumulated = 0;
+	// Ticks left before a proximity item a unit set off explodes, in both modes
+	// (doc/alien-specials-spec.md section 4)
+	unsigned int proximityFuseTicks = 0;
 
 	StateRef<Organisation> owner;
 

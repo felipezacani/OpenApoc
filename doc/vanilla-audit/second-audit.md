@@ -321,7 +321,7 @@ value is read from the command record and its copy into the event slot was not t
 
 #### I6 Proximity trigger fuse and level (low)
 
-**Fixed** in the fork ("Multiworms, Poppers and proximity items follow the original") for real time; in turn-based play OpenApoc's item timers count turns, so the item still goes off at once there; [alien-specials-spec.md](../alien-specials-spec.md) section 4.
+**Fixed** in the fork ("Multiworms, Poppers and proximity items follow the original"; turn-based play in "Proximity fuses run in game ticks in turn-based play too": the original's event loop runs while units act); [alien-specials-spec.md](../alien-specials-spec.md) section 4.
 
 **Original.** When a moving unit is within range of an armed proximity item on its level, `0x58830`
 clears the range and sets the event's timer to (damage / falloff, rounded down to even) + 10 ticks:

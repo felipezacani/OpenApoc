@@ -222,6 +222,20 @@ void BattleItem::update(GameState &state, unsigned int ticks)
 		return;
 	}
 
+	if (proximityFuseTicks > 0)
+	{
+		if (proximityFuseTicks > ticks)
+		{
+			proximityFuseTicks -= ticks;
+		}
+		else
+		{
+			proximityFuseTicks = 0;
+			die(state);
+			return;
+		}
+	}
+
 	if (ticksUntilCollapse > 0)
 	{
 		if (ticksUntilCollapse > ticks)

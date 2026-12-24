@@ -977,6 +977,7 @@
     <member>collisionIgnoredTicks</member>
     <member>ticksUntilCollapse</member>
     <member>hatchTicksAccumulated</member>
+    <member>proximityFuseTicks</member>
     <member>owner</member>
   </object>
   <object>

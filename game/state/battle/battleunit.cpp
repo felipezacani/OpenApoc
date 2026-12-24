@@ -4277,7 +4277,8 @@ void BattleUnit::triggerProximity(GameState &state)
 	{
 		auto i = *it++;
 		// Only items on the moving unit's level react (doc/alien-specials-spec.md section 4)
-		if (!i->item->primed || i->item->triggerDelay > 0 || (int)i->position.z != (int)position.z)
+		if (!i->item->primed || i->item->triggerDelay > 0 || i->proximityFuseTicks > 0 ||
+		    (int)i->position.z != (int)position.z)
 		{
 			continue;
 		}
@@ -4289,17 +4290,13 @@ void BattleUnit::triggerProximity(GameState &state)
 		    i->item->getPayloadType()->damage_type->effectType !=
 		        DamageType::EffectType::Brainsucker)
 		{
-			if (state.current_battle->mode == Battle::Mode::RealTime)
+			// A short fuse: (damage / falloff, rounded down to even) + 10 original ticks, counted
+			// in game ticks in both modes (turn-based play runs them while units move)
+			if (i->proximityFuseTicks == 0)
 			{
-				// A short fuse: (damage / falloff, rounded down to even) + 10 original ticks
 				auto payload = i->item->getPayloadType();
 				const int falloff = std::max(1, payload->explosion_depletion_rate);
-				i->item->triggerType = TriggerType::Timed;
-				i->item->triggerDelay = 4 * (payload->damage / falloff / 2 * 2 + 10);
-			}
-			else
-			{
-				i->die(state);
+				i->proximityFuseTicks = 4 * (payload->damage / falloff / 2 * 2 + 10);
 			}
 		}
 		// Boomeroid hopping trigger

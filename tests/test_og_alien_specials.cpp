@@ -237,15 +237,21 @@ void checkProximity()
 	};
 	auto above = placeMine(soldier->position + Vec3<float>{0, 0, 1});
 	soldier->triggerProximity(*state);
-	check(above->item->triggerType == TriggerType::Proximity && above->tileObject,
+	check(above->proximityFuseTicks == 0 && above->tileObject,
 	      "a mine on another level does not react");
 	auto mine = placeMine(soldier->position);
 	soldier->triggerProximity(*state);
 	auto payload = mine->item->getPayloadType();
-	const int fuse =
+	const unsigned fuse =
 	    4 * (payload->damage / std::max(1, payload->explosion_depletion_rate) / 2 * 2 + 10);
-	check(mine->item->triggerType == TriggerType::Timed && mine->item->triggerDelay == fuse,
-	      format("a mine goes off after a short fuse ({0} ticks)", mine->item->triggerDelay));
+	check(mine->proximityFuseTicks == fuse,
+	      format("a mine goes off after a short fuse ({0} ticks)", mine->proximityFuseTicks));
+	// The fuse runs in game ticks in turn-based play too
+	state->current_battle->mode = Battle::Mode::TurnBased;
+	mine->update(*state, fuse - 1);
+	check((bool)mine->tileObject, "not before the fuse runs out");
+	mine->update(*state, 1);
+	check(!mine->tileObject, "then it explodes, in turn-based play as well");
 }
 
 } // namespace

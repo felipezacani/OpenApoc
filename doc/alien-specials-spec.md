@@ -57,7 +57,9 @@ On every step of a moving unit (`0x58830`), each armed proximity item lying on t
 - within the item's range: the range is cleared and the item's timer is set to
   (damage / falloff, rounded down to an even number) + 10 ticks: 18 ticks (half a second) for the
   Proximity Mine, 16 for the Boomeroid. The event loop (`0x581C0`) explodes it when the timer runs
-  out.
+  out. In turn-based play the same loop runs in the ticks the game plays while units act
+  (`0xBCD00`, `0xBDC30`, `0xBE780`, `0xBFF00`; the movement twin `0xBEC00` calls `0x58830`), so
+  the fuse is the same half second of game time there.
 - a Boomeroid out of range remembers the nearest such unit, starting from 15 tiles when primed.
   The event loop then throws it (`0x7E4E0`) towards that unit: the difference in x and y is
   halved until both are under 5 tiles, so a hop is at most 4 tiles along each axis, and the
@@ -83,8 +85,9 @@ Fixed in the fork (commit "Multiworms, Poppers and proximity items follow the or
   through the normal death, so the player's squad took the death's morale loss; now it is the
   blast without the death's morale effects ("A Popper under the player's control", fork commit).
 - **Proximity items** (section 4): OpenApoc set them off at once, for a unit on any level. Now
-  only for a unit on the item's level, and in real time after the fuse above (in turn-based play
-  OpenApoc's item timers count whole turns, so the item still goes off at once there).
+  only for a unit on the item's level, after the fuse above, counted in game ticks in both modes
+  (`BattleItem::proximityFuseTicks`; OpenApoc's grenade timers count whole turns in turn-based
+  play, so the fuse has its own counter).
 - **Boomeroid** (section 4): OpenApoc hopped towards a unit within 14 tiles on any level by a
   random 1 to 4 tiles. Now within 15 tiles on its level, by the halved difference.
 - Not followed: the Boomeroid chases the nearest of the units that moved since its last hop; in
