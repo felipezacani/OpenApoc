@@ -171,3 +171,25 @@ below the top's. Fixed: the record's order above. OpenApoc still picks the side 
 projectile's direction rather than from the voxel hit (`Vehicle::handleCollision`, city code);
 both give the face the projectile meets for straight hits, but they can differ for hits at an
 angle or near an edge.
+
+## 9. Doodad animations (confidence: high)
+
+- Both programs keep a table of doodad animations, one record per doodad type (types count from
+  1): a frame count and a list of frame numbers into `ptang.pck`. The city program's records hold
+  up to 32 frames (66 bytes each, VA `0xD8EC4`, file offset `0x13A568` in v1.0); the battle
+  program's up to 20 (42 bytes each, VA `0x1B1FD0`, file offset `0x201A74`).
+- A doodad's age counts frames, not ticks: it goes up by one every 2 game ticks (at speed 1 every
+  other tick, at faster speeds by half the ticks of each update), and the doodad shows the record's
+  frame at its age. It ends when the age reaches the frame count; the city's smoke fume (type 12)
+  starts again instead while its source is alive.
+- Some records repeat or reverse frames: the city's type 4 is 26 27 28 27 26, type 5 shows
+  frames 34 to 41 twice each, type 11 (subversion) plays its 12 frames close to three times
+  (32 frames). The city's infiltration doodads are 126-143 (18 frames) and 144-159 (16).
+- The battle program's explosion records 9 to 17 are the nine pieces of an explosion (one frame
+  column each, frames 68 + piece, then 79, 88, 97, 106 + piece); record 8 is 78, 77.
+
+**OpenApoc.** The extractor typed the frame ranges in by hand and gave each frame one tick (two
+for a few). Most doodads therefore ran twice as fast as the original's, type 4 showed one frame,
+the subversion doodad stopped after 6 frames, and the infiltration doodads were one frame off.
+Fixed: the frames come from the two tables, each shown for 2 ticks. Doodads 16, 17 and the city's
+12 are OpenApoc's own (no matching record) and keep their hand-typed frames.

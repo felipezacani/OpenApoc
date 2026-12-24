@@ -6,6 +6,7 @@
 #include "tools/extractors/common/bulletsprite.h"
 #include "tools/extractors/common/canonstring.h"
 #include "tools/extractors/common/datachunk.h"
+#include "tools/extractors/common/doodads.h"
 #include "tools/extractors/common/strtab.h"
 #include <memory>
 #include <string>
@@ -46,6 +47,7 @@ class TACP
 	std::unique_ptr<DataChunk<BulletSprite>> bullet_sprites;
 
 	std::unique_ptr<DataChunk<ProjectileSprites>> projectile_sprites;
+	std::unique_ptr<DataChunk<BattleDoodadData>> doodads;
 
 	// The 23 battle briefings and their titles (doc/briefings-and-front-end-spec.md 1)
 	std::unique_ptr<StrTab> briefing_texts;

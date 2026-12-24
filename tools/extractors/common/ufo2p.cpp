@@ -123,6 +123,8 @@ UFO2P::UFO2P(std::string file_name)
 	    file, BULLETSPRITE_DATA_UFO2P_OFFSET_START, BULLETSPRITE_DATA_UFO2P_OFFSET_END));
 	this->projectile_sprites.reset(new DataChunk<ProjectileSprites>(
 	    file, PROJECTILESPRITES_DATA_UFO2P_OFFSET_START, PROJECTILESPRITES_DATA_UFO2P_OFFSET_END));
+	this->doodads.reset(new DataChunk<CityDoodadData>(file, CITY_DOODAD_DATA_OFFSET_START,
+	                                                  CITY_DOODAD_DATA_OFFSET_END));
 
 	this->crew_ufo_downed.reset(
 	    new DataChunk<CrewData>(file, CREW_UFO_DOWNED_OFFSET_START, CREW_UFO_DOWNED_OFFSET_END));

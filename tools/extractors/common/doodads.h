@@ -1,5 +1,27 @@
 #pragma once
 
+#include <cstdint>
+
+// The original's doodad animations, one record per doodad type from 1: the number of frames and
+// the frames' indices in ptang.pck (doc/extracted-data-spec.md section 9)
+struct CityDoodadData
+{
+	uint16_t frame_count;
+	uint16_t frames[32];
+};
+static_assert(sizeof(struct CityDoodadData) == 66, "Unexpected CityDoodadData size");
+#define CITY_DOODAD_DATA_OFFSET_START 1287528
+#define CITY_DOODAD_DATA_OFFSET_END (CITY_DOODAD_DATA_OFFSET_START + 21 * 66)
+
+struct BattleDoodadData
+{
+	uint16_t frame_count;
+	uint16_t frames[20];
+};
+static_assert(sizeof(struct BattleDoodadData) == 42, "Unexpected BattleDoodadData size");
+#define BATTLE_DOODAD_DATA_OFFSET_START 2103924
+#define BATTLE_DOODAD_DATA_OFFSET_END (BATTLE_DOODAD_DATA_OFFSET_START + 28 * 42)
+
 // Doodads used by tactical weaponry, ids matching vanilla
 #define UFO_DOODAD_0 0   // bigmissiles	same as 3 ? ? ?
 #define UFO_DOODAD_1 1   // autocannon		0, 4

@@ -118,6 +118,8 @@ TACP::TACP(std::string file_name)
 	    file, BULLETSPRITE_DATA_TACP_OFFSET_START, BULLETSPRITE_DATA_TACP_OFFSET_END));
 	this->projectile_sprites.reset(new DataChunk<ProjectileSprites>(
 	    file, PROJECTILESPRITES_DATA_TACP_OFFSET_START, PROJECTILESPRITES_DATA_TACP_OFFSET_END));
+	this->doodads.reset(new DataChunk<BattleDoodadData>(file, BATTLE_DOODAD_DATA_OFFSET_START,
+	                                                    BATTLE_DOODAD_DATA_OFFSET_END));
 }
 
 } // namespace OpenApoc
