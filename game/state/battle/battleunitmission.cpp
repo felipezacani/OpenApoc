@@ -1027,11 +1027,10 @@ bool BattleUnitTileHelper::canEnterTile(Tile *from, Tile *to, bool allowJumping,
 	}
 
 	// STEP 07: Calculate movement cost modifier
-	// If jumping then cost is preset (2x normal movement cost)
+	// A jump costs what the original's step of two tiles costs (doc/battle-rules-spec.md 10)
 	if (!allowJumping && jumped)
 	{
-		cost = 2.0f * (float)STANDARD_MOVE_TU_COST *
-		       ((toPos.x != fromPos.x && toPos.y != fromPos.y) ? 3.0f : 2.0f);
+		cost = BattleUnitMission::getJumpCost(toPos.x != fromPos.x && toPos.y != fromPos.y);
 	}
 	else
 	// It costs 1x to move to adjacent tile, 1.5x to move diagonally,
@@ -1056,6 +1055,56 @@ bool BattleUnitTileHelper::canEnterTile(Tile *from, Tile *to, bool allowJumping,
 	}
 
 	return true;
+}
+
+int BattleUnitMission::getStepCost(const BattleUnit &u, float cost, bool liftStep, bool mayRun)
+{
+	// A level change on a gravity lift costs half a walking step in every mode. Running pays half
+	// only with stamina 20 or more on the original's scale; crawling pays 1.5 times, or the
+	// movement speed / 2 times when exhausted (below 5) (doc/battle-rules-spec.md 6.3, 10)
+	if (liftStep)
+	{
+		return (int)(cost / 2);
+	}
+	if (mayRun && u.movement_mode == MovementMode::Running &&
+	    u.agent->modified_stats.stamina >= 200)
+	{
+		cost /= 2;
+	}
+	if (u.current_body_state == BodyState::Prone)
+	{
+		if (u.agent->modified_stats.stamina < 50)
+		{
+			cost = cost * u.getMovementSpeed() / 2;
+		}
+		else
+		{
+			cost *= 3;
+			cost /= 2;
+		}
+	}
+	return (int)cost;
+}
+
+float BattleUnitMission::getJumpCost(bool diagonal)
+{
+	// The original's step of two tiles: twice a straight step, three times diagonally
+	return (float)STANDARD_MOVE_TU_COST * (diagonal ? 3.0f : 2.0f);
+}
+
+bool BattleUnitMission::flyerAtEdgeExit(BattleUnit &u, Vec3<int> destination)
+{
+	// The original lets a flyer leave from within a tile of an exit on the map's far x or y edge,
+	// on its level, since it cannot always settle on the exit tile (doc/battle-rules-spec.md 10)
+	auto &map = u.tileObject->map;
+	auto pos = (Vec3<int>)u.position;
+	if (!u.canFly() || pos.z != destination.z || !map.tileIsValid(destination) ||
+	    (destination.x != map.size.x - 1 && destination.y != map.size.y - 1) ||
+	    std::abs(pos.x - destination.x) > 1 || std::abs(pos.y - destination.y) > 1)
+	{
+		return false;
+	}
+	return map.getTile(destination)->getHasExit(u.isLarge());
 }
 
 BattleUnitMission *BattleUnitMission::gotoLocation(BattleUnit &u, Vec3<int> target, int facingDelta,
@@ -1130,6 +1179,18 @@ BattleUnitMission *BattleUnitMission::throwItem(BattleUnit &u, sp<AEquipment> it
 	mission->freeTurn = true;
 	mission->velocityXY = velXY;
 	mission->velocityZ = velZ;
+	// The original throws from the unit's stance; OpenApoc's animation stands up, so the stance
+	// is restored afterwards at no cost (doc/battle-rules-spec.md 4)
+	switch (u.target_body_state)
+	{
+		case BodyState::Kneeling:
+		case BodyState::Prone:
+		case BodyState::Flying:
+			mission->returnBodyState = u.target_body_state;
+			break;
+		default:
+			break;
+	}
 	return mission;
 }
 
@@ -1338,7 +1399,8 @@ BattleUnitMission *BattleUnitMission::jump(BattleUnit &u, Vec3<float> target, Bo
 }
 
 bool BattleUnitMission::spendAgentTUs(GameState &state, BattleUnit &u, int cost, bool cancel,
-                                      bool ignoreKneelReserve, bool allowInterrupt)
+                                      bool ignoreKneelReserve, bool allowInterrupt,
+                                      bool ignoreShootReserve)
 {
 	if (costPaidUpFront > 0)
 	{
@@ -1354,7 +1416,7 @@ bool BattleUnitMission::spendAgentTUs(GameState &state, BattleUnit &u, int cost,
 		}
 	}
 
-	if (u.spendTU(state, cost, ignoreKneelReserve, false, allowInterrupt))
+	if (u.spendTU(state, cost, ignoreKneelReserve, ignoreShootReserve, allowInterrupt))
 	{
 		return true;
 	}
@@ -1606,7 +1668,8 @@ void BattleUnitMission::update(GameState &state, BattleUnit &u, unsigned int tic
 			{
 				if (allowRunningAway)
 				{
-					if (u.tileObject->getOwningTile()->getHasExit(u.isLarge()))
+					if (u.tileObject->getOwningTile()->getHasExit(u.isLarge()) ||
+					    flyerAtEdgeExit(u, targetLocation))
 					{
 						u.retreat(state);
 					}
@@ -1639,7 +1702,7 @@ void BattleUnitMission::update(GameState &state, BattleUnit &u, unsigned int tic
 					item->throwItem(state, targetLocation, velocityXY, velocityZ);
 				}
 				item = nullptr;
-				targetBodyState = BodyState::Standing;
+				targetBodyState = returnBodyState;
 			}
 			return;
 		case Type::ReachGoal:
@@ -1764,7 +1827,8 @@ bool BattleUnitMission::isFinishedInternal(GameState &, BattleUnit &u)
 			return u.target_body_state == u.current_body_state &&
 			       u.current_body_state == targetBodyState;
 		case Type::ThrowItem:
-			return !item && u.current_body_state == BodyState::Standing;
+			return !item && u.target_body_state == u.current_body_state &&
+			       u.current_body_state == targetBodyState;
 		case Type::Turn:
 			return u.goalFacing == u.facing && u.facing == targetFacing &&
 			       u.target_body_state == u.current_body_state &&
@@ -2124,8 +2188,6 @@ void BattleUnitMission::setPathTo(GameState &state, BattleUnit &u, Vec3<int> tar
 
 bool BattleUnitMission::advanceAlongPath(GameState &state, BattleUnit &u, Vec3<float> &dest)
 {
-	bool realTime = state.current_battle->mode == Battle::Mode::RealTime;
-
 	if (u.isUnconscious() || u.isDead() || currentPlannedPath.empty())
 	{
 		return false;
@@ -2341,18 +2403,9 @@ bool BattleUnitMission::advanceAlongPath(GameState &state, BattleUnit &u, Vec3<f
 		return false;
 	}
 
-	// Running and Proning adjusts cost
-	if (u.agent->canRun() && facingDelta == 0 && !jumped &&
-	    u.movement_mode == MovementMode::Running)
-	{
-		cost /= 2;
-	}
-	if (u.current_body_state == BodyState::Prone)
-	{
-		cost *= 3;
-		cost /= 2;
-	}
-	int intCost = (int)cost;
+	// A level change on a gravity lift has its own cost
+	const bool liftStep = pos.z != tFrom->position.z && tFrom->hasLift;
+	int intCost = getStepCost(u, cost, liftStep, u.agent->canRun() && facingDelta == 0 && !jumped);
 	// See if we can afford doing this move
 	if (!spendAgentTUs(state, u, intCost))
 	{
@@ -2378,30 +2431,6 @@ bool BattleUnitMission::advanceAlongPath(GameState &state, BattleUnit &u, Vec3<f
 				break;
 		}
 		return false;
-	}
-
-	// Spend stamina TB.  As per Mell from forums it takes:
-	// - 0.6 vanilla stamina to run regardless of diagonal or not
-	// - 0.85 vanilla stamina to go prone regardless of diagonal or not
-	if (!realTime)
-	{
-		int staCost = 0;
-		if (u.current_body_state == BodyState::Prone)
-		{
-			staCost = randBoundsInclusive(state.rng, 8, 9);
-		}
-		else if (u.movement_mode == MovementMode::Running)
-		{
-			staCost = 6;
-		}
-		if (u.agent->modified_stats.stamina < staCost)
-		{
-			u.agent->modified_stats.stamina = 0;
-		}
-		else
-		{
-			u.agent->modified_stats.stamina -= staCost;
-		}
 	}
 
 	// Now finally we can go jumping
@@ -2538,12 +2567,20 @@ bool BattleUnitMission::advanceBodyState(GameState &state, BattleUnit &u, BodySt
 
 	// Calculate and spend cost
 
-	// Cost to reach goal is free
+	// Cost to reach goal is free; so are the stance changes around a throw, which the original
+	// makes from any stance (doc/battle-rules-spec.md 4)
 	int cost =
-	    type == Type::ReachGoal ? 0 : u.getBodyStateChangeCost(u.target_body_state, targetState);
+	    type == Type::ReachGoal || (type == Type::ThrowItem && targetState != BodyState::Throwing)
+	        ? 0
+	        : u.getBodyStateChangeCost(u.target_body_state, targetState);
 	// If insufficient TUs - cancel missions other than GotoLocation
-	if (!spendAgentTUs(state, u, cost, type != Type::GotoLocation,
-	                   targetState == BodyState::Kneeling))
+	// Kneeling down from standing with the kneel reserve set ignores the reserves
+	// (doc/battle-rules-spec.md 3.3)
+	const bool kneelFromReserve = targetState == BodyState::Kneeling &&
+	                              u.target_body_state == BodyState::Standing &&
+	                              u.reserve_kneel_mode != KneelingMode::None;
+	if (!spendAgentTUs(state, u, cost, type != Type::GotoLocation, kneelFromReserve, false,
+	                   kneelFromReserve))
 	{
 		return false;
 	}

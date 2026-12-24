@@ -51,6 +51,9 @@ class BattleMapPartType : public StateObject<BattleMapPartType>
 	std::map<DamageType::BlockType, int> block;
 
 	int size = 0;
+	// Where a shot at this part's tile aims, in voxels from the tile's corner (24 x 24 x 40);
+	// the original's record +0x37..+0x39 (doc/battle-rules-spec.md 5)
+	Vec3<int> aimOffset = {12, 12, 10};
 
 	StateRef<BattleMapPartType> damaged_map_part;
 	StateRef<BattleMapPartType> alternative_map_part;

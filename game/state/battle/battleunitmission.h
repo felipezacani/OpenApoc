@@ -108,7 +108,8 @@ class BattleUnitMission
 	// Spend agent TUs or append AcquireTU mission
 	// Return whether successfully spent TU
 	bool spendAgentTUs(GameState &state, BattleUnit &u, int cost, bool cancel = false,
-	                   bool ignoreKneelReserve = false, bool allowInterrupt = false);
+	                   bool ignoreKneelReserve = false, bool allowInterrupt = false,
+	                   bool ignoreShootReserve = false);
 	// Get next facing step when turning towards target facing (data-only)
 	static Vec2<int> getFacingStep(Vec2<int> currentFacing, Vec2<int> targetFacing,
 	                               const std::set<Vec2<int>> *allowedFacings, int facingDelta = 0);
@@ -128,6 +129,12 @@ class BattleUnitMission
 
 	// Methods to create new missions
 
+	// The TU cost of a step from its base cost (doc/battle-rules-spec.md 6.3, 10)
+	static int getStepCost(const BattleUnit &u, float cost, bool liftStep, bool mayRun);
+	// The TU cost of a jump, walking
+	static float getJumpCost(bool diagonal);
+	// A flyer near an exit on the map's far edge may leave (doc/battle-rules-spec.md 10)
+	static bool flyerAtEdgeExit(BattleUnit &u, Vec3<int> destination);
 	static BattleUnitMission *gotoLocation(BattleUnit &u, Vec3<int> target, int facingDelta = 0,
 	                                       bool demandGiveWay = false, bool allowSkipNodes = true,
 	                                       int giveWayAttempts = 20, bool allowRunningAway = false);
@@ -197,6 +204,8 @@ class BattleUnitMission
 
 	float velocityXY = 0.0f;
 	float velocityZ = 0.0f;
+	// The stance a thrower returns to: the original throws from any stance
+	BodyState returnBodyState = BodyState::Standing;
 
 	// [Snooze]
 

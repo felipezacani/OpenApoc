@@ -11,14 +11,17 @@
 #include "game/state/battle/battle.h"
 #include "game/state/battle/battlehazard.h"
 #include "game/state/battle/battleitem.h"
+#include "game/state/battle/battlemappart.h"
 #include "game/state/gameevent.h"
 #include "game/state/gamestate.h"
 #include "game/state/rules/battle/battlecommonsamplelist.h"
+#include "game/state/rules/battle/battlemapparttype.h"
 #include "game/state/rules/battle/battleunitanimationpack.h"
 #include "game/state/rules/battle/damage.h"
 #include "game/state/shared/aequipment.h"
 #include "game/state/shared/projectile.h"
 #include "game/state/tilemap/collision.h"
+#include "game/state/tilemap/tileobject_battlemappart.h"
 #include "game/state/tilemap/tileobject_battleunit.h"
 #include "game/state/tilemap/tileobject_shadow.h"
 #include "library/strings_format.h"
@@ -327,8 +330,6 @@ void BattleUnit::setPosition(GameState &state, const Vec3<float> &pos, bool goal
 		state.current_battle->notifyAction(position, {&state, id});
 		if ((Vec3<int>)oldPosition != (Vec3<int>)position)
 		{
-			// Notify motion scanners
-			state.current_battle->notifyScanners(position);
 			tilesMoved++;
 			// The popper's smoke trail (doc/explosions-and-hazards-spec.md 3.8). Entropy gas comes
 			// from the Entropy steps, not from moving (doc/entropy-spec.md section 2)
@@ -386,11 +387,33 @@ void BattleUnit::refreshUnitVisibility(GameState &state)
 	}
 }
 
+int BattleUnit::getSightDistance(Vec3<int> diff)
+{
+	const int dx = std::abs(diff.x) * 24;
+	const int dy = std::abs(diff.y) * 24;
+	const int dz = std::abs(diff.z) * 40;
+	const int across = 2 * std::max(dx, dy) + std::min(dx, dy);
+	const int up = 2 * dz;
+	return std::max(across, up) + std::min(across, up) / 2;
+}
+
+int BattleUnit::getSightBudgetLeft(const BattleUnit &target, Vec3<int> diff)
+{
+	// A psimorph is seen with a larger budget, a cloaked unit with half of it spent at once
+	int budget =
+	    target.agent->type.id == "AGENTTYPE_PSIMORPH" ? SIGHT_BUDGET_PSIMORPH : SIGHT_BUDGET;
+	if (target.isCloaked())
+	{
+		budget -= SIGHT_COST_CLOAKED;
+	}
+	return budget - getSightDistance(diff);
+}
+
 bool BattleUnit::isWithinVision(Vec3<int> pos)
 {
 	auto diff = pos - (Vec3<int>)position;
-	// Distance quick check
-	if (diff.x * diff.x + diff.y * diff.y > VIEW_DISTANCE * VIEW_DISTANCE)
+	// Distance quick check (the original's 1200, whatever the target)
+	if (getSightDistance(diff) >= SIGHT_BUDGET)
 	{
 		return false;
 	}
@@ -671,8 +694,15 @@ bool BattleUnit::calculateVisionToUnit(GameState &state, BattleUnit &u)
 		auto targetvVectorDelta = glm::normalize(target - eyesPos) * 0.75f;
 		target -= targetvVectorDelta;
 	}
-	auto c = map.findCollision(eyesPos, target, mapPartSet, tileObject, true, false,
-	                           VIEW_DISTANCE / (u.isCloaked() ? 2 : 1));
+	// The budget left after the distance must pay for the smoke on the way; OpenApoc's ray counts
+	// it in tiles of 48 on top of the straight distance
+	const int budgetLeft = getSightBudgetLeft(u, (Vec3<int>)u.position - (Vec3<int>)position);
+	if (budgetLeft <= 0)
+	{
+		return false;
+	}
+	const unsigned range = (unsigned)glm::length(target - eyesPos) + (unsigned)budgetLeft / 48 + 1;
+	auto c = map.findCollision(eyesPos, target, mapPartSet, tileObject, true, false, range);
 	if (c || c.outOfRange)
 	{
 		return false;
@@ -806,40 +836,13 @@ void BattleUnit::resetGoal()
 
 void BattleUnit::onReachGoal(GameState &state)
 {
-	// Remember who seen us before (for interrupt)
-	std::set<StateRef<BattleUnit>> enemiesThatSeenUsBefore;
-	if (state.current_battle->mode == Battle::Mode::TurnBased)
-	{
-		auto srthis = StateRef<BattleUnit>(&state, id);
-		for (auto &u : state.current_battle->units)
-		{
-			if (u.second->visibleEnemies.find(srthis) != u.second->visibleEnemies.end())
-			{
-				enemiesThatSeenUsBefore.insert(srthis);
-			}
-		}
-	}
 	refreshUnitVisibilityAndVision(state);
-	// Interrupt
+	// Entering a tile gives every unit whose side has seen us a chance to react, as in the
+	// original (doc/battle-behaviour-spec.md 1)
 	if (state.current_battle->mode == Battle::Mode::TurnBased)
 	{
-		auto srthis = StateRef<BattleUnit>(&state, id);
-		for (auto &u : state.current_battle->units)
-		{
-			if (u.second->visibleEnemies.find(srthis) != u.second->visibleEnemies.end())
-			{
-				// Mutual surprise rule: unit can interrupt us only if either is true:
-				// - he has seen us before
-				// - we don't see him now
-				if (enemiesThatSeenUsBefore.find({&state, u.first}) !=
-				        enemiesThatSeenUsBefore.end() ||
-				    visibleEnemies.find({&state, u.first}) == visibleEnemies.end())
-				{
-					state.current_battle->giveInterruptChanceToUnit(
-					    state, {&state, id}, {&state, u.first}, agent->getReactionValue());
-				}
-			}
-		}
+		state.current_battle->giveInterruptChanceToUnits(state, {&state, id},
+		                                                 agent->getReactionValue());
 	}
 }
 
@@ -938,9 +941,15 @@ bool BattleUnit::startAttacking(GameState &state, WeaponStatus status)
 				auto weapon = (status == WeaponStatus::FiringRightHand)
 				                  ? agent->getFirstItemInSlot(EquipmentSlotType::RightHand)
 				                  : agent->getFirstItemInSlot(EquipmentSlotType::LeftHand);
-				if (!weapon || !weapon->canFire(state, targetTile) ||
-				    !canAfford(state, getAttackCost(state, *weapon, targetTile), true, true))
+				if (!weapon || !weapon->canFire(state, targetTile))
 				{
+					return false;
+				}
+				// A shot respects the reserves in the unit's own turn (doc/battle-rules-spec.md
+				// 3.4)
+				if (!canAfford(state, getAttackCost(state, *weapon, targetTile)))
+				{
+					notifyReserve(state, false, false);
 					return false;
 				}
 			}
@@ -1401,18 +1410,49 @@ void BattleUnit::setReserveKneelMode(KneelingMode mode)
 
 void BattleUnit::refreshReserveCost(GameState &state)
 {
-	reserveShotCost = 0;
-	if (reserve_shot_mode == ReserveShotMode::None)
+	reserveShotCost = getReserveCost(state, true, false);
+}
+
+int BattleUnit::getReserveCost(GameState &state, bool ignoreKneelReserve,
+                               bool ignoreShootReserve) const
+{
+	// The original's reserve in quarter percent: three auto shots, a snap or an aimed shot plus
+	// 4 TU, and 10% for kneeling, at least 1 (doc/battle-rules-spec.md 3.4)
+	int quarterPercent = 0;
+	int flat = 0;
+	if (!ignoreShootReserve && reserve_shot_mode != ReserveShotMode::None)
 	{
-		return;
+		auto e1 = agent->getFirstItemInSlot(EquipmentSlotType::RightHand);
+		auto e2 = agent->getFirstItemInSlot(EquipmentSlotType::LeftHand);
+		auto weapon = e1 && e1->canFire(state) ? e1 : (e2 && e2->canFire(state) ? e2 : nullptr);
+		if (weapon)
+		{
+			const int delay = weapon->getPayloadType()->fire_delay / TICKS_MULTIPLIER;
+			switch (reserve_shot_mode)
+			{
+				case ReserveShotMode::Auto:
+					quarterPercent = delay * 3;
+					break;
+				case ReserveShotMode::Snap:
+					quarterPercent = delay * 2;
+					break;
+				default:
+					quarterPercent = delay * 4;
+					break;
+			}
+			flat = 4;
+		}
 	}
-	auto e1 = agent->getFirstItemInSlot(EquipmentSlotType::RightHand);
-	auto e2 = agent->getFirstItemInSlot(EquipmentSlotType::LeftHand);
-	auto weapon = e1 && e1->canFire(state) ? e1 : (e2 && e2->canFire(state) ? e2 : nullptr);
-	if (weapon)
+	if (!ignoreKneelReserve && reserve_kneel_mode != KneelingMode::None)
 	{
-		reserveShotCost = weapon->getFireCost((WeaponAimingMode)reserve_shot_mode, initialTU);
+		quarterPercent += 40;
 	}
+	int cost = initialTU * quarterPercent / 400 + flat;
+	if (cost == 0 && quarterPercent > 0)
+	{
+		cost = 1;
+	}
+	return cost;
 }
 
 bool BattleUnit::canAfford(GameState &state, int cost, bool ignoreKneelReserve,
@@ -1427,15 +1467,56 @@ bool BattleUnit::canAfford(GameState &state, int cost, bool ignoreKneelReserve,
 	    ignoreKneelReserve || state.current_battle->currentActiveOrganisation != owner;
 	ignoreShootReserve =
 	    ignoreShootReserve || state.current_battle->currentActiveOrganisation != owner;
-	if (!ignoreKneelReserve && reserve_kneel_mode != KneelingMode::None)
+	cost += getReserveCost(state, ignoreKneelReserve, ignoreShootReserve);
+	return agent->modified_stats.time_units >= cost;
+}
+
+void BattleUnit::notifyReserve(GameState &state, bool ignoreKneelReserve, bool ignoreShootReserve)
+{
+	auto &battle = *state.current_battle;
+	if (battle.mode != Battle::Mode::TurnBased || reserveMessageShown ||
+	    owner != battle.currentPlayer || battle.currentActiveOrganisation != owner)
 	{
-		cost += getBodyStateChangeCost(BodyState::Standing, BodyState::Kneeling);
+		return;
 	}
+	const int reserve = getReserveCost(state, ignoreKneelReserve, ignoreShootReserve);
+	if (reserve == 0 || reserve > agent->modified_stats.time_units)
+	{
+		return;
+	}
+	const bool kneel = !ignoreKneelReserve && reserve_kneel_mode != KneelingMode::None;
+	const bool shot = !ignoreShootReserve && reserve_shot_mode != ReserveShotMode::None &&
+	                  reserve > (kneel ? getReserveCost(state, false, true) : 0);
+	UString text;
+	if (shot)
+	{
+		switch (reserve_shot_mode)
+		{
+			case ReserveShotMode::Aimed:
+				text = kneel ? tr(": TUs reserved for kneeling and aimed shot")
+				             : tr(": TUs reserved for aimed shot");
+				break;
+			case ReserveShotMode::Snap:
+				text = kneel ? tr(": TUs reserved for kneeling and snap shot")
+				             : tr(": TUs reserved for snap shot");
+				break;
+			default:
+				text = kneel ? tr(": TUs reserved for kneeling and auto fire")
+				             : tr(": TUs reserved for auto fire");
+				break;
+		}
+	}
+	else
+	{
+		text = tr(": TUs reserved for kneeling");
+	}
+	sendAgentMessage(state, agent->name + text);
+	reserveMessageShown = true;
+	// The fire mode switches to the reserved one
 	if (!ignoreShootReserve && reserve_shot_mode != ReserveShotMode::None)
 	{
-		cost += reserveShotCost;
+		fire_aiming_mode = (WeaponAimingMode)reserve_shot_mode;
 	}
-	return agent->modified_stats.time_units >= cost;
 }
 
 bool BattleUnit::spendTU(GameState &state, int cost, bool ignoreKneelReserve,
@@ -1447,6 +1528,7 @@ bool BattleUnit::spendTU(GameState &state, int cost, bool ignoreKneelReserve,
 	}
 	if (!canAfford(state, cost, ignoreKneelReserve, ignoreShootReserve))
 	{
+		notifyReserve(state, ignoreKneelReserve, ignoreShootReserve);
 		return false;
 	}
 	agent->modified_stats.time_units -= cost;
@@ -1462,6 +1544,33 @@ bool BattleUnit::spendTU(GameState &state, int cost, bool ignoreKneelReserve,
 	return true;
 }
 
+bool BattleUnit::checkActionTU(GameState &state, int cost, const UString &text)
+{
+	if (state.current_battle->mode != Battle::Mode::TurnBased || canAfford(state, cost))
+	{
+		return true;
+	}
+	notifyReserve(state, false, false);
+	if (owner == state.current_battle->currentActiveOrganisation)
+	{
+		sendAgentMessage(state, format("{0}{1}", text, cost));
+	}
+	return false;
+}
+
+bool BattleUnit::orderPsiAttack(GameState &state, StateRef<BattleUnit> target, PsiStatus status,
+                                StateRef<AEquipmentType> item)
+{
+	// Psi energy is checked first; a paid attempt is spent even if the attack fails
+	if (agent->modified_stats.psi_energy < getPsiCost(status) ||
+	    !checkActionTU(state, getPsiAttemptCost(), tr("Not enough TU's - TU cost per attempt: ")) ||
+	    !spendTU(state, getPsiAttemptCost()))
+	{
+		return false;
+	}
+	return startAttackPsi(state, target, status, item);
+}
+
 void BattleUnit::spendRemainingTU(GameState &state, bool allowInterrupt)
 {
 	agent->modified_stats.time_units = 0;
@@ -1472,15 +1581,22 @@ void BattleUnit::spendRemainingTU(GameState &state, bool allowInterrupt)
 	}
 }
 
-int BattleUnit::getPickupCost() const { return initialTU * 10 / 100; }
+int BattleUnit::getPercentageCost(int quarterPercent) const
+{
+	// The original's percentage costs are in quarter percent of the turn's TUs, at least 1
+	// (doc/battle-rules-spec.md 3.2)
+	return std::max(1, initialTU * quarterPercent / 400);
+}
 
-int BattleUnit::getThrowCost() const { return initialTU * 18 / 100; }
+int BattleUnit::getPickupCost() const { return getPercentageCost(40); }
 
-int BattleUnit::getMedikitCost() const { return initialTU * 375 / 1000; }
+int BattleUnit::getThrowCost() const { return getPercentageCost(80); }
 
-int BattleUnit::getMotionScannerCost() const { return initialTU * 10 / 100; }
+int BattleUnit::getMedikitCost() const { return getPercentageCost(150); }
 
-int BattleUnit::getTeleporterCost() const { return initialTU * 55 / 100; }
+int BattleUnit::getMotionScannerCost() const { return getPercentageCost(40); }
+
+int BattleUnit::getTeleporterCost() const { return getPercentageCost(220); }
 
 int BattleUnit::getTeleporterCharge(Vec3<int> target) const
 {
@@ -1495,60 +1611,55 @@ int BattleUnit::getTeleporterCharge(Vec3<int> target) const
 	return (larger + smaller / 2) / 2;
 }
 
+int BattleUnit::getPsiAttemptCost() const { return getPercentageCost(40); }
+
 int BattleUnit::getTurnCost() const { return 1; }
 
 int BattleUnit::getBodyStateChangeCost(BodyState from, BodyState to) const
 {
-	// If not within these conditions, it costs nothing!
-	switch (to)
+	if (to == BodyState::Throwing)
 	{
-		case BodyState::Flying:
-		case BodyState::Standing:
-			switch (from)
-			{
-				case BodyState::Kneeling:
-					return 8;
-				case BodyState::Prone:
-					return 16;
-				default:
-					return 0;
-			}
-			break;
-		case BodyState::Kneeling:
-			switch (from)
-			{
-				case BodyState::Prone:
-				case BodyState::Standing:
-				case BodyState::Flying:
-					return 8;
-				default:
-					return 0;
-			}
-			break;
-		case BodyState::Prone:
-			switch (from)
-			{
-				case BodyState::Kneeling:
-				case BodyState::Standing:
-				case BodyState::Flying:
-					return 8;
-				default:
-					return 0;
-			}
-			break;
-		case BodyState::Throwing:
-			return getThrowCost();
-		default:
-			return 0;
+		return getThrowCost();
 	}
+	// Stance level: standing (flying is a separate flag in the original), kneeling, prone. Each
+	// step costs 10% of the turn's TUs (doc/battle-rules-spec.md 3.3)
+	auto level = [](BodyState state)
+	{
+		switch (state)
+		{
+			case BodyState::Standing:
+			case BodyState::Flying:
+				return 0;
+			case BodyState::Kneeling:
+				return 1;
+			case BodyState::Prone:
+				return 2;
+			default:
+				return -1;
+		}
+	};
+	const int fromLevel = level(from);
+	const int toLevel = level(to);
+	if (fromLevel < 0 || toLevel < 0 || fromLevel == toLevel)
+	{
+		return 0;
+	}
+	return std::abs(fromLevel - toLevel) * getPercentageCost(40);
 }
 
 void BattleUnit::beginTurn(GameState &state)
 {
-	std::ignore = state;
 	tilesMoved = 0;
 	agent->modified_stats.restoreTU();
+	// A humanoid with a fatal wound in the legs loses 10 TU, keeping at least 10
+	// (doc/battle-rules-spec.md 3.6)
+	if (agent->type->bodyKind < 2 && fatalWounds[BodyPart::Legs] > 0)
+	{
+		agent->modified_stats.time_units = std::max(10, agent->modified_stats.time_units - 10);
+	}
 	initialTU = agent->modified_stats.time_units;
+	reserveMessageShown = false;
+	refreshReserveCost(state);
 	if (!missions.empty() && missions.front()->type == BattleUnitMission::Type::AcquireTU)
 	{
 		missions.front()->allowContinue = true;
@@ -2168,7 +2279,9 @@ void BattleUnit::update(GameState &state, unsigned int ticks)
 		// Unit regeneration
 		updateRegen(state, ticks);
 	}
-	// Unit cloak - even in TB unit returns to cloaked after firing based on time
+	// Stamina is spent by time in both modes (doc/battle-rules-spec.md 6)
+	updateStamina(state, ticks);
+	// Unit cloak: cloaked while a cloaking field is in hand
 	updateCloak(state, ticks);
 	// Unit events - was under fire, was requested to give way etc.
 	updateEvents(state);
@@ -2264,22 +2377,18 @@ void BattleUnit::updateTB(GameState &state)
 	updateRegen(state, TICKS_REGEN_PER_TURN);
 }
 
-void BattleUnit::updateCloak(GameState &state [[maybe_unused]], unsigned int ticks)
+void BattleUnit::updateCloak(GameState &state [[maybe_unused]], unsigned int ticks [[maybe_unused]])
 {
 	if (isConscious())
 	{
 		auto e1 = agent->getFirstItemInSlot(EquipmentSlotType::LeftHand);
 		auto e2 = agent->getFirstItemInSlot(EquipmentSlotType::RightHand);
 
-		if (cloakTicksAccumulated < CLOAK_TICKS_REQUIRED_UNIT)
-		{
-			cloakTicksAccumulated += ticks;
-		}
-		if ((!e1 || e1->type->type != AEquipmentType::Type::CloakingField) &&
-		    (!e2 || e2->type->type != AEquipmentType::Type::CloakingField))
-		{
-			cloakTicksAccumulated = 0;
-		}
+		// The original cloaks a unit at once while a hand holds a cloaking field, and firing
+		// does not uncloak it (doc/battle-rules-spec.md 11)
+		const bool held = (e1 && e1->type->type == AEquipmentType::Type::CloakingField) ||
+		                  (e2 && e2->type->type == AEquipmentType::Type::CloakingField);
+		cloakTicksAccumulated = held ? CLOAK_TICKS_REQUIRED_UNIT : 0;
 	}
 }
 
@@ -2526,68 +2635,83 @@ void BattleUnit::updateRegen(GameState &state, unsigned int ticks)
 		}
 		agent->updateMindShield();
 		rechargeShields(state);
-		// Sta regen or expenditure RT
-		if (realTime)
-		{
-			switch (current_movement_state)
-			{
-				// Regen if not moving
-				case MovementState::None:
-				{
-					int staRegen = agent->current_stats.stamina >= 1920
-					                   ? 30
-					                   : (agent->current_stats.stamina >= 1280 ? 20 : 10);
-					agent->modified_stats.stamina = std::min(
-					    agent->modified_stats.stamina + staRegen, agent->current_stats.stamina);
-				}
-				break;
-				// No expenditure for special movements
-				case MovementState::Strafing:
-				case MovementState::Brainsuck:
-					break;
-				// If Prone 1/sec
-				case MovementState::Reverse:
-				case MovementState::Normal:
-					if (current_body_state != BodyState::Prone)
-					{
-						break;
-					}
-					if (agent->modified_stats.stamina > 10)
-					{
-						agent->modified_stats.stamina -= 10;
-						experience.staminaSpent += 10;
-					}
-					else
-					{
-						agent->modified_stats.stamina = 0;
-					}
-					break;
-				// If Running 3/sec
-				case MovementState::Running:
-					if (agent->modified_stats.stamina > 30)
-					{
-						agent->modified_stats.stamina -= 30;
-						experience.staminaSpent += 30;
-					}
-					else
-					{
-						agent->modified_stats.stamina = 0;
-					}
-					break;
-			}
-		}
 	}
 	// Sta regen TB
 	if (!realTime)
 	{
-		int staRegen = agent->current_stats.stamina >= 1920
-		                   ? 60
-		                   : (agent->current_stats.stamina >= 1280 ? 40 : 20);
-		int tuLeft = 100 * agent->modified_stats.time_units / agent->current_stats.time_units;
-		staRegen = tuLeft < 9 ? 0 : (tuLeft < 18 ? staRegen / 2 : staRegen);
-		agent->modified_stats.stamina =
-		    std::min(agent->modified_stats.stamina + staRegen, agent->current_stats.stamina);
+		agent->modified_stats.stamina = std::min(
+		    agent->modified_stats.stamina + getTurnStaminaRecovery(), agent->current_stats.stamina);
 	}
+}
+
+int BattleUnit::getTurnStaminaRecovery() const
+{
+	// max(1, max / 64) for every 9% of the TUs left, on the original's scale (internal / 10)
+	const int maxTU = std::max(1, agent->current_stats.time_units);
+	const int perStep = std::max(1, agent->current_stats.stamina / 10 / 64);
+	return 10 * perStep * (agent->modified_stats.time_units * 400 / maxTU / 36);
+}
+
+void BattleUnit::updateStamina(GameState &state, unsigned int ticks)
+{
+	const bool realTime = state.current_battle->mode == Battle::Mode::RealTime;
+	staminaTicksAccumulated += ticks;
+	while (staminaTicksAccumulated >= TICKS_PER_SECOND)
+	{
+		staminaTicksAccumulated -= TICKS_PER_SECOND;
+		const bool moving = current_movement_state != MovementState::None &&
+		                    current_movement_state != MovementState::Brainsuck;
+		if (!moving)
+		{
+			// Rest recovers max(1, max / 64) in real time only
+			if (realTime)
+			{
+				agent->modified_stats.stamina =
+				    std::min(agent->modified_stats.stamina +
+				                 10 * std::max(1, agent->current_stats.stamina / 10 / 64),
+				             agent->current_stats.stamina);
+			}
+		}
+		else
+		{
+			// Firing while moving -1, moving prone -1, running (not flying) -3
+			int drain = exertion ? 10 : 0;
+			if (current_body_state == BodyState::Prone)
+			{
+				drain += 10;
+			}
+			if (current_movement_state == MovementState::Running &&
+			    current_body_state != BodyState::Flying)
+			{
+				drain += 30;
+			}
+			drain = std::min(drain, agent->modified_stats.stamina);
+			agent->modified_stats.stamina -= drain;
+			experience.staminaSpent += drain;
+		}
+		exertion = false;
+	}
+}
+
+int BattleUnit::getMovementSpeed() const
+{
+	// Base speed TU / 8 rounded, 5..14, slowed by encumbrance like the TUs and by a leg wound
+	int base = agent->current_stats.speed / 8 + (agent->current_stats.speed % 8 > 4 ? 1 : 0);
+	base = clamp(base, 5, 14);
+	int weight = 0;
+	for (auto &item : agent->equipment)
+	{
+		weight += item->getWeight();
+	}
+	const int s2 = 16 * agent->current_stats.strength * agent->current_stats.strength;
+	const int w2 = weight * weight;
+	int speed = std::max(0, (2 * base * (s2 - w2) + s2 + w2) / (2 * (s2 + w2)));
+	if (agent->type->bodyKind < 2 && fatalWounds.count(BodyPart::Legs) &&
+	    fatalWounds.at(BodyPart::Legs) > 0)
+	{
+		speed--;
+	}
+	return speed > 0 ? speed : 1;
 }
 
 void BattleUnit::updateEvents(GameState &state)
@@ -3134,9 +3258,16 @@ void BattleUnit::updateMovementFalling(GameState &state, unsigned int &moveTicks
 				setPosition(state, restingPosition, true);
 			}
 			resetGoal();
-			// FIXME: Deal fall damage before nullifying this
-			// FIXME: Play falling sound
 			velocity = {0.0f, 0.0f, 0.0f};
+			// Fall damage to the legs as a falling object, through armour; brainsuckers take
+			// none (doc/battle-rules-spec.md 8)
+			const int fallDamage = getFallDamage(fallStartZ - position.z);
+			fallStartZ = position.z;
+			if (fallDamage > 0 && !agent->isBrainsucker)
+			{
+				applyDamage(state, fallDamage, {&state, "DAMAGETYPE_FALLING_OBJECT"},
+				            BodyPart::Legs, DamageSource::Impact);
+			}
 		}
 	}
 }
@@ -3668,6 +3799,42 @@ bool BattleUnit::updateAttackingRunCanFireChecks(GameState &state, unsigned int 
 	return true;
 }
 
+Vec3<float> BattleUnit::getTileAimPosition(Vec3<int> tile) const
+{
+	// The original aims at the tile's feature, else its ground, at the part's aim offset
+	// (doc/battle-rules-spec.md 5)
+	sp<BattleMapPart> ground, feature;
+	auto &map = tileObject->map;
+	if (map.tileIsValid(tile))
+	{
+		for (auto &obj : map.getTile(tile)->ownedObjects)
+		{
+			if (obj->getType() == TileObject::Type::Ground)
+			{
+				ground = std::static_pointer_cast<TileObjectBattleMapPart>(obj)->getOwner();
+			}
+			else if (obj->getType() == TileObject::Type::Feature)
+			{
+				feature = std::static_pointer_cast<TileObjectBattleMapPart>(obj)->getOwner();
+			}
+		}
+	}
+	return getTileAimPosition(tile, ground ? ground->type.getSp() : nullptr,
+	                          feature ? feature->type.getSp() : nullptr);
+}
+
+Vec3<float> BattleUnit::getTileAimPosition(Vec3<int> tile, sp<BattleMapPartType> ground,
+                                           sp<BattleMapPartType> feature)
+{
+	auto part = feature ? feature : ground;
+	if (!part)
+	{
+		return (Vec3<float>)tile + Vec3<float>{0.5f, 0.5f, 10.0f / 40.0f};
+	}
+	const auto &offset = part->aimOffset;
+	return (Vec3<float>)tile + Vec3<float>{offset.x / 24.0f, offset.y / 24.0f, offset.z / 40.0f};
+}
+
 void BattleUnit::updateAttacking(GameState &state, unsigned int ticks)
 {
 	if (isAttacking())
@@ -3679,7 +3846,6 @@ void BattleUnit::updateAttacking(GameState &state, unsigned int ticks)
 		}
 		// Prepare all needed positions
 		static const Vec3<float> offsetTile = {0.5f, 0.5f, 0.0f};
-		static const Vec3<float> offsetTileGround = {0.5f, 0.5f, 10.0f / 40.0f};
 		Vec3<float> muzzleLocation = getMuzzleLocation();
 		Vec3<float> targetPosition;
 		switch (targetingMode)
@@ -3697,7 +3863,7 @@ void BattleUnit::updateAttacking(GameState &state, unsigned int ticks)
 				break;
 			}
 			case TargetingMode::TileGround:
-				targetPosition = (Vec3<float>)targetTile + offsetTileGround;
+				targetPosition = getTileAimPosition(targetTile);
 				break;
 			case TargetingMode::NoTarget:
 				LogError("Invalid targeting mode NoTarget while targeting");
@@ -3877,12 +4043,12 @@ void BattleUnit::updateFiring(GameState &state, sp<AEquipment> &weaponLeft,
 					}
 				}
 				else if (realTime || spendTU(state, getAttackCost(state, *firingWeapon, targetTile),
-				                             true, true, true))
+				                             false, false, true))
 				{
 					// Can fire and can afford firing, FIRE!
 					firingWeapon->fire(state, targetPosAdjusted,
 					                   targetingMode == TargetingMode::Unit ? targetUnit : nullptr);
-					cloakTicksAccumulated = 0;
+					exertion = true;
 					if (agent->type->inventory)
 					{
 						displayedItem = firingWeapon->type;
@@ -4061,7 +4227,15 @@ void BattleUnit::startFalling(GameState &state)
 	}
 	setMovementState(MovementState::None);
 	falling = true;
+	fallStartZ = position.z;
 	launched = false;
+}
+
+int BattleUnit::getFallDamage(float levels)
+{
+	// 40 height units a level: nothing up to 41, then max(1, (d - 40) / 2)
+	const int d = (int)(levels * 40.0f);
+	return d > 41 ? std::max(1, (d - 40) / 2) : 0;
 }
 
 bool BattleUnit::calculateVelocityForLaunch(float distanceXY, float diffZ, float &velocityXY,
@@ -4595,6 +4769,17 @@ void BattleUnit::applyHazardTurnBased(GameState &state, int timeUnits)
 	{
 		applyHazardEffect(state);
 	}
+}
+
+void BattleUnit::sendAgentMessage(GameState &state, const UString &text) const
+{
+	if (owner != state.current_battle->currentPlayer || !agent->type->allowsDirectControl)
+	{
+		return;
+	}
+	auto event = new GameAgentEvent(GameEventType::AgentMessage, {&state, agent.id});
+	event->text = text;
+	fw().pushEvent(event);
 }
 
 void BattleUnit::sendAgentEvent(GameState &state, GameEventType type, bool checkOwnership,
@@ -5578,9 +5763,10 @@ bool BattleUnit::useItem(GameState &state, sp<AEquipment> item)
 				if (state.current_battle->mode == Battle::Mode::TurnBased)
 				{
 					// 10% of max TUs
-					if (!spendTU(state, getMotionScannerCost()))
+					if (!checkActionTU(state, getMotionScannerCost(),
+					                   tr("Not enough TU's - TU cost to activate: ")) ||
+					    !spendTU(state, getMotionScannerCost()))
 					{
-						LogWarning("Notify unsufficient TU for motion scanner");
 						return false;
 					}
 				}

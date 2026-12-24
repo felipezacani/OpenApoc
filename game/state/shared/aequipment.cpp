@@ -117,6 +117,67 @@ int AEquipment::getAccuracy(BodyState bodyState, MovementState movementState,
 
 */
 
+int AEquipment::getThrowAccuracy(BodyState bodyState, MovementState movementState,
+                                 float accuracy) const
+{
+	// The original's throw error: twice the miss figure with the movement and stance factors,
+	// x1.1 from the left hand, then injury, wounds, berserk and a brainsucker as for a shot; no
+	// weapon, fire mode or flying term (doc/battle-rules-spec.md 4)
+	float skill = 2.0f * (1.0f - accuracy / 100.0f);
+	switch (movementState)
+	{
+		case MovementState::None:
+		case MovementState::Brainsuck:
+			skill *= 0.8f;
+			break;
+		default:
+			skill *= bodyState == BodyState::Prone ? 1.0f : 1.25f;
+			break;
+	}
+	if (bodyState == BodyState::Kneeling)
+	{
+		skill *= 0.8f;
+	}
+	else if (bodyState == BodyState::Prone)
+	{
+		skill *= 0.6f;
+	}
+	const bool inHand = equippedSlotType == EquipmentSlotType::LeftHand ||
+	                    equippedSlotType == EquipmentSlotType::RightHand;
+	if (equippedSlotType == EquipmentSlotType::LeftHand)
+	{
+		skill *= 1.1f;
+	}
+	float injury = 0.0f, wounds = 0.0f, berserk = 0.0f, brainsucker = 0.0f;
+	auto unit = ownerUnit ? ownerUnit : (ownerAgent ? ownerAgent->unit : nullptr);
+	if (unit)
+	{
+		auto &agent = *unit->agent;
+		injury = (float)(agent.current_stats.health - agent.modified_stats.health) /
+		         (float)agent.current_stats.health;
+		if (agent.type->bodyKind < 2)
+		{
+			int count = 0;
+			for (auto &w : unit->fatalWounds)
+			{
+				const bool arm = w.first == BodyPart::LeftArm || w.first == BodyPart::RightArm;
+				if ((!inHand && arm) || w.first == (equippedSlotType == EquipmentSlotType::LeftHand
+				                                        ? BodyPart::LeftArm
+				                                        : BodyPart::RightArm))
+				{
+					count += w.second;
+				}
+			}
+			wounds = 1.5f * count;
+		}
+		berserk = unit->moraleState == MoraleState::Berserk ? 2.0f : 0.0f;
+		brainsucker = unit->brainSucker ? 10.0f : 0.0f;
+	}
+	const float total = sqrtf(skill * skill + injury * injury + wounds * wounds +
+	                          berserk * berserk + brainsucker * brainsucker);
+	return std::max(0, (int)(100.0f - total * 100.0f));
+}
+
 int AEquipment::getAccuracy(BodyState bodyState, MovementState movementState,
                             WeaponAimingMode fireMode, bool thrown)
 {
@@ -129,8 +190,7 @@ int AEquipment::getAccuracy(BodyState bodyState, MovementState movementState,
 
 	if (thrown)
 	{
-		return (int)accuracy;
-		// Throwing accuracy is unaffected by movement, stance or mode of fire
+		return getThrowAccuracy(bodyState, movementState, accuracy);
 	}
 
 	StateRef<AEquipmentType> payload = getPayloadType();
@@ -164,17 +224,16 @@ int AEquipment::getAccuracy(BodyState bodyState, MovementState movementState,
 	// Firing mode: Auto increases dispersion and Aimed decreases by factors of 2
 	agentDispersion *= 0.5f * (float)fireMode;
 
-	// Moving affects dispersion
+	// Moving affects dispersion: at full pace walking and running are alike, crawling is slower
+	// (doc/battle-rules-spec.md 1)
 	switch (movementState)
 	{
 		case MovementState::None:
+		case MovementState::Brainsuck:
 			agentDispersion *= 0.8f;
 			break;
-		case MovementState::Running:
-			agentDispersion *= 1.25f;
-			break;
 		default:
-			agentDispersion *= 0.95f;
+			agentDispersion *= bodyState == BodyState::Prone ? 1.0f : 1.25f;
 			break;
 	}
 
@@ -199,6 +258,7 @@ int AEquipment::getAccuracy(BodyState bodyState, MovementState movementState,
 	float healthDispersion = 0.0f;
 	float woundDispersion = 0.0f;
 	float berserkDispersion = 0.0f;
+	float brainsuckerDispersion = 0.0f;
 	if (ownerAgent)
 	{
 		auto unit = ownerAgent->unit;
@@ -207,47 +267,43 @@ int AEquipment::getAccuracy(BodyState bodyState, MovementState movementState,
 		if (equippedSlotType == EquipmentSlotType::LeftHand ||
 		    equippedSlotType == EquipmentSlotType::RightHand)
 		{
-			// Big guns have a penalty if other hand is occupied : 1.4x dispersion
-			if (type->equipscreen_size.x * type->equipscreen_size.y > 4 &&
-			    ownerAgent->getFirstItemInSlot(EquipmentSlotType::LeftHand) &&
-			    ownerAgent->getFirstItemInSlot(EquipmentSlotType::RightHand))
+			// Both hands full and either item big: 1.4x dispersion (doc/battle-rules-spec.md 1)
+			auto left = ownerAgent->getFirstItemInSlot(EquipmentSlotType::LeftHand);
+			auto right = ownerAgent->getFirstItemInSlot(EquipmentSlotType::RightHand);
+			auto big = [](const sp<AEquipment> &item)
+			{ return item->type->equipscreen_size.x * item->type->equipscreen_size.y > 4; };
+			if (left && right && (big(left) || big(right)))
 			{
 				agentDispersion *= 1.4f;
 			}
 		}
 
-		// 1.5 dispersion for every fatal wound in the arm used to hold the weapon
+		// 1.5 dispersion for every fatal wound in the arm used to hold the weapon, for humanoid
+		// body kinds only (doc/battle-rules-spec.md 1)
 		// Assume right hand if not yet holding it in hands
-		if (ownerAgent->type->inventory)
+		if (ownerAgent->type->bodyKind < 2)
 		{
 			woundDispersion = 1.5f * (float)(equippedSlotType == EquipmentSlotType::LeftHand
 			                                     ? unit->fatalWounds[BodyPart::LeftArm]
 			                                     : unit->fatalWounds[BodyPart::RightArm]);
 		}
-		// Wound dispersion for aliens without inventory
-		else
-		{
-			int totalWounds = 0;
-			for (auto &entry : unit->fatalWounds)
-			{
-				totalWounds += entry.second;
-			}
-			woundDispersion = totalWounds;
-		}
 
-		// Health penalty
+		// Health penalty: the share of maximum health lost (doc/battle-rules-spec.md 1)
 		healthDispersion =
 		    (float)(ownerAgent->current_stats.health - ownerAgent->modified_stats.health) /
-		    (float)ownerAgent->modified_stats.health;
+		    (float)ownerAgent->current_stats.health;
 
 		// Berserk penalty
 		berserkDispersion = unit->moraleState == MoraleState::Berserk ? 2.0f : 0.0f;
+
+		// A brainsucker on the firer (doc/battle-rules-spec.md 1)
+		brainsuckerDispersion = unit->brainSucker ? 10.0f : 0.0f;
 	}
 
-	float totalDispersion =
-	    sqrtf(agentDispersion * agentDispersion + weaponDispersion * weaponDispersion +
-	          healthDispersion * healthDispersion + woundDispersion * woundDispersion +
-	          berserkDispersion * berserkDispersion);
+	float totalDispersion = sqrtf(
+	    agentDispersion * agentDispersion + weaponDispersion * weaponDispersion +
+	    healthDispersion * healthDispersion + woundDispersion * woundDispersion +
+	    berserkDispersion * berserkDispersion + brainsuckerDispersion * brainsuckerDispersion);
 	return std::max(0, (int)(100.0f - totalDispersion * 100.0f));
 }
 
@@ -263,7 +319,10 @@ int AEquipment::getFireCost(WeaponAimingMode fireMode)
 
 int AEquipment::getFireCost(WeaponAimingMode fireMode, int maxTU)
 {
-	return getFireCost(fireMode) * maxTU / 100;
+	// Aimed F, snap F / 2, auto F / 4 percent of the turn's TUs, computed in quarter percent and
+	// at least 1 (doc/battle-rules-spec.md 3.2)
+	const int quarterPercent = getPayloadType()->fire_delay / TICKS_MULTIPLIER * 4 / (int)fireMode;
+	return std::max(1, maxTU * quarterPercent / 400);
 }
 
 void AEquipment::stopFiring()
@@ -282,7 +341,22 @@ void AEquipment::startFiring(WeaponAimingMode fireMode, bool instant)
 	}
 	else
 	{
-		weapon_fire_ticks_remaining = getPayloadType()->fire_delay / (int)fireMode;
+		// The original's hand timer, in its time units: F for a snap shot, F / 2 for auto fire,
+		// 2F for an aimed shot (doc/battle-rules-spec.md 2)
+		const int delay = getPayloadType()->fire_delay / TICKS_MULTIPLIER;
+		int interval = delay;
+		switch (fireMode)
+		{
+			case WeaponAimingMode::Auto:
+				interval = delay / 2;
+				break;
+			case WeaponAimingMode::Aimed:
+				interval = delay * 2;
+				break;
+			default:
+				break;
+		}
+		weapon_fire_ticks_remaining = interval * TICKS_MULTIPLIER;
 	}
 	readyToFire = false;
 	aimingMode = fireMode;
@@ -417,9 +491,22 @@ void AEquipment::updateInner(GameState &state, unsigned int ticks)
 	auto payload = getPayloadType();
 	if (payload && payload->recharge > 0 && ammo < payload->max_ammo)
 	{
-		if (state.current_battle->mode == Battle::Mode::TurnBased)
+		if (state.current_battle->mode == Battle::Mode::TurnBased &&
+		    type->type == AEquipmentType::Type::DisruptorShield)
 		{
 			ammo += payload->rechargeTB;
+			ammo = std::min(payload->max_ammo, ammo);
+		}
+		else if (state.current_battle->mode == Battle::Mode::TurnBased)
+		{
+			// The original runs 400 counts of the battle clock between rounds and recharges at
+			// every whole second of them (doc/battle-rules-spec.md 9)
+			recharge_ticks_accumulated += TICKS_BETWEEN_ROUNDS;
+			while (recharge_ticks_accumulated >= TICKS_PER_SECOND)
+			{
+				recharge_ticks_accumulated -= TICKS_PER_SECOND;
+				ammo += payload->recharge;
+			}
 			ammo = std::min(payload->max_ammo, ammo);
 		}
 		else
@@ -988,6 +1075,57 @@ float AEquipment::getMaxThrowDistance(int weight, int strength, int heightDiffer
 	return std::max(0.0f, std::min(max, (float)strength / ((float)weight - 1) - 2 + mod));
 }
 
+int AEquipment::getThrowPower(int strength, int weight)
+{
+	// doc/battle-rules-spec.md 4
+	const int s = strength;
+	const int strength2 = s * 49 * s / 25;
+	const int weight2 = weight * weight;
+	const int power = (s * 7 / 160 + 16) * (strength2 - weight2) / (strength2 + weight2 * 128);
+	return std::max(0, power);
+}
+
+int AEquipment::getThrowRange(int power)
+{
+	return (int)std::round(power * power * 250.0 / 121.0) / 24;
+}
+
+int AEquipment::getThrowRise(int power)
+{
+	return (int)std::round(power * power * 125.0 / 121.0) / 40;
+}
+
+int AEquipment::getThrowPower(const BattleUnit &unit) const
+{
+	// x0.9 from the left hand, /4 with a fatal wound in the throwing arm (humanoids only); an item
+	// not in a hand is weakened only when both arms are wounded (doc/battle-rules-spec.md 4)
+	int strength = unit.agent->modified_stats.strength;
+	auto wounds = [&unit](BodyPart part)
+	{
+		auto it = unit.fatalWounds.find(part);
+		return it != unit.fatalWounds.end() && it->second > 0;
+	};
+	const bool humanoid = unit.agent->type->bodyKind < 2;
+	if (equippedSlotType == EquipmentSlotType::LeftHand ||
+	    equippedSlotType == EquipmentSlotType::RightHand)
+	{
+		const bool left = equippedSlotType == EquipmentSlotType::LeftHand;
+		if (left)
+		{
+			strength = strength * 9 / 10;
+		}
+		if (humanoid && wounds(left ? BodyPart::LeftArm : BodyPart::RightArm))
+		{
+			strength /= 4;
+		}
+	}
+	else if (humanoid && wounds(BodyPart::LeftArm) && wounds(BodyPart::RightArm))
+	{
+		strength /= 4;
+	}
+	return getThrowPower(strength, getWeight());
+}
+
 // Calculate starting velocity among xy and z to reach target
 bool AEquipment::calculateNextVelocityForThrow(float distanceXY, float diffZ, float &velocityXY,
                                                float &velocityZ)
@@ -1053,14 +1191,24 @@ bool AEquipment::calculateNextVelocityForThrow(float distanceXY, float diffZ, fl
 
 bool AEquipment::getVelocityForThrowLaunch(const BattleUnit *unit, const TileMap &map, int strength,
                                            int weight, Vec3<float> startPos, Vec3<int> target,
-                                           float &velocityXY, float &velocityZ)
+                                           float &velocityXY, float &velocityZ, int throwPower)
 {
 	// Check distance to target
 	Vec3<int> pos = startPos;
 	Vec3<float> targetVectorXY = target - pos;
 	targetVectorXY = {targetVectorXY.x, targetVectorXY.y, 0.0f};
 	float distance = glm::length(targetVectorXY);
-	if (distance >= getMaxThrowDistance(weight, strength, pos.z - target.z))
+	if (throwPower >= 0)
+	{
+		// A unit's throw: the original's range and rise (doc/battle-rules-spec.md 4)
+		const int range = getThrowRange(throwPower);
+		const int dx = target.x - pos.x, dy = target.y - pos.y;
+		if (dx * dx + dy * dy > range * range || target.z - pos.z > getThrowRise(throwPower))
+		{
+			return false;
+		}
+	}
+	else if (distance >= getMaxThrowDistance(weight, strength, pos.z - target.z))
 	{
 		return false;
 	}
@@ -1104,9 +1252,9 @@ bool AEquipment::getCanThrow(const BattleUnit &unit, Vec3<int> target)
 bool AEquipment::getVelocityForThrow(const BattleUnit &unit, Vec3<int> target, float &velocityXY,
                                      float &velocityZ) const
 {
-	return getVelocityForThrowLaunch(&unit, unit.tileObject->map,
-	                                 unit.agent->modified_stats.strength, getWeight(),
-	                                 unit.getThrownItemLocation(), target, velocityXY, velocityZ);
+	return getVelocityForThrowLaunch(
+	    &unit, unit.tileObject->map, unit.agent->modified_stats.strength, getWeight(),
+	    unit.getThrownItemLocation(), target, velocityXY, velocityZ, getThrowPower(unit));
 }
 
 bool AEquipment::getVelocityForLaunch(const BattleUnit &unit, Vec3<int> target, float &velocityXY,

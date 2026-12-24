@@ -272,9 +272,10 @@ class Battle : public std::enable_shared_from_this<Battle>
 	void queueVisionRefresh(Vec3<int> tile);
 
 	// Notify scanners about movement at position
-	void notifyScanners(Vec3<int> position);
 
 	// Notify about action happening
+	// Whether a unit has the TUs to react (doc/battle-behaviour-spec.md 1)
+	static bool canAffordReaction(BattleUnit &u);
 	void notifyAction(Vec3<int> location = {-1, -1, -1}, StateRef<BattleUnit> actorUnit = nullptr);
 
 	// Which of the candidates (battle score, rank number) are promoted, in order, given how many

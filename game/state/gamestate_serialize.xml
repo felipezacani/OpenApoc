@@ -151,6 +151,7 @@
     <member>armor</member>
     <member>damage_modifier</member>
     <member>inventory</member>
+    <member>bodyKind</member>
     <member>built_in_weapon_left</member>
     <member>built_in_weapon_right</member>
     <member>equipment_layout</member>
@@ -580,6 +581,7 @@
     <member>item</member>
     <member>velocityXY</member>
     <member>velocityZ</member>
+    <member>returnBodyState</member>
     <member>timeToSnooze</member>
     <member>allowContinue</member>
     <member>targetBodyState</member>
@@ -638,6 +640,7 @@
     <member>fire_burn_time</member>
     <member>block</member>
     <member>size</member>
+    <member>aimOffset</member>
     <member>damaged_map_part</member>
     <member>alternative_map_part</member>
     <member>animation_frames</member>
@@ -907,6 +910,8 @@
     <member>healingTicksRemainingLeft</member>
     <member>woundTicksAccumulated</member>
     <member>regenTicksAccumulated</member>
+    <member>staminaTicksAccumulated</member>
+    <member>exertion</member>
     <member>stunDamage</member>
     <member>enzymeDebuffTicksAccumulated</member>
     <member>enzymeDebuffIntensity</member>
@@ -927,6 +932,7 @@
     <member>kneeling_mode</member>
     <member>reserve_shot_mode</member>
     <member>reserve_kneel_mode</member>
+    <member>reserveMessageShown</member>
     <member>body_animation_ticks_remaining</member>
     <member>body_animation_ticks_total</member>
     <member>body_animation_ticks_static</member>
@@ -952,6 +958,7 @@
     <member>retreated</member>
     <member>destroyed</member>
     <member>falling</member>
+    <member>fallStartZ</member>
     <member>launched</member>
     <member>launchGoal</member>
     <member>bounced</member>
@@ -2183,6 +2190,9 @@
   <object>
     <name>BattleScanner</name>
     <member>movementTicks</member>
+    <member>snapshot</member>
+    <member>previousSnapshot</member>
+    <member>cycleStep</member>
     <member>version</member>
     <member>updateTicksAccumulated</member>
     <member>lastPosition</member>

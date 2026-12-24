@@ -98,6 +98,8 @@ void InitialGameStateExtractor::readBattleMapParts(
 		object->block[DamageType::BlockType::Fire] = entry.block_fire;
 		object->block[DamageType::BlockType::Psionic] = entry.block_psionic;
 		object->size = entry.size;
+		object->aimOffset = {(int8_t)entry.unused01[0], (int8_t)entry.unused01[1],
+		                     (int8_t)entry.unused01[2]};
 
 		object->voxelMapLOF = mksp<VoxelMap>(Vec3<int>{24, 24, 20});
 		for (int slice = 0; slice < 20; slice++)

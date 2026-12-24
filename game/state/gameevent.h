@@ -120,6 +120,8 @@ class GameAgentEvent : public GameEvent
   public:
 	StateRef<Agent> agent;
 	bool flag;
+	// The text of an AgentMessage event
+	UString text;
 
 	GameAgentEvent(GameEventType type, StateRef<Agent> agent, bool flag = false);
 	~GameAgentEvent() override = default;
