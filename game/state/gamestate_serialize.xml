@@ -1286,6 +1286,7 @@
     <member>manufacturer</member>
     <member>store_space</member>
     <member>armor</member>
+    <member>fire_resist</member>
     <member>score</member>
     <member>research_dependency</member>
     <member>two_handed</member>
