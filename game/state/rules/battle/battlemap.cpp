@@ -10,6 +10,7 @@
 #include "game/state/city/facility.h"
 #include "game/state/city/vehicle.h"
 #include "game/state/gamestate.h"
+#include "game/state/rules/aequipmenttype.h"
 #include "game/state/rules/agenttype.h"
 #include "game/state/rules/battle/battlecommonsamplelist.h"
 #include "game/state/rules/battle/battlemapparttype.h"
@@ -1329,6 +1330,14 @@ BattleMap::fillMap(std::vector<std::list<std::pair<Vec3<int>, sp<BattleMapPart>>
 						    state.agent_generator.createAgent(state, propertyOwner, entry.first));
 						agents.back()->destroyAfterBattle = true;
 						agents.back()->applyDifficultyScaling(state);
+						// The original gives a plasma turret two Plasma Pods: the left built-in
+						// one loads its gun, a second is kept (doc/battle-maps-spec.md section 3)
+						auto &spare = entry.first->built_in_weapon_left;
+						if (spare && spare->type == AEquipmentType::Type::Ammo)
+						{
+							agents.back()->addEquipmentByType(state, spare,
+							                                  EquipmentSlotType::LeftHand, true);
+						}
 					}
 				}
 				for (auto &entry : sec->spawnLocations)

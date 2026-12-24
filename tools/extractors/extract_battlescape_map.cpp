@@ -609,11 +609,14 @@ InitialGameStateExtractor::extractMapSectors(GameState &state, const UString &ma
 							{
 								if (baseMap && tdata.FT >= 230 && tdata.FT <= 237)
 								{
+									// Base defence turrets: sector 23 holds the plasma
+									// turrets, 24 the disruptor turrets
+									// (doc/battle-maps-spec.md section 3)
 									if (sector == "23")
 									{
 										tiles
 										    ->guardianLocations[{
-										        &state, "AGENTTYPE_X-COM_BASE_TURRET_LASER"}]
+										        &state, "AGENTTYPE_X-COM_BASE_TURRET_PLASMA"}]
 										    .push_back(Vec3<int>{x, y, z});
 									}
 									else if (sector == "24")

@@ -30,7 +30,7 @@ Training, healing and the training texts are in screens-and-periodic-steps-spec 
 | U3c | Armour pages: Weight and Protection | missing | low-medium | S | high |
 | U3d | Building pages: "Alien infiltration potential" | missing | low-medium | S | high |
 | M5 | UFO crash map per UFO type | correct | - | - | high |
-| M7 | Map codes 0xE6..0xED turned into units by TACP | not checked (base turrets only in OpenApoc) | ? | ? | low |
+| M7 | Map codes 0xE6..0xED turned into units by TACP | settled: base defence only, as OpenApoc; turret weapons fixed | - | - | high |
 | - | Lighting, destructible terrain, civilian and staff placement | not checked | - | - | - |
 | - | Equipment screen slots, assign screen, memorial, auto-equip and templates | not checked | - | - | - |
 
@@ -176,6 +176,7 @@ OpenApoc goes through its sections in std::map key order, which is alphabetical 
 ## 4. Open questions and things I did not get to
 
 - **M7.** TACP `0x24390` scans a map buffer for bytes 0xE6..0xED and creates a unit of type 0x15 for each one, facing (byte - 0xE6). The SMP sector files of many city maps contain these values in their scenery byte (for example 05RESCUE, 08PORT, 10ASTRO, 32POWER). OpenApoc reads them as turrets only in base maps (`tools/extractors/extract_battlescape_map.cpp:610`). I did not settle which buffer TACP scans or what unit type 0x15 is, so whether city maps get turrets or other fixed units is open.
+  **Settled 2026-12-24:** the scan runs only in a base defence (scenario type 2, caller `0x107ED`), so in city maps these values are ordinary scenery; unit kind 21 is the turret (agent type record 5), and the value - 0xE6 is the turret kind, not a facing. OpenApoc's base-only reading was right; its turret weapons and armour were not (second audit C2): **Fixed** (commit "Base turrets carry the original's weapons and armour"). Rule in [battle-maps-spec.md](../battle-maps-spec.md) section 3.
 - **A6b.** OpenApoc forbids movement when weight > 4 x strength (`overEncumbred`, `battleunit.cpp:1548`). I did not find or rule out this rule in TACP.
 - **Base defence participants** (from the second audit, A1.3b): **Fixed** (commit "Base defence takes the original's defenders"); the person flag +0x21 marks records out of the game (dead, dismissed or unused). Rule in [battle-maps-spec.md](../battle-maps-spec.md) section 2.
 - The meaning of scenario flag `0x1ED32C` (lets unconscious units be promoted).

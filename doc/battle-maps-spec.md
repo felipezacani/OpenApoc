@@ -69,3 +69,35 @@ for base facilities are the original's + 15 (the extractor puts the 16 corridor 
 so the turret facilities are the Security Station (sector 38, the original's 23) and the Advanced
 Security Station (39, the original's 24). OpenApoc keeps its agents in a map by ID, so "record
 order" is the order of the agents' IDs.
+
+## 3. Map codes 0xE6-0xED and the base turrets (confidence: high)
+
+- After the map is built, the battle program (TACP `0x24390`) scans the scenery byte of every
+  tile for the values 0xE6 to 0xED. It does so **only in a base defence** (the scenario type is
+  2, called from `0x107ED`), and only when the scenario flag `0x1ED2C8` is set, as it is for the
+  city program's battles.
+- Each such tile becomes an X-COM unit of kind 21 (immobile, handled like eggs and chrysalises)
+  standing on that tile, and the tile's scenery is cleared. Its turret kind is the value - 0xE6.
+  Kind 2 gets a Megapol Plasma Gun in the right hand and two Megapol Plasma Pods in the backpack
+  (the gun starts unloaded); kind 4 gets a Disruptor Gun in the right hand. Other kinds get
+  nothing, but no map uses them.
+- In the base map only sector 23 holds such codes (232, kind 2, four tiles) and sector 24 (234,
+  kind 4, four tiles): the plasma turrets of the Security Station and the disruptor turrets of the
+  Advanced Security Station.
+- Kind 21 takes its stats from agent type record 5 (the record whose unit kind, +0x68, is 21):
+  health 500, accuracy 40 stored (60 in OpenApoc's terms), reactions 44, stamina 80, strength 10,
+  psi defence 100, armour 35 on every part, damage row 22 (gun emplacement). OpenApoc's extractor
+  names that record "Corporate Boss" from the name table.
+- In every other map, values 0xE6-0xED are ordinary scenery features (for example 143 tiles of
+  tile 230 in the Power Station's first sector), since the scan does not run there.
+
+**OpenApoc.** The extractor already turned these codes into turret spawn points in the base map
+only, which is the original's rule. But the turrets were made up: a "laser" turret with a built-in
+laser (damage 26, accuracy 95, 30 recharging shots) and a disruptor turret with the Devastator
+Cannon's damage, range and accuracy at a quarter of its fire delay, both with no armour. Fixed:
+the plasma turret (`AGENTTYPE_X-COM_BASE_TURRET_PLASMA`, sector 23) holds a Megapol Plasma Gun,
+loaded with one Plasma Pod, and a second pod in its other hand (`BattleMap::createBattle` adds the
+spare); the disruptor turret holds a Disruptor Gun; both have armour 35 on every part. The
+made-up weapons are gone. The other stats in the patch already matched record 5. A destroyed
+turret's items are recovered like any dead X-COM unit's; whether the original recovers them was
+not traced.
