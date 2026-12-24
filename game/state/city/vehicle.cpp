@@ -438,6 +438,24 @@ class GroundVehicleMover : public VehicleMover
 
 		unsigned lastTicksToMove = 0;
 
+		// A road vehicle whose tile is no longer a road is destroyed (doc/city-rules-spec.md 14);
+		// falling when the tile is gone is an OpenApoc extra
+		if (vehicle.tileObject && vehicle.type->type == VehicleType::Type::Road)
+		{
+			auto scenery = vehicle.tileObject->getOwningTile()->presentScenery;
+			if (!scenery || scenery->type->tile_type != SceneryTileType::TileType::Road)
+			{
+				if (!scenery && config().getBool("OpenApoc.NewFeature.CrashingGroundVehicles"))
+				{
+					vehicle.startFalling(state);
+				}
+				else
+				{
+					vehicle.die(state);
+				}
+				return;
+			}
+		}
 		// See that we're not in the air
 		if (vehicle.tileObject && !vehicle.tileObject->getOwningTile()->presentScenery &&
 		    !vehicle.city->map->getTile(vehicle.goalPosition)->presentScenery &&

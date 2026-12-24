@@ -204,3 +204,12 @@ lists them with the questions to ask about them.
   new vehicle gets 5 (`0x5D446`). OpenApoc's city levels are the original's + 1
   (`extract_city_map.cpp`, `z + 1`), so these are OpenApoc's 3, 6, 9, 12 and the default 6
   (`Vehicle::Altitude`): the same. No change.
+- **A road vehicle off the road** (UFO2P `0x33CF0` -> `0x34B90`, every tick). Every road vehicle
+  of any owner that is out in the shown city and not held is destroyed when the tile at its own
+  position is not a road tile (an empty tile counts too): "Vehicle destroyed" (24.39), everyone
+  aboard killed, an explosion. Nothing falls. Most road tiles become nothing or a non-road tile
+  when destroyed (78 of 85 in `CITYMAP.DAT`), so destroying a road under a car destroys it.
+  OpenApoc only noticed a tile with no scenery left (and also needed the goal tiles empty); the
+  fall instead of the explosion stays an option (`OpenApoc.NewFeature.CrashingGroundVehicles`)
+  for that case. Checked in a 20-minute run of the new-game traffic: no road vehicle was ever on a
+  non-road tile, so no car is lost without a cause.

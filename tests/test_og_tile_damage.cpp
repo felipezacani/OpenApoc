@@ -1,13 +1,19 @@
 // A city tile is destroyed when the damage reaches its constitution, and constitution 255 never
-// breaks (doc/city-rules-spec.md 14)
+// breaks; a road vehicle off the road is destroyed (doc/city-rules-spec.md 14)
 #include "framework/configfile.h"
 #include "framework/framework.h"
 #include "framework/logger.h"
+#include "game/state/city/base.h"
+#include "game/state/city/building.h"
 #include "game/state/city/city.h"
 #include "game/state/city/scenery.h"
+#include "game/state/city/vehicle.h"
 #include "game/state/gamestate.h"
 #include "game/state/rules/city/scenerytiletype.h"
+#include "game/state/rules/city/vehicletype.h"
 #include "game/state/shared/organisation.h"
+#include "game/state/tilemap/tilemap.h"
+#include "game/state/tilemap/tileobject_vehicle.h"
 #include <iostream>
 
 using namespace OpenApoc;
@@ -94,6 +100,52 @@ void checkUnbreakable()
 	}
 }
 
+// A road vehicle whose tile is not a road tile is destroyed (doc/city-rules-spec.md 14)
+void checkOffRoad()
+{
+	auto state = prepare();
+	state->fillOrgStartingProperty();
+	// Let the traffic start
+	for (int i = 0; i < 144 * 60 / 4; i++)
+	{
+		state->update(4);
+	}
+	std::vector<sp<Vehicle>> cars;
+	for (auto &v : state->vehicles)
+	{
+		auto &veh = *v.second;
+		if (veh.type->type == VehicleType::Type::Road && veh.tileObject && !veh.currentBuilding &&
+		    !veh.crashed && !veh.falling && !veh.isDead())
+		{
+			cars.push_back(v.second);
+		}
+	}
+	check(cars.size() >= 2, "two cars on the road");
+	if (cars.size() < 2)
+	{
+		return;
+	}
+	StateRef<SceneryTileType> general;
+	for (auto &s : state->current_city->scenery)
+	{
+		if (s->type->tile_type == SceneryTileType::TileType::General)
+		{
+			general = s->type;
+			break;
+		}
+	}
+	auto road = cars[0]->tileObject->getOwningTile()->presentScenery;
+	check(road && road->type->tile_type == SceneryTileType::TileType::Road, "the car is on a road");
+	road->type = general;
+	cars[0]->update(*state, 1);
+	check(cars[0]->isDead(), "a car on a tile that is not a road is destroyed");
+	if (cars[1]->tileObject->getOwningTile()->presentScenery != road)
+	{
+		cars[1]->update(*state, 1);
+		check(!cars[1]->isDead(), "a car on a road is not");
+	}
+}
+
 } // namespace
 
 int main(int argc, char **argv)
@@ -117,6 +169,7 @@ int main(int argc, char **argv)
 
 	checkThreshold();
 	checkUnbreakable();
+	checkOffRoad();
 
 	if (failed)
 	{

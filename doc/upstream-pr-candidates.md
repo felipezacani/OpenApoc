@@ -278,6 +278,18 @@ Our upstream PRs already open are #1790-#1811; they are not repeated here.
 - **Depends on:** the fork's vehicle AI (pr for doc/vehicle-ai-spec.md 10) for the defence itself.
 - **Status:** candidate, not opened.
 
+### pr/og-road-vehicle-off-road: A road vehicle whose tile is not a road is destroyed
+
+- **Fork commits:** "City: A road vehicle off the road is destroyed"
+- **Scope:** `GroundVehicleMover::update`: for Road-type vehicles, a non-road owning tile destroys
+  the vehicle (an empty tile still falls with `CrashingGroundVehicles`). ATVs keep the old test.
+- **Spec file:** doc/road-vehicles-spec.md, from doc/city-rules-spec.md section 14
+- **Test:** the off-road part of tests/test_og_tile_damage.cpp (upstream: add to TEST_LIST or a
+  test_serialize-style block until ci/auto-register-tests merges)
+- **Upstream code:** same as the fork's (vehicle.cpp `GroundVehicleMover::update`).
+- **Depends on:** none.
+- **Status:** candidate, not opened.
+
 ## Bases
 
 <!-- lane: bases. Entries below this line. -->
