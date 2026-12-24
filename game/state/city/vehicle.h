@@ -457,6 +457,11 @@ class Vehicle : public StateObject<Vehicle>,
 	std::list<std::pair<Vec2<int>, sp<Equipment>>> getEquipment() const override;
 
 	const UString getFormattedVehicleNameForEventMessage(GameState &state) const;
+	// The name of a vehicle being made: X-COM's are numbered per type, all others by a serial
+	// shared by every vehicle; a UFO of a type not yet researched is "UFO n"
+	// (doc/city-rules-spec.md 14)
+	static UString newName(GameState &state, const StateRef<VehicleType> &type,
+	                       const StateRef<Organisation> &owner);
 
 	const bool cargoContainsAlienLoot() const;
 	bool cargoDeliverableAtCurrentBuilding(const Cargo &c) const;

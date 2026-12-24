@@ -319,6 +319,21 @@ Our upstream PRs already open are #1790-#1811; they are not repeated here.
 - **Depends on:** the fork's vehicle AI for the profile part.
 - **Status:** candidate, not opened.
 
+### pr/og-vehicle-numbers: Vehicle numbers and "UFO n" names as in the original
+
+- **Fork commits:** "City: Vehicle numbers and UFO names as in the original"
+- **Scope:** new `Vehicle::newName` used by `City::createVehicle` and the skirmish: X-COM craft
+  numbered per type (`VehicleType::numCreated`, now X-COM only), all others by the new saved
+  `GameState::vehicleSerial`; an alien UFO of an unresearched type is named "UFO n" when made.
+  The city view shows the stored name instead of a bare "UFO". Fixes #1404.
+- **Spec file:** doc/vehicle-names-spec.md, from doc/city-rules-spec.md section 14
+- **Test:** tests/test_og_vehicle_names.cpp (upstream: add to TEST_LIST or a test_serialize-style
+  block until ci/auto-register-tests merges)
+- **Upstream code:** same as the fork's (city.cpp `createVehicle`, skirmish.cpp, cityview.cpp's
+  hostile panel, gamestate.h and the serialize xml).
+- **Depends on:** none.
+- **Status:** candidate, not opened.
+
 ## Bases
 
 <!-- lane: bases. Entries below this line. -->

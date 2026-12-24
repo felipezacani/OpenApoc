@@ -22,6 +22,7 @@
 #include "game/state/rules/aequipmenttype.h"
 #include "game/state/rules/city/citycommonsamplelist.h"
 #include "game/state/rules/city/scenerytiletype.h"
+#include "game/state/rules/city/ufopaedia.h"
 #include "game/state/rules/city/vammotype.h"
 #include "game/state/rules/city/vehicletype.h"
 #include "game/state/rules/city/vequipmenttype.h"
@@ -3826,6 +3827,24 @@ std::list<std::pair<Vec2<int>, sp<Equipment>>> Vehicle::getEquipment() const
 	}
 
 	return equipmentList;
+}
+
+UString Vehicle::newName(GameState &state, const StateRef<VehicleType> &type,
+                         const StateRef<Organisation> &owner)
+{
+	unsigned number = state.vehicleSerial;
+	if (owner == state.getPlayer())
+	{
+		number = ++type->numCreated;
+	}
+	state.vehicleSerial++;
+	UString base = type->name;
+	if (owner == state.getAliens() && type->type == VehicleType::Type::UFO &&
+	    type->ufopaedia_entry && !type->ufopaedia_entry->dependency.satisfied())
+	{
+		base = tr("UFO");
+	}
+	return format("{0} {1}", base, number);
 }
 
 const UString Vehicle::getFormattedVehicleNameForEventMessage(GameState &state) const

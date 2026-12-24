@@ -115,7 +115,7 @@ std::shared_future<void> loadBattleVehicle(bool hotseat, sp<VehicleType> vehicle
 		    auto v = mksp<Vehicle>();
 		    auto vID = Vehicle::generateObjectID(*state);
 		    v->type = {state, vehicle};
-		    v->name = format("{0} {1}", v->type->name, ++v->type->numCreated);
+		    v->name = Vehicle::newName(*state, v->type, state->getAliens());
 
 		    state->vehicles[vID] = v;
 		    StateRef<Vehicle> ufo = {state, vID};

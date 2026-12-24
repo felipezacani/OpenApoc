@@ -150,6 +150,8 @@ class GameState : public std::enable_shared_from_this<GameState>
 	// Engines hold fuel in points, 1000 to a unit of stores (doc/city-rules-spec.md 1); older
 	// saves held units and are converted on load
 	bool fuelInPoints = false;
+	// Serial number of the next vehicle made, shared by every owner (doc/city-rules-spec.md 14)
+	unsigned vehicleSerial = 0;
 	// Index of the next human-city building the alien detection examines
 	unsigned detectionCursor = 0;
 	// Slot of the original's organisation cycle the next takeover check looks at

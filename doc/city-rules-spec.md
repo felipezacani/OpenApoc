@@ -238,3 +238,14 @@ lists them with the questions to ask about them.
   fall instead of the explosion stays an option (`OpenApoc.NewFeature.CrashingGroundVehicles`)
   for that case. Checked in a 20-minute run of the new-game traffic: no road vehicle was ever on a
   non-road tile, so no car is lost without a cause.
+- **Vehicle numbers and names** (#1404; UFO2P `0x5D210`). Every vehicle made takes the next
+  number of one serial shared by all owners (`0xD4D3E`, from 0). An X-COM craft is numbered by its
+  own per-type counter instead (`0x13F440` + type x 4, counted up first, so the first Hawk is
+  "Hawk Air Warrior 1"), but still uses up a serial; every other owner's vehicle is numbered by the
+  serial. The name is the base, a space and the number, written once when the vehicle is made.
+  The base is the type name, except for an alien UFO of a type whose "UFO type N" research is not
+  complete at that moment: "UFO" (37.398), so it stays "UFO 12" after the type is researched (the
+  Overspawn's base is "Overspawn", its type name). OpenApoc numbered every owner's vehicles by one
+  counter per type, so a new X-COM craft could be "Valkyrie Interceptor 91", and showed an
+  unresearched UFO as "UFO" with no number; `Vehicle::newName` and `GameState::vehicleSerial` (saved)
+  now do as the original, and the city view shows the stored name.

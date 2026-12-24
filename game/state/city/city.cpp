@@ -838,7 +838,7 @@ sp<Vehicle> City::createVehicle(GameState &state, StateRef<VehicleType> type,
 {
 	auto v = mksp<Vehicle>();
 	v->type = type;
-	v->name = format("{0} {1}", type->name, ++type->numCreated);
+	v->name = Vehicle::newName(state, type, owner);
 	v->city = {&state, id};
 	v->owner = owner;
 	v->health = type->health;

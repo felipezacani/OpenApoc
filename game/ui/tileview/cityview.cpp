@@ -3048,12 +3048,9 @@ void CityView::update()
 			}
 			else
 			{
-				const auto selectedVehicleIsUnresearchedUfo =
-				    selectedVehicle->owner == state->getAliens() &&
-				    !selectedVehicle->type->ufopaedia_entry->dependency.satisfied();
-
-				const auto vehicleDisplayName =
-				    selectedVehicleIsUnresearchedUfo ? tr("UFO") : selectedVehicle->name;
+				// The name is fixed when the vehicle is made: "UFO n" for a type not yet
+				// researched then (doc/city-rules-spec.md 14)
+				const auto vehicleDisplayName = selectedVehicle->name;
 
 				uiTabs[6]
 				    ->findControlTyped<Label>("TEXT_VEHICLE_NAME")

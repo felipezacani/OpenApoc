@@ -80,6 +80,7 @@
     <member>nextInvasion</member>
     <member>alienAllOutAttack</member>
     <member>fuelInPoints</member>
+    <member>vehicleSerial</member>
     <member>briefingTexts</member>
     <member>briefingTitles</member>
     <member>lastMessageId</member>
