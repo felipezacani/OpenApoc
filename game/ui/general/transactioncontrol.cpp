@@ -126,7 +126,9 @@ void TransactionControl::updateValues()
 {
 	if (scrollBar->getMaximum() != 0)
 	{
-		if (manufacturerHostile || manufacturerUnavailable)
+		// A seller with no building takes the order and refunds it on confirmation, as in the
+		// original (doc/bases-spec.md, "Deliveries")
+		if (manufacturerHostile)
 		{
 			int defaultRightStock = tradeState.getRightStock();
 			if ((tradeState.getLeftIndex() == ECONOMY_IDX &&
@@ -138,10 +140,7 @@ void TransactionControl::updateValues()
 				scrollBar->setValue(tradeState.getBalance());
 
 				auto message_box = mksp<MessageBox>(
-				    manufacturerName,
-				    manufacturerHostile ? tr("Order canceled by the hostile manufacturer.")
-				                        : tr("Manufacturer has no intact buildings in this city to "
-				                             "deliver goods from."),
+				    manufacturerName, tr("Order canceled by the hostile manufacturer."),
 				    MessageBox::ButtonOptions::Ok);
 				fw().stageQueueCommand({StageCmd::Command::PUSH, message_box});
 				return;

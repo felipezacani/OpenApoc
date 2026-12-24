@@ -689,6 +689,18 @@ void TransactionScreen::forcedCloseScreen()
 	executeOrders();
 	restoreBase();
 	fw().stageQueueCommand({StageCmd::Command::POP});
+	showOrderMessages();
+}
+
+void TransactionScreen::showOrderMessages()
+{
+	for (auto &m : orderMessages)
+	{
+		fw().stageQueueCommand(
+		    {StageCmd::Command::PUSH,
+		     mksp<MessageBox>(m.first, m.second, MessageBox::ButtonOptions::Ok)});
+	}
+	orderMessages.clear();
 }
 
 void TransactionScreen::initViewSecondBase()

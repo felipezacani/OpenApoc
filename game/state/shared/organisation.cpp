@@ -13,6 +13,8 @@
 #include "game/state/rules/city/baselayout.h"
 #include "game/state/rules/city/scenerytiletype.h"
 #include "library/strings.h"
+#include <limits>
+#include <set>
 
 // Uncomment to turn off org missions
 // #define DEBUG_TURN_OFF_ORG_MISSIONS
@@ -144,38 +146,50 @@ Organisation::canPurchaseFrom(GameState &state, const StateRef<Building> &buyer,
 StateRef<Building> Organisation::getPurchaseBuilding(GameState &state,
                                                      const StateRef<Building> &buyer) const
 {
-	std::list<StateRef<Building>> purchaseBuildings;
+	// Factories: Appliances, Arms, Robot, Car, Flyer, Large Flyer and Construction
+	static const std::set<UString> factories = {
+	    "BUILDINGFUNCTION_APPLIANCES_FACTORY",  "BUILDINGFUNCTION_ARMS_FACTORY",
+	    "BUILDINGFUNCTION_ROBOT_FACTORY",       "BUILDINGFUNCTION_CAR_FACTORY",
+	    "BUILDINGFUNCTION_FLYER_FACTORY",       "BUILDINGFUNCTION_LARGE_FLYER_FACTORY",
+	    "BUILDINGFUNCTION_CONSTRUCTION_FACTORY"};
+	const auto buyerCentre = buyer->getOriginalCentre();
+	StateRef<Building> nearestFactory, nearestOther;
+	int factoryDistance = std::numeric_limits<int>::max();
+	int otherDistance = std::numeric_limits<int>::max();
 	for (auto &b : buildings)
 	{
-		if (b->city == buyer->city && b != buyer && b->isAlive())
+		if (b->city != buyer->city || b == buyer || !b->isAlive())
 		{
-			purchaseBuildings.push_back(b);
+			continue;
 		}
-	}
-	if (purchaseBuildings.empty())
-	{
-		return nullptr;
-	}
-	else
-	{
-		// Prioritize building with cargo already bound to this buyer
-		for (auto &b : purchaseBuildings)
+		const auto d = b->getOriginalCentre() - buyerCentre;
+		const int distance = d.x * d.x + d.y * d.y;
+		if (factories.find(b->function.id) != factories.end())
 		{
-			for (auto &c : b->cargo)
+			if (distance < factoryDistance)
 			{
-				if (c.destination == buyer)
-				{
-					return b;
-				}
+				factoryDistance = distance;
+				nearestFactory = b;
 			}
 		}
-		return pickRandom(state.rng, purchaseBuildings);
+		else if (distance < otherDistance)
+		{
+			otherDistance = distance;
+			nearestOther = b;
+		}
 	}
+	return nearestFactory ? nearestFactory : nearestOther;
 }
 
-void Organisation::purchase(GameState &state, const StateRef<Building> &buyer,
+bool Organisation::purchase(GameState &state, const StateRef<Building> &buyer,
                             StateRef<VEquipmentType> vehicleEquipment, int count)
 {
+	// The seller has nowhere to deliver from (doc/bases-spec.md, "Deliveries")
+	auto building = buyer->owner->id == id ? buyer : getPurchaseBuilding(state, buyer);
+	if (!building)
+	{
+		return false;
+	}
 	int price = 0;
 	if (state.economy.find(vehicleEquipment.id) == state.economy.end())
 	{
@@ -197,19 +211,24 @@ void Organisation::purchase(GameState &state, const StateRef<Building> &buyer,
 		}
 	}
 
-	// Expecting to be able to purchase
-	auto building = buyer->owner->id == id ? buyer : getPurchaseBuilding(state, buyer);
 	building->cargo.emplace_back(state, vehicleEquipment, count, price,
 	                             StateRef<Organisation>{&state, id}, buyer);
 	LogWarning("PURCHASE: {0} bought {1}x{2} at {3} to {4} ", buyer->owner.id, count,
 	           vehicleEquipment.id, building.id, buyer.id);
 	auto owner = buyer->owner;
 	owner->balance -= count * price;
+	return true;
 }
 
-void Organisation::purchase(GameState &state, const StateRef<Building> &buyer,
+bool Organisation::purchase(GameState &state, const StateRef<Building> &buyer,
                             StateRef<VAmmoType> vehicleAmmo, int count)
 {
+	// The seller has nowhere to deliver from (doc/bases-spec.md, "Deliveries")
+	auto building = buyer->owner->id == id ? buyer : getPurchaseBuilding(state, buyer);
+	if (!building)
+	{
+		return false;
+	}
 	int price = 0;
 	if (state.economy.find(vehicleAmmo.id) == state.economy.end())
 	{
@@ -231,19 +250,24 @@ void Organisation::purchase(GameState &state, const StateRef<Building> &buyer,
 		}
 	}
 
-	// Expecting to be able to purchase
-	auto building = buyer->owner->id == id ? buyer : getPurchaseBuilding(state, buyer);
 	building->cargo.emplace_back(state, vehicleAmmo, count, price,
 	                             StateRef<Organisation>{&state, id}, buyer);
 	LogWarning("PURCHASE: {0} bought {1}x{2} at {3} to {4} ", buyer->owner.id, count,
 	           vehicleAmmo.id, building.id, buyer.id);
 	auto owner = buyer->owner;
 	owner->balance -= count * price;
+	return true;
 }
 
-void Organisation::purchase(GameState &state, const StateRef<Building> &buyer,
+bool Organisation::purchase(GameState &state, const StateRef<Building> &buyer,
                             StateRef<AEquipmentType> agentEquipment, int count)
 {
+	// The seller has nowhere to deliver from (doc/bases-spec.md, "Deliveries")
+	auto building = buyer->owner->id == id ? buyer : getPurchaseBuilding(state, buyer);
+	if (!building)
+	{
+		return false;
+	}
 	int price = 0;
 	if (state.economy.find(agentEquipment.id) == state.economy.end())
 	{
@@ -265,8 +289,6 @@ void Organisation::purchase(GameState &state, const StateRef<Building> &buyer,
 		}
 	}
 
-	// Expecting to be able to purchase
-	auto building = buyer->owner->id == id ? buyer : getPurchaseBuilding(state, buyer);
 	building->cargo.emplace_back(
 	    state, agentEquipment,
 	    count * (agentEquipment->type == AEquipmentType::Type::Ammo ? agentEquipment->max_ammo : 1),
@@ -275,11 +297,18 @@ void Organisation::purchase(GameState &state, const StateRef<Building> &buyer,
 	           agentEquipment.id, building.id, buyer.id);
 	auto owner = buyer->owner;
 	owner->balance -= count * price;
+	return true;
 }
 
-void Organisation::purchase(GameState &state, const StateRef<Building> &buyer,
+bool Organisation::purchase(GameState &state, const StateRef<Building> &buyer,
                             StateRef<VehicleType> vehicleType, int count)
 {
+	// The seller has nowhere to deliver from (doc/bases-spec.md, "Deliveries")
+	auto building = buyer->owner->id == id ? buyer : getPurchaseBuilding(state, buyer);
+	if (!building)
+	{
+		return false;
+	}
 	int price = 0;
 	if (state.economy.find(vehicleType.id) == state.economy.end())
 	{
@@ -298,8 +327,6 @@ void Organisation::purchase(GameState &state, const StateRef<Building> &buyer,
 			}
 		}
 	}
-	// Expecting to be able to purchase
-	auto building = buyer->owner->id == id ? buyer : getPurchaseBuilding(state, buyer);
 	for (int i = 0; i < count; i++)
 	{
 		auto v = building->city->placeVehicle(state, vehicleType, buyer->owner, building);
@@ -315,6 +342,7 @@ void Organisation::purchase(GameState &state, const StateRef<Building> &buyer,
 	           vehicleType.id, building.id, buyer.id);
 	auto owner = buyer->owner;
 	owner->balance -= count * price;
+	return true;
 }
 
 namespace

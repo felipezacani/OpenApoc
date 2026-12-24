@@ -200,3 +200,44 @@ a balance of at least the price. `Base::getPurchasePrice` now counts the basemen
 city's initial tiles and `Base::canPurchase` makes the four checks in the original's order; the
 buy screen shows the matching text. What the purchase does to the previous owner's vehicles and
 people is OpenApoc's own (they move to another of the owner's buildings) and was not compared.
+
+## 6. Deliveries
+
+### Purchases
+
+**Where the goods leave from** (`0x915E0`). Among the seller's buildings, the nearest factory
+(functions 21-27: Appliances, Arms, Robot, Car, Flyer, Large Flyer and Construction Factory);
+when the seller has no factory, its nearest other building. Distance is the squared distance
+between building centres, each centre (first + last) / 2 on each axis; on a tie the first
+building in the list wins. Any factory beats any other building, however far. The same building
+is used for bought craft (`0x91450`).
+
+**Who carries them** (`0x911E0`). The seller's own Airtrans, created in that building and sent to
+the base at once. An Airtrans of the seller still in that building, ordered to the same base and
+with room for one more item, is filled first, so one order of several rows can share a truck.
+Load per truck = (free space / item size) x units per item. On arrival the goods are added
+without a storage check and the truck is removed. Transtellar takes no part. Goods whose seller is
+X-COM or the aliens go straight into the stores.
+
+**Refunds.** The original cannot always create the truck: its city has 80 vehicle records and a
+256-entry cargo list, and a truck needs a landing spot and a route. When it cannot, the rest of
+the row is refunded (price x remainder / units per item) and, after the screen closes, the game
+shows "Industrial Action" (22.71) with 22.72. A bought craft needs 10 free records of the 80 and
+a route (a road route for a road vehicle); when one cannot be made, every craft not yet bought is
+refunded and the game shows "Vehicle Licensing Problem" (22.73) with 22.74.
+
+OpenApoc has no fixed vehicle table or cargo list and every building can launch a flyer, so of
+those causes only one can happen: the seller has no building to deliver from. The fork now
+takes the order in that case (OpenApoc refused it on the row with its own text, "Manufacturer has
+no intact buildings in this city to deliver goods from.") and refunds it with the original's
+message when the screen closes: `Organisation::purchase` returns false without charging or
+touching the market stock. The record limits themselves are engine limits and are not copied.
+
+**Fork, with CallExistingFerry off (the original's default):** the goods are put in the seller's
+building nearest-factory-first (`Organisation::getPurchaseBuilding`, which used to pick a random
+building) and `Building::updateCargo` creates an Airtrans owned by the seller there at once; it
+vanishes once delivered. Before, the carrier was a Transtellar ferry. With CallExistingFerry on
+(an OpenApoc option) a Transtellar ferry is still fetched as before. OpenApoc keeps its own
+destroyed-building skip (a destroyed building is never chosen; the original would choose it and
+then fail to launch), its cargo expiry (6 hours, refunded) and its "seized" cargo, which only
+apply when a delivery is stuck and so do not arise with the original's carriers.

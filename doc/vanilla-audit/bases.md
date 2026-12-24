@@ -240,6 +240,11 @@ base holds specimens even with no facility. Rules in [bases-spec.md](../bases-sp
    functions 21-27, first), reuses a parked supplier truck with room, otherwise creates one, and
    refunds with "Industrial action" when it cannot. OpenApoc has its own ferry logic; not
    compared.
+   **Settled and fixed** (commit "Purchases: Deliver from the seller's nearest factory in its own
+   Airtrans"): confirmed, with the details in [bases-spec.md](../bases-spec.md) section 6. The
+   supplier truck is created at once at the supplier building, never fetched. The refunds come
+   from the original's fixed vehicle and cargo tables, except a seller with no building, the only
+   case OpenApoc can hit.
 3. Transfers: limits and messages match; the transport (Transtellar) and travel time were not
    compared.
 4. Base loss (2.6): does OpenApoc rehome craft that are away from a lost base anywhere else (for

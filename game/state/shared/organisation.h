@@ -165,14 +165,17 @@ class Organisation : public StateObject<Organisation>
 
 	PurchaseResult canPurchaseFrom(GameState &state, const StateRef<Building> &buyer,
 	                               bool vehicle) const;
+	// The building purchases leave from: the seller's nearest factory, else its nearest building
+	// (doc/bases-spec.md, "Deliveries")
 	StateRef<Building> getPurchaseBuilding(GameState &state, const StateRef<Building> &buyer) const;
-	void purchase(GameState &state, const StateRef<Building> &buyer,
+	// False when the seller has no building to deliver from: nothing is bought or paid
+	bool purchase(GameState &state, const StateRef<Building> &buyer,
 	              StateRef<VEquipmentType> vehicleEquipment, int count);
-	void purchase(GameState &state, const StateRef<Building> &buyer,
+	bool purchase(GameState &state, const StateRef<Building> &buyer,
 	              StateRef<VAmmoType> vehicleAmmo, int count);
-	void purchase(GameState &state, const StateRef<Building> &buyer,
+	bool purchase(GameState &state, const StateRef<Building> &buyer,
 	              StateRef<AEquipmentType> agentEquipment, int count);
-	void purchase(GameState &state, const StateRef<Building> &buyer,
+	bool purchase(GameState &state, const StateRef<Building> &buyer,
 	              StateRef<VehicleType> vehicleType, int count);
 
 	Relation isRelatedTo(const StateRef<Organisation> &other) const;
