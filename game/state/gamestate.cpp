@@ -2685,6 +2685,47 @@ void GameState::updateTurbo()
 	{
 		LogError("Called when canTurbo() is false");
 	}
+	// At the top speed vehicles on their way to a building in the human city arrive at once,
+	// whoever owns them: road vehicles always, flyers when the building has a standing pad
+	// (doc/city-rules-spec.md 10)
+	if (current_city.id == "CITYMAP_HUMAN")
+	{
+		for (auto &pair : vehicles)
+		{
+			auto &v = pair.second;
+			if (v->city != current_city || !v->tileObject || v->currentBuilding || v->isDead() ||
+			    v->crashed || v->falling || v->sliding || v->carriedByVehicle)
+			{
+				continue;
+			}
+			// The building order, behind only the steps it is made of
+			auto order = v->missions.begin();
+			while (order != v->missions.end() &&
+			       (order->type == VehicleMission::MissionType::GotoLocation ||
+			        order->type == VehicleMission::MissionType::TakeOff ||
+			        order->type == VehicleMission::MissionType::Land ||
+			        order->type == VehicleMission::MissionType::Snooze ||
+			        order->type == VehicleMission::MissionType::RestartNextMission))
+			{
+				++order;
+			}
+			if (order == v->missions.end() ||
+			    (order->type != VehicleMission::MissionType::GotoBuilding &&
+			     order->type != VehicleMission::MissionType::InvestigateBuilding) ||
+			    !order->targetBuilding || order->targetBuilding->city != current_city)
+			{
+				continue;
+			}
+			auto target = order->targetBuilding;
+			if (!v->type->isGround() && !target->hasIntactLandingPad())
+			{
+				continue;
+			}
+			v->missions.erase(v->missions.begin(), order);
+			v->enterBuilding(*this, target);
+			v->popFinishedMissions(*this);
+		}
+	}
 	// At the top speed people walking or waiting in the human city arrive at once, stuck ones too
 	// (doc/city-rules-spec.md 10)
 	if (current_city.id == "CITYMAP_HUMAN")

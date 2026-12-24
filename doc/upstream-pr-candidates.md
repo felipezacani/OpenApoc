@@ -1002,6 +1002,19 @@ its own. Upstream's hostility bands are `x < -50` (the fork's organisations work
 - **Depends on:** pr/og-crash-landing.
 - **Status:** candidate, not opened.
 
+### pr/og-turbo-vehicle-arrival: Vehicles on their way to a building arrive at once at the top speed
+
+- **Fork commits:** "City: Vehicles arrive at once at the top speed"
+- **Scope:** `GameState::updateTurbo` (human city): every vehicle out whose next order (behind
+  GotoLocation, TakeOff, Land, Snooze, RestartNextMission) is GotoBuilding or InvestigateBuilding
+  enters its target at once; flyers only when `Building::hasIntactLandingPad`.
+- **Spec file:** doc/city-rules-spec.md section 10
+- **Test:** tests/test_og_turbo_vehicles.cpp (upstream: add to TEST_LIST or a
+  test_serialize-style block until ci/auto-register-tests merges)
+- **Upstream code:** same (`updateTurbo` is upstream's); needs the pad helper.
+- **Depends on:** pr/og-landing-pads-destructible (`hasIntactLandingPad`).
+- **Status:** candidate, not opened.
+
 ## Bases
 
 <!-- lane: bases. Entries below this line. -->

@@ -274,7 +274,18 @@ person who is not aboard a vehicle and is not at its destination straight into i
 people stuck in the tubes alike, with the investigation arrival check. OpenApoc now does the same
 at the start of `GameState::updateTurbo` for agents whose front mission is going to a building,
 investigating one or waiting for a taxi; the normal mission finish then runs. (The original also
-moves vehicles with building orders straight in during a leap; OpenApoc's turbo flies them.)
+moves vehicles straight in during a leap, see below.)
+
+**Vehicles at the top speed** (`0x11520`, `0x4D9B0`, arrival `0x5EB20`). Each leap also puts
+every vehicle of the human city that is out and on its way to a building (any owner, any order
+aimed at a building: going home, taxis, ferries, deliveries, the player's orders) straight into
+it: a road vehicle always, even with no road route; a flyer when the building has a standing pad
+tile (occupied or not), otherwise it stays out until a later leap. The arrival is the normal one
+(unloading, base arrival). OpenApoc now does this at the start of `GameState::updateTurbo` for
+vehicles whose next order, behind only the steps it is made of (taking off, flying, landing,
+waiting), is going to or investigating a building; the order then finishes as usual. Not copied
+from the same routine: flyers with a location order or an X-COM craft heading for a wreck are
+also put on their goal, and wreck timers are cut (left to OpenApoc's simulated leap).
 
 **Dead ends in the tubes** (`0x32DD0`). The first dead end turns the person round to look for the
 next building on its route; OpenApoc re-plans from where the agent stands, which finds a way on
