@@ -222,32 +222,41 @@ static bool runBattle(sp<GameState> state, bool turnBased)
 	auto battle = state->current_battle;
 	// Spec 8: a cloaking field carried in the backpack is moved into a hand (checked in real time;
 	// a short turn-based battle gives the item layer few turns, which other items may win). Every
-	// Anthropod gets one, so the check does not hang on one unit surviving the battle. Each
-	// carrier's spare ammo is taken away: a full spare clip can outrank the field while the gun in
-	// hand is still full, and then the item layer does nothing.
+	// Anthropod gets one, so the check does not hang on one unit surviving the battle. Each also
+	// gets its gun in hand filled up and a full spare clip of the same ammo: such a clip adds
+	// nothing, so it is no option and must not block the field (doc/battle-ai-spec.md section 8).
 	std::list<std::pair<StateRef<Agent>, sp<AEquipment>>> fields;
+	int spareClips = 0;
 	for (auto &u : battle->units)
 	{
 		if (u.second->owner == state->getAliens() &&
 		    u.second->agent->type.id == "AGENTTYPE_ANTHROPOD")
 		{
-			std::list<sp<AEquipment>> spare;
-			for (auto &e : u.second->agent->equipment)
+			for (auto &g : {u.second->agent->rightHandItem, u.second->agent->leftHandItem})
 			{
-				if (e->type->type == AEquipmentType::Type::Ammo)
+				if (g && g->type->type == AEquipmentType::Type::Weapon && g->payloadType)
 				{
-					spare.push_back(e);
+					g->ammo = g->payloadType->max_ammo;
+					auto clip = u.second->agent->addEquipmentByType(
+					    *state, g->payloadType, EquipmentSlotType::General, true);
+					if (clip)
+					{
+						clip->ammo = g->payloadType->max_ammo;
+						spareClips++;
+					}
+					break;
 				}
-			}
-			for (auto &e : spare)
-			{
-				u.second->agent->removeEquipment(*state, e);
 			}
 			fields.emplace_back(u.second->agent,
 			                    u.second->agent->addEquipmentByType(
 			                        *state, {state.get(), "AEQUIPMENTTYPE_PERSONAL_CLOAKING_FIELD"},
 			                        EquipmentSlotType::General, true));
 		}
+	}
+	if (spareClips == 0)
+	{
+		LogError("No Anthropod holds a loaded gun to give a spare clip for");
+		return false;
 	}
 	bool fieldInHand = false;
 	int playerTurns = 0;

@@ -1320,6 +1320,66 @@ its own. Upstream's hostility bands are `x < -50` (the fork's organisations work
 - **Depends on:** none
 - **Status:** candidate, not opened.
 
+### fix/stage-commands: Framework: carry out stage commands queued while commands run
+
+- **Fork commits:** 2065fddf Framework: carry out stage commands queued while commands run
+- **Scope:** `Framework::run` hands the stage queue to a new `processStageCommands()`, which takes
+  commands from the front until the queue is empty, so a command queued by a stage's `begin()`
+  or `resume()` (Skirmish queues REPLACEALL to the briefing when the equip screen pops) is
+  carried out instead of dropped. Fixes OK on the skirmish equip screen never starting the battle.
+- **Spec file:** doc/stage-commands-spec.md
+- **Test:** tests/test_og_stage_commands.cpp (upstream: add to TEST_LIST or a test_serialize-style block
+  until ci/auto-register-tests merges)
+- **Upstream code:** upstream has the same copy-then-clear loop (from its commit 240bb71f); the
+  fork's `framework.cpp` differs elsewhere, so apply the hunk by hand.
+- **Depends on:** none
+- **Status:** candidate, not opened.
+
+### fix/equipment-zero-clips: Extractor: an equipment cell with no clips gives none
+
+- **Fork commits:** 1c4397e5 Extractor: an equipment cell with no clips gives none
+- **Scope:** `extract_agent_equipment.cpp` takes the clip count as it is instead of
+  `std::max(count, 1)` (two places, alien and human tables); the one human cell with a count of 0
+  (tier 4, row 10) then gives the gun alone, as in the original.
+- **Spec file:** doc/equipment-zero-clips-spec.md, from doc/extracted-data-spec.md section 4
+- **Test:** the zero-count check in tests/test_og_equipment_sets.cpp (upstream: add to TEST_LIST or a test_serialize-style block
+  until ci/auto-register-tests merges)
+- **Upstream code:** upstream has the same `std::max` lines, but its extractor still drops the
+  empty rows, so the test's row index needs fix/equipment-set-empty-rows (or check the cell by
+  weapon and clip instead).
+- **Depends on:** fix/equipment-set-empty-rows (for the test only).
+- **Status:** candidate, not opened.
+
+### fix/vehicle-hit-side: Vehicles: the armour side comes from the hit voxel
+
+- **Fork commits:** adc54cbb Vehicles: the armour side comes from the hit voxel
+- **Scope:** new `Vehicle::hitSide(point)`: the hit voxel's direction from the model's centre in
+  eighths less the facing, halved to front / right / rear / left; top or bottom when the hit is
+  on the model's top or bottom layer and the voxel one step further out is part of the model.
+  `Vehicle::handleCollision` uses it in place of the projectile-direction sum, which gave the
+  left armour for a shot from the north-east on the front of a craft facing north.
+- **Spec file:** doc/vehicle-hit-side-spec.md, from doc/extracted-data-spec.md section 8
+- **Test:** tests/test_og_vehicle_hit_side.cpp (upstream: add to TEST_LIST or a test_serialize-style block
+  until ci/auto-register-tests merges)
+- **Upstream code:** upstream has the same direction code in `handleCollision`; the file
+  differs a lot elsewhere (stasis, damage), so apply by hand.
+- **Depends on:** fix/vehicle-armour-sides, for the armour values the sides map to.
+- **Status:** candidate, not opened.
+
+### pr/og-ai-spare-clip: Battle AI: a spare clip that adds nothing is no item option
+
+- **Fork commits:** a8ce0eee Battle AI: a spare clip that adds nothing is no item option
+- **Scope:** fork only as it stands: `BattleAIOriginal::valueItem` counts a carried clip only
+  when a gun in a hand takes it and holds other ammo or fewer rounds; new
+  `valueCarriedItem` for the test; tests/test_battle_ai.cpp no longer removes the Anthropods'
+  spare clips (it now gives each a full one for a full gun).
+- **Spec file:** doc/battle-ai-spec.md section 8 (an original bug, not copied).
+- **Test:** tests/test_og_ai_spare_clip.cpp, and the cloaking field check in
+  tests/test_battle_ai.cpp.
+- **Upstream code:** differs: upstream has no `BattleAIOriginal`.
+- **Depends on:** the fork's battle AI (upstream PR #1740).
+- **Status:** candidate, not opened.
+
 ## Ufopaedia and agent screens
 
 <!-- lane: ufopaedia. Entries below this line. -->

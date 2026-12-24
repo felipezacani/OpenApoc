@@ -3012,6 +3012,17 @@ void BattleAIOriginal::valueItems(GameState &state, BattleUnit &u)
 	}
 }
 
+bool BattleAIOriginal::valueCarriedItem(GameState &state, BattleUnit &u, sp<AEquipment> item,
+                                        float &value)
+{
+	ItemOption o;
+	o.item = item;
+	o.mine = true;
+	const bool counted = valueItem(state, u, o) && o.value > 0;
+	value = o.value;
+	return counted;
+}
+
 bool BattleAIOriginal::valueItem(GameState &state, BattleUnit &u, ItemOption &o)
 {
 	using Type = AEquipmentType::Type;
@@ -3261,6 +3272,27 @@ bool BattleAIOriginal::valueItem(GameState &state, BattleUnit &u, ItemOption &o)
 			if (gunsUsing(e.type) == 0)
 			{
 				return false;
+			}
+			// A carried clip is acted on by loading it into a gun in a hand. The original also
+			// picks one that adds nothing (the gun already holds that ammo with as many rounds)
+			// and then moves it about for nothing, so its other items are never used; that is not
+			// copied: such a clip is no option, the rule the gun's own value uses for its clip
+			// (doc/battle-ai-spec.md section 8)
+			if (o.mine)
+			{
+				bool adds = false;
+				for (auto &g : {u.agent->rightHandItem, u.agent->leftHandItem})
+				{
+					if (g && g->type->type == Type::Weapon && g->type->ammo_types.count(e.type) &&
+					    (g->payloadType != e.type || g->ammo < e.ammo))
+					{
+						adds = true;
+					}
+				}
+				if (!adds)
+				{
+					return false;
+				}
 			}
 			const int r = roundsOf(e.type);
 			v = o.mine ? 15.0f * r * v / (r - e.ammo + 1.0f) + 1.0f

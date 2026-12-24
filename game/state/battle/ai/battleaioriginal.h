@@ -67,6 +67,8 @@ class BattleAIOriginal
 	void battleEnded(GameState &state);
 	// The unit had a move or attack order a moment ago: it should not turn on its own yet
 	bool reactionsPaused(const BattleUnit &u) const;
+	// Whether the item layer counts an item the unit carries as an option, and its value (spec 8)
+	bool valueCarriedItem(GameState &state, BattleUnit &u, sp<AEquipment> item, float &value);
 
 	// Learning data, kept in the battle AI directory (not in saved games): load it into
 	// GameState, the factory data where there is none; write it back (the experiences only when

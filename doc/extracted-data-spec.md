@@ -91,10 +91,11 @@ Multi-Bomb change (vanilla-plan.md milestone 2 item 9).
   in both programs) at or below the tactical-missions score. Human tier: the organisation's tech
   level (record +6) + the week number - 1, plus 3 when the organisation has been taken over by
   the aliens (record +0x11, section 6), clamped to 0-11.
-- One cell of the human table (row 9, tier 4) has a weapon with a clip type but a count of 0, so
-  that guard would carry an empty gun. OpenApoc gives at least one clip (`std::max(count, 1)` in
-  the extractor), as it always has; this is kept as a deliberate difference (a data slip in the
-  original, not a rule).
+- The battle program creates the weapon unloaded (`0x59EA0`) and then adds the clips only while
+  the count is above 0 (`0x25370`); a gun is loaded from those clips. One cell of the human table
+  (row 10, tier 4) has a weapon with a clip type but a count of 0, so that guard carries an empty
+  gun and no clip. OpenApoc gave at least one clip (`std::max(count, 1)` in the extractor).
+  **Fixed**: the count is taken as it is, so that cell gives the gun alone, as in the original.
 
 **OpenApoc.** The extractor (`tools/extractors/extract_agent_equipment.cpp`) stored only the
 non-empty rows, and `EquipmentSet::generateEquipmentList` picked among the stored rows, so one
@@ -167,10 +168,16 @@ extracted into `VEquipmentType::ammo_capacity_divisor` and the page shows
 
 **OpenApoc.** The extractor read the six words as rear, top, right, left, bottom, front, so a
 hit on the front used the bottom armour, from behind the front's, from above the rear's, and from
-below the top's. Fixed: the record's order above. OpenApoc still picks the side from the
-projectile's direction rather than from the voxel hit (`Vehicle::handleCollision`, city code);
-both give the face the projectile meets for straight hits, but they can differ for hits at an
-angle or near an edge.
+below the top's. Fixed: the record's order above.
+
+OpenApoc also picked the side from the projectile's direction added to the vehicle's
+(`Vehicle::handleCollision`), which gave the wrong side for shots at an angle: a shot from the
+north-east on the front of a craft facing north used the left armour. **Fixed**:
+`Vehicle::hitSide` applies the rule above to the hit voxel of the vehicle's voxel model, with
+the vehicle's facing rounded to eighths. The original's model is one footprint slice over the
+model's height, so "bottom layer" and "top layer" are read in OpenApoc's models as "no voxel of
+the model below" and "no voxel above"; for the extruded footprints the extractor builds these
+are the same layers. Test `test_og_vehicle_hit_side`.
 
 ## 9. Doodad animations (confidence: high)
 
@@ -225,6 +232,6 @@ Fixed: only the cells with a basement tile are marked.
 - The three bytes at +0x37 to +0x39, which the extractor calls `unused01`, are read: they are a
   signed x, y, z offset added to a cell's position to make the point a unit fires at when it
   fires at a map cell rather than at a unit (the scenery part's when the cell has one, else the
-  ground's). OpenApoc does not read them; it aims at the cell or voxel picked. This changes only
-  where shots at map parts are aimed, and belongs to the fire code (battle lane); it is recorded
-  here, not changed.
+  ground's). **Fixed** by the units lane (commit 722ae130): the extractor reads them into
+  `BattleMapPartType::aimOffset` and `BattleUnit::getTileAimPosition` aims there
+  (doc/battle-rules-spec.md section 5); it is the same field.
