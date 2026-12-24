@@ -378,8 +378,9 @@ OpenApoc's 10% (`battleunit.cpp:1367`, `5288-5296`) matches, minus the minimum o
 
 **Fixed** on the fork ("Battle: Cloaking at once and the original's motion scanner"): the
 real-time snapshot cycle, the turn-based grid (without the original's off-by-one centre) and the
-minimum of 1; [battle-rules-spec.md](../battle-rules-spec.md) section 11. Not done: the turn-based
-switch-off of the other hand's item (`0xA9790`).
+minimum of 1; [battle-rules-spec.md](../battle-rules-spec.md) section 11. The turn-based
+switch-off of the other hand (`0xA9790`: a loaded weapon in use stops) is **Fixed** too ("Battle:
+Switching an item on stops the other hand's gun in turn-based play").
 
 #### I10 Cloaking field (low)
 

@@ -398,5 +398,9 @@ unit whenever the holder moved and ignored map parts; turn-based it showed 5 + 2
 moved by the fastest unit in a cell. `BattleScanner` now holds the original's display and
 snapshots; `BattleScanner::getTurnBasedGrid` gives the turn-based picture.
 
-Not done: in turn-based play the original switches the other hand's item off when one is switched
-on (`0xA9790`); OpenApoc lets both stay on.
+Switching an item on in one hand (`0x3EAAD`..`0x3EDBE`) in turn-based play first asks `0xA9790`
+whether either hand's "in use" slot holds a weapon that is loaded with rounds left (or unlimited
+ones); if so, the other hand's "in use" slot is cleared. The hand being switched on holds the
+device, so in practice: a gun firing from the other hand stops. Real time keeps both.
+`BattleUnit::switchOffOtherHand`, called when the motion scanner or the medikit is switched on,
+stops the unit's attack when the other hand's loaded weapon is firing.

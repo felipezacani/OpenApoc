@@ -5774,12 +5774,17 @@ bool BattleUnit::useItem(GameState &state, sp<AEquipment> item)
 				{
 					state.current_battle->addScanner(state, *item);
 				}
+				switchOffOtherHand(state, *item);
 			}
 			item->inUse = !item->inUse;
 			return true;
 		case AEquipmentType::Type::MediKit:
 			// Initial use of medikit just brings up interface, action and TU spent happens
 			// when individual body part is clicked
+			if (!item->inUse)
+			{
+				switchOffOtherHand(state, *item);
+			}
 			item->inUse = !item->inUse;
 			return true;
 		case AEquipmentType::Type::Brainsucker:
@@ -5793,6 +5798,24 @@ bool BattleUnit::useItem(GameState &state, sp<AEquipment> item)
 	}
 
 	return false;
+}
+
+void BattleUnit::switchOffOtherHand(GameState &state, const AEquipment &item)
+{
+	if (state.current_battle->mode != Battle::Mode::TurnBased)
+	{
+		return;
+	}
+	const bool right = item.equippedSlotType == EquipmentSlotType::RightHand;
+	auto other = right ? agent->leftHandItem : agent->rightHandItem;
+	const bool otherFiring =
+	    weaponStatus == WeaponStatus::FiringBothHands ||
+	    weaponStatus == (right ? WeaponStatus::FiringLeftHand : WeaponStatus::FiringRightHand);
+	if (!other || !otherFiring || !other->canFire(state))
+	{
+		return;
+	}
+	stopAttacking();
 }
 
 bool BattleUnit::useMedikit(GameState &state, BodyPart part, bool right)

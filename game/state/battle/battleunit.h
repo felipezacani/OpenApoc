@@ -473,6 +473,9 @@ class BattleUnit : public StateObject<BattleUnit>, public std::enable_shared_fro
 
 	// Attempts to use item, returns if success
 	bool useItem(GameState &state, sp<AEquipment> item);
+	// Turn-based: switching an item on in one hand while a loaded weapon fires from the other
+	// stops that weapon (doc/battle-rules-spec.md 11)
+	void switchOffOtherHand(GameState &state, const AEquipment &item);
 	// Use medikit on bodypart
 	// The unit's shield points: the sum of its usable disruptor shields' charges
 	int getShieldPoints(GameState &state) const;
