@@ -58,6 +58,24 @@ float xyToFacing(const Vec2<float> &xy)
 	return a2 >= 0 ? a1 : M_2xPI - a1;
 }
 Vec2<float> facingToXY(float facing) { return {sinf(facing), -cosf(facing)}; }
+// The velocity of a vehicle moving at the given speed along a direction in fine units. The
+// original takes 1536 / (3 x speed) OpenApoc ticks for a tile step, and 1536 / (2 x speed) for a
+// diagonal one (doc/city-rules-spec.md 8); OpenApoc moves a velocity's length / TICK_SCALE fine
+// units a tick, so the speed is scaled by the step's length in fine units over that time
+Vec3<float> cityVelocity(Vec3<float> fineDirection, float speed)
+{
+	const auto tiles = fineDirection / VELOCITY_SCALE_CITY;
+	const float longest = std::max({std::abs(tiles.x), std::abs(tiles.y), std::abs(tiles.z)});
+	if (longest <= 0.0f)
+	{
+		return {0.0f, 0.0f, 0.0f};
+	}
+	const auto step = tiles / longest;
+	const bool diagonal = std::abs(step.x) > 0.5f && std::abs(step.y) > 0.5f;
+	const float factor = glm::length(step * VELOCITY_SCALE_CITY) * (float)TICK_SCALE *
+	                     (diagonal ? 2.0f : 3.0f) / (float)VEHICLE_STEP_PROGRESS;
+	return glm::normalize(fineDirection) * speed * factor;
+}
 // return the difference f1-f2 in the range [-pi;pi]
 // a negative return value means f1 is CCW from f2.
 float facingDistance(float f1, float f2)
@@ -219,7 +237,7 @@ class FlyingVehicleMover : public VehicleMover
 		// so this = ticks_per_sec / (speed * ticks_per_sec / tick_scale / city_scale )
 		// which simplifies to 1 / (speed / tick_scale / city_scale)
 		// or to tick_scale * city_scale / speed
-		int ticksPerTile = TICK_SCALE * VELOCITY_SCALE_CITY.x / vehicle.getSpeed();
+		int ticksPerTile = VEHICLE_STEP_PROGRESS / (3 * vehicle.getSpeed());
 
 		// Flag whether we need to update banking and direction
 		bool updateSprite = false;
@@ -275,7 +293,7 @@ class FlyingVehicleMover : public VehicleMover
 				// The speed changes while moving (doc/city-rules-spec.md 8)
 				if (vehicle.velocity != Vec3<float>{0.0f, 0.0f, 0.0f})
 				{
-					vehicle.velocity = glm::normalize(vehicle.velocity) * vehicle.getMoveSpeed();
+					vehicle.velocity = cityVelocity(vehicle.velocity, vehicle.getMoveSpeed());
 				}
 				int distanceToGoal =
 				    glm::length(vectorToGoal * VELOCITY_SCALE_CITY) /
@@ -343,7 +361,7 @@ class FlyingVehicleMover : public VehicleMover
 				{
 					Vec3<float> vectorToGoal =
 					    (vehicle.goalPosition - vehicle.position) * VELOCITY_SCALE_CITY;
-					vehicle.velocity = glm::normalize(vectorToGoal) * speed;
+					vehicle.velocity = cityVelocity(vectorToGoal, speed);
 					Vec2<float> targetFacingVector = {vectorToGoal.x, vectorToGoal.y};
 					// New facing as well?
 					if (targetFacingVector.x != 0.0f || targetFacingVector.y != 0.0f)
@@ -440,7 +458,7 @@ class GroundVehicleMover : public VehicleMover
 		// so this = ticks_per_sec / (speed * ticks_per_sec / tick_scale / city_scale )
 		// which simplifies to 1 / (speed / tick_scale / city_scale)
 		// or to tick_scale * city_scale / speed
-		int ticksPerTile = TICK_SCALE * VELOCITY_SCALE_CITY.x / vehicle.getSpeed();
+		int ticksPerTile = VEHICLE_STEP_PROGRESS / (3 * vehicle.getSpeed());
 
 		unsigned lastTicksToMove = 0;
 
@@ -501,7 +519,7 @@ class GroundVehicleMover : public VehicleMover
 				// The speed changes while moving (doc/city-rules-spec.md 8)
 				if (vehicle.velocity != Vec3<float>{0.0f, 0.0f, 0.0f})
 				{
-					vehicle.velocity = glm::normalize(vehicle.velocity) * vehicle.getMoveSpeed();
+					vehicle.velocity = cityVelocity(vehicle.velocity, vehicle.getMoveSpeed());
 				}
 				int distanceToGoal =
 				    glm::length(vectorToGoal * VELOCITY_SCALE_CITY) /
@@ -622,7 +640,7 @@ class GroundVehicleMover : public VehicleMover
 
 					Vec3<float> vectorToGoal =
 					    (vehicle.goalPosition - vehicle.position) * VELOCITY_SCALE_CITY;
-					vehicle.velocity = glm::normalize(vectorToGoal) * speed;
+					vehicle.velocity = cityVelocity(vectorToGoal, speed);
 					Vec2<float> targetFacingVector = {vectorToGoal.x, vectorToGoal.y};
 					// New facing as well?
 					if (targetFacingVector.x != 0.0f || targetFacingVector.y != 0.0f)
@@ -2838,6 +2856,10 @@ sp<VEquipment> Vehicle::getFirstFiringWeapon(GameState &state, Vec3<float> &targ
 
 	auto firePosition = getMuzzleLocation();
 	auto distanceVoxels = this->tileObject->getDistanceTo(target);
+	// The original's range test takes the longest axis in fine units (doc/city-rules-spec.md 8)
+	const auto offsetVoxels = (target - this->tileObject->getCenter()) * VELOCITY_SCALE_CITY;
+	const float rangeVoxels =
+	    std::max({std::abs(offsetVoxels.x), std::abs(offsetVoxels.y), std::abs(offsetVoxels.z)});
 
 	for (auto &eq : this->equipment)
 	{
@@ -2861,7 +2883,7 @@ sp<VEquipment> Vehicle::getFirstFiringWeapon(GameState &state, Vec3<float> &targ
 			continue;
 		}
 		// Out of range
-		if (distanceVoxels > eq->getRange())
+		if (rangeVoxels > eq->getRange())
 		{
 			continue;
 		}
@@ -2890,7 +2912,8 @@ sp<VEquipment> Vehicle::getFirstFiringWeapon(GameState &state, Vec3<float> &targ
 	{
 		attepmpt = 0;
 		// Lead the target
-		auto projectileVelocity = firingWeapon->type->speed * PROJECTILE_VELOCITY_MULTIPLIER;
+		auto projectileVelocity = glm::length(Projectile::cityVelocity(
+		    (target - firePosition) * VELOCITY_SCALE_CITY, firingWeapon->type->speed));
 		float timeToImpact = distanceVoxels * (float)TICK_SCALE / projectileVelocity;
 		target +=
 		    Collision::getLeadingOffset(target - firePosition, projectileVelocity * timeToImpact,

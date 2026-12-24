@@ -69,6 +69,44 @@ Projectile::Projectile()
 {
 }
 
+namespace
+{
+float longestAxis(const Vec3<float> &v)
+{
+	return std::max({std::abs(v.x), std::abs(v.y), std::abs(v.z)});
+}
+} // namespace
+
+Vec3<float> Projectile::cityVelocity(Vec3<float> fineDirection, float speed)
+{
+	const float longest = longestAxis(fineDirection);
+	if (longest <= 0.0f)
+	{
+		return {0.0f, 0.0f, 0.0f};
+	}
+	return fineDirection / longest * speed * CITY_PROJECTILE_VELOCITY_MULTIPLIER;
+}
+
+float Projectile::cityAge(Vec3<float> velocity, unsigned int ticks)
+{
+	// One sub-step a fine unit along the longest axis; each costs 2, 3 when diagonal, and 3 more
+	// when it also changes height (doc/city-rules-spec.md 8)
+	const float a = std::abs(velocity.x);
+	const float b = std::abs(velocity.y);
+	const float c = std::abs(velocity.z);
+	const float high = std::max(a, b);
+	const float low = std::min(a, b);
+	const float longest = std::max(high, c);
+	if (longest <= 0.0f)
+	{
+		return 0.0f;
+	}
+	const float subSteps = longest * (float)ticks / (float)TICK_SCALE;
+	const float cost =
+	    high > c ? 2.0f + low / high + 3.0f * c / high : 2.0f + (3.0f * high + low) / c;
+	return subSteps * cost;
+}
+
 void Projectile::update(GameState &state, unsigned int ticks)
 {
 	// Delay the projectile accordingly
@@ -113,6 +151,7 @@ void Projectile::update(GameState &state, unsigned int ticks)
 			}
 		}
 		auto targetVector = targetPosition - position;
+		const float longestBefore = longestAxis(velocity);
 		auto cross = glm::cross(velocity, targetVector);
 		// Cross product is 0 if we are moving straight on target
 		if (cross.x != 0.0f || cross.y != 0.0f || cross.z != 0.0f)
@@ -133,6 +172,11 @@ void Projectile::update(GameState &state, unsigned int ticks)
 			glm::mat4 rotationMat(1);
 			rotationMat = glm::rotate(rotationMat, angleToTarget, cross);
 			velocity = glm::vec3(rotationMat * glm::vec4(velocity, 1.0));
+			// A city projectile keeps its speed along its longest axis
+			if (velocityScale == VELOCITY_SCALE_CITY && longestAxis(velocity) > 0.0f)
+			{
+				velocity *= longestBefore / longestAxis(velocity);
+			}
 		}
 	}
 
@@ -140,14 +184,16 @@ void Projectile::update(GameState &state, unsigned int ticks)
 	auto newPosition = this->position +
 	                   ((static_cast<float>(ticks) / TICK_SCALE) * this->velocity) / velocityScale;
 
-	// Increase travelled distance
-	this->age += glm::length(((float)ticks / TICK_SCALE) * this->velocity);
+	// Increase travelled distance; a city projectile ages by the original's step costs
+	const bool city = velocityScale == VELOCITY_SCALE_CITY;
+	this->age += city ? cityAge(this->velocity, ticks)
+	                  : glm::length(((float)ticks / TICK_SCALE) * this->velocity);
 
 	// Remove projectile if it's ran out of life or fell off the end of the world
 	auto mapSize = this->tileObject->map.size;
 	if (newPosition.x < 0 || newPosition.x >= mapSize.x || newPosition.y < 0 ||
 	    newPosition.y >= mapSize.y || newPosition.z < 0 || newPosition.z >= mapSize.z ||
-	    this->age >= this->lifetime)
+	    (city ? this->age > this->lifetime : this->age >= this->lifetime))
 	{
 		die(state, true, true, true);
 		return;

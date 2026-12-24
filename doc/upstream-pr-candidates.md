@@ -693,6 +693,25 @@ its own. Upstream's hostility bands are `x < -50` (the fork's organisations work
 - **Depends on:** pr/og-tile-damage-threshold (same test file).
 - **Status:** candidate, not opened.
 
+### pr/og-city-speed-scale: Craft and projectiles move at the original's speed
+
+- **Fork commits:** "City: Craft and projectiles move at the original's speed"
+- **Scope:** flying and ground movers: each tile step lasts 1536 / (3 x speed) ticks, 1536 /
+  (2 x speed) on a diagonal (`cityVelocity`, `VEHICLE_STEP_PROGRESS`, turbo tiles per tick).
+  City projectiles: `Projectile::cityVelocity` (S / 8 fine units a tick along the longest axis),
+  `Projectile::cityAge` (the original's step costs, expiry when age > lifetime), speed kept along
+  the longest axis after a guided turn; fire, Multi-Bomb fragments, aiming leads and point defence
+  use the helper; the weapon range test takes the longest axis.
+- **Spec file:** doc/city-speed-spec.md, from doc/city-rules-spec.md section 8
+- **Test:** tests/test_og_vehicle_speed.cpp (upstream: add to TEST_LIST or a test_serialize-style
+  block until ci/auto-register-tests merges)
+- **Upstream code:** the projectile parts are the same (projectile.cpp/.h, vequipment.cpp, the
+  lead in vehicle.cpp, city.cpp's split if pr/og-multi-bomb is in). The movers differ: upstream
+  uses `getSpeed()` where the fork has `getMoveSpeed()` and the ramp; the factor goes in the same
+  lines. The point-defence aim (vehicleai.cpp) is fork-only.
+- **Depends on:** pr/og-vehicle-acceleration (mover lines), pr/og-multi-bomb (city.cpp split).
+- **Status:** candidate, not opened.
+
 ## Bases
 
 <!-- lane: bases. Entries below this line. -->
