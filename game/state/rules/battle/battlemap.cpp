@@ -1222,6 +1222,24 @@ BattleMap::fillMap(std::vector<std::list<std::pair<Vec3<int>, sp<BattleMapPart>>
 	b->loadResources(state);
 	b->reinforcementsInterval = reinforcementsInterval * TICKS_PER_SECOND;
 	b->ticksUntilNextReinforcement = reinforcementsInterval * TICKS_PER_SECOND;
+	// In the alien dimension a 2x2 sector closes the map edges it touches to the player's entry,
+	// except at the Dimension Gate Generator (doc/battle-maps-spec.md section 6)
+	if (mission_location_building && mission_location_building->city.id == "CITYMAP_ALIEN" &&
+	    mission_location_building->function.id != "BUILDINGFUNCTION_DIMENSION_GATE_GENERATOR")
+	{
+		for (int x = 0; x < size.x; x++)
+			for (int y = 0; y < size.y; y++)
+				for (int z = 0; z < size.z; z++)
+				{
+					auto sec = sec_map[x + y * size.x + z * size.x * size.y];
+					if (!sec || sec->size.x != 2 || sec->size.y != 2)
+						continue;
+					b->closedEntrances |= (y == 0 ? 1 : 0) | (x + 2 == size.x ? 2 : 0) |
+					                      (y + 2 == size.y ? 4 : 0) | (x == 0 ? 8 : 0);
+				}
+	}
+	auto entranceOpen = [&](MapDirection direction, int bit)
+	{ return allow_entrance[direction] && !(b->closedEntrances & bit); };
 
 	for (int x = 0; x < size.x; x++)
 	{
@@ -1403,11 +1421,11 @@ BattleMap::fillMap(std::vector<std::list<std::pair<Vec3<int>, sp<BattleMapPart>>
 							if (canSpawn)
 							{
 								canSpawn =
-								    (allow_entrance[MapDirection::West] && lb->start.x == 0) ||
-								    (allow_entrance[MapDirection::North] && lb->start.y == 0) ||
-								    (allow_entrance[MapDirection::East] &&
+								    (entranceOpen(MapDirection::West, 8) && lb->start.x == 0) ||
+								    (entranceOpen(MapDirection::North, 1) && lb->start.y == 0) ||
+								    (entranceOpen(MapDirection::East, 2) &&
 								     lb->end.x == size.x * chunk_size.x) ||
-								    (allow_entrance[MapDirection::South] &&
+								    (entranceOpen(MapDirection::South, 4) &&
 								     lb->end.y == size.y * chunk_size.y);
 							}
 							if (!canSpawn)

@@ -123,6 +123,8 @@ Original: in sector placement (`0xB2170`), when the map is in the alien dimensio
 
 OpenApoc: the entrance mask comes only from the static `allow_entrance` per map (`battle.cpp:596`, `battlemap.cpp:1300`). Grepped for any per-sector change; none found.
 
+**Fixed** (commit "Alien dimension: a big room closes the map edges it touches"): checked again 2026-12-24 in `0xB2170`. Correction: the building function 9 that is excluded is the Dimension Gate Generator (alien functions count from 0), whose map is a single 2x2 sector. Rule in [battle-maps-spec.md](../battle-maps-spec.md) section 6.
+
 ### M4. Building function to map (medium for Power Station)
 
 Original: table at `0xDF8A2` (one u16 per function) gives the map number. OpenApoc (`tools/extractors/extract_buildings.cpp:120-160`) uses function - 1 as the index into `battleMapPaths` (`tools/extractors/extractors.cpp`), with substitutions.

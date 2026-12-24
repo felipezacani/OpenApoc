@@ -722,6 +722,7 @@
     <member>mapPartsDamaged</member>
     <member>reinforcementsInterval</member>
     <member>ticksUntilNextReinforcement</member>
+    <member>closedEntrances</member>
     <member>battleViewZLevel</member>
     <member>battleViewScreenCenter</member>
     <member>battleViewGroupMove</member>

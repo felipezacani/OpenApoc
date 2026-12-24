@@ -185,6 +185,9 @@ class Battle : public std::enable_shared_from_this<Battle>
 	int reinforcementsInterval = 0;
 	// RF timer
 	int ticksUntilNextReinforcement = 0;
+	// Map edges closed to the player's entry by the map's layout, as in allow_entrance bits
+	// (north 1, east 2, south 4, west 8; doc/battle-maps-spec.md section 6)
+	int closedEntrances = 0;
 
 	// Turn end allowed by current org
 	bool turnEndAllowed = false;

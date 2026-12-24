@@ -152,3 +152,19 @@ fill when it could not complete one. Fixed: with the original's size table (ever
 base), `BattleMap::generateOriginalMap` places the sectors by the rules above and the battle is
 built on that map whatever it looks like. OpenApoc's own generator is kept only for maps without
 a size table.
+
+## 6. Entrances in the alien dimension (confidence: high)
+
+- Whenever a sector is placed (`0xB2170`, for every placement of the map builder), if the battle
+  is in the alien dimension (`0xD5060` non-zero), the building's function is not 9 (the
+  Dimension Gate Generator; alien functions count from 0, Incubator) and the sector is 2x2, each
+  of its chunks on a map edge clears that edge's bit in the map's entrance mask (`0x244570`):
+  north (y = 0) bit 0, east (x = last) bit 1, south (y = last) bit 2, west (x = 0) bit 3.
+- The player's squad then cannot enter from the side of the big room. In a 3x3 alien map the
+  2x2 room always touches one north-or-south and one east-or-west edge, so two of the four
+  entrances stay open. The gate map is one 2x2 sector on a 2x2 map, which would close every
+  edge, hence the exception.
+
+**OpenApoc.** The entrance mask came only from the map's `allow_entrance`. Fixed: the battle
+keeps the closed edges in `Battle::closedEntrances` (saved with the battle), set when the map is
+filled; they are taken out of the edges used for the squad's spawn blocks and placement.

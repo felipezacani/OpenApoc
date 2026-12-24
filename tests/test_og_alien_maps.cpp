@@ -1,5 +1,6 @@
 // The original's alien dimension maps: the alien buildings take a shared filler map's sectors and
-// are built at 3x3 (doc/battle-maps-spec.md section 4)
+// are built at 3x3 (doc/battle-maps-spec.md section 4), and a 2x2 room closes the map edges it
+// touches (section 6)
 #include "framework/configfile.h"
 #include "framework/framework.h"
 #include "framework/logger.h"
@@ -81,13 +82,15 @@ void checkSectors(GameState &state)
 	      "60ALIEN2 sector 03 is 1x2, 0..1 copies");
 }
 
-void checkBattleSize(const UString &commonName, const UString &gamestateName)
+// Starts a battle at the alien building with the given map
+sp<GameState> startBattle(const UString &commonName, const UString &gamestateName,
+                          const UString &mapId)
 {
 	auto state = loadState(commonName, gamestateName);
 	StateRef<Building> building;
 	for (auto &b : state->cities["CITYMAP_ALIEN"]->buildings)
 	{
-		if (b->battle_map.id == "BATTLEMAP_40spawn")
+		if (b->battle_map.id == mapId)
 		{
 			building = b;
 		}
@@ -115,13 +118,35 @@ void checkBattleSize(const UString &commonName, const UString &gamestateName)
 	                    craft, building);
 	if (!state->current_battle)
 	{
-		check(false, "the Spawning Chamber battle did not start");
-		return;
+		check(false, format("the battle on {0} did not start", mapId));
+		return nullptr;
 	}
-	auto &chunk = building->battle_map->chunk_size;
-	check(state->current_battle->size == Vec3<int>{3 * chunk.x, 3 * chunk.y, chunk.z},
-	      format("Spawning Chamber map is {0}, expected 3x3 chunks of {1}",
-	             state->current_battle->size, chunk));
+	return state;
+}
+
+void checkBattles(const UString &commonName, const UString &gamestateName)
+{
+	auto state = startBattle(commonName, gamestateName, "BATTLEMAP_40spawn");
+	if (state)
+	{
+		auto &chunk = state->battle_maps["BATTLEMAP_40spawn"]->chunk_size;
+		check(state->current_battle->size == Vec3<int>{3 * chunk.x, 3 * chunk.y, chunk.z},
+		      format("Spawning Chamber map is {0}, expected 3x3 chunks of {1}",
+		             state->current_battle->size, chunk));
+		// The 2x2 room in a 3x3 map always touches one north or south edge and one east or west
+		// edge, which are closed (doc/battle-maps-spec.md section 6)
+		const int closed = state->current_battle->closedEntrances;
+		check(((closed & 5) == 1 || (closed & 5) == 4) &&
+		          ((closed & 10) == 2 || (closed & 10) == 8),
+		      format("Spawning Chamber closes {0}, expected one edge on each axis", closed));
+	}
+	// The gate's single 2x2 sector would close every edge; the original leaves them open
+	state = startBattle(commonName, gamestateName, "BATTLEMAP_48gate");
+	if (state)
+	{
+		check(state->current_battle->closedEntrances == 0,
+		      "the Dimension Gate Generator closes no edge");
+	}
 }
 
 } // namespace
@@ -147,7 +172,7 @@ int main(int argc, char **argv)
 
 	auto state = loadState(commonName, gamestateName);
 	checkSectors(*state);
-	checkBattleSize(commonName, gamestateName);
+	checkBattles(commonName, gamestateName);
 
 	if (failed)
 	{
