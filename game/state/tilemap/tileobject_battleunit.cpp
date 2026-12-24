@@ -88,10 +88,8 @@ void TileObjectBattleUnit::draw(Renderer &r, TileTransform &transform, Vec2<floa
 				Vec2<float> transformedScreenPos = screenPosition;
 				sp<Image> sprite;
 
-				// The original's frame rule for this was not read
-				// (doc/explosions-and-hazards-spec.md 9)
-				int frame = std::min((int)unit->burningDoodad->frames.size() - 1,
-				                     (int)unit->burningDoodad->frames.size() * unit->burning / 256);
+				int frame =
+				    std::min((int)unit->burningDoodad->frames.size() - 1, unit->getBurningFrame());
 				sprite = unit->burningDoodad->frames[frame].image;
 
 				transformedScreenPos -= unit->burningDoodad->imageOffset;

@@ -714,6 +714,14 @@ void checkUnits()
 	u->burning = 4;
 	u->applyHazardEffect(s);
 	checkEqual(u->burning, 0, "4 or less goes out");
+	// The burning picture: frame 3 - burning / 25, 0 to 3
+	for (auto pair :
+	     std::vector<std::pair<int, int>>{{1, 3}, {24, 3}, {25, 2}, {74, 1}, {75, 0}, {200, 0}})
+	{
+		u->burning = pair.first;
+		checkEqual(u->getBurningFrame(), pair.second, format("burning {0} frame", pair.first));
+	}
+	u->burning = 0;
 
 	// Fire of age 13 (intensity 70): a burn hit of 4; a unit that is hurt burns at 70
 	bare(s, *u);

@@ -34,6 +34,9 @@ explosive, 5 stun, 6 psionic blast. Kinds above 6 do nothing.
   blast always fits in the grid.
 - The whole effect is applied at once (there is no growing front).
 
+OpenApoc applies the delay unless the option `OpenApoc.NewFeature.InstantExplosionDamage` is on;
+it is off by default (`doc/openapoc-extras.md`).
+
 ### 2.2 The grid
 
 The blast is worked out on a 21 x 21 x 13 grid of bytes, all 0 at the start (`0x7C690`). Grid cell
@@ -223,6 +226,10 @@ For each unit with health (`0x7B090`), with burning counter B and the hazard byt
 A burn hit at strength s (`0x7AFB0`) is (s + 19) / 20 points of type 2 damage on a random body
 part, credited to the unit that set the burning counter.
 
+A burning unit (B above 0) is drawn with the 4-frame burning picture (sprites 28 to 31 of
+`ptang.pck`), frame 3 - B / 25 held to 0..3 (`0xAC396`, and `0xAD648` for the second view), so the
+picture shrinks as the burning dies down. OpenApoc drew frame 4 x B / 256, the other way round.
+
 ### 4.3 Turn-based play
 
 Each time a unit spends time units (`0xBADA0`) it takes its tile's effect N times, N =
@@ -392,10 +399,8 @@ These look odd but are kept because they shape how blasts and clouds behave in t
 
 ## 9. Not covered
 
+Nothing in this spec's scope is left open. Two routines it calls belong to other specs:
+
 - The stun routine `0x5FEA0` (shield and armour use for stun) and the damage routine `0x5F240`
-  belong to `doc/damage-spec.md`; OpenApoc's own routines are used.
-- The burning picture on units: OpenApoc shows it while B is above 0; the original's frame rule
-  was not read.
-- The AI blast forecasts `0x7D910` / `0x7DC50` use the same grid (battle AI lane).
-- The delay of 2.1 is applied unless the OpenApoc option `OpenApoc.NewFeature.InstantExplosionDamage`
-  is on; it is off by default (see `doc/openapoc-extras.md`).
+  are `doc/damage-spec.md`'s; OpenApoc's own routines are used.
+- The AI blast forecasts `0x7D910` / `0x7DC50` use the same grid; they belong to the battle AI.
