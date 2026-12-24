@@ -189,6 +189,9 @@ crash constitution (+0x30) makes it fall.
 OpenApoc (vehicle.cpp:2552-2560): `damage -= shield` before armour. A shot that breaks a 200 shield
 does 200 less damage than in the original. Probably an original bug; worth a decision.
 
+**Decided: kept as a deliberate difference** (decision 1; doc/city-rules-spec.md 12, test
+tests/test_og_shield_shifter.cpp).
+
 #### 2.7 Dimension Shifter (medium)
 
 Original: gate passage at a gate (`0x3AC90`, test at `0x3AD45`) requires `0x60BA0`, i.e. the
@@ -201,6 +204,10 @@ OpenApoc: `Vehicle::hasDimensionShifter` (vehicle.cpp:3339-3355) also returns tr
 fitted with a Dimension Shifter (item usable on air craft), so e.g. a Valkyrie with one can cross
 gates. Confidence medium-high (indirect calls through computed addresses cannot be ruled out
 completely, but there is no stored pointer).
+
+**Decided: kept as a deliberate difference** (decision 1; doc/city-rules-spec.md 12). Rechecked:
+OpenApoc's `canEnterDimensionGate` is set for exactly the 16 types with type +0x1A != 0, so
+without a Shifter both agree.
 
 #### 2.8 Smaller items
 
@@ -222,6 +229,9 @@ completely, but there is no stored pointer).
 - Altitude buttons (handlers `0x51F70`..`0x51FA0` via `0xE72E4`): set +0x54 of every selected flyer
   to 2 / 5 / 8 / 11 (table `0xE7238`) and re-route one that is holding still. OpenApoc uses 3 / 6 / 9
   / 12 (vehicle.h:221-227). Whether the z origins agree was not checked. Low.
+  **Not a difference**: OpenApoc's city z is the original's + 1 (`extract_city_map.cpp`, `z + 1`),
+  so 2 / 5 / 8 / 11 are OpenApoc's 3 / 6 / 9 / 12; the default at creation is 5 (`0x5D446`), i.e.
+  OpenApoc's Standard 6 (doc/city-rules-spec.md 14).
 - Rearm (`0x5E690`, every 5 minutes, X-COM craft at a base, `0x5E910`): per weapon with an
   ammunition item, fills completely if the stores have enough (message 45.11, type 11), otherwise
   takes all that is left and says 45.12 once per docking (flag +0x107 bit 2 of the high byte).
@@ -237,7 +247,7 @@ completely, but there is no stored pointer).
   `0x7AED0` taken as "agent dies", not traced).
 - Use of cargo and bio space (purchase deliveries, aliens kept on board, "Keep on board") and the
   manual-control mode (strings 39.7 / 38.74) were not checked.
-- Default altitude at creation not found.
+- Default altitude at creation not found. **Settled**: level 5 (`0x5D446`), OpenApoc's 6.
 - Whether OpenApoc organisation vehicles really vanish in play (2.2) was not seen in a run.
 
 ## City audit, part B: damage, scenery, buildings, crashes, ownership, roads

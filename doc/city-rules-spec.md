@@ -131,6 +131,24 @@ OpenApoc: `infiltrationscreen.cpp` draws the same, in a graphic placed at the cl
 `Organisation::updateDailyInfiltrationHistory` keeps the 55 past days (it kept every day, so
 saves grew).
 
+## 12. Deliberate differences: the shield and the Dimension Shifter
+
+Decided (vanilla-plan.md decision 1): the fork does not copy these two original bugs. They are
+listed here so they can be raised with others.
+
+- **A hit that breaks the shield** (UFO2P `0x57A80`). The hit is half the weapon's damage plus a
+  random 0 to the full damage. A shield larger than the hit takes it all. Otherwise the original
+  sets the shield to 0 *before* subtracting it, so the whole hit goes on to armour and health, and
+  every shield generator is removed from the craft. OpenApoc subtracts the shield first, so only
+  the excess goes on (the generators are removed the same way). With a 200 shield and a 250 hit,
+  the original does 250 (minus armour), OpenApoc 50.
+- **Who passes a dimension gate** (`0x3AC90`, test `0x60BA0`: the type's built-in speed, type
+  record +0x1A, is not zero). That is the UFO types 0-9, the Dimension Probe, Biotrans, Explorer,
+  Retaliator, Annihilator and the Overspawn; OpenApoc's extracted `canEnterDimensionGate` is set
+  for exactly these 16 types. The routine that would read a fitted Dimension Shifter (`0x5EA90`)
+  is never called, so in the original the item does nothing. OpenApoc's
+  `Vehicle::hasDimensionShifter` also lets any craft fitted with one through, which the fork keeps.
+
 ## 13. OpenApoc extras in the city (options, off by default)
 
 These are OpenApoc features the original does not have. They stay in the code as options, off
@@ -168,3 +186,8 @@ lists them with the questions to ask about them.
   steps that zero a building X-COM takes over (`0x1574F`, `0x66B56`, `0x9483C`). A damaged
   building keeps its staff and income. OpenApoc recounted the intact tiles every day and sacked
   the excess; that daily step is gone.
+- **Altitude levels** (`0x51F70`-`0x51FA0`, table `0xE7238`). The four buttons set a flyer's wanted
+  level to 2, 5, 8 or 11 (11 is above the 10-level map, so the planner treats it as empty), and a
+  new vehicle gets 5 (`0x5D446`). OpenApoc's city levels are the original's + 1
+  (`extract_city_map.cpp`, `z + 1`), so these are OpenApoc's 3, 6, 9, 12 and the default 6
+  (`Vehicle::Altitude`): the same. No change.

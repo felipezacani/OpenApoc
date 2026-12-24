@@ -223,6 +223,20 @@ Our upstream PRs already open are #1790-#1811; they are not repeated here.
 - **Depends on:** none.
 - **Status:** candidate, not opened.
 
+### doc/og-shield-shifter: Document the shield and Dimension Shifter differences (no code change)
+
+- **Fork commits:** "City: Record the shield and Shifter differences as deliberate"
+- **Scope:** documentation and a guard test only. Upstream already behaves like the fork (excess-only
+  shield, Shifter grants gate passage); the PR would add the spec and the test so the choice is
+  visible, and correct nothing.
+- **Spec file:** doc/shield-and-gates-spec.md, from doc/city-rules-spec.md section 12 (also the
+  altitude note in section 14: no difference)
+- **Test:** tests/test_og_shield_shifter.cpp (upstream: add to TEST_LIST or a test_serialize-style
+  block until ci/auto-register-tests merges)
+- **Upstream code:** same as the fork's (vehicle.cpp `applyDamage`, `hasDimensionShifter`).
+- **Depends on:** none. Low priority; only if upstream wants the record.
+- **Status:** candidate, not opened.
+
 ## Bases
 
 <!-- lane: bases. Entries below this line. -->
