@@ -3258,6 +3258,27 @@ void Battle::finishBattle(GameState &state)
 		{
 			loot.push_back(e->item);
 		}
+		// What the other sides' units still on the map carry becomes the player's too
+		// (doc/battle-end-spec.md section 3)
+		for (auto &u : state.current_battle->units)
+		{
+			if (u.second->owner == player || u.second->retreated ||
+			    !u.second->agent->type->inventory)
+			{
+				continue;
+			}
+			auto carried = u.second->agent->equipment;
+			for (auto &e : carried)
+			{
+				u.second->agent->removeEquipment(state, e);
+				auto clip = e->unloadAmmo();
+				if (clip)
+				{
+					loot.push_back(clip);
+				}
+				loot.push_back(e);
+			}
+		}
 		LogWarning("Implement UFO parts loot");
 	}
 	// Player didn't secure the area

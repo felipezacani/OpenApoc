@@ -52,3 +52,25 @@ nothing to read. The line of sight uses OpenApoc's sight line and range (`VIEW_D
 the vision cone. (Before: a unit was lost only if a hostile organisation saw it and its nearest
 exit was farther than a third of the distance to the nearest enemy; unconscious units nobody saw
 were carried out.)
+
+## 3. What X-COM recovers
+
+The result writer (`0x156A0`) decides which items go back to the city, before the city program
+takes them (UFO2P `0xB34A0`):
+
+- Built-in alien weapons (items 75-83 and 86) are always destroyed.
+- An item carried by a dead X-COM unit, or by a non-X-COM unit that is down, is put on the ground
+  first.
+- On a win (result 1) every item left becomes X-COM's: the ground items and everything the other
+  sides' units still carry, whether those units stand, lie stunned or are dead, aliens, civilians
+  and allies alike. Armour left on a body is recovered with the rest.
+- Otherwise only what X-COM's units carry is kept; the ground items and everything else are
+  destroyed.
+
+Units that left the map (evacuated by an abort or fled) are no longer in the battle and take their
+items with them.
+
+**OpenApoc** (`Battle::finishBattle`): on a win the equipment of every non-player unit that is
+still on the map and has an inventory is added to the loot, as the ground items already were.
+(Before: only ground items were recovered; units that went down dropped everything on the ground
+during the battle, but what standing civilians and allies carried was not taken.)

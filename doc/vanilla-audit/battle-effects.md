@@ -243,6 +243,11 @@ OpenApoc (`battle.cpp:3189-3285`): on a win, ground items plus what agents carry
 surviving non-hostile units are not taken. Downed units drop their gear to the ground during the
 battle (`battleunit.cpp:4708`), which gives the same result for enemies.
 
+**Fixed** (commit "Battle: Recover what the other sides' units carry after a win"; rule in
+[battle-end-spec.md](../battle-end-spec.md) section 3). Once downed units keep their items
+(spec section 7, #739) the drop during the battle no longer covers enemies, so the recovery takes
+what every unit still on the map carries.
+
 ### 2.17 Explosions (medium)
 
 Original (`0x7C600` -> `0x7C690` -> `0x7C9C0`): a 21 x 21 x 13 grid around the centre (plus 10
