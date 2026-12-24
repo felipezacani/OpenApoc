@@ -3503,6 +3503,26 @@ bool Vehicle::canAddEquipment(Vec2<int> pos, StateRef<VEquipmentType> type) cons
 		{
 			slotOrigin = slot.bounds.p0;
 			slotFound = true;
+			// Engine and weapon slots are whole: an item of the slot's type that is no larger
+			// fits wherever it is dropped on the slot and goes to its origin, as in the original
+			// (doc/bases-spec.md, "Vehicle equipment")
+			if (slot.type == EquipmentSlotType::VehicleEngine ||
+			    slot.type == EquipmentSlotType::VehicleWeapon)
+			{
+				if (slot.type != type->type || type->equipscreen_size.x > slot.bounds.size().x ||
+				    type->equipscreen_size.y > slot.bounds.size().y)
+				{
+					return false;
+				}
+				for (auto &otherEquipment : this->equipment)
+				{
+					if (otherEquipment->equippedPosition == slotOrigin)
+					{
+						return false;
+					}
+				}
+				return true;
+			}
 			break;
 		}
 	}

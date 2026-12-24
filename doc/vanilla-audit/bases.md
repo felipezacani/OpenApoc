@@ -259,3 +259,7 @@ base holds specimens even with no facility. Rules in [bases-spec.md](../bases-sp
 6. The vehicle equipment screen `0x738F0` was only skimmed (it finds the vehicle's base by its
    current building `+0x10A`); the slot and size rules were not compared beyond the two rules
    already in OpenApoc.
+   **Settled and fixed** (commit "Vehicle equipment: Whole engine and weapon slots, no pick-up
+   of alien items"): engine and weapon slots take any item of their type that is no larger,
+   placed at the slot origin; unresearched alien items cannot be picked up; equipping raises no
+   ammunition message. The rest matches. See [bases-spec.md](../bases-spec.md) section 7.

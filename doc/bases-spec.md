@@ -282,3 +282,35 @@ Not changed: OpenApoc's 6-hour cargo expiry and "No free transport" warning, whi
 CallExistingFerry on (an OpenApoc option) or to a delivery that cannot start. The threshold is
 the same: OpenApoc's Hostile relation is an attitude of -50 or less
 ([organisations-spec.md](organisations-spec.md) section 0).
+
+## 7. Vehicle equipment
+
+The screen (`0x738F0`) works on a craft standing in any X-COM base's building, using that base's
+stores (`0x76370`); with no base the stores list is empty and nothing can be taken off. The list
+shows an item when the base holds more than 0 and the item is for the craft's kind (air, road
+or both). OpenApoc matches.
+
+**Slots** (8-byte records: x, y, w, h, type, fixed). Engine and weapon slots are fixed: an item
+fits when it has the slot's type and is no wider and no taller than the slot, and it is placed at
+the slot's origin whatever cell it was dropped on. General slots are 1x1 cells: the item must
+cover only free general cells. Fixed slots of one type are never adjacent in the 24 layouts
+(`0x12A31C`), so no item spans two. OpenApoc tested the item's rectangle from the drop cell
+in every slot, so a drop low in a large slot was refused; `Vehicle::canAddEquipment` now applies
+the fixed-slot rule to engine and weapon slots.
+
+**Loading** (equip). The item takes min(capacity, the base's stock of its ammunition) from the
+base, silently. OpenApoc's `VEquipment::equipFromBase` loads the same but raised its "not enough
+ammo/fuel" event when the stock ran out; it now loads without it. Taking an item off puts its
+loaded ammunition back (for engines the original keeps fuel x 1000 and returns fuel / 1000,
+rounded down; OpenApoc keeps an engine's fuel in whole stores units, which gives the same).
+
+**Passenger module.** Cannot be taken off while the passengers would not fit: "Equipment in use"
+(19.15) "Passenger module cannot be removed as it is currently in use." (20.15). OpenApoc
+matches; its title was upper case.
+
+**Alien items.** Clicking an unresearched alien item in the stores shows "Alien artifact" (19.17)
+"You must research Alien technology before you can use it." (20.17) and the item is not picked
+up (`0x73C8E`). OpenApoc let it be picked up and refused only the drop; it now refuses the pick-up.
+
+Original bug, not copied: alien weapons with no ammunition item (vehicle items 6, 7, 8 and 18)
+read and write one of the base's agent equipment counts (slot 86) when equipped or taken off.

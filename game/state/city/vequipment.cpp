@@ -255,10 +255,22 @@ bool VEquipment::reload(GameState &state, StateRef<Base> base)
 	}
 }
 
-void VEquipment::equipFromBase(GameState &state, StateRef<Base> base)
+void VEquipment::equipFromBase(GameState &state [[maybe_unused]], StateRef<Base> base)
 {
 	base->inventoryVehicleEquipment[type->id]--;
-	reload(state, base);
+	// Loaded from what the stores hold, without a message when they run out, as in the original
+	// (doc/bases-spec.md, "Vehicle equipment")
+	if (type->max_ammo == 0)
+	{
+		return;
+	}
+	if (!type->ammo_type)
+	{
+		reload(type->max_ammo);
+		return;
+	}
+	base->inventoryVehicleAmmo[type->ammo_type.id] -=
+	    reload(base->inventoryVehicleAmmo[type->ammo_type.id]);
 }
 
 void VEquipment::unequipToBase(GameState &state [[maybe_unused]], StateRef<Base> base)
