@@ -99,12 +99,17 @@ std::tuple<AIDecision, bool> UnitAIBehavior::think(GameState &state, BattleUnit 
 		return NULLTUPLE2;
 	}
 	auto &threat = *u.focusUnit;
-	// A threat it has a line to but is not facing: turn to it, with more than 4 TUs
+	// A threat within sight range that it has a line to but is not facing: turn to it, with more
+	// than 4 TUs
 	if (u.visibleUnits.find(u.focusUnit) == u.visibleUnits.end())
 	{
-		if (u.agent->modified_stats.time_units <= 4 || !u.hasLineToUnit(u.focusUnit.getSp(), true))
+		const auto diff = (Vec3<int>)threat.position - (Vec3<int>)u.position;
+		const auto facing = BattleUnitMission::getFacing(u, (Vec3<int>)threat.position);
+		if (u.agent->modified_stats.time_units <= 4 || u.facing == facing ||
+		    u.goalFacing == facing || BattleUnit::getSightBudgetLeft(threat, diff) <= 0 ||
+		    !u.hasLineToUnit(u.focusUnit.getSp(), true))
 		{
-			return NULLTUPLE2;
+			return std::make_tuple(AIDecision(), true);
 		}
 		auto movement = mksp<AIMovement>();
 		movement->type = AIMovement::Type::Turn;
