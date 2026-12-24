@@ -1545,7 +1545,8 @@ bool BattleUnit::canFly() const
 
 bool BattleUnit::canMove() const
 {
-	if (!isConscious() || agent->overEncumbred)
+	// An overloaded unit still moves, only slowly (doc/agent-screens-spec.md, section 2)
+	if (!isConscious())
 	{
 		return false;
 	}

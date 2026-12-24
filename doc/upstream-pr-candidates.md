@@ -61,6 +61,86 @@ Our upstream PRs already open are #1790-#1811; they are not repeated here.
 
 <!-- lane: ufopaedia. Entries below this line. -->
 
+### pr/og-ufopaedia-order: Ufopaedia: sections and entries in the original's order
+
+- **Fork commits:** c632d245
+- **Scope:** `UfopaediaCategory::getSectionOrder` (fixed list of the nine sections); next/previous section in `ufopaediacategoryview.cpp` use it; `data/common_patch/gamestate/ufopaedia.xml` entry lists reordered by the original's data index.
+- **Spec file:** doc/ufopaedia-spec.md, sections 1-2 (from the fork's doc/ufopaedia-spec.md)
+- **Test:** tests/test_og_ufopaedia.cpp, only checkSections, checkEntries (upstream: add to TEST_LIST or a test_serialize-style block until ci/auto-register-tests merges)
+- **Upstream code:** same as the fork's
+- **Depends on:** none
+- **Status:** candidate, not opened.
+
+### fix/bio-transport-page: Ufopaedia: Bio-Transport Module page open from the start
+
+- **Fork commits:** 6289a3a0
+- **Scope:** Remove the research dependency of `PAEDIAENTRY_BIO_TRANSPORT_MODULE` in `data/common_patch/gamestate/ufopaedia_entries.xml`.
+- **Spec file:** doc/ufopaedia-spec.md, section 4
+- **Test:** tests/test_og_ufopaedia.cpp, only checkBioTransport (upstream: add to TEST_LIST or a test_serialize-style block until ci/auto-register-tests merges)
+- **Upstream code:** same as the fork's (the fork's file differs from upstream only in an unrelated title)
+- **Depends on:** none
+- **Status:** candidate, not opened.
+
+### pr/og-ufopaedia-infiltration: Ufopaedia: alien infiltration potential on building pages
+
+- **Fork commits:** 59193bbb
+- **Scope:** `UfopaediaEntry::getBuildingFunction` and `getInfiltrationPotential`; the building page shows "Alien infiltration potential: " and Very low .. Very high.
+- **Spec file:** doc/ufopaedia-spec.md, section 3.5
+- **Test:** tests/test_og_ufopaedia.cpp, only checkBuildings (upstream: add to TEST_LIST or a test_serialize-style block until ci/auto-register-tests merges)
+- **Upstream code:** same as the fork's
+- **Depends on:** none (context conflicts only with pr/og-ufopaedia-order in ufopaedia.h/.cpp)
+- **Status:** candidate, not opened.
+
+### pr/og-ufopaedia-armour: Ufopaedia: armour pages show the set's weight and protection
+
+- **Fork commits:** 47de4f37
+- **Scope:** `UfopaediaEntry::getArmourSet`; armour pages show the set's total weight, a Protection line and each piece's armour; equipment pages drop the Storage line.
+- **Spec file:** doc/ufopaedia-spec.md, section 3.3
+- **Test:** tests/test_og_ufopaedia.cpp, only checkArmour (upstream: add to TEST_LIST or a test_serialize-style block until ci/auto-register-tests merges)
+- **Upstream code:** same as the fork's
+- **Depends on:** none (context conflicts only with the two candidates above)
+- **Status:** candidate, not opened.
+
+### pr/og-ufopaedia-vequipment: Ufopaedia: vehicle equipment lines as in the original
+
+- **Fork commits:** 75cf2d45
+- **Scope:** Centred Cloaks Craft / Teleports / Dimension shifts lines, "Aliens Held", no Storage line; `data_id` for the Dimension Shifter entry.
+- **Spec file:** doc/ufopaedia-spec.md, section 3.2
+- **Test:** tests/test_og_ufopaedia.cpp, only checkVehicleEquipment (upstream: add to TEST_LIST or a test_serialize-style block until ci/auto-register-tests merges)
+- **Upstream code:** same as the fork's
+- **Depends on:** none
+- **Status:** candidate, not opened.
+
+### pr/og-ufopaedia-layout: Ufopaedia: stat lines at the original's height
+
+- **Fork commits:** e91c9ba9
+- **Scope:** First stat line at y 72 (vehicles) or 80 (facilities, equipment), values ending at x 600 (`data/forms/ufopaedia.form`), text one empty line below.
+- **Spec file:** doc/ufopaedia-spec.md, section 3 (table)
+- **Test:** none: layout only, checked with screenshots
+- **Upstream code:** same as the fork's
+- **Depends on:** none
+- **Status:** candidate, not opened.
+
+### pr/og-service-improvement: Service record: Improvement percentage
+
+- **Fork commits:** a84d07ab
+- **Scope:** `Agent::getImprovement`; `AgentSheet::displayHistory` shows Days service / Missions / Kills / Improvement and centres the medals (`data/forms/sheet_agent_history.form`).
+- **Spec file:** doc/agent-screens-spec.md, section 1
+- **Test:** tests/test_og_ufopaedia.cpp, only checkImprovement (upstream: add to TEST_LIST or a test_serialize-style block until ci/auto-register-tests merges)
+- **Upstream code:** same as the fork's (agent.h/.cpp differ from upstream elsewhere; the added function is self-contained)
+- **Depends on:** none
+- **Status:** candidate, not opened.
+
+### fix/overloaded-agents-move: Battle: overloaded agents can still move
+
+- **Fork commits:** c2cdb83e (code and test only)
+- **Scope:** Drop the `overEncumbred` check from `BattleUnit::canMove`.
+- **Spec file:** doc/agent-screens-spec.md, section 2
+- **Test:** tests/test_og_encumbrance.cpp (upstream: add to TEST_LIST or a test_serialize-style block until ci/auto-register-tests merges)
+- **Upstream code:** same as the fork's
+- **Depends on:** none
+- **Status:** candidate, not opened.
+
 ## Explosions, fire, smoke and gas
 
 <!-- lane: hazards. Entries below this line. -->
