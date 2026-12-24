@@ -62,6 +62,16 @@ class GameBaseEvent : public GameEvent
 	UString message() override;
 };
 
+// Specimens that arrived at a base and do not fit in its alien containment
+class GameAlienArrivalEvent : public GameBaseEvent
+{
+  public:
+	std::map<UString, unsigned> aliens;
+
+	GameAlienArrivalEvent(StateRef<Base> base, std::map<UString, unsigned> aliens);
+	~GameAlienArrivalEvent() override = default;
+};
+
 class GameBuildingEvent : public GameEvent
 {
   public:

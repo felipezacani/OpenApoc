@@ -62,6 +62,9 @@ class Base : public StateObject<Base>, public std::enable_shared_from_this<Base>
 
 	// Returns if Alien Containment capacity is empty at base
 	bool alienContainmentIsEmpty(GameState &state);
+	// After specimens arrived (already added to the base): if they overfill the containment,
+	// ask the player to destroy them or to open the containment screen; true if it asked
+	bool checkAlienArrival(GameState &state, const std::map<UString, unsigned> &arrived);
 	int getCapacityUsed(GameState &state, FacilityType::Capacity type) const;
 	int getCapacityTotal(FacilityType::Capacity type) const;
 	float getUsage(GameState &state, const sp<Facility> facility, const int delta = 0) const;

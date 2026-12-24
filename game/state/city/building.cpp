@@ -179,10 +179,15 @@ void Building::updateCargo(GameState &state)
 	StateRef<Building> thisRef = {&state, getId(state, shared_from_this())};
 
 	// Step 01: Consume cargo with destination = this or zero count or hostile destination
+	std::map<UString, unsigned> arrivedAliens;
 	for (auto it = cargo.begin(); it != cargo.end();)
 	{
 		if (it->count != 0 && it->destination == thisRef)
 		{
+			if (it->type == Cargo::Type::Bio && base)
+			{
+				arrivedAliens[it->id] += it->count;
+			}
 			it->arrive(state);
 		}
 		if (it->count == 0)
@@ -198,6 +203,11 @@ void Building::updateCargo(GameState &state)
 		{
 			it++;
 		}
+	}
+
+	if (!arrivedAliens.empty())
+	{
+		base->checkAlienArrival(state, arrivedAliens);
 	}
 
 	// Step 02: Check expiry dates and expire cargo

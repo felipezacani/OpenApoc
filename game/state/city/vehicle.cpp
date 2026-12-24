@@ -1739,6 +1739,8 @@ StateRef<Building> Vehicle::getServiceDestination(GameState &state)
 	bool transferArrived = false;
 	std::set<StateRef<Organisation>> suppliers;
 	StateRef<Building> destination;
+	// Specimens unloaded at a base, checked against its containment below
+	std::map<UString, unsigned> arrivedAliens;
 
 	// Step 01: Find first cargo destination and remove arrived cargo
 	for (auto it = cargo.begin(); it != cargo.end();)
@@ -1769,6 +1771,10 @@ StateRef<Building> Vehicle::getServiceDestination(GameState &state)
 				continue;
 			}
 
+			if (it->type == Cargo::Type::Bio && currentBuilding->base)
+			{
+				arrivedAliens[it->id] += it->count;
+			}
 			it->arrive(state, cargoArrived, bioArrived, recoveryArrived, transferArrived,
 			           suppliers);
 			it = cargo.erase(it);
@@ -1782,6 +1788,10 @@ StateRef<Building> Vehicle::getServiceDestination(GameState &state)
 			}
 			it++;
 		}
+	}
+	if (!arrivedAliens.empty())
+	{
+		currentBuilding->base->checkAlienArrival(state, arrivedAliens);
 	}
 	// Step 02: Find first agent destination and remove arrived agents
 	std::list<StateRef<Agent>> agentsToRemove;

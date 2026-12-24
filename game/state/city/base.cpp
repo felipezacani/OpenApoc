@@ -509,6 +509,19 @@ bool Base::alienContainmentIsEmpty(GameState &state)
 	return true;
 }
 
+bool Base::checkAlienArrival(GameState &state, const std::map<UString, unsigned> &arrived)
+{
+	// doc/bases-spec.md, "Alien containment"
+	if (arrived.empty() || !alienContainmentExists() ||
+	    getCapacityUsed(state, FacilityType::Capacity::Aliens) <=
+	        getCapacityTotal(FacilityType::Capacity::Aliens))
+	{
+		return false;
+	}
+	fw().pushEvent(new GameAlienArrivalEvent({&state, shared_from_this()}, arrived));
+	return true;
+}
+
 int Base::getCapacityUsed(GameState &state, FacilityType::Capacity type) const
 {
 	int total = 0;

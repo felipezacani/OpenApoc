@@ -3618,7 +3618,12 @@ void Battle::exitBattle(GameState &state)
 
 			for (const auto &loot : lootList)
 			{
-				if (loot.second > 0)
+				// Specimens arrive at the base like a craft's, through its containment check,
+				// once back in the city (doc/bases-spec.md, "Alien containment")
+				if (loot.second > 0 && facilityTypeEnum == FacilityType::Capacity::Aliens)
+					defendedBase->building->cargo.emplace_back(state, loot.first, loot.second, 0,
+					                                           nullptr, defendedBase->building);
+				else if (loot.second > 0)
 					inventoryEquipment[loot.first.id] += loot.second;
 
 				lootToRemove.push_back(loot.first);

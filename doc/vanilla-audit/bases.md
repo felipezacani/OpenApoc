@@ -117,6 +117,13 @@ also only checks that the facility exists.
 
 How I know: decompile of `0x91AF0` and `0xBD760`; string 25.20; OpenApoc read.
 
+**Fixed** (commit "Bases: Ask what to do with specimens that overfill the containment").
+Checked again: the containment screen clamps the kept specimens to the capacity and, on leaving
+with new specimens, asks "Confirm Alien Containment Orders" (Yes stores what is kept, No stays),
+so the open point above is settled: the base cannot stay over capacity. Base defence loot goes
+through the same routine (called at `0xB2B83`). Rule in [bases-spec.md](../bases-spec.md)
+section 1. Test: `tests/test_og_containment_overflow.cpp` (the pop-up itself not seen in play).
+
 ### 2.4 Stores usage ignores goods in transit (partial)
 
 Original: stores usage (`0x5EEA0`) sums vehicle equipment x size, agent equipment x size (clips

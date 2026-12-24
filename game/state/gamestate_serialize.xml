@@ -380,6 +380,7 @@
     <value>CargoExpired</value>
     <value>CargoSeized</value>
     <value>MissionCompletedBase</value>
+    <value>AlienContainmentExceeded</value>
     <value>BaseDestroyed</value>
     <value>AgentDiedCity</value>
     <value>VehicleDestroyed</value>

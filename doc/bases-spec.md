@@ -27,6 +27,30 @@ So a live Psimorph takes 12 (OpenApoc had 5) and a dead Multiworm 1 (OpenApoc ha
 extractor now reads the table (`tools/extractors/extract_agent_types.cpp`) and applies the dead
 Multiworm exception. The Overspawn, which OpenApoc adds in `common_patch`, already takes 20.
 
+**Arrival** (`0x91AF0`, run when a carrier reaches a base, and after a base defence for its
+loot, `0xB2B83`). The specimens on board are taken off and their space added up. Then:
+
+- the base has no finished Alien Containment: "No Alien Containment Facility" (37.386) with
+  Destroy (the specimens are lost) or Keep on board;
+- the space is more than the containment's free space (capacity of the finished containment
+  minus what it holds): the pop-up "Alien Containment space exceeded" (25.20, no title) with
+  **Destroy** (38.160: the new specimens are lost) or **Alien Containment** (38.124: the
+  containment screen opens with the new specimens in it);
+- otherwise they are stored, with the arrival message.
+
+In the containment screen (`0xBD760`) the player chooses, row by row, how many of each specimen
+to keep; the kept total cannot go over the capacity (a move past it is clamped with 25.20 again).
+Leaving the screen with new specimens asks "Confirm Alien Containment Orders" (37.382): Yes
+stores what is kept and destroys the rest (`0xBF230`), No stays in the screen. So a base never
+ends over capacity.
+
+OpenApoc: the craft unloads, then `Base::checkAlienArrival` raises `AlienContainmentExceeded`
+when the containment is over capacity; the city view shows the original's choice. Destroy takes
+the new specimens out again; Alien Containment opens `AlienContainmentScreen` with limits
+forced, which closes only once the base fits (No keeps the player in it). A base defence's
+specimens now arrive as cargo in the base's building, so they pass the same check once the city
+resumes.
+
 ## 2. Facilities
 
 **The base grid.** Each base keeps an 8x8 grid of tile types. A facility's type is written on its

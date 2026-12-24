@@ -646,6 +646,14 @@ bool TransactionScreen::isClosable() const
 
 void TransactionScreen::attemptCloseScreen()
 {
+	// With limits forced (specimens that overfill the containment on arrival), the screen closes
+	// only once everything fits (doc/bases-spec.md, "Alien containment")
+	if (forceLimits && isClosable())
+	{
+		restoreBase();
+		closeScreen();
+		return;
+	}
 	if (isClosable())
 	{
 		restoreBase();
@@ -663,6 +671,11 @@ void TransactionScreen::attemptCloseScreen()
 		                            },
 		                            [this]
 		                            {
+			                            // "No" keeps the player in a forced screen
+			                            if (forceLimits)
+			                            {
+				                            return;
+			                            }
 			                            restoreBase();
 			                            fw().stageQueueCommand({StageCmd::Command::POP});
 		                            })});
