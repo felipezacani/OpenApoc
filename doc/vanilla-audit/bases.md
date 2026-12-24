@@ -211,6 +211,11 @@ tiles (list `0xE3504`), and the starting stores are set (`0xE351E`).
 OpenApoc (game/state/gamestate.cpp:1013-1040): any building with a base layout. The starting
 facilities, vehicles and stores match.
 
+**Fixed** (commit "New game: Start in a site as large as the original requires"). Checked again:
+"at least 4x4" is right (x1 - x0 >= 3 with inclusive bounds); the draw walks forward from a
+random building to the next site. Rule in [bases-spec.md](../bases-spec.md) section 8. Test:
+`tests/test_og_first_base.cpp` (map 1 excludes Warehouse Three only).
+
 ### 2.9 Texts (low)
 
 - Destroy refusal: original 37.367/37.368/37.369 ("Can't destroy: Biochemistry lab in use." and

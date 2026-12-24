@@ -314,3 +314,20 @@ up (`0x73C8E`). OpenApoc let it be picked up and refused only the drop; it now r
 
 Original bug, not copied: alien weapons with no ammunition item (vehicle items 6, 7, 8 and 18)
 read and write one of the base's agent equipment counts (slot 86) when equipped or taken off.
+
+## 8. The first base
+
+At new game (`0x15620`) the original picks a random building index (0 to count - 1), walks
+forward from it (wrapping round) to the first building for sale, and keeps it when its layout
+(`0xE0EE8`, layout = building index mod 16) has at least 20 non-empty cells (corridor or lift)
+and its bounds satisfy x1 - x0 >= 3 and y1 - y0 >= 3. The bounds are inclusive, so the building
+must be **at least 4 tiles wide each way**. Otherwise it draws again. The walk means a site after
+a long run of buildings not for sale is likelier than one right after another site. Then the
+building is handed to X-COM, the access lift and the starting facilities are placed and the
+starting stores set (all already matching in OpenApoc).
+
+OpenApoc picked uniformly among all buildings with a base layout, so it could start in sites the
+original never uses (Warehouse Three on map 1; Warehouses Two, Six and Nine on map 2; Warehouses
+Eight and Ten on map 5, per [vanilla-audit/data.md](vanilla-audit/data.md) 2.10).
+`GameState::fillPlayerStartingProperty` now draws as the original, over the city's buildings in
+the map file's order, with `Base::canBeFirstBase` as the test.

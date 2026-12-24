@@ -62,6 +62,10 @@ class Base : public StateObject<Base>, public std::enable_shared_from_this<Base>
 	static int getPurchasePrice(const Building &building);
 	static PurchaseError canPurchase(GameState &state, const Building &building);
 
+	// The first base: a site at least 4 tiles wide each way whose layout has at least 20 cells
+	// (doc/bases-spec.md, "The first base")
+	static bool canBeFirstBase(const Building &building);
+
 	// Transfers (doc/bases-spec.md, "Transfers")
 	// The transport company when every one is hostile to the player (goods and specimens cannot
 	// be transferred), else null

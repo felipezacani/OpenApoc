@@ -213,6 +213,26 @@ Base::PurchaseError Base::canPurchase(GameState &state, const Building &building
 	return PurchaseError::NoError;
 }
 
+bool Base::canBeFirstBase(const Building &building)
+{
+	if (!building.base_layout)
+	{
+		return false;
+	}
+	// Bounds are exclusive here: the original's x1 - x0 >= 3 with x1 inclusive
+	if (building.bounds.p1.x - building.bounds.p0.x < 4 ||
+	    building.bounds.p1.y - building.bounds.p0.y < 4)
+	{
+		return false;
+	}
+	int cells = 0;
+	for (auto &rect : building.base_layout->baseCorridors)
+	{
+		cells += rect.size().x * rect.size().y;
+	}
+	return cells >= 20;
+}
+
 StateRef<Organisation> Base::getHostileTransportCompany(GameState &state)
 {
 	StateRef<Organisation> hostile;

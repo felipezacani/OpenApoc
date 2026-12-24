@@ -212,14 +212,18 @@ refusals"); see [bases-spec.md](../bases-spec.md) section 5.
 
 **Original.** The new-game base placement (`0x15620`) picks a random purchasable building
 (government-owned, function 28 or 30, flag set at `0x14D86`..`0x14DDB`) and retries while its
-layout (`0xE0EE8`, layout = building index mod 16) has fewer than 20 cells or the building is less
-than 3 tiles wide in either direction (x1 - x0 < 3 or y1 - y0 < 3).
+layout (`0xE0EE8`, layout = building index mod 16) has fewer than 20 cells or x1 - x0 < 3 or
+y1 - y0 < 3. The bounds are inclusive, so that is a building less than 4 tiles wide in either
+direction.
 
 **OpenApoc.** `game/state/gamestate.cpp:1018-1035` picks uniformly among all buildings with a base
 layout. The difficulty patches assign layouts exactly as the original (checked all five maps), but
 this lets the first base start in buildings the original excludes: Warehouse Three on map 1;
 Warehouses Two, Six and Nine on map 2; Warehouses Eight and Ten on map 5. Not covered by the
 first-infestation or game-sequence specs.
+
+**Fixed** with bases 2.8 (commit "New game: Start in a site as large as the original requires");
+see [bases-spec.md](../bases-spec.md) section 8.
 
 ### 2.11 Human equipment tier for taken-over organisations (low)
 
