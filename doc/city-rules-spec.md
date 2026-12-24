@@ -135,6 +135,22 @@ OpenApoc: `infiltrationscreen.cpp` draws the same, in a graphic placed at the cl
 `Organisation::updateDailyInfiltrationHistory` keeps the 55 past days (it kept every day, so
 saves grew).
 
+## 7. The Disruptor Multi-Bomb
+
+The bomb (weapon record 15: speed 12, damage 98, range 500, lifetime 1600) names record 24 as
+the weapon it splits into. It splits only when its lifetime runs out (UFO2P `0x54990`); a hit
+before that is an ordinary hit. The split (`0x5C1B0`) makes nothing if the firing craft is gone.
+Otherwise it walks the vehicle list in order and gives one fragment to each vehicle in the city
+that the firer's owner is hostile to (relation -50 or less) and that is within the fragment's
+range of the bomb (400 units, 12.5 tiles), until six are made; with fewer craft in reach there
+are fewer fragments, and none when no craft is in reach. Each fragment starts at the bomb,
+heading the bomb's way, and steers to its own target (a guided missile: record 24, speed 22,
+damage 65, turn rate 28, range 400, lifetime 2400). No sound is played. OpenApoc made four
+fragments of a hand-typed type (speed 12), in random directions, all after the bomb's own target,
+with an added sound; the fragment type is now extracted from record 24 (the extractor read only
+the first 24 records) and `City::handleProjectileHit` does the split as above, in OpenApoc's
+vehicle list order.
+
 ## 9. Going down and wrecks
 
 **Going down** (UFO2P `0x57A80`, at `0x57FC6`). When a hit leaves a vehicle's health **below**

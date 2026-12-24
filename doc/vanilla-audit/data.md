@@ -117,6 +117,12 @@ target. So: fixed 4 instead of 0-6, no spread over targets, slower fragments.
 
 **How I know.** Decompile of `0x5C1B0`, its caller, and the dump of the weapon table `0x129B3C`.
 
+**Fixed** (city lane): "City: The Multi-Bomb splits at up to six hostile craft"
+(doc/city-rules-spec.md 7). Correction: the reach is **one** fragment range (400 units, 12.5
+tiles), not two: the routine compares its distance estimate (`0x38A50`, about twice the straight
+distance) with 2 x range. The fire sound 32 is no sound in the extractor's table, and the split
+itself plays none.
+
 ### 2.4 Personal Disruptor Shield (medium, medium-low confidence)
 
 **Original.** General item record 25 (TACP `0x2B2E70`, stride 41) has rounds 120, recharge 40.

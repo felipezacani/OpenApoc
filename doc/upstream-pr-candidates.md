@@ -363,6 +363,22 @@ Our upstream PRs already open are #1790-#1811; they are not repeated here.
 - **Depends on:** none.
 - **Status:** candidate, not opened.
 
+### pr/og-multi-bomb: The Multi-Bomb splits at up to six hostile craft
+
+- **Fork commits:** "City: The Multi-Bomb splits at up to six hostile craft"
+- **Scope:** the extractor reads the 25th weapon record (`VEHICLE_WEAPON_DATA_OFFSET_END`) and
+  builds the fragment type from the bomb's split record through a new `fillWeapon` helper, with
+  one `splitIntoTypes` entry; the hand-typed fragment leaves
+  `data/common_patch/gamestate/vehicle_equipment.xml`. `City::handleProjectileHit`: on expiry,
+  one fragment per hostile craft within the fragment's range, at most six, no sound.
+- **Spec file:** doc/multi-bomb-spec.md, from doc/city-rules-spec.md section 7
+- **Test:** tests/test_og_multi_bomb.cpp (upstream: add to TEST_LIST or a test_serialize-style
+  block until ci/auto-register-tests merges)
+- **Upstream code:** same as the fork's (extractor, common/vequipment.h, the patch file,
+  city.cpp's split).
+- **Depends on:** none.
+- **Status:** candidate, not opened.
+
 ## Bases
 
 <!-- lane: bases. Entries below this line. -->

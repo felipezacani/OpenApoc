@@ -193,32 +193,49 @@ void City::handleProjectileHit(GameState &state, sp<Projectile> projectile, bool
 	{
 		fw().soundBackend->playSample(projectile->impactSfx, projectile->position);
 	}
-	if (expired)
+	// The Disruptor Multi-Bomb splits when its time runs out: one fragment for each vehicle
+	// hostile to the firer within the fragment's range, at most six, in the vehicle list's order;
+	// no fragment without a target, and no sound (doc/city-rules-spec.md 7)
+	if (expired && projectile->firerVehicle && !projectile->firerVehicle->isDead())
 	{
-		std::set<sp<Sample>> fireSounds;
+		static const int MAX_FRAGMENTS = 6;
+		const auto firerOwner = projectile->firerVehicle->owner;
 		for (auto &p : projectile->splitIntoTypesCity)
 		{
-			auto direction = (float)randBoundsInclusive(state.rng, 0, 628) / 100.0f;
-			auto velocity = glm::normalize(
-			    VehicleType::directionToVector(VehicleType::getDirectionLarge(direction)));
-			velocity *= p->speed * PROJECTILE_VELOCITY_MULTIPLIER;
-			auto newProj = mksp<Projectile>(
-			    p->guided ? Projectile::Type::Missile : Projectile::Type::Beam,
-			    projectile->firerVehicle, projectile->trackedVehicle, projectile->targetPosition,
-			    projectile->position, velocity, p->turn_rate, p->ttl, p->damage, 0, 0, p->tail_size,
-			    p->projectile_sprites, p->impact_sfx, p->explosion_graphic,
-			    state.city_common_image_list->projectileVoxelMap, p->stunTicks, p->splitIntoTypes,
-			    projectile->manualFire);
-			map->addObjectToMap(newProj);
-			projectiles.insert(newProj);
-			if (p->fire_sfx)
+			int fragments = 0;
+			for (auto &pair : state.vehicles)
 			{
-				fireSounds.insert(p->fire_sfx);
+				if (fragments >= MAX_FRAGMENTS)
+				{
+					break;
+				}
+				auto &v = pair.second;
+				if (!v->tileObject || v->isDead() || v->city.id != id ||
+				    firerOwner->getRelationTo(v->owner) > -50.0f)
+				{
+					continue;
+				}
+				const auto offset = (v->position - projectile->position) * VELOCITY_SCALE_CITY;
+				if (glm::length(offset) >= p->range)
+				{
+					continue;
+				}
+				auto velocity = projectile->velocity;
+				velocity =
+				    glm::length(velocity) > 0
+				        ? glm::normalize(velocity) * (p->speed * PROJECTILE_VELOCITY_MULTIPLIER)
+				        : velocity;
+				auto newProj = mksp<Projectile>(
+				    p->guided ? Projectile::Type::Missile : Projectile::Type::Beam,
+				    projectile->firerVehicle, StateRef<Vehicle>{&state, pair.first}, v->position,
+				    projectile->position, velocity, p->turn_rate, p->ttl, p->damage, 0, 0,
+				    p->tail_size, p->projectile_sprites, p->impact_sfx, p->explosion_graphic,
+				    state.city_common_image_list->projectileVoxelMap, p->stunTicks,
+				    p->splitIntoTypes, projectile->manualFire);
+				map->addObjectToMap(newProj);
+				projectiles.insert(newProj);
+				fragments++;
 			}
-		}
-		for (auto &s : fireSounds)
-		{
-			fw().soundBackend->playSample(s, projectile->position);
 		}
 	}
 	projectiles.erase(projectile);

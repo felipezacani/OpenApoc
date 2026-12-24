@@ -61,7 +61,8 @@ struct VehicleWeaponData
 static_assert(sizeof(struct VehicleWeaponData) == 34, "Invalid vehicle_weapon_data size");
 
 #define VEHICLE_WEAPON_DATA_OFFSET_START 1618400
-#define VEHICLE_WEAPON_DATA_OFFSET_END 1619248
+// 25 records: the 24 weapons and the Multi-Bomb fragment (record 24)
+#define VEHICLE_WEAPON_DATA_OFFSET_END 1619250
 #pragma pack(push, 1)
 struct VehicleEngineData
 {
