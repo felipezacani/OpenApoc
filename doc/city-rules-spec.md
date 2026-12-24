@@ -143,3 +143,8 @@ lists them with the questions to ask about them.
   is only traffic. With the option on, OpenApoc's `City::repairScenery` runs every night: damaged
   tiles are restored at their value from the owner's funds, and destroyed ones are rebuilt by
   construction vehicles.
+- **Towing wrecks** (`OpenApoc.NewFeature.RescueWreckTowing`). OpenApoc lets rescue-capable craft
+  (Hawk, Valkyrie, Rescue Transport, Construction Vehicle, the alien-tech craft) pick up a crashed
+  non-alien vehicle and carry it to its home building. Nothing like it was found in the original
+  (vanilla-audit/city.md B17); a crashed craft there stays a wreck until its timer ends
+  (section 9). With the option off, only crashed UFOs can be recovered (by a battle).

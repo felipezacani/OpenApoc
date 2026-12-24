@@ -173,6 +173,19 @@ Our upstream PRs already open are #1790-#1811; they are not repeated here.
 - **Depends on:** none.
 - **Status:** candidate, not opened.
 
+### opt/rescue-wreck-towing: Make towing crashed vehicles an option
+
+- **Fork commits:** "City: Towing wrecks home becomes an option, off by default"
+- **Scope:** `VehicleMission::canRecoverVehicle` and the city view's recovery order allow towing a
+  crashed non-alien vehicle only with `OpenApoc.NewFeature.RescueWreckTowing`. Upstream would
+  likely want it on by default; the PR documents that the original has no towing.
+- **Spec file:** doc/wreck-towing-spec.md, from doc/city-rules-spec.md section 13
+- **Test:** the towing part of tests/test_og_city_extras.cpp (upstream: add to TEST_LIST or a
+  test_serialize-style block until ci/auto-register-tests merges)
+- **Upstream code:** same as the fork's (vehiclemission.cpp `canRecoverVehicle`, cityview.cpp).
+- **Depends on:** none.
+- **Status:** candidate, not opened.
+
 ## Bases
 
 <!-- lane: bases. Entries below this line. -->

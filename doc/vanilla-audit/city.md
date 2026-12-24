@@ -265,7 +265,7 @@ acquisition texts (unused), illegal flyer raids (organisations-spec.md 1, kind 6
 | B14 Unmanned UFO recovery (types 1, 2) | correct (research-spec covers) | - | - | high |
 | B15 Crash in the alien dimension: destroyed at once | correct | - | - | high |
 | B16 Road vehicle on a destroyed road | correct (destroyed; collapse wording missing, known) | low | - | medium |
-| B17 Towing crashed non-UFO vehicles home (rescue vehicles) | OpenApoc extra; not found in the original | low | - | low |
+| B17 Towing crashed non-UFO vehicles home (rescue vehicles) | OpenApoc extra; not found in the original. **Fixed**: an option, off by default ("City: Towing wrecks home becomes an option, off by default") | low | - | low |
 | B18 Fire in the city | correct (none in either) | - | - | medium |
 | B19 Civilian traffic spawning / density | covered by organisations-spec.md 6 (purchases) | - | - | - |
 | B20 "Illegal vehicle" label (37.91) | not checked (use site not found) | low | - | - |

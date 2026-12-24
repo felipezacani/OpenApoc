@@ -7,8 +7,12 @@
 #include "game/state/city/building.h"
 #include "game/state/city/city.h"
 #include "game/state/city/scenery.h"
+#include "game/state/city/vehicle.h"
+#include "game/state/city/vehiclemission.h"
 #include "game/state/gamestate.h"
 #include "game/state/rules/city/scenerytiletype.h"
+#include "game/state/rules/city/vehicletype.h"
+#include "game/state/shared/agent.h"
 #include "game/state/shared/organisation.h"
 #include <iostream>
 
@@ -77,6 +81,36 @@ void checkRepair()
 	config().set("OpenApoc.NewFeature.NightlySceneryRepair", false);
 }
 
+// Rescue craft towing crashed craft home is an OpenApoc extra
+void checkTowing()
+{
+	auto state = prepare();
+	check(!config().getBool("OpenApoc.NewFeature.RescueWreckTowing"), "towing is off by default");
+	auto base = state->current_base;
+	auto pad =
+	    Vec3<float>{*base->building->landingPadLocations.begin()} + Vec3<float>{0.5f, 0.5f, 2.5f};
+	auto hawk = state->current_city->placeVehicle(
+	    *state, {state.get(), "VEHICLETYPE_HAWK_AIR_WARRIOR"}, state->getPlayer(), pad, 0.0f);
+	for (auto &a : state->agents)
+	{
+		if (a.second->owner == state->getPlayer() &&
+		    a.second->type->role == AgentType::Role::Soldier)
+		{
+			hawk->currentAgents.insert({state.get(), a.first});
+			break;
+		}
+	}
+	auto police =
+	    state->current_city->placeVehicle(*state, {state.get(), "VEHICLETYPE_POLICE_HOVERCAR"},
+	                                      {state.get(), "ORG_MEGAPOL"}, pad, 0.0f);
+	police->crashed = true;
+	check(!VehicleMission::canRecoverVehicle(*state, *hawk, *police),
+	      "no towing without the option");
+	config().set("OpenApoc.NewFeature.RescueWreckTowing", true);
+	check(VehicleMission::canRecoverVehicle(*state, *hawk, *police), "the option allows towing");
+	config().set("OpenApoc.NewFeature.RescueWreckTowing", false);
+}
+
 } // namespace
 
 int main(int argc, char **argv)
@@ -99,6 +133,7 @@ int main(int argc, char **argv)
 	Framework fw("OpenApoc", false);
 
 	checkRepair();
+	checkTowing();
 
 	if (failed)
 	{

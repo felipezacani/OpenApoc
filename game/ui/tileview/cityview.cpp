@@ -1077,7 +1077,9 @@ void CityView::orderAttack(StateRef<Vehicle> vehicle, bool forced)
 							break;
 						}
 					}
-					if (vehicle->owner != state->getAliens() && !v->type->canRescueCrashed)
+					if (vehicle->owner != state->getAliens() &&
+					    (!v->type->canRescueCrashed ||
+					     !config().getBool("OpenApoc.NewFeature.RescueWreckTowing")))
 					{
 						foundSoldier = false;
 					}

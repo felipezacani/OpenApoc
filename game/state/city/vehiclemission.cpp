@@ -3200,8 +3200,9 @@ bool VehicleMission::canRecoverVehicle(const GameState &state, const Vehicle &v,
 	{
 		return false;
 	}
-	// Can't rescue
-	if (target.owner != state.getAliens() && !v.type->canRescueCrashed)
+	// Can't rescue. Towing crashed craft home is an OpenApoc extra (doc/city-rules-spec.md 13)
+	if (target.owner != state.getAliens() &&
+	    (!v.type->canRescueCrashed || !config().getBool("OpenApoc.NewFeature.RescueWreckTowing")))
 	{
 		return false;
 	}

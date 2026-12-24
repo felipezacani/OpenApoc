@@ -145,6 +145,7 @@ void dumpOptionsToLog()
 	dumpOption(formatAsCurrency);
 	dumpOption(optionCrewQuartersCollapseKills);
 	dumpOption(optionNightlySceneryRepair);
+	dumpOption(optionRescueWreckTowing);
 
 	dumpOption(optionStunHostileAction);
 	dumpOption(optionRaidHostileAction);
@@ -467,6 +468,8 @@ ConfigOptionBool
     optionNightlySceneryRepair("OpenApoc.NewFeature", "NightlySceneryRepair",
                                tr("Buildings are repaired every night at their owners' cost"),
                                false);
+ConfigOptionBool optionRescueWreckTowing("OpenApoc.NewFeature", "RescueWreckTowing",
+                                         tr("Rescue craft tow crashed vehicles home"), false);
 ConfigOptionBool optionStunHostileAction("OpenApoc.Mod", "StunHostileAction",
                                          tr("Stunning hurts relationships"), false);
 ConfigOptionBool optionRaidHostileAction("OpenApoc.Mod", "RaidHostileAction",
