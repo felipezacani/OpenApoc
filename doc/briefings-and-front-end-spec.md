@@ -309,7 +309,9 @@ cross (`0x594D0`) cancels. Changing the selected unit cancels too (`0x40A46`).
 `battle_tb_tab3.form`). Its real-time delay started at 0 ("Activates now.", which the original
 offers only in turn-based play) and its text lacked the closing full stop; its range slider ran
 from 0 to 6 for every explosive, kept its last value, and showed and primed (value + 1) x 1.5 m.
-Now the real-time delay starts at 1, and the range runs from 1 to damage / falloff, opens halfway
+Now the real-time delay starts at 1 (OpenApoc's "now" in real time is kept as the option
+`InstantPrimingRealTime`, off by default; with it on the slider still opens at a quarter
+second, [openapoc-extras.md](openapoc-extras.md)), and the range runs from 1 to damage / falloff, opens halfway
 and gives value x 1.5 m. Also fixed: a test meant to prime a range explosive with "now" was always
 true, so a Proximity Mine set to activate at once in turn-based play was primed as a contact
 explosive and went off where it landed. Not checked

@@ -39,6 +39,7 @@ const std::vector<std::pair<const ConfigOptionBool *, bool>> originalSettings = 
     {&Options::optionGravliftSounds, false},
     {&Options::optionStunHostileAction, false},
     {&Options::optionDebugHotkeys, false},
+    {&Options::optionInstantPrimingRealTime, false},
     // City vehicles
     {&Options::optionFallingGroundVehicles, false},
     {&Options::optionDGCrashingVehicles, false},

@@ -52,6 +52,7 @@ only in the fork-only `ATVUFOMission` and in options that are not about play).
 | StunHostileAction (mod) | stunning hurts relations | no | off | off |
 | GravliftSounds | lift sound | never played | off | on |
 | DebugHotkeys | F1 switches on OpenApoc's debug hotkeys (cheats) | no debug mode | off | (fork only; upstream always on) |
+| InstantPrimingRealTime | "Activates now." on the real-time priming panel | turn-based only; real time starts at 0.25 s | off | always (no option) |
 | PanicDropsItems | a panicking or frozen unit drops what it holds half the time | keeps its items | off | always (no option) |
 | **City vehicles** | | | | |
 | CrashingGroundVehicles | car falls when its road goes | destroyed at once | off (= original) | on |
@@ -221,6 +222,18 @@ Options kept on as help for the player, and options that are not about play, are
 - **Fork default:** off. **Upstream default:** none; F1 always switches the mode, so any player
   can reach the cheats.
 - **Question:** none; a developer tool.
+### InstantPrimingRealTime (`OpenApoc.NewFeature.InstantPrimingRealTime`)
+- **What it does:** on: the real-time priming panel's delay slider goes down to "Activates now.",
+  as OpenApoc always allowed; it still opens at a quarter second. Players use it to set off a
+  carried explosive at once (a suicide charge) instead of setting the shortest delay and dropping
+  it.
+- **Original:** "Activates now." only in turn-based play; the real-time delay starts at a quarter
+  second (TACP `0x591F0`, [briefings-and-front-end-spec.md](briefings-and-front-end-spec.md) 4).
+- **Fork default:** off. **Upstream default:** no option, always allowed; FilmBoy84 asked on
+  upstream #1811 (2026-12-24) to keep it in real time with the slider opening at the original's
+  quarter second.
+- **Question:** none; asked and answered upstream.
+
 ### PanicDropsItems (`OpenApoc.NewFeature.PanicDropsItems`)
 - **What it does:** on: a unit that panics or freezes drops what it holds half of the time
   (`BattleUnit` morale states, `battleunit.cpp`).

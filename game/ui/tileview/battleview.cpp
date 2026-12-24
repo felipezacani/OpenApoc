@@ -2701,8 +2701,14 @@ void BattleView::orderUse(bool right, bool automatic)
 						range = false;
 				}
 				// In real time the original's delay starts at a quarter second: there is no
-				// "now" (`0x591F0`); the form sets that minimum without clamping the value
+				// "now" (`0x591F0`). The option InstantPrimingRealTime keeps OpenApoc's "Activates
+				// now." in real time; the slider still opens at a quarter second
 				auto delaySlider = activeTab->findControlTyped<ScrollBar>("DELAY_SLIDER");
+				if (battle.mode == Battle::Mode::RealTime)
+				{
+					delaySlider->setMinimum(
+					    config().getBool("OpenApoc.NewFeature.InstantPrimingRealTime") ? 0 : 1);
+				}
 				delaySlider->setValue(delaySlider->getValue());
 				// The original's range runs from 1 to the explosive's damage over its falloff
 				// and starts halfway, each time the panel opens (`0x591F0`)

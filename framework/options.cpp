@@ -378,6 +378,9 @@ ConfigOptionBool optionDisplayUnitPaths("OpenApoc.NewFeature", "DisplayUnitPaths
                                         tr("Display unit paths in battle"), true);
 ConfigOptionBool optionPanicDropsItems("OpenApoc.NewFeature", "PanicDropsItems",
                                        tr("Panicking units may drop what they hold"), false);
+ConfigOptionBool optionInstantPrimingRealTime(
+    "OpenApoc.NewFeature", "InstantPrimingRealTime",
+    tr("Explosives can be set to activate at once in real time"), false);
 ConfigOptionBool optionAdditionalUnitIcons("OpenApoc.NewFeature", "AdditionalUnitIcons",
                                            tr("Display additional unit icons (fatal, psi)"), true);
 ConfigOptionBool optionAllowForceFiringParallel("OpenApoc.NewFeature", "AllowForceFiringParallel",
