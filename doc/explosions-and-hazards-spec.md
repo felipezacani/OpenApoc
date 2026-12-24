@@ -230,6 +230,29 @@ Each time a unit spends time units (`0xBADA0`) it takes its tile's effect N time
 for the time units it has left. That is about 25 a turn. The loop stops when the unit dies or is
 knocked out.
 
+### 4.4 Body parts
+
+The original numbers body parts 0 legs, 1 body, 2 left arm, 3 right arm, 4 head, and 5 a sixth
+part some aliens have. The proof: worn armour sits in unit slot +0x46 + 2 x the armour type's body
+part byte (`0x59DCE`, `0x52A21`), whose values 0..4 OpenApoc's extractor already reads as legs,
+body, left arm, right arm and helmet; the damage routine reads the armour of part P from the same
+slot (`0x5F3BE`), and units without worn armour get their natural armour in the same six slots
+from agent type +0x46..+0x50 (`0x1FEF6`). It also fits the cap of the damage routine on parts 0,
+2 and 3 (the limbs, doc/damage-spec.md step 5).
+
+- Burning, gas and blasts (`0x7AFB0`, `0x7B181`, `0x7D5DE`) hit a random part: random(4) for units of kind 0 and 1
+  (agent type +0x45: humans and humanoid aliens), random(5) for kind 2 (egg, brainsucker,
+  multiworm, hyperworm, chrysalis, popper, queenspawn).
+- Falling debris (6.3) hits the head of a prone unit (unit +0x21C = 2) and otherwise the body.
+
+OpenApoc has five parts. For kind 2 it picks among the five: the sixth part has the same natural
+armour as the others for every kind-2 alien except the multiworm (legs 3, body and arms 8, head 7,
+sixth 3), so only the multiworm is hit on armour 3 a little less often (1 in 5 instead of 2 in 6).
+
+OpenApoc's extractor read the natural armour in the order head, body, right arm, left arm, legs;
+it now reads it in the original's order, which moves values between the head and the legs and
+between the arms (megaspawn: legs 28 and head 34, before the other way round).
+
 ## 5. Items in fire
 
 Once every 36 ticks, in both modes (`0x7B4B0`, `0x7B410`), each item lying on a fire tile of
@@ -360,8 +383,6 @@ These look odd but are kept because they shape how blasts and clouds behave in t
 
 - The stun routine `0x5FEA0` (shield and armour use for stun) and the damage routine `0x5F240`
   belong to `doc/damage-spec.md`; OpenApoc's own routines are used.
-- Body part numbers (damage-spec question 2): which part "random body part" and debris hit is not
-  mapped; OpenApoc uses a random part for hazards and its own choice elsewhere.
 - The falling speed unit (6.3) is not measured; OpenApoc converts its own fall speed (z units per
   original tick, 40 to a level).
 - The burning picture on units: OpenApoc shows it while B is above 0; the original's frame rule

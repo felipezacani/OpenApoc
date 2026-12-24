@@ -30,12 +30,12 @@ constexpr int KIND_INCENDIARY = 2;
 constexpr int KIND_EXPLOSIVE = 4;
 constexpr int KIND_STUN = 5;
 
-// The original's hazard and blast hits land on a random body part; which of its part numbers is
-// which of OpenApoc's is not mapped (doc/damage-spec.md question 2)
+// The original's hazard and blast hits land on a random body part, random(4) in its numbering
+// (doc/explosions-and-hazards-spec.md 4.4)
 BodyPart randomBodyPart(GameState &state)
 {
-	static const BodyPart PARTS[] = {BodyPart::Body, BodyPart::Legs, BodyPart::Helmet,
-	                                 BodyPart::LeftArm, BodyPart::RightArm};
+	static const BodyPart PARTS[] = {BodyPart::Legs, BodyPart::Body, BodyPart::LeftArm,
+	                                 BodyPart::RightArm, BodyPart::Helmet};
 	return PARTS[randBoundsInclusive(state.rng, 0, 4)];
 }
 

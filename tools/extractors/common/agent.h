@@ -57,12 +57,13 @@ struct AgentTypeData
 	uint8_t unknown7;
 	uint8_t inventory;
 	uint8_t unknown8;
-	uint16_t armor_head;
+	// Natural armour by the original's body part number (doc/explosions-and-hazards-spec.md 4.4)
+	uint16_t armor_legs;
 	uint16_t armor_body;
-	uint16_t armor_right;
-	uint16_t armor_left;
-	uint16_t armor_leg;
-	uint16_t armor_unknown;
+	uint16_t armor_left_arm;
+	uint16_t armor_right_arm;
+	uint16_t armor_head;
+	uint16_t armor_sixth;
 	uint8_t unknown9;
 	uint8_t equipment_sets[5];
 	uint16_t damage_modifier;

@@ -1238,9 +1238,12 @@ void BattleMapPart::updateFalling(GameState &state, unsigned int ticks)
 				case TileObject::Type::Unit:
 				{
 					auto u = std::static_pointer_cast<TileObjectBattleUnit>(obj)->getUnit();
-					// Which body part the original hits is not mapped (damage-spec question 2)
+					// The head of a prone unit, else the body
+					// (doc/explosions-and-hazards-spec.md 4.4)
 					u->applyDamage(state, getDebrisDamage(state),
-					               {&state, "DAMAGETYPE_FALLING_OBJECT"}, BodyPart::Helmet,
+					               {&state, "DAMAGETYPE_FALLING_OBJECT"},
+					               u->current_body_state == BodyState::Prone ? BodyPart::Helmet
+					                                                         : BodyPart::Body,
 					               DamageSource::Hazard);
 					break;
 				}

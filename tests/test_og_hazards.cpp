@@ -418,6 +418,22 @@ void checkCrashSite()
 	}
 }
 
+// Spec 4.4: natural armour in the original's body part order
+void checkBodyParts()
+{
+	auto state = prepare();
+	StateRef<AgentType> mega = {state.get(), "AGENTTYPE_MEGASPAWN"};
+	checkEqual(mega->armor[BodyPart::Legs], 28, "megaspawn legs");
+	checkEqual(mega->armor[BodyPart::Body], 37, "megaspawn body");
+	checkEqual(mega->armor[BodyPart::Helmet], 34, "megaspawn head");
+	StateRef<AgentType> worm = {state.get(), "AGENTTYPE_MULTIWORM"};
+	checkEqual(worm->armor[BodyPart::Legs], 3, "multiworm legs");
+	checkEqual(worm->armor[BodyPart::Helmet], 7, "multiworm head");
+	StateRef<AgentType> skeletoid = {state.get(), "AGENTTYPE_SKELETOID"};
+	checkEqual(skeletoid->armor[BodyPart::Legs], 14, "skeletoid legs");
+	checkEqual(skeletoid->armor[BodyPart::Helmet], 15, "skeletoid head");
+}
+
 // Spec 3.7: in turn-based play a frame above 0 is one lower half of the time
 void checkFlicker()
 {
@@ -813,6 +829,7 @@ int main(int argc, char **argv)
 	checkDebris();
 	checkCrashSite();
 	checkFlicker();
+	checkBodyParts();
 	checkDestroyedItems();
 	checkUnits();
 

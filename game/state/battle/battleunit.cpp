@@ -4244,11 +4244,11 @@ void BattleUnit::leaveSmokeTrail(GameState &state, Vec3<int> left)
 	BattleHazardMap::addSmoke(state, at, randBoundsInclusive(state.rng, 0, 10) + 3 * speed);
 }
 
-// doc/explosions-and-hazards-spec.md 4.2
+// doc/explosions-and-hazards-spec.md 4.2; random(4) is the original's body part number (4.4)
 void BattleUnit::applyBurnHit(GameState &state, int strength)
 {
-	static const BodyPart PARTS[] = {BodyPart::Body, BodyPart::Legs, BodyPart::Helmet,
-	                                 BodyPart::LeftArm, BodyPart::RightArm};
+	static const BodyPart PARTS[] = {BodyPart::Legs, BodyPart::Body, BodyPart::LeftArm,
+	                                 BodyPart::RightArm, BodyPart::Helmet};
 	applyDamage(state, (strength + 19) / 20, {&state, "DAMAGETYPE_INCENDIARY"},
 	            PARTS[randBoundsInclusive(state.rng, 0, 4)], DamageSource::Hazard, burningAttacker);
 }
@@ -4260,8 +4260,9 @@ void BattleUnit::applyHazardEffect(GameState &state)
 	{
 		return;
 	}
-	static const BodyPart PARTS[] = {BodyPart::Body, BodyPart::Legs, BodyPart::Helmet,
-	                                 BodyPart::LeftArm, BodyPart::RightArm};
+	// The original's body part numbers (spec 4.4)
+	static const BodyPart PARTS[] = {BodyPart::Legs, BodyPart::Body, BodyPart::LeftArm,
+	                                 BodyPart::RightArm, BodyPart::Helmet};
 	auto &b = *state.current_battle;
 	Vec3<int> tile = position;
 	auto cool = [this](int amount)
