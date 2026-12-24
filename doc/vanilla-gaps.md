@@ -63,6 +63,10 @@ named in [README.md](README.md) give the rules as built.
 
 ## The rest, by area
 
+All of these were handled by the lanes of [vanilla-plan.md](vanilla-plan.md) on 2026-12-24 (see its
+log, and the **Fixed** marks in each audit file); the deliberate differences that remain are in
+[README.md](README.md), "Vanilla plan".
+
 **Bases** (bases.md): stores count goods on their way in; losing one of several bases moves its
 craft and agents to another base and cancels its orders; Psimorph and dead Multiworm containment
 sizes; buying a base (price per building tile, refused under 10% intact); first base size; two
@@ -102,7 +106,8 @@ the weekly UFO preview "mushrooms".
 
 **Options:** about 25 "NewFeature" options that change the rules are on by default (for example
 instant explosion damage, payload explosions, three crashing options, armoured roads, loot pick-up).
-A vanilla default set is a TODO in `moreoptions.cpp`.
+A vanilla default set is a TODO in `moreoptions.cpp`. **Done:** they default to the
+original and More Options has "Reset to defaults" ([openapoc-extras.md](openapoc-extras.md)).
 
 ## Decisions (agreed 2026-12-24)
 
@@ -118,6 +123,9 @@ A vanilla default set is a TODO in `moreoptions.cpp`.
 The implementation plan is [vanilla-plan.md](vanilla-plan.md).
 
 ## Not covered yet
+
+**Covered since** by the second audit ([vanilla-audit/second-audit.md](vanilla-audit/second-audit.md),
+milestone 12), whose items went to the lanes. The list as it stood before it:
 
 Lighting and which parts of a map can be destroyed, civilian and building staff placement, the
 equipment and assign screens, the memorial, transfers and deliveries, the vehicle equipment screen,
