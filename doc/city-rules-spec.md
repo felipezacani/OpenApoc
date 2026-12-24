@@ -170,6 +170,21 @@ game ticks, under a game second, so the effect is small. OpenApoc moved at the w
 once; `Vehicle::updateSpeed` now ramps `currentSpeed` (saved), the movers use it, and at turbo
 speed it is set at once.
 
+**Found, not changed: the speed scale.** The original moves a flyer through a tile step by 3 x
+speed a game tick (2 x speed on a diagonal), and a step is one tile at 384 (`0x39960`,
+`0x39D4F`-`0x39DB8`); a road vehicle by speed a tick against 128 for a straight road piece
+(`0x33CF0`, table `0xD6A04`). That is speed / 128 tiles a game tick, 36 ticks a game second
+(clock `0x4AB30`). OpenApoc's flying and road movers move speed / 8 tiles a game second. So
+OpenApoc's craft are **2.25 times slower** straight on (2.12 on diagonals, 1.125 climbing): a Hawk
+(speed 14) crosses the 100-tile map in about 25 game seconds in the original and 57 in OpenApoc,
+and flies 2.25 times less far on a tank (fuel burns by time). Not changed here: projectile speeds
+were not compared (the original steps them in 1/16 units and counts their range in its own
+steps), and making craft faster without settling projectiles would change hit rates as well as
+travel; both belong in one item. The fix would be a per-step speed factor in the flying and
+ground movers (each step lasting 1536 / (3 x speed) OpenApoc ticks, 1536 / (2 x speed) on a
+diagonal) and the same factor in their turbo tiles-per-tick; the Overspawn's walker keeps its own
+rules.
+
 ## 9. Going down and wrecks
 
 **Going down** (UFO2P `0x57A80`, at `0x57FC6`). When a hit leaves a vehicle's health **below**
