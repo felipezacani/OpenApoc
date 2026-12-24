@@ -58,6 +58,12 @@ class VEquipment : public Equipment
 	// Reload from base stores, return true if reloaded
 	// Non-players reload from null base for free
 	bool reload(GameState &state, StateRef<Base> base);
+	// Rounds when full; an engine's fuel is counted in points (city-rules-spec.md 1)
+	int getMaxAmmo() const;
+	// Units of the ammunition item in stores that the rounds or fuel make
+	int getAmmoStoreUnits() const;
+	// The 5-minute refuelling step of an engine at a base (city-rules-spec.md 1)
+	void refuel(GameState &state, StateRef<Base> base);
 	// Subtract item from base stores and load ammo
 	void equipFromBase(GameState &state, StateRef<Base> base);
 	// Add item to base stores and unload ammo

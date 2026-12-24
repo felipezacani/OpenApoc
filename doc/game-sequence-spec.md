@@ -427,12 +427,12 @@ the original posts it under toggle 11 (a bug not reproduced).
 | v destroyed by s / Vehicle destroyed: v / v destroyed by collapsing building | Any vehicle reaches 0 health; road vehicle on a destroyed road | 5 | Same text (6517c0f6); no collapse form |
 | Vehicle returning to base as damaged: v | Below the retreat threshold (`0x586C0`) | 6 | Same |
 | v: Weapon out of ammo: w | An X-COM weapon's ammo reaches 0 | 7 | Same (6517c0f6) |
-| Vehicle low on fuel: v | One step of fuel left, flying in the current city; also at launch, which cancels the order; **the craft is sent home** | 8 | Same (6517c0f6): one step is one of OpenApoc's fuel units |
+| Vehicle low on fuel: v | One step of fuel left, flying in the current city; also at launch, which cancels the order; **the craft is sent home** | 8 | Same; one step is the craft's weight / 50 points (city-rules-spec.md 1) |
 | Vehicle out of fuel: v | Fuel gone: explosion, craft lost | 5 | Same (6517c0f6) |
 | Cargo arrived: b  Supplier: o / Transferred goods have arrived: b / Items from tactical combat zone have arrived: b (and three alien specimen forms) | Cargo vehicle reaches a base (`0x91AF0`) | 9 | Three events; separators fixed (6517c0f6); battle and supplier specimen forms missing |
 | Vehicle Repaired: v | Docked craft reaches full health (`0x6CB90`) | 10 | Same (af037fa1) |
 | v: Vehicle rearmed / v: Not enough ammo to rearm vehicle | Every 5 minutes at base (the second once per craft) | 11 for both (toggle 12 is never used: an original bug) | Same text (6517c0f6); shortage on toggle 12 |
-| v: Vehicle refuelled / v: Not enough fuel to refuel vehicle | Docked at base, up to 1,000 a step | 13 / 14 | Same (6517c0f6) |
+| v: Vehicle refuelled / v: Not enough fuel to refuel vehicle | Docked at base, one unit of stores (1,000) a step | 13 / 14 | Same (city-rules-spec.md 1) |
 | An illegal flyer has been detected. | Organisation raid flyers launched; drops ultra speed to fast | 15 | Same speed drop (6517c0f6); also uses the unused road vehicle text |
 | Vehicle has no engine: v | Launch check | 0 | Same |
 | UFO crash landed: v | Shot down onto ground in the human city | 0 | Same |

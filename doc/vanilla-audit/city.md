@@ -103,6 +103,9 @@ How I know: decompile of `0x62780`, `0x62D00`, `0x772A0`, `0x5D210`; `[0xE7320]`
 code read. Note: game-sequence-spec.md line 169 says the step burns "engines' power / a global
 divisor"; it is the vehicle's **weight** / 50 ("documented but wrong" in the spec text).
 
+**Fixed** on the fork with 2.2 and 2.3: "City: Fuel burns and refuels as in the original"
+(doc/city-rules-spec.md 1).
+
 #### 2.2 Every owner burns fuel in OpenApoc (high)
 
 Original: the burn and the refuel are only for owner 0 (`0x62780` tests +0x12C = 0). UFOs and
@@ -115,6 +118,8 @@ vehicle.cpp:3739) and refuelling only runs at player bases (gamestate.cpp:1748-1
 hovercar or air taxi that flies ~37-55 minutes in total silently dies (`die(state, true)`,
 vehicle.cpp:2272-2280; no message for non-player owners), and each return to its home building
 costs a unit (vehicle.cpp:1396-1407). Confidence medium-high: from code reading, not seen in play.
+
+**Fixed** on the fork by 88dc7bd3 ("City: Only the player's vehicles use fuel", upstream 795eb522).
 
 #### 2.3 Smaller fuel differences
 
@@ -132,6 +137,8 @@ costs a unit (vehicle.cpp:1396-1407). Confidence medium-high: from code reading,
   run out before full. OpenApoc refuels the whole tank at once every 5 minutes
   (gamestate.cpp:1767-1797, vequipment.cpp:211-250) and says "not enough" only when the stores hit
   0 after taking some. Low.
+
+**Fixed** on the fork: "City: Fuel burns and refuels as in the original".
 
 #### 2.4 Weapons with no ammunition item never run dry (medium-high)
 

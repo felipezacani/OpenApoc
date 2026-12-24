@@ -79,6 +79,7 @@
     <member>firstDetection</member>
     <member>nextInvasion</member>
     <member>alienAllOutAttack</member>
+    <member>fuelInPoints</member>
     <member>briefingTexts</member>
     <member>briefingTitles</member>
     <member>lastMessageId</member>
@@ -504,7 +505,7 @@
     <member>falling</member>
     <member>crashed</member>
     <member>sliding</member>
-    <member>fuelSpentTicks</member>
+    <member>fuelShortageReported</member>
     <member>cloakTicksAccumulated</member>
     <member>teleportTicksAccumulated</member>
     <member>ticksAutoActionAvailable</member>

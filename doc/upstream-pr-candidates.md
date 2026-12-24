@@ -62,6 +62,24 @@ Our upstream PRs already open are #1790-#1811; they are not repeated here.
 - **Depends on:** none.
 - **Status:** candidate, not opened.
 
+### pr/og-fuel-rate: Fuel burns and refuels as in the original
+
+- **Fork commits:** "City: Fuel burns and refuels as in the original"
+- **Scope:** every 5 minutes an X-COM craft out in the city burns its weight / 50 points from a
+  tank of 1000 x the engine's capacity, moving or not; one step or less left sends it home and
+  refuses a launch; refuelling adds one unit of stores (1000 points) per 5 minutes with the
+  original's messages; old saves' fuel is converted on load; the stats screen shows fuel in %.
+- **Spec file:** doc/fuel-spec.md, from doc/city-rules-spec.md section 1
+- **Test:** tests/test_og_fuel.cpp, plus the launch check in tests/test_messages.cpp (fork-only
+  test; upstream: fold the launch check into test_og_fuel.cpp). Upstream: add to TEST_LIST or a
+  test_serialize-style block until ci/auto-register-tests merges.
+- **Upstream code:** differs: upstream warns at 2 units left but has no return home and no
+  launch refusal (those come with the fork's game-sequence work, #1798); write `burnFuel` on
+  upstream's `updateEachSecond` code and leave the low-fuel order to #1798. Upstream already has
+  the owner fix (795eb522).
+- **Depends on:** #1798 for the low-fuel return home and launch refusal parts.
+- **Status:** candidate, not opened.
+
 ## Bases
 
 <!-- lane: bases. Entries below this line. -->

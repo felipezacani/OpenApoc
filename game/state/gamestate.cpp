@@ -153,6 +153,22 @@ void GameState::initState()
 		current_battle->initBattle(*this);
 	}
 
+	// Saves from before the fuel rule held engine fuel in units of stores
+	if (!fuelInPoints)
+	{
+		for (auto &v : vehicles)
+		{
+			for (auto &e : v.second->equipment)
+			{
+				if (e->type->type == EquipmentSlotType::VehicleEngine)
+				{
+					e->ammo = std::min(e->ammo * FUEL_POINTS_PER_UNIT, e->getMaxAmmo());
+				}
+			}
+		}
+		fuelInPoints = true;
+	}
+
 	for (auto &c : this->cities)
 	{
 		auto &city = c.second;
@@ -911,6 +927,7 @@ void GameState::updatePoliceReplacement()
 
 void GameState::startGame()
 {
+	fuelInPoints = true;
 	if (config().getBool("OpenApoc.NewFeature.SeedRng"))
 	{
 		const auto seed = static_cast<uint64_t>(std::time(nullptr));
@@ -1746,6 +1763,15 @@ void GameState::updateEndOfFiveMinutes()
 		updateAgentFacilities();
 	}
 
+	// X-COM craft out in the current city burn fuel (city-rules-spec.md 1)
+	for (auto &v : vehicles)
+	{
+		if (v.second->city == current_city)
+		{
+			v.second->burnFuel(*this);
+		}
+	}
+
 	for (auto &b : current_city->buildings)
 	{
 		if (!b->base || b->owner != getPlayer())
@@ -1776,6 +1802,11 @@ void GameState::updateEndOfFiveMinutes()
 				// Only show events for vehicles owned by current player
 				if (v->owner->name == getPlayer()->name)
 				{
+					if (e->type->type == EquipmentSlotType::VehicleEngine)
+					{
+						e->refuel(*this, base);
+						continue;
+					}
 					if (e->reload(*this, base))
 					{
 						switch (e->type->type)

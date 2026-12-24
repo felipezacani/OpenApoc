@@ -55,10 +55,10 @@ static const int FV_CHANCE_TO_RECOVER_VEHICLE = 100;
 static const int FV_CHANCE_TO_RECOVER_EQUIPMENT = 90;
 // How much percent is "scrapped" sold for
 static const int FV_SCRAPPED_COST_PERCENT = 25;
-// How much ticks is accumulated per second of engine usage
-static const int FUEL_TICKS_PER_SECOND = 144;
-// How much ticks is required to spend one unit of fuel
-static const int FUEL_TICKS_PER_UNIT = 40000;
+// Fuel points in one unit of stores; an engine holds its capacity x this (city-rules-spec.md 1)
+static const int FUEL_POINTS_PER_UNIT = 1000;
+// Every 5 minutes out in the city an X-COM craft burns its weight / this (city-rules-spec.md 1)
+static const int FUEL_WEIGHT_DIVISOR = 50;
 // Correction factor for turning slowdown mechanic, purely found by data analysis, could not
 // establish any logical conclusion
 static const float TURNING_SLOW_DOWN_CORRECTION = 38.893f;
@@ -278,7 +278,8 @@ class Vehicle : public StateObject<Vehicle>,
 	bool crashed = false;
 	bool falling = false;
 	bool sliding = false;
-	int fuelSpentTicks = 0;
+	// "Not enough fuel" already said for this stay at a base (city-rules-spec.md 1)
+	bool fuelShortageReported = false;
 	// Cloak, increases each turn, set to 0 when firing or no cloaking device on vehicle
 	// Vehicle is cloaked when this is >= CLOAK_TICKS_REQUIRED_VEHICLE
 	unsigned int cloakTicksAccumulated = 0;
@@ -402,6 +403,10 @@ class Vehicle : public StateObject<Vehicle>,
 	int getWeight() const;
 	int getMaxFuel() const;
 	int getFuel() const;
+	// Fuel points burnt in one 5-minute step out in the city
+	int getFuelStep() const;
+	// The 5-minute fuel step for a craft out in the city (city-rules-spec.md 1)
+	void burnFuel(GameState &state);
 	int getMaxPassengers() const;
 	int getPassengers() const;
 	int getMaxCargo() const;

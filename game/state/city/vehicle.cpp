@@ -1393,19 +1393,7 @@ void Vehicle::enterBuilding(GameState &state, StateRef<Building> b)
 	this->goalFacing = 0.0f;
 	this->ticksToTurn = 0;
 	this->angularVelocity = 0.0f;
-	// If spent some time outside then spend a unit of fuel
-	if (fuelSpentTicks > 0 && currentBuilding == homeBuilding)
-	{
-		fuelSpentTicks = 0;
-		auto engine = getEngine();
-		if (engine && engine->type->max_ammo > 0)
-		{
-			if (engine->ammo > 0)
-			{
-				engine->ammo--;
-			}
-		}
-	}
+	fuelShortageReported = false;
 }
 
 void Vehicle::setupMover()
@@ -1493,7 +1481,8 @@ void Vehicle::processRecoveredVehicle(GameState &state)
 		    state.economy.find(e->type->ammo_type.id) != state.economy.end())
 		{
 			auto &economy = state.economy[e->type->ammo_type.id];
-			owner->balance += e->ammo * economy.currentPrice * FV_SCRAPPED_COST_PERCENT / 100;
+			owner->balance +=
+			    e->getAmmoStoreUnits() * economy.currentPrice * FV_SCRAPPED_COST_PERCENT / 100;
 		}
 		if (owner == state.getPlayer())
 		{
@@ -1538,7 +1527,8 @@ void Vehicle::processRecoveredVehicle(GameState &state)
 						auto &economy = state.economy[e->type->ammo_type.id];
 						price = economy.currentPrice;
 					}
-					owner->balance += e->ammo * price * FV_SCRAPPED_COST_PERCENT / 100;
+					owner->balance +=
+					    e->getAmmoStoreUnits() * price * FV_SCRAPPED_COST_PERCENT / 100;
 				}
 			}
 		}
@@ -2214,75 +2204,67 @@ void Vehicle::update(GameState &state, unsigned int ticks)
 	manualFire = false;
 }
 
-void Vehicle::updateEachSecond(GameState &state)
+void Vehicle::burnFuel(GameState &state)
 {
-	// Consume fuel if out in city
-	if (tileObject && !crashed && !falling && !sliding)
+	// Only X-COM craft out in the city burn fuel, moving or not (city-rules-spec.md 1)
+	if (owner != state.getPlayer() || !tileObject || currentBuilding || crashed || falling ||
+	    sliding)
 	{
-		// Only consume fuel if flying or moving (parked ground vehicles don't consume fuel)
-		// Only the player's vehicles use fuel, as only they are refuelled
-		if (owner == state.getPlayer() && (!this->isIdle() || !this->type->isGround()))
+		return;
+	}
+	sp<VEquipment> engine = getEngine();
+	if (!engine || engine->type->max_ammo <= 0)
+	{
+		return;
+	}
+	const int step = getFuelStep();
+	engine->ammo = std::max(0, engine->ammo - step);
+	if (engine->ammo > 0)
+	{
+		// One step or less left: the craft is sent home, with the message unless it is already
+		// on its way there (doc/game-sequence-spec.md 6)
+		if (engine->ammo <= step && homeBuilding && homeBuilding->base)
 		{
-			fuelSpentTicks += FUEL_TICKS_PER_SECOND;
-		}
-		if (fuelSpentTicks > FUEL_TICKS_PER_UNIT)
-		{
-			fuelSpentTicks -= FUEL_TICKS_PER_UNIT;
-			sp<VEquipment> engine = getEngine();
-			if (engine && engine->type->max_ammo > 0)
+			bool goingHome = false;
+			for (auto &m : missions)
 			{
-				if (engine->ammo > 0)
-				{
-					engine->ammo--;
-				}
-				// Low fuel at one step left: the original sends the craft home, and says so unless
-				// it is already on its way there (doc/game-sequence-spec.md 6)
-				if (engine->ammo == 1 && owner == state.getPlayer() && homeBuilding)
-				{
-					const bool goingHome =
-					    !missions.empty() &&
-					    missions.front().type == VehicleMission::MissionType::GotoBuilding &&
-					    missions.front().targetBuilding == homeBuilding;
-					if (!goingHome)
-					{
-						fw().pushEvent(new GameVehicleEvent(GameEventType::VehicleLowFuel,
-						                                    {&state, shared_from_this()}));
-						setMission(state, VehicleMission::gotoBuilding(state, *this, homeBuilding));
-					}
-				}
-				// Out of fuel, drop
-				if (engine->ammo == 0)
-				{
-					if (config().getBool("OpenApoc.NewFeature.CrashingOutOfFuel"))
-					{
-						if (owner == state.getPlayer())
-						{
-							fw().pushEvent(new GameVehicleEvent(GameEventType::VehicleNoFuel,
-							                                    {&state, shared_from_this()}));
-						}
-						if (type->isGround())
-						{
-							crash(state, nullptr);
-						}
-						else
-						{
-							startFalling(state);
-						}
-					}
-					else
-					{
-						if (owner == state.getPlayer())
-						{
-							fw().pushEvent(new GameSomethingDiedEvent(
-							    GameEventType::VehicleNoFuel,
-							    getFormattedVehicleNameForEventMessage(state), "", position));
-						}
-						die(state, true);
-					}
-				}
+				goingHome = goingHome || (m.type == VehicleMission::MissionType::GotoBuilding &&
+				                          m.targetBuilding == homeBuilding);
+			}
+			if (!goingHome)
+			{
+				fw().pushEvent(new GameVehicleEvent(GameEventType::VehicleLowFuel,
+				                                    {&state, shared_from_this()}));
+				setMission(state, VehicleMission::gotoBuilding(state, *this, homeBuilding));
 			}
 		}
+		return;
 	}
+	// Out of fuel
+	if (config().getBool("OpenApoc.NewFeature.CrashingOutOfFuel"))
+	{
+		fw().pushEvent(
+		    new GameVehicleEvent(GameEventType::VehicleNoFuel, {&state, shared_from_this()}));
+		if (type->isGround())
+		{
+			crash(state, nullptr);
+		}
+		else
+		{
+			startFalling(state);
+		}
+	}
+	else
+	{
+		fw().pushEvent(new GameSomethingDiedEvent(GameEventType::VehicleNoFuel,
+		                                          getFormattedVehicleNameForEventMessage(state), "",
+		                                          position));
+		die(state, true);
+	}
+}
+
+void Vehicle::updateEachSecond(GameState &state)
+{
 	// Update cargo
 	updateCargo(state);
 	// Automated missions
@@ -3086,7 +3068,7 @@ bool Vehicle::setMission(GameState &state, VehicleMission mission)
 	if (owner == state.getPlayer() && currentBuilding && launches(mission))
 	{
 		auto engine = getEngine();
-		if (engine && engine->type->max_ammo > 0 && engine->ammo <= 1)
+		if (engine && engine->type->max_ammo > 0 && engine->ammo <= getFuelStep())
 		{
 			fw().pushEvent(
 			    new GameVehicleEvent(GameEventType::VehicleLowFuel, {&state, shared_from_this()}));
@@ -3418,8 +3400,10 @@ int Vehicle::getWeight() const
 int Vehicle::getMaxFuel() const
 {
 	auto et = getEquipmentTypes();
-	return this->type->getMaxFuel(et.begin(), et.end());
+	return this->type->getMaxFuel(et.begin(), et.end()) * FUEL_POINTS_PER_UNIT;
 }
+
+int Vehicle::getFuelStep() const { return getWeight() / FUEL_WEIGHT_DIVISOR; }
 
 int Vehicle::getFuel() const
 {
@@ -3737,7 +3721,7 @@ void Vehicle::equipDefaultEquipment(GameState &state)
 		}
 		loot.push_back(etype);
 		auto eq = this->addEquipment(state, pos, etype);
-		eq->ammo = eq->type->max_ammo;
+		eq->ammo = eq->getMaxAmmo();
 	}
 	shield = getMaxShield();
 	health = getMaxHealth();

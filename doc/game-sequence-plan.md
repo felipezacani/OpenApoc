@@ -258,8 +258,8 @@ No reverse engineering needed. Each fix is its own commit and its own upstream P
      rearm step itself: agents at a base refill weapons from its stores. OpenApoc has none; only
      vehicles rearm (`gamestate.cpp:1390`), so add it to the 5-minute step.
 4. **Fuel [16]:**
-   - Low fuel when one step of fuel is left. The step is engine power / 50 per 5 minutes; check
-     against `Vehicle::updateEachSecond`'s units.
+   - Low fuel when one step of fuel is left. The step is the craft's weight / 50 per 5 minutes
+     (corrected 2026-12-24; city-rules-spec.md 1).
    - The craft is then ordered home.
    - The launch check refuses an order that would leave it with too little fuel.
    - Out of fuel destroys it, as now, under the destroyed toggle.

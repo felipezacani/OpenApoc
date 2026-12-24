@@ -109,7 +109,9 @@ void VehicleSheet::displayImplementation(sp<Vehicle> vehicle, sp<VehicleType> ve
 	form->findControlTyped<Label>("LABEL_6_R")
 	    ->setText(format("{0}", vehicle ? vehicle->getWeight() : vehicleType->getWeight(it1, it2)));
 	form->findControlTyped<Label>("LABEL_7_R")
-	    ->setText(vehicle ? format("{0}k / {1}k", vehicle->getFuel(), vehicle->getMaxFuel())
+	    ->setText(vehicle ? (vehicle->getMaxFuel() > 0
+	                             ? format("{0}%", vehicle->getFuel() * 100 / vehicle->getMaxFuel())
+	                             : UString("0%"))
 	                      : format("{0}k", vehicleType->getMaxFuel(it1, it2)));
 	form->findControlTyped<Label>("LABEL_8_R")
 	    ->setText(vehicle
