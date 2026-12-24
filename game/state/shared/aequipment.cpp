@@ -160,9 +160,10 @@ int AEquipment::getThrowAccuracy(BodyState bodyState, MovementState movementStat
 			int count = 0;
 			for (auto &w : unit->fatalWounds)
 			{
-				if (!inHand || w.first == (equippedSlotType == EquipmentSlotType::LeftHand
-				                               ? BodyPart::LeftArm
-				                               : BodyPart::RightArm))
+				const bool arm = w.first == BodyPart::LeftArm || w.first == BodyPart::RightArm;
+				if ((!inHand && arm) || w.first == (equippedSlotType == EquipmentSlotType::LeftHand
+				                                        ? BodyPart::LeftArm
+				                                        : BodyPart::RightArm))
 				{
 					count += w.second;
 				}
@@ -277,23 +278,14 @@ int AEquipment::getAccuracy(BodyState bodyState, MovementState movementState,
 			}
 		}
 
-		// 1.5 dispersion for every fatal wound in the arm used to hold the weapon
+		// 1.5 dispersion for every fatal wound in the arm used to hold the weapon, for humanoid
+		// body kinds only (doc/battle-rules-spec.md 1)
 		// Assume right hand if not yet holding it in hands
-		if (ownerAgent->type->inventory)
+		if (ownerAgent->type->bodyKind < 2)
 		{
 			woundDispersion = 1.5f * (float)(equippedSlotType == EquipmentSlotType::LeftHand
 			                                     ? unit->fatalWounds[BodyPart::LeftArm]
 			                                     : unit->fatalWounds[BodyPart::RightArm]);
-		}
-		// Wound dispersion for aliens without inventory
-		else
-		{
-			int totalWounds = 0;
-			for (auto &entry : unit->fatalWounds)
-			{
-				totalWounds += entry.second;
-			}
-			woundDispersion = totalWounds;
 		}
 
 		// Health penalty: the share of maximum health lost (doc/battle-rules-spec.md 1)

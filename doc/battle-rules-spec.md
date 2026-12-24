@@ -34,8 +34,9 @@ Conventions:
 2. **Weapon term:** half the payload's miss figure (payload record +6).
 3. **Injury term:** `(maximum health - health) x 100 / maximum health` (+0x62, +0x64). At half
    health it is 50, at a quarter 75. It divides by the **maximum** health.
-4. **Wound term:** for humanoid units (+0x45 below 2), 150 for each fatal wound in the arm of the
-   firing hand; for other units, 100 for each fatal wound (`0x22140`).
+4. **Wound term:** for humanoid body kinds (+0x45 below 2), 150 for each fatal wound in the arm of
+   the firing hand. Other kinds get 100 x `0x22140`(unit, 2), the count of arm wounds, which that
+   routine gives only for humanoid kinds, so they get no wound term at all.
 5. **Berserk:** 200 while berserk (+0x7C = 3).
 6. **Cloaked target:** `2000 / (d + 3)`, d the distance to the target (`0x49B00`), when the target
    carries a working cloaking field (`0x75FA0`).
@@ -50,7 +51,10 @@ accelerates towards it. So a unit walking or running at full pace gets 1.25, a c
 and only a unit still speeding up gets 0.95.
 
 **OpenApoc** (`AEquipment::getAccuracy`) keeps the same sum of squares on a 0..1 scale (accuracy
-= 100 - 100 x the root). It has no acceleration, so a moving unit is at full pace.
+= 100 - 100 x the root). It has no acceleration, so a moving unit is at full pace. It chose the
+wound term by inventory (arm wounds with an inventory, all wounds x100 without), so Megaspawn,
+Spitters and Psimorphs (humanoid kind, no inventory) and the worms and brainsuckers (kind 2) were
+penalised by every wound; it now goes by `AgentType::bodyKind`.
 
 ## 2. Real-time fire rate
 
@@ -195,7 +199,7 @@ It is the square root of the sum of the squares of:
 1. twice the unit's miss figure (+0x8E), multiplied by the movement factor of section 1, 0.8
    kneeling or 0.6 prone, and 1.1 when thrown from the left hand;
 2. the injury term of section 1;
-3. for humanoid kinds, 150 per fatal wound in the throwing arm (any arm when not in a hand);
+3. for humanoid kinds, 150 per fatal wound in the throwing arm (both arms when not in a hand);
 4. 200 berserk, 1000 with a brainsucker on the unit.
 
 There is no weapon, fire mode, flying, big item or cloaking term. A soldier of accuracy 60

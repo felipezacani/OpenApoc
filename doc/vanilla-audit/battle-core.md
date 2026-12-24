@@ -44,7 +44,7 @@ Conventions used below:
 | 15 | Stamina recovery in real time (max/64 per period when standing) | correct (same tiers) | - | - | medium |
 | 16 | Stamina recovery in turn-based play (max/64 per 9% of TU left, up to 11x) | wrong (at most 2x max/64) | medium | S | high |
 | 17 | Stamina drain (time-based in both modes: run -3, prone -1, exertion -1 per period) | partial (TB charged per tile with community values) | low | M | medium |
-| 18 | Aiming error terms (stance, fire mode, flying, berserk, wounds, weapon accuracy, two-handed) | mostly correct | - | - | high |
+| 18 | Aiming error terms (stance, fire mode, flying, berserk, wounds, weapon accuracy, two-handed) | mostly correct (wound term by inventory, not body kind; fixed) | low | S | high |
 | 19 | Aiming error: health term divides by max health | wrong (OpenApoc divides by current health) | high | S | high |
 | 20 | Aiming error while moving: by current speed (walk ~ run, x1.25) | wrong (walking 0.95) | medium | S | medium |
 | 21 | Big-item penalty when either hand holds a big item | partial (only when the firing weapon is big) | low | S | high |

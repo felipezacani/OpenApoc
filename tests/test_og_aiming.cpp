@@ -176,6 +176,24 @@ void checkBrainsucker()
 	state->current_battle = nullptr;
 }
 
+// Wounds count for humanoid kinds only, in the firing arm (spec 1)
+void checkWounds()
+{
+	auto state = prepare();
+	auto s = makeSoldier(*state, "AEQUIPMENTTYPE_MARSEC_M4000_MACHINE_GUN",
+	                     "AEQUIPMENTTYPE_MARSEC_M4000_GUN_CLIP");
+	auto acc = [&]()
+	{
+		return s.weapon->getAccuracy(BodyState::Standing, MovementState::None,
+		                             WeaponAimingMode::Snap);
+	};
+	s.unit->fatalWounds[BodyPart::Legs] = 2;
+	check(acc() == expected(s, 0.8f), "a leg wound does not spoil the aim");
+	s.unit->fatalWounds[BodyPart::RightArm] = 1;
+	check(std::abs(acc() - expected(s, 0.8f, 150.0f)) <= 1, "a wound in the firing arm adds 150");
+	state->current_battle = nullptr;
+}
+
 } // namespace
 
 int main(int argc, char **argv)
@@ -201,6 +219,7 @@ int main(int argc, char **argv)
 	checkMoving();
 	checkBigItem();
 	checkBrainsucker();
+	checkWounds();
 
 	if (failed)
 	{
