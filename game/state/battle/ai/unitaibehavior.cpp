@@ -4,6 +4,7 @@
 #include "game/state/battle/battleunit.h"
 #include "game/state/battle/battleunitmission.h"
 #include "game/state/gamestate.h"
+#include "game/state/rules/agenttype.h"
 #include "game/state/shared/aequipment.h"
 #include "game/state/tilemap/tilemap.h"
 #include "game/state/tilemap/tileobject_battleunit.h"
@@ -87,10 +88,12 @@ Vec3<int> UnitAIBehavior::findFleeTile(GameState &state, BattleUnit &u, BattleUn
 std::tuple<AIDecision, bool> UnitAIBehavior::think(GameState &state, BattleUnit &u, bool interrupt)
 {
 	// The behaviour setting decides a turn-based reaction (doc/battle-behaviour-spec.md 2): the
-	// unit reacts to the unit in focus, which gave it the chance
+	// unit reacts to the unit in focus, which gave it the chance; units that cannot move
+	// (chrysalis, queenspawn) neither turn nor move away
 	auto &battle = *state.current_battle;
 	active = interrupt && battle.mode == Battle::Mode::TurnBased &&
-	         u.owner != battle.currentActiveOrganisation && u.focusUnit && u.isConscious();
+	         u.owner != battle.currentActiveOrganisation && u.focusUnit && u.isConscious() &&
+	         u.agent->type->bodyType->allowed_movement_states.size() > 1;
 	if (!active)
 	{
 		return NULLTUPLE2;
