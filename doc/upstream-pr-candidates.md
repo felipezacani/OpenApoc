@@ -211,6 +211,18 @@ Our upstream PRs already open are #1790-#1811; they are not repeated here.
 - **Depends on:** none.
 - **Status:** candidate, not opened.
 
+### pr/og-building-workforce: Damage does not lower a building's workforce
+
+- **Fork commits:** "City: Damage no longer lowers a building's workforce"
+- **Scope:** removes `Building::updateWorkforce` and its daily call in `City::dailyLoop`; the
+  maximum set by `initBuilding` stays.
+- **Spec file:** doc/building-workforce-spec.md, from doc/city-rules-spec.md section 14
+- **Test:** tests/test_og_building_workforce.cpp (upstream: add to TEST_LIST or a
+  test_serialize-style block until ci/auto-register-tests merges)
+- **Upstream code:** same as the fork's (city.cpp `dailyLoop`, building.cpp/.h).
+- **Depends on:** none.
+- **Status:** candidate, not opened.
+
 ## Bases
 
 <!-- lane: bases. Entries below this line. -->

@@ -317,11 +317,6 @@ void City::dailyLoop(GameState &state)
 		{
 			repairScenery(state);
 		}
-		// check if employment situation changes in the building
-		for (auto &b : buildings)
-		{
-			b->updateWorkforce();
-		}
 	}
 }
 

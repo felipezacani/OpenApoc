@@ -162,3 +162,9 @@ lists them with the questions to ask about them.
   test: the human city's pad tiles have constitution 30 and can be destroyed in the original,
   while OpenApoc keeps pads immune (a remaining difference; destroying a base's pads would need
   OpenApoc's landing code to cope with it).
+- **Building workforce** (UFO2P `0x14FC0`, new game only). Each building's maximum workforce is
+  workers per tile x building tiles / 2; 70% of it is staffed and 30% joins the city's unemployed.
+  The maximum is never lowered afterwards: the only other writers are the debug editor and the
+  steps that zero a building X-COM takes over (`0x1574F`, `0x66B56`, `0x9483C`). A damaged
+  building keeps its staff and income. OpenApoc recounted the intact tiles every day and sacked
+  the excess; that daily step is gone.

@@ -582,6 +582,10 @@ intact building tiles every day and sacks the excess, so damaged buildings lose 
 income. Confidence medium: I listed the writers of +0xC0 by offset only; a write through another
 base register would be missed. OpenApoc's new-game numbers (`building.cpp:102-103`, 70%) match.
 
+**Fixed**: "City: Damage no longer lowers a building's workforce" (doc/city-rules-spec.md 14). The
+writers of +0xC0 were listed again over the whole program: besides `0x15184` (new game) and the
+debug field, only three zeroings when X-COM takes a building (`0x1574F`, `0x66B56`, `0x9483C`).
+
 ### Correct (short)
 
 - C4: `0x60930` runs when a person or vehicle arrives at a building whose detection cooldown +0xBC

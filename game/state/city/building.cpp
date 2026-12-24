@@ -97,7 +97,8 @@ bool Building::hasAliens() const
 void Building::initBuilding(GameState &state)
 {
 	// Initialize economy data, done in the map/city editor or when game starts for the first time
-	// Not on save/load, that's why values are serialized
+	// Not on save/load, that's why values are serialized. The maximum workforce stays fixed
+	// afterwards, however the building is damaged (doc/city-rules-spec.md 14)
 	currentWage = city->civilianSalary;
 	maximumWorkforce = countActiveTiles() * function->workersPerTile / 2;
 	currentWorkforce = maximumWorkforce * 70 / 100;
@@ -105,16 +106,6 @@ void Building::initBuilding(GameState &state)
 	incomePerCapita = randBoundsInclusive(state.rng, 90, 110) * function->baseIncome / 100;
 	investment = function->investmentValue;
 	prestige = function->prestige;
-}
-
-void Building::updateWorkforce()
-{
-	maximumWorkforce = countActiveTiles() * function->workersPerTile / 2;
-	if (maximumWorkforce < currentWorkforce)
-	{
-		city->populationUnemployed -= currentWorkforce - maximumWorkforce;
-		currentWorkforce = maximumWorkforce;
-	}
 }
 
 int Building::calculateIncome() const
