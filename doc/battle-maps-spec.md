@@ -41,3 +41,31 @@ Power Station, so every Power Station was fought on the Space Port map. Fixed: t
 now on index 30. The substitutions for functions 13, 17 and 29 differ from the original's
 (`11PARK`, `20WATER`, `11PARK`), but no city building has those functions, so they are left as
 they are.
+
+## 2. Who defends a base (confidence: high)
+
+When the city program sets up a base defence (UFO2P `0xAD240`, called from `0xACDC0` for battle
+kind 5):
+
+- It goes through the person records in order and takes those that exist, are not marked out of
+  the game (+0x21: set for the records of dead or dismissed people and the unused ones, cleared
+  on hiring) and are in the same city as the battle. A person counts when they are in the base's
+  building, or when they are an agent (class 0) in a craft parked in that building. Staff in a
+  craft do not count.
+- People are counted by class (+0x23): 0 agents (all X-COM soldiers, androids and hybrids
+  included: hiring sets the class to 0), 1-3 the three staff classes.
+- Turret places (`0xB5020`): 4 for every finished base cell (its "under construction" byte +0x56
+  is 0) whose sector is 23 or 24, the two turret facilities; at most 12.
+- The X-COM side gets 36 minus the turret places. If more people count, **every class is cut in
+  proportion**: class count x places / people, rounded down. The first ones of each class in
+  record order take part.
+- The turret places are added to the battle's unit count; the turrets themselves come from the
+  map (section 3).
+
+**OpenApoc.** `BattleMap::createBattle` took the agents in the parked craft, then the soldiers in
+the base, then staff whose home was the base (even when out), up to 36: staff were the ones left
+out, and turrets took no places. Fixed in `BattleMap::getBaseDefenders`. OpenApoc's sector numbers
+for base facilities are the original's + 15 (the extractor puts the 16 corridor sectors first),
+so the turret facilities are the Security Station (sector 38, the original's 23) and the Advanced
+Security Station (39, the original's 24). OpenApoc keeps its agents in a map by ID, so "record
+order" is the order of the agents' IDs.

@@ -12,6 +12,7 @@
 namespace OpenApoc
 {
 
+class Base;
 class Building;
 class AgentType;
 class Agent;
@@ -108,6 +109,9 @@ class BattleMap : public StateObject<BattleMap>
 	// units already in it
 	static int getCivilianCount(GameState &state, StateRef<Building> building, int otherUnits);
 	static constexpr int MAX_CIVILIANS_IN_BATTLE = 20;
+	// The original's defenders of a base: the people in it and the agents in its craft, cut in
+	// proportion by type to leave places for the turrets
+	static std::list<StateRef<Agent>> getBaseDefenders(GameState &state, StateRef<Base> base);
 
   private:
 	bool generateBase(std::vector<sp<BattleMapSector>> &sec_map, Vec3<int> &size, GameState &state,

@@ -211,6 +211,64 @@ BattleMap::pickBattleAliens(GameState &state, const std::map<StateRef<AgentType>
 	return picked;
 }
 
+std::list<StateRef<Agent>> BattleMap::getBaseDefenders(GameState &state, StateRef<Base> base)
+{
+	// The original's rule (doc/battle-maps-spec.md section 2). Four places per turret facility
+	// cell are left for its turrets, at most 12. OpenApoc numbers the base sectors from the
+	// original's files + 15 (extract_battlescape_map.cpp), so the original's turret sectors 23
+	// and 24 are 38 and 39.
+	int turretPlaces = 0;
+	for (auto &facility : base->facilities)
+	{
+		if (facility->buildTime == 0 &&
+		    (facility->type->sector == 38 || facility->type->sector == 39))
+		{
+			turretPlaces += 4 * facility->type->size * facility->type->size;
+		}
+	}
+	const int places = MAX_UNITS_PER_SIDE - std::min(turretPlaces, 12);
+
+	// Agents in the base or in a craft parked there; staff only in the base
+	std::map<AgentType::Role, std::list<StateRef<Agent>>> people;
+	for (auto &agent : state.agents)
+	{
+		auto &a = agent.second;
+		if (a->owner != state.getPlayer())
+		{
+			continue;
+		}
+		const bool inBase = !a->currentVehicle && a->currentBuilding == base->building;
+		const bool inCraft = a->currentVehicle && a->type->role == AgentType::Role::Soldier &&
+		                     a->currentVehicle->currentBuilding == base->building;
+		if (inBase || inCraft)
+		{
+			people[a->type->role].emplace_back(&state, agent.first);
+		}
+	}
+	int total = 0;
+	for (auto &p : people)
+	{
+		total += (int)p.second.size();
+	}
+
+	// Too many: each type is cut in proportion, rounding down
+	std::list<StateRef<Agent>> defenders;
+	for (auto &p : people)
+	{
+		const int count = (int)p.second.size();
+		int taken = total > places ? count * places / total : count;
+		for (auto &a : p.second)
+		{
+			if (taken-- <= 0)
+			{
+				break;
+			}
+			defenders.push_back(a);
+		}
+	}
+	return defenders;
+}
+
 // Create UFO battle
 sp<Battle> BattleMap::createBattle(GameState &state, StateRef<Organisation> opponent,
                                    std::list<StateRef<Agent>> &player_agents,
@@ -293,56 +351,7 @@ sp<Battle> BattleMap::createBattle(GameState &state, StateRef<Organisation> oppo
 		// investigation passes the agents already in the building, who would be added twice)
 		player_agents.clear();
 
-		// Add combat personnel
-		int playerAgentsCount = 0;
-
-		for (auto &v : base->building->currentVehicles)
-		{
-			for (auto &agent : v->currentAgents)
-			{
-				player_agents.emplace_back(&state, agent);
-				if (++playerAgentsCount >= MAX_UNITS_PER_SIDE)
-				{
-					break;
-				}
-			}
-		}
-		for (auto &agent : state.agents)
-		{
-			if (agent.second->currentBuilding != base->building)
-			{
-				continue;
-			}
-			if (agent.second->type->role != AgentType::Role::Soldier)
-			{
-				continue;
-			}
-			player_agents.emplace_back(&state, agent.first);
-			if (++playerAgentsCount >= MAX_UNITS_PER_SIDE)
-			{
-				break;
-			}
-		}
-		// Add non-combat personnel
-		if (playerAgentsCount < MAX_UNITS_PER_SIDE)
-		{
-			for (auto &agent : state.agents)
-			{
-				if (agent.second->homeBuilding->base != base)
-				{
-					continue;
-				}
-				if (agent.second->type->role == AgentType::Role::Soldier)
-				{
-					continue;
-				}
-				player_agents.emplace_back(&state, agent.first);
-				if (++playerAgentsCount >= MAX_UNITS_PER_SIDE)
-				{
-					break;
-				}
-			}
-		}
+		player_agents = getBaseDefenders(state, base);
 
 		missionType = Battle::MissionType::BaseDefense;
 	}
