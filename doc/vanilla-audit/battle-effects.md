@@ -174,6 +174,9 @@ attack until energy runs out, the original runs one link step per turn (`0xB6E50
 
 ### 2.9 Mind Shield (medium)
 
+**Fixed** in the fork ("Mind Shield works as in the original"); rule in
+[morale-spec.md](../morale-spec.md) section 7.
+
 Original (`0x65A10`, each second): a mind shield (item class 2, subtype 5) in either hand sets psi
 defence to base + 30 (max 200); otherwise psi defence falls back by 1 per second. Two shields do
 not stack. Nothing has to be switched on.

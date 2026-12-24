@@ -165,3 +165,17 @@ Our upstream PRs already open are #1790-#1811; they are not repeated here.
   one-line list entry).
 - **Depends on:** fix/mind-control-morale (`endLowMorale`).
 - **Status:** candidate, not opened.
+
+### pr/og-mind-shield: Mind Shield works as in the original
+
+- **Fork commits:** "Mind Shield works as in the original"
+- **Scope:** `Agent::updatePsiDefence` (run on every equipment change) is replaced by
+  `Agent::updateMindShield`, run once a second from `BattleUnit::updateRegen`: a raised psi
+  defence falls by 1, a Mind Shield in either hand holds it at base + 30, at most 200. The use
+  button no longer toggles the shield. A brainsucked unit's psi defence of 100 now fades by 1 a
+  second like any raised value.
+- **Spec file:** doc/morale-spec.md section 7.
+- **Test:** tests/test_og_mind_shield.cpp.
+- **Upstream code:** same as the fork's.
+- **Depends on:** none.
+- **Status:** candidate, not opened.
