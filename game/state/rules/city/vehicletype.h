@@ -168,28 +168,24 @@ class VehicleType : public StateObject<VehicleType>
 		static_assert(std::is_same<typename std::iterator_traits<IterT>::value_type,
 		                           sp<VEquipmentType>>::value,
 		              "iterator must return sp<VehicleEquipmentType>");
+		// Types with a speed of their own (the UFOs and alien-tech craft) keep the type's value;
+		// the others take the first engine's power / weight, 1 to 10 (doc/city-rules-spec.md 8)
+		if (this->top_speed != 0)
+		{
+			return this->acceleration;
+		}
 		int weight = this->getWeight(first, last);
-		int power = 0;
 		while (first != last)
 		{
 			sp<VEquipmentType> vet = *first;
 			if (vet->type == EquipmentSlotType::VehicleEngine)
 			{
-				power += vet->power;
+				return weight > 0 ? std::clamp(vet->power / weight, 1, 10) : 0;
 			}
 			++first;
 		}
-		if (weight == 0)
-		{
-			return 0;
-		}
-		int acceleration = this->acceleration + std::max(1, power / weight);
-		if (power == 0 && acceleration == 0)
-		{
-			// No engine shows a '0' acceleration in the stats ui
-			return 0;
-		}
-		return acceleration;
+		// No engine shows a '0' acceleration in the stats ui
+		return 0;
 	}
 	template <class IterT> int getWeight(IterT first, IterT last) const
 	{
@@ -283,24 +279,22 @@ class VehicleType : public StateObject<VehicleType>
 		                           sp<VEquipmentType>>::value,
 		              "iterator must return sp<VehicleEquipmentType>");
 
+		// Types with a speed of their own keep it; the others take the first engine's, + 4 when
+		// light (doc/city-rules-spec.md 8)
+		if (this->top_speed != 0)
+		{
+			return this->top_speed;
+		}
 		int weight = this->getWeight(first, last);
-		float speed = this->top_speed;
-		bool hasEngine = false;
 		while (first != last)
 		{
 			if ((*first)->type == EquipmentSlotType::VehicleEngine)
 			{
-				speed += (*first)->top_speed;
-				hasEngine = true;
+				return (*first)->top_speed + (weight < 350 ? 4 : 0);
 			}
 			++first;
 		}
-		// Light vehicles have +4 speed
-		if (weight < 350 && hasEngine)
-		{
-			speed += 4;
-		}
-		return speed;
+		return 0.0f;
 	}
 
 	// This is explicitly mutable it can be used through a const ref

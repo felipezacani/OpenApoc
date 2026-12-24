@@ -206,6 +206,10 @@ class Vehicle : public StateObject<Vehicle>,
 	int flightArea = 2;
 	// The speed the AI wants (spec 5), in the type's speed units; 0 = top speed
 	int wantedSpeed = 0;
+	// The speed the vehicle moves at, which goes towards the wanted speed by its acceleration
+	// every 2 original ticks (doc/city-rules-spec.md 8), and the ticks counted towards a step
+	int currentSpeed = 0;
+	unsigned speedTicks = 0;
 	// Keeping distance (spec 6): the steps planned towards the point the re-plan chose (the
 	// original plans up to 7), and the steps taken on the mission's route since the last re-plan
 	std::list<Vec3<int>> keepDistancePath;
@@ -414,6 +418,8 @@ class Vehicle : public StateObject<Vehicle>,
 	int getMaxBio() const;
 	int getBio() const;
 	float getSpeed() const;
+	// Moves the current speed towards the wanted one (doc/city-rules-spec.md 8)
+	void updateSpeed(unsigned int ticks);
 	float getAngularSpeed() const;
 
 	void nextFrame(int ticks);

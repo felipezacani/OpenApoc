@@ -272,6 +272,11 @@ class FlyingVehicleMover : public VehicleMover
 			{
 				updateSprite = true;
 				Vec3<float> vectorToGoal = vehicle.goalPosition - vehicle.position;
+				// The speed changes while moving (doc/city-rules-spec.md 8)
+				if (vehicle.velocity != Vec3<float>{0.0f, 0.0f, 0.0f})
+				{
+					vehicle.velocity = glm::normalize(vehicle.velocity) * vehicle.getMoveSpeed();
+				}
 				int distanceToGoal =
 				    glm::length(vectorToGoal * VELOCITY_SCALE_CITY) /
 				    std::max(0.00001f, glm::length(vehicle.velocity / (float)TICK_SCALE));
@@ -493,6 +498,11 @@ class GroundVehicleMover : public VehicleMover
 			{
 				updateSprite = true;
 				Vec3<float> vectorToGoal = vehicle.goalPosition - vehicle.position;
+				// The speed changes while moving (doc/city-rules-spec.md 8)
+				if (vehicle.velocity != Vec3<float>{0.0f, 0.0f, 0.0f})
+				{
+					vehicle.velocity = glm::normalize(vehicle.velocity) * vehicle.getMoveSpeed();
+				}
 				int distanceToGoal =
 				    glm::length(vectorToGoal * VELOCITY_SCALE_CITY) /
 				    std::max(0.00001f, glm::length(vehicle.velocity / (float)TICK_SCALE));
@@ -1379,6 +1389,9 @@ void Vehicle::leaveBuilding(GameState &state, Vec3<float> initialPosition, float
 	this->goalPosition = initialPosition;
 	this->facing = initialFacing;
 	this->goalFacing = initialFacing;
+	// A craft leaves a building at speed 4 at most (doc/city-rules-spec.md 8)
+	this->currentSpeed = std::min(4, static_cast<int>(getSpeed()));
+	this->speedTicks = 0;
 	if (city->map)
 	{
 		city->map->addObjectToMap(state, shared_from_this());
@@ -2125,6 +2138,10 @@ void Vehicle::update(GameState &state, unsigned int ticks)
 	{
 		VehicleAI::update(state, *this, ticks);
 	}
+	if (tileObject && !currentBuilding)
+	{
+		updateSpeed(ticks);
+	}
 
 	if (cloakTicksAccumulated < CLOAK_TICKS_REQUIRED_VEHICLE)
 	{
@@ -2663,6 +2680,7 @@ bool Vehicle::handleCollision(GameState &state, Collision &c, bool &soundHandled
 		if (projectile->stunTicks > 0)
 		{
 			stunTicksRemaining = VehicleAI::STASIS_TICKS;
+			currentSpeed = 0;
 		}
 		auto vehicleDir = glm::round(type->directionToVector(direction));
 		auto projectileDir = glm::normalize(projectile->velocity);
@@ -3235,14 +3253,28 @@ float Vehicle::getSpeed() const
 	auto et = getEquipmentTypes();
 	return this->type->getSpeed(et.begin(), et.end());
 }
-float Vehicle::getMoveSpeed() const
+float Vehicle::getMoveSpeed() const { return std::max(1.0f, static_cast<float>(currentSpeed)); }
+
+void Vehicle::updateSpeed(unsigned int ticks)
 {
-	const float top = getSpeed();
-	if (wantedSpeed <= 0 || top <= 0.0f)
+	const int top = static_cast<int>(getSpeed());
+	const int target = (wantedSpeed <= 0 || top <= 0) ? top : std::clamp(wantedSpeed, 1, top);
+	// One step every 2 original ticks, by the acceleration, never past the target
+	static const unsigned STEP_TICKS = 2 * TICKS_MULTIPLIER;
+	if (ticks > TICKS_PER_SECOND)
 	{
-		return top;
+		currentSpeed = target;
+		speedTicks = 0;
+		return;
 	}
-	return std::max(1.0f, std::min(top, static_cast<float>(wantedSpeed)));
+	const int step = std::max(1, getAcceleration());
+	speedTicks += ticks;
+	while (speedTicks >= STEP_TICKS)
+	{
+		speedTicks -= STEP_TICKS;
+		currentSpeed = currentSpeed < target ? std::min(target, currentSpeed + step)
+		                                     : std::max(target, currentSpeed - step);
+	}
 }
 
 float Vehicle::getAngularSpeed() const

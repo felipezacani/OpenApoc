@@ -177,6 +177,12 @@ Special on a light vehicle shows 100+). Note: the extractor field `dimension_tra
 is really the deceleration; using it as "can enter gates" gives the same set of types as +0x1A,
 so no effect.
 
+**Fixed**: "City: Vehicles speed up and slow down by their acceleration" (doc/city-rules-spec.md
+8). Correction: the impact is low, not medium: accelerations are 1 to 10 a step of 2 ticks, so
+even the slowest craft reaches its top speed in under a game second. The rate is the same at every
+game speed (per 2 game ticks). Also found: the top speed takes the first engine only, which
+OpenApoc summed over all engines.
+
 #### 2.6 Broken shield: full hit passes (medium)
 
 Original (`0x57A80`): damage = D/2 + random(D). If the shield (+0x17A) is larger than the hit it

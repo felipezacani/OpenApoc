@@ -379,6 +379,23 @@ Our upstream PRs already open are #1790-#1811; they are not repeated here.
 - **Depends on:** none.
 - **Status:** candidate, not opened.
 
+### pr/og-vehicle-acceleration: Acceleration and top speed from the first engine; a speed ramp
+
+- **Fork commits:** "City: Vehicles speed up and slow down by their acceleration"
+- **Scope:** `VehicleType::getAcceleration` / `getSpeed`: the type's values for types with a
+  speed of their own, else the first engine only (acceleration power / weight clamped 1..10, top
+  speed + 4 under 350 weight). Vehicles get a saved `currentSpeed` (and `speedTicks`) that
+  `Vehicle::updateSpeed` moves towards the wanted speed by the acceleration every 8 ticks; the
+  flying and ground movers rescale their velocity to it each update; launching sets min(4, top).
+- **Spec file:** doc/vehicle-acceleration-spec.md, from doc/city-rules-spec.md section 8
+- **Test:** tests/test_og_vehicle_acceleration.cpp (upstream: add to TEST_LIST or a
+  test_serialize-style block until ci/auto-register-tests merges)
+- **Upstream code:** the vehicletype.h part is the same (a clean PR on its own). The ramp differs:
+  `wantedSpeed`/`getMoveSpeed` are the fork's vehicle AI; upstream would ramp towards
+  `getSpeed()` in the same mover lines.
+- **Depends on:** the fork's vehicle AI for the wanted speed (ramp part only).
+- **Status:** candidate, not opened.
+
 ## Bases
 
 <!-- lane: bases. Entries below this line. -->

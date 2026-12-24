@@ -151,6 +151,25 @@ with an added sound; the fragment type is now extracted from record 24 (the extr
 the first 24 records) and `City::handleProjectileHit` does the split as above, in OpenApoc's
 vehicle list order.
 
+## 8. Acceleration and top speed
+
+**Values** (UFO2P `0x772A0`, whenever a craft's fit changes). For the human-built types, the
+**first** engine in the craft's slots, and only it, gives the top speed (the engine's, + 4 when
+the craft weighs under 350) and the acceleration (the engine's power / the craft's weight,
+rounded down, then 1 to 10; the deceleration is the same). With no engine all three are 0. The
+UFOs, the alien-tech craft and the Overspawn keep their type's values (top speed, acceleration
+and deceleration from the type record; deceleration always equals acceleration in the data).
+OpenApoc summed every engine and added the type's value to the acceleration without a cap.
+
+**The ramp** (`0x39BEE`-`0x39CAD` for flyers and the Overspawn, `0x34220` for road vehicles).
+The current speed moves towards the speed the vehicle's behaviour wants (vehicle-ai-spec.md 5) by
+the acceleration every 2 game ticks (8 OpenApoc ticks), up or down, and never past it. It is 0
+when a vehicle is made and when stasis stops it, and min(4, top speed) when it leaves a building.
+No slowing near a destination. Heavy craft take longest: acceleration 1 from 4 to 20 takes 32
+game ticks, under a game second, so the effect is small. OpenApoc moved at the wanted speed at
+once; `Vehicle::updateSpeed` now ramps `currentSpeed` (saved), the movers use it, and at turbo
+speed it is set at once.
+
 ## 9. Going down and wrecks
 
 **Going down** (UFO2P `0x57A80`, at `0x57FC6`). When a hit leaves a vehicle's health **below**

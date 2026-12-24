@@ -481,6 +481,8 @@
     <member>walkerTicks</member>
     <member>damageSinceDecision</member>
     <member>wantedSpeed</member>
+    <member>currentSpeed</member>
+    <member>speedTicks</member>
     <member>keepDistancePath</member>
     <member>stepsSinceReplan</member>
     <member>altitude</member>
