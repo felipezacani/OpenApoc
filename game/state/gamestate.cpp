@@ -1166,7 +1166,8 @@ void GameState::fillPlayerStartingProperty()
 		for (auto &eq : pair.second)
 		{
 			auto device = v->addEquipment(*this, eq);
-			device->ammo = eq->max_ammo;
+			// Engines hold fuel in points (1000 per stores unit), not in units
+			device->ammo = device->getMaxAmmo();
 		}
 	}
 	// Give the player initial vehicle equipment

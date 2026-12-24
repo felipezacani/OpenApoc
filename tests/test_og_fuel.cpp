@@ -214,6 +214,29 @@ void checkOldSave()
 	check(loadedEngine->ammo == 7000, "old units become points");
 }
 
+// The player's starting craft leave with a full tank on the points scale
+void checkStartingCraft()
+{
+	auto state = prepare();
+	int craft = 0;
+	for (auto &v : state->vehicles)
+	{
+		if (v.second->owner != state->getPlayer())
+		{
+			continue;
+		}
+		auto engine = v.second->getEngine();
+		if (!engine || engine->type->max_ammo <= 0)
+		{
+			continue;
+		}
+		craft++;
+		check(engine->ammo == engine->getMaxAmmo(), "a starting craft's tank is full");
+		check(engine->ammo > v.second->getFuelStep(), "a starting craft can launch");
+	}
+	check(craft > 0, "the player starts with craft that use fuel");
+}
+
 } // namespace
 
 int main(int argc, char **argv)
@@ -236,6 +259,7 @@ int main(int argc, char **argv)
 	Framework fw("OpenApoc", false);
 
 	checkBurn();
+	checkStartingCraft();
 	checkOutOfFuel();
 	checkRefuel();
 	checkOldSave();
