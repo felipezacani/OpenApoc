@@ -311,7 +311,8 @@ offers only in turn-based play) and its text lacked the closing full stop; its r
 from 0 to 6 for every explosive, kept its last value, and showed and primed (value + 1) x 1.5 m.
 Now the real-time delay starts at 1, and the range runs from 1 to damage / falloff, opens halfway
 and gives value x 1.5 m. Also fixed: a test meant to prime a range explosive with "now" was always
-true, so a Proximity Mine set to activate at once in turn-based play lost its range. Not checked
+true, so a Proximity Mine set to activate at once in turn-based play was primed as a contact
+explosive and went off where it landed. Not checked
 in a running battle; the turn-based part-turn count was not compared.
 
 **Confidence/open:** high for which screen uses which file, the titles, the layout above and the

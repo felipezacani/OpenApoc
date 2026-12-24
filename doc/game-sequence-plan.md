@@ -429,6 +429,9 @@ No reverse engineering needed. Each fix is its own commit and its own upstream P
 - **[31] The all-out attack after the Control Chamber** (found 2026-12-24,
   organisations-spec.md 10.1): done 2026-12-24 on fork master, with the original's rule for
   an alien's building attack (it keeps its target until the building has no part left).
+  Upstream: #1810 (the attack itself, without the fork's flight profiles).
+- **TACBORD3** turned out to be the explosive priming panel (briefings-and-front-end-spec.md 4):
+  its delay and range sliders now follow the original (2026-12-24). Upstream: #1811.
 
 ## Order and coverage
 
