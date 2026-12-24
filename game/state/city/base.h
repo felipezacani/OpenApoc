@@ -46,6 +46,21 @@ class Base : public StateObject<Base>, public std::enable_shared_from_this<Base>
 
 	Base(GameState &state, StateRef<Building> building);
 
+	// Buying a building for a new base (doc/bases-spec.md, "Buying a base")
+	static constexpr int MAX_PLAYER_BASES = 16;
+	enum class PurchaseError
+	{
+		NoError,
+		Destroyed,
+		NotForSale,
+		TooManyBases,
+		NoMoney,
+	};
+	// 2000 for each map column inside an 8x8 window over the building that held a basement tile
+	// at the start of the game
+	static int getPurchasePrice(const Building &building);
+	static PurchaseError canPurchase(GameState &state, const Building &building);
+
 	void die(GameState &state, bool collapse);
 
 	sp<Facility> getFacility(Vec2<int> pos) const;

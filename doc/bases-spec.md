@@ -167,3 +167,36 @@ once.
 
 OpenApoc also rounded a part clip up to a whole clip's space; it now uses the original's integer
 division, so a part clip takes no space, in the stores and in transit alike.
+
+## 5. Buying a base
+
+**For sale** (`0x14D86`-`0x14DDB`, at new game): a building is for sale when the Government owns
+it and its function is Slums or Warehouse. The base-select view opens the buy screen only for a
+building with that flag (`0x66460`). OpenApoc's sites (buildings with a base layout, owned by
+the Government) are the same buildings.
+
+**Price** (`0x66C70`, at new game, stored in the building's price byte; the buy screen shows
+byte x 2000, `0x66829`). An 8x8 window is laid over the building: on each axis it starts at
+the larger of the building's first tile and its centre minus 3 (centre = (first + last) / 2, last
+inclusive) and is at most 8 tiles long, clipped to the building. The price byte counts the map
+columns of that window (levels 0 to 9) that hold a tile with the **basement** flag. So the price
+is 2000 per basement column, from the map as it was at the start of the game: later damage does
+not change it. (The audit had this as "building-part tiles"; the byte read is the scenery
+type's basement flag, at +0x20 of the 0x34-byte scenery record `0x153068`.)
+
+**Buying** (`0x66780`, result switch `0x66B99`): every refusal has the title "No Sale" (37.336),
+checked in this order:
+
+1. the building is below 10% intact (`0x70B70`): "Unable to buy base as building destroyed."
+   (24.37);
+2. the building is not for sale: "The owner does not wish to sell this building." (24.5);
+3. 16 bases already: "Planning permission refused for this building." (24.4);
+4. the price is not less than the balance: "Not enough money to buy this building." (24.3).
+
+Otherwise the price is paid and the new base named.
+
+OpenApoc: the price was the bounding box, min(w, 8) x min(h, 8) x 2000, and the only check was
+a balance of at least the price. `Base::getPurchasePrice` now counts the basement columns of the
+city's initial tiles and `Base::canPurchase` makes the four checks in the original's order; the
+buy screen shows the matching text. What the purchase does to the previous owner's vehicles and
+people is OpenApoc's own (they move to another of the owner's buildings) and was not compared.

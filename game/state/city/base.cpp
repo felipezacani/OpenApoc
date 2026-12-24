@@ -10,10 +10,12 @@
 #include "game/state/rules/aequipmenttype.h"
 #include "game/state/rules/city/baselayout.h"
 #include "game/state/rules/city/facilitytype.h"
+#include "game/state/rules/city/scenerytiletype.h"
 #include "game/state/rules/city/vammotype.h"
 #include "game/state/rules/city/vequipmenttype.h"
 #include "game/state/shared/organisation.h"
 #include "library/strings_format.h"
+#include <algorithm>
 #include <random>
 
 namespace OpenApoc
@@ -158,6 +160,56 @@ void Base::die(GameState &state, bool collapse)
 	{
 		state.current_base = {&state, state.player_bases.begin()->first};
 	}
+}
+
+int Base::getPurchasePrice(const Building &building)
+{
+	// Bounds are inclusive in the original: x1 = p1.x - 1
+	const int x0 = building.bounds.p0.x, x1 = building.bounds.p1.x - 1;
+	const int y0 = building.bounds.p0.y, y1 = building.bounds.p1.y - 1;
+	const int startX = std::max(x0, (x0 + x1) / 2 - 3);
+	const int startY = std::max(y0, (y0 + y1) / 2 - 3);
+	const int width = std::min(x1 - startX + 1, 8);
+	const int height = std::min(y1 - startY + 1, 8);
+	int columns = 0;
+	for (int y = startY; y < startY + height; y++)
+	{
+		for (int x = startX; x < startX + width; x++)
+		{
+			for (int z = 0; z < 10; z++)
+			{
+				auto it = building.city->initial_tiles.find({x, y, z});
+				if (it != building.city->initial_tiles.end() && it->second->basement)
+				{
+					columns++;
+					break;
+				}
+			}
+		}
+	}
+	return columns * 2000;
+}
+
+Base::PurchaseError Base::canPurchase(GameState &state, const Building &building)
+{
+	if (!building.isAtLeastTenPercentIntact())
+	{
+		return PurchaseError::Destroyed;
+	}
+	if (!building.base_layout || building.owner != state.getGovernment() || building.base)
+	{
+		return PurchaseError::NotForSale;
+	}
+	if (state.player_bases.size() >= MAX_PLAYER_BASES)
+	{
+		return PurchaseError::TooManyBases;
+	}
+	// The price must be less than the balance
+	if (getPurchasePrice(building) >= state.getPlayer()->balance)
+	{
+		return PurchaseError::NoMoney;
+	}
+	return PurchaseError::NoError;
 }
 
 sp<Facility> Base::getFacility(Vec2<int> pos) const

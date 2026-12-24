@@ -197,6 +197,11 @@ bounding box rather than the tile count; only check is balance >= price (line 77
 (data/difficulty*_patch/gamestate/buildings.xml vs table `0xE0EE8`, layout = building index %
 16).
 
+**Fixed** (commit "City: Buy a base at the original's price and with its refusals"). Checked
+again: the price counts columns that hold a tile with the *basement* flag (scenery record
++0x20), not building-part tiles, and it is computed once at new game. Rule in
+[bases-spec.md](../bases-spec.md) section 5. Test: `tests/test_og_base_purchase.cpp`.
+
 ### 2.8 First base choice
 
 Original (`0x15620`): a random for-sale building whose bounding box is at least 4x4 and whose
