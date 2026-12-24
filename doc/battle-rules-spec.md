@@ -319,3 +319,24 @@ one-level drop does nothing, two levels about 20, three about 40.
 
 **OpenApoc** dealt no fall damage (a FIXME where the unit lands). `BattleUnit::fallStartZ` keeps
 the height the fall (or a leap) started from, and `BattleUnit::getFallDamage` gives the damage.
+
+## 9. Recharging items in turn-based play
+
+The recharge routine `0x5A7E0` gives every item its recharge value (a weapon's built-in payload:
+weapon record +6..+8, e.g. 1 for the Disruptor Gun, Devastator Cannon, Stun Grapple and Power
+Sword; a general item its own, e.g. 40 for the teleporter), up to its rounds. In real time it runs
+every 4 seconds. In turn-based play the round loop `0xB6E50` (the whole turn-based game: each
+side's turn through `0xB70D0`, then the between-round timers) runs 400 counts of the battle clock
+after every full round (`0xB6F80`..`0xB7099`) and calls the recharge at each whole second of it
+(`0xB7088`): 11 times a round, 12 when the clock's remainder adds up. A Disruptor Gun (28
+rounds) gets back 11 a round; a Stun Grapple (5) or a teleporter is full again.
+
+So it is once per full round, not once per side's turn (settling the second audit's I1 question):
+`0xB6E50` is entered once from the main loop (`0x109E6`/`0x109F5`, on entering turn-based play or
+on load) and loops over the rounds itself.
+
+**OpenApoc** refilled every recharging weapon to full at each of its owner's turns (`rechargeTB`
+set to the rounds by the extractor), so a Disruptor Gun never ran dry. `AEquipment::updateInner`
+now adds the 400 counts at each turn-based update (one a round for every item) and recharges once
+per 144 ticks of them, carrying the remainder. The Disruptor Shield keeps OpenApoc's rule (morale
+and shields lane).

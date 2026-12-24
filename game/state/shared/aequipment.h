@@ -9,8 +9,10 @@
 
 namespace OpenApoc
 {
-// Items recharge their recharge rate of ammo every 4 seconds (or fully recharge every turn in TB)
+// Items recharge their recharge rate of ammo every 4 seconds in real time; in turn-based play once
+// a second of the 400 battle clock counts the original runs between rounds
 static const unsigned TICKS_PER_RECHARGE = TICKS_PER_TURN;
+static const unsigned TICKS_BETWEEN_ROUNDS = 400 * TICKS_MULTIPLIER;
 
 // How many shots does an exploded payload fire (max)
 static const unsigned MAX_PAYLOAD_EXPLOSION_SHOTS = 10;

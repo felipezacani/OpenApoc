@@ -491,9 +491,22 @@ void AEquipment::updateInner(GameState &state, unsigned int ticks)
 	auto payload = getPayloadType();
 	if (payload && payload->recharge > 0 && ammo < payload->max_ammo)
 	{
-		if (state.current_battle->mode == Battle::Mode::TurnBased)
+		if (state.current_battle->mode == Battle::Mode::TurnBased &&
+		    type->type == AEquipmentType::Type::DisruptorShield)
 		{
 			ammo += payload->rechargeTB;
+			ammo = std::min(payload->max_ammo, ammo);
+		}
+		else if (state.current_battle->mode == Battle::Mode::TurnBased)
+		{
+			// The original runs 400 counts of the battle clock between rounds and recharges at
+			// every whole second of them (doc/battle-rules-spec.md 9)
+			recharge_ticks_accumulated += TICKS_BETWEEN_ROUNDS;
+			while (recharge_ticks_accumulated >= TICKS_PER_SECOND)
+			{
+				recharge_ticks_accumulated -= TICKS_PER_SECOND;
+				ammo += payload->recharge;
+			}
 			ammo = std::min(payload->max_ammo, ammo);
 		}
 		else
