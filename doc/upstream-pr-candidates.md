@@ -667,6 +667,18 @@ its own. Upstream's hostility bands are `x < -50` (the fork's organisations work
 - **Depends on:** pr/og-out-of-fuel-crew for "Unit killed" when a taxi is destroyed (optional).
 - **Status:** candidate, not opened.
 
+### fix/destroy-facility-lab: Destroying a lab removes its lab
+
+- **Fork commits:** "Bases: Destroying a lab removes its lab"
+- **Scope:** `Base::destroyFacility` erased `state.research.labs` by the id of a reference it had
+  just cleared, so the lab stayed; it now erases first and clears the staff list.
+- **Spec file:** none (an OpenApoc bug); doc/vanilla-audit/bases.md 2.10
+- **Test:** tests/test_og_destroy_lab.cpp (upstream: add to TEST_LIST or a test_serialize-style
+  block until ci/auto-register-tests merges)
+- **Upstream code:** same (upstream base.cpp has the identical two lines).
+- **Depends on:** none.
+- **Status:** candidate, not opened.
+
 ## Bases
 
 <!-- lane: bases. Entries below this line. -->

@@ -615,13 +615,15 @@ void Base::destroyFacility(GameState &state, Vec2<int> pos)
 			{
 				a->lab_assigned = nullptr;
 			}
+			facility->lab->assigned_agents.clear();
 			if (facility->lab->current_project)
 			{
 				facility->lab->current_project->current_lab = "";
 				facility->lab->current_project = "";
 			}
-			facility->lab = "";
+			// Remove the lab before the reference to it is cleared
 			state.research.labs.erase(facility->lab.id);
+			facility->lab = "";
 		}
 
 		if (facility->type->buildTime > 0)
