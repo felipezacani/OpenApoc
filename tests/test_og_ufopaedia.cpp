@@ -7,6 +7,7 @@
 #include "game/state/gamestate.h"
 #include "game/state/rules/aequipmenttype.h"
 #include "game/state/rules/city/ufopaedia.h"
+#include "game/state/rules/city/vequipmenttype.h"
 #include "game/state/shared/organisation.h"
 #include <iostream>
 
@@ -173,6 +174,17 @@ void checkArmour(GameState &state)
 	check(UfopaediaEntry::getArmourSet(state, *pistol).empty(), "a weapon has no armour set");
 }
 
+// The Dimension Shifter page shows its item (spec section 3.2)
+void checkVehicleEquipment(GameState &state)
+{
+	auto entry = state.ufopaedia_entries["PAEDIAENTRY_DIMENSION_SHIFTER"];
+	check(entry->data_type == UfopaediaEntry::Data::VehicleEquipment &&
+	          entry->data_id == "VEQUIPMENTTYPE_DIMENSION_SHIFTER",
+	      "the Dimension Shifter page shows the Dimension Shifter");
+	check(state.vehicle_equipment["VEQUIPMENTTYPE_DIMENSION_SHIFTER"]->dimensionShifting,
+	      "the Dimension Shifter shifts dimensions");
+}
+
 } // namespace
 
 int main(int argc, char **argv)
@@ -200,6 +212,7 @@ int main(int argc, char **argv)
 	checkBioTransport(*state);
 	checkBuildings(*state);
 	checkArmour(*state);
+	checkVehicleEquipment(*state);
 
 	if (failed)
 	{

@@ -2756,6 +2756,7 @@
       <title>Dimension Shifter</title>
       <description>NOT USED!</description>
       <background>xcom3/ufopaedi/v26.pcx</background>
+      <data_id>VEQUIPMENTTYPE_DIMENSION_SHIFTER</data_id>
       <data_type>VehicleEquipment</data_type>
       <dependency>
         <type>Any</type>

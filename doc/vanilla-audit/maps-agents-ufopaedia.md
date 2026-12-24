@@ -26,7 +26,7 @@ Training, healing and the training texts are in screens-and-periodic-steps-spec 
 | U1b | Bio-Transport Module (V32) visible from the start | **Fixed** (ufopaedia-spec section 4) | low | S | high |
 | U2 | Section order and entry order | **Fixed** (ufopaedia-spec sections 1-2) | low | S | high |
 | U3a | Vehicle, facility, organisation stat pages | correct | - | - | high |
-| U3b | Vehicle equipment pages: Teleports / Dimension shifts lines | missing | low | S | high |
+| U3b | Vehicle equipment pages: Teleports / Dimension shifts lines | **Fixed** (ufopaedia-spec section 3.2) | low | S | high |
 | U3c | Armour pages: Weight and Protection | **Fixed** (ufopaedia-spec section 3.3) | low-medium | S | high |
 | U3d | Building pages: "Alien infiltration potential" | **Fixed** (ufopaedia-spec section 3.5) | low-medium | S | high |
 | M5 | UFO crash map per UFO type | correct | - | - | high |

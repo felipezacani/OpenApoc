@@ -250,6 +250,7 @@ void UfopaediaCategoryView::setFormStats()
 	for (unsigned int i = 0; i < statsLabels.size(); i++)
 	{
 		statsLabels[i]->setText("");
+		statsLabels[i]->TextHAlign = HorizontalAlignment::Left;
 		statsValues[i]->setText("");
 	}
 	for (unsigned int i = 0; i < orgLabels.size(); i++)
@@ -368,8 +369,6 @@ void UfopaediaCategoryView::setFormStats()
 					statsLabels[row]->setText(tr("Size"));
 					statsValues[row++]->setText(
 					    format("{0}x{1}", ref->equipscreen_size.x, ref->equipscreen_size.y));
-					statsLabels[row]->setText(tr("Storage"));
-					statsValues[row++]->setText(Strings::fromInteger(ref->store_space));
 					switch (ref->type)
 					{
 						case EquipmentSlotType::VehicleEngine:
@@ -420,7 +419,7 @@ void UfopaediaCategoryView::setFormStats()
 							}
 							if (ref->alien_space > 0)
 							{
-								statsLabels[row]->setText(tr("Max Samples"));
+								statsLabels[row]->setText(tr("Aliens Held"));
 								statsValues[row++]->setText(Strings::fromInteger(ref->alien_space));
 							}
 							if (ref->missile_jamming > 0)
@@ -433,9 +432,22 @@ void UfopaediaCategoryView::setFormStats()
 								statsLabels[row]->setText(tr("Shielding"));
 								statsValues[row++]->setText(format("+{0}", ref->shielding));
 							}
+							// Abilities are centred lines without a value (doc/ufopaedia-spec.md,
+							// section 3.2)
 							if (ref->cloaking)
 							{
-								statsValues[row++]->setText(tr("Cloaks Craft"));
+								statsLabels[row]->TextHAlign = HorizontalAlignment::Centre;
+								statsLabels[row++]->setText(tr("Cloaks Craft"));
+							}
+							if (ref->teleporting)
+							{
+								statsLabels[row]->TextHAlign = HorizontalAlignment::Centre;
+								statsLabels[row++]->setText(tr("Teleports"));
+							}
+							if (ref->dimensionShifting)
+							{
+								statsLabels[row]->TextHAlign = HorizontalAlignment::Centre;
+								statsLabels[row++]->setText(tr("Dimension shifts"));
 							}
 							break;
 						default:
