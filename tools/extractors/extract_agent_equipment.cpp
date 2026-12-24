@@ -122,7 +122,7 @@ void InitialGameStateExtractor::extractAlienEquipmentSets(GameState &state,
 						     {&state, format("{0}{1}", AEquipmentType::getPrefix(),
 						                     canon_string(data_u.agent_equipment_names->get(
 						                         data.weapons[j][i].clip_idx)))},
-						     std::max((int)data.weapons[j][i].clip_amount, 1)});
+						     (int)data.weapons[j][i].clip_amount});
 					}
 					else
 					{
@@ -1083,7 +1083,7 @@ void InitialGameStateExtractor::extractAgentEquipment(GameState &state) const
 						     {&state, format("{0}{1}", AEquipmentType::getPrefix(),
 						                     canon_string(data_u.agent_equipment_names->get(
 						                         data.weapons[j][i].clip_idx)))},
-						     std::max((int)data.weapons[j][i].clip_amount, 1)});
+						     (int)data.weapons[j][i].clip_amount});
 					}
 					else
 					{

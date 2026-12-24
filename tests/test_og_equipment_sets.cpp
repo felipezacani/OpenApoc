@@ -97,6 +97,26 @@ int main(int argc, char **argv)
 	checkSet(*state, "EQUIPMENTSET_HUMAN_1", 3, 0);
 	checkSet(*state, "EQUIPMENTSET_HUMAN_9", 8, 2);
 
+	// A cell with a clip type and a count of 0 gives the gun and no clip, as in the original:
+	// human tier 4, row 10
+	int zeroCount = 0;
+	for (auto &es : state->equipment_sets)
+	{
+		for (size_t row = 0; row < es.second->weapons.size(); row++)
+		{
+			auto &w = es.second->weapons[row];
+			if (w.clip && w.clip_amount == 0)
+			{
+				zeroCount++;
+				LogInfo("{0} row {1}: {2} with no {3}", es.first, row, w.weapon.id, w.clip.id);
+			}
+		}
+	}
+	check(zeroCount == 1 && state->equipment_sets["EQUIPMENTSET_HUMAN_5"]->weapons[9].clip &&
+	          state->equipment_sets["EQUIPMENTSET_HUMAN_5"]->weapons[9].clip_amount == 0,
+	      format("{0} cells with a clip type and no clips, expected human tier 4 row 10 only",
+	             zeroCount));
+
 	if (failed)
 	{
 		return EXIT_FAILURE;

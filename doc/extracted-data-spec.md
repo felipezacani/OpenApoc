@@ -91,10 +91,11 @@ Multi-Bomb change (vanilla-plan.md milestone 2 item 9).
   in both programs) at or below the tactical-missions score. Human tier: the organisation's tech
   level (record +6) + the week number - 1, plus 3 when the organisation has been taken over by
   the aliens (record +0x11, section 6), clamped to 0-11.
-- One cell of the human table (row 9, tier 4) has a weapon with a clip type but a count of 0, so
-  that guard would carry an empty gun. OpenApoc gives at least one clip (`std::max(count, 1)` in
-  the extractor), as it always has; this is kept as a deliberate difference (a data slip in the
-  original, not a rule).
+- The battle program creates the weapon unloaded (`0x59EA0`) and then adds the clips only while
+  the count is above 0 (`0x25370`); a gun is loaded from those clips. One cell of the human table
+  (row 10, tier 4) has a weapon with a clip type but a count of 0, so that guard carries an empty
+  gun and no clip. OpenApoc gave at least one clip (`std::max(count, 1)` in the extractor).
+  **Fixed**: the count is taken as it is, so that cell gives the gun alone, as in the original.
 
 **OpenApoc.** The extractor (`tools/extractors/extract_agent_equipment.cpp`) stored only the
 non-empty rows, and `EquipmentSet::generateEquipmentList` picked among the stored rows, so one

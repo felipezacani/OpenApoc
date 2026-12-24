@@ -97,8 +97,8 @@ Fix: keep empty rows (or store a per-set "nothing" weight of empty/10).
 
 **Fixed** (commit "Equipment sets keep their empty rows"). Checked again 2026-12-24: the three
 `random(9)` picks in `0x25370` and `0xB5430` and the empty-row counts above hold. One human cell
-(row 9, tier 4) has a clip count of 0; OpenApoc keeps giving one clip there (a data slip, not a
-rule). Rule in [extracted-data-spec.md](../extracted-data-spec.md) section 4.
+(row 10, tier 4) has a clip count of 0: the original gives the gun with no clip; OpenApoc gave
+one clip. **Fixed** (commit "Extractor: an equipment cell with no clips gives none"). Rule in [extracted-data-spec.md](../extracted-data-spec.md) section 4.
 
 The tier choices themselves match: alien tier = number of the 7 difficulty thresholds
 (`0x2B305C` / `0x13A810`, identical in both programs) at or below the tactical-missions score
