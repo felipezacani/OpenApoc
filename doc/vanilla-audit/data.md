@@ -200,6 +200,11 @@ trail length, the sprites follow from byte 1 (battle `0x5C7D2` stores row+0 as t
 with the sprite whose number equals the length, the battle tail is one too long, the city one drops
 its last sprite. Cosmetic.
 
+**Fixed** (commit "Extractor: projectile trail rows start with their length"). Checked again
+2026-12-24: the trail grows to the row's length (`0x5D693`), so the battle length is byte 0 and the
+sprites after it are never drawn. Rule in [extracted-data-spec.md](../extracted-data-spec.md)
+section 3.
+
 ### 2.9 Base purchase price (low)
 
 **Original.** The buy-base screen (`0x66780`; the counting loop at `0x66D46`..`0x66E6C`) fills the

@@ -50,3 +50,23 @@ strength 40-55. The other stats of the three types already matched the table.
 **OpenApoc.** `data/common_patch/gamestate/vehicle_equipment.xml` gave the Airguard Anti-Air
 Cannon `burst 2`, two projectiles per shot, doubling its damage rate. Removed: every vehicle
 weapon fires one projectile per shot.
+
+## 3. Projectile trail sprite rows (confidence: high)
+
+- Both programs keep rows of 36 bytes that say which small sprite is drawn at each point of a
+  projectile's trail (battle `0x1B29BA`, 14 rows; city `0x12A100`, 15 rows). Byte 0 of a row is
+  the trail length; the sprite numbers follow from byte 1, and 255 is a gap (nothing drawn).
+- Battle: a new projectile takes its trail length from byte 0 of its row (`0x5C640`). The trail
+  grows by one point per step up to that length (`0x5D693`), and the point *i* from the head is
+  drawn with the sprite in byte 1 + *i* (`0x5EDE0`). Sprites stored after the length are never
+  drawn (row 9 has two).
+- City: the trail length comes from the weapon record (+0x0A) instead, and point *i* is drawn
+  with byte 1 + *i* of the row (`0x571A0`).
+
+**OpenApoc.** Both extractors read the sprites from byte 0, so the head was drawn with the sprite
+whose number is the length, every sprite moved one point back, the battle trail was made one point
+too long (it ran to the last sprite in the row) and the city trail lost its last sprite. Fixed:
+the row's first byte is read as the length and the sprites from byte 1. The Disruptor Multi-Bomb
+fragment, which `data/common_patch/gamestate/vehicle_equipment.xml` defines by hand, still holds a
+copy of the old reading (its first sprite is 35, the length of its row); it is left to the
+Multi-Bomb change (vanilla-plan.md milestone 2 item 9).

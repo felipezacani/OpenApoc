@@ -258,11 +258,13 @@ void InitialGameStateExtractor::extractVehicleEquipment(GameState &state) const
 				e->icon = fw().data->loadImage(format(
 				    "PCK:xcom3/ufodata/vs_obs.pck:xcom3/ufodata/vs_obs.tab:{0}", weapon_count));
 
+				// The row's sprites follow its length byte; the city takes the length from the
+				// weapon (doc/extracted-data-spec.md section 3)
 				auto projectile_sprites = data.projectile_sprites->get(wData.projectile_image);
 				for (int i = 0; i < e->tail_size; i++)
 				{
 					UString sprite_path = "";
-					if (projectile_sprites.sprites[i] != 255)
+					if (i < 35 && projectile_sprites.sprites[i] != 255)
 					{
 						sprite_path = format("bulletsprites/city/{0:02}.png",
 						                     (unsigned)projectile_sprites.sprites[i]);

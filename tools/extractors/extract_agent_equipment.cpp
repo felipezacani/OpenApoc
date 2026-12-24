@@ -1009,20 +1009,14 @@ void InitialGameStateExtractor::extractAgentEquipment(GameState &state) const
 			e->explosion_depletion_rate = pdata.explosion_depletion_rate;
 
 			auto projectile_sprites = data_t.projectile_sprites->get(pdata.projectile_image);
-			// Determine tail size
-			e->tail_size = 0;
-			for (int i = 0; i < 36; i++)
-			{
-				if (projectile_sprites.sprites[i] != 255)
-				{
-					e->tail_size = i + 1;
-				}
-			}
+			// The row's first byte is the trail length, the sprites follow it
+			// (doc/extracted-data-spec.md section 3)
+			e->tail_size = projectile_sprites.length;
 
 			for (int i = 0; i < e->tail_size; i++)
 			{
 				UString sprite_path = "";
-				if (projectile_sprites.sprites[i] != 255)
+				if (i < 35 && projectile_sprites.sprites[i] != 255)
 				{
 					sprite_path = format("bulletsprites/battle/{0:02}.png",
 					                     (unsigned)projectile_sprites.sprites[i]);
