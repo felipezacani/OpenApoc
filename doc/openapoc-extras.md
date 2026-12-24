@@ -32,7 +32,7 @@ only in the fork-only `ATVUFOMission` and in options that are not about play).
   shortcuts) may stay on; each one is listed with the reason. Options that replace one of the
   original's own sounds, screen layouts or controls follow the original.
 - `MaxTileRepair` and `SceneryRepairCostFactor` are settings of the nightly repair below and are
-  left as they are; the repair itself gets its own switch from the city work.
+  left as they are; the repair itself has its own switch, `NightlySceneryRepair`.
 
 ## Summary
 
@@ -52,9 +52,9 @@ only in the fork-only `ATVUFOMission` and in options that are not about play).
 | StunHostileAction (mod) | stunning hurts relations | no | off | off |
 | GravliftSounds | lift sound | never played | off | on |
 | **City vehicles** | | | | |
-| CrashingGroundVehicles | car falls when its road goes | destroyed at once | off | on |
-| CrashingDimensionGate | craft that cannot pass a gate crashes | it waits on the gate | off | on |
-| CrashingOutOfFuel | empty craft falls or crashes | destroyed, crew killed | off | on |
+| CrashingGroundVehicles | car falls when its road goes | destroyed at once | off (= original) | on |
+| CrashingDimensionGate | craft that cannot pass a gate crashes | it waits on the gate | off (= original) | on |
+| CrashingOutOfFuel | empty craft falls or crashes | destroyed, crew killed | off (= original) | on |
 | ArmoredRoads | roads take 20 less damage | no road armour | off | on |
 | InvulnerableRoads (mod) | roads take no damage | no | off | off |
 | ATVUFOMission | all-terrain vehicles start UFO recoveries | only flyers | off | (fork only) |
@@ -65,7 +65,11 @@ only in the fork-only `ATVUFOMission` and in options that are not about play).
 | CollapseRaidedBuilding | won raid collapses the building | no | off | off |
 | RaidHostileAction (mod) | raid sets owner to -100 | owner to -60 if higher | off (gives -60) | off (no change) |
 | AllowManualCityTeleporters | agents and craft teleport on order | no | off | on |
-| AllowSoldierTaxiUse | soldiers call taxis first | tubes first, taxi as fallback | off (closer) | on |
+| AllowSoldierTaxiUse | soldiers wait for a taxi at once | tubes first, taxi as fallback | off (= original) | on |
+| CrewQuartersCollapseKills | agents die when a building's crew quarters go | nobody killed | off | on (no option) |
+| NightlySceneryRepair | rebuilds the city at the owners' cost | never | off | on (no option) |
+| RescueWreckTowing | wrecks carried home and repaired | wrecks stay | off | on (no option) |
+| VehicleWeaponToggle | switch a craft's weapons off | always on | off | on (no option) |
 | **Purchases, transfers, loot** | | | | |
 | FerryChecksRelationshipWhenBuying | Transtellar must like you to deliver purchases | Transtellar not involved | off | on |
 | AllowManualCargoFerry | own craft carry cargo and people | never | off | on |
@@ -75,10 +79,6 @@ only in the fork-only `ATVUFOMission` and in options that are not about play).
 | AllowNearbyVehicleLootPickup | all craft at the site take loot | yes for buildings, not UFOs | on (closer) | on |
 | AllowBuildingLootDeposit | leftover loot kept in the building | lost | off | on |
 | MarketOnRight | market stock on the right | on the left | off | on |
-| **City extras without an option yet** | | | | |
-| Nightly building repair | rebuilds the city at the owners' cost | never | off (city work) | on |
-| Rescue craft towing wrecks | wrecks carried home and repaired | wrecks stay | off (city work) | on |
-| Weapon on/off toggle | switch a craft's weapons off | always on | off (city work) | on |
 
 Options kept on as help for the player, and options that are not about play, are at the end.
 
@@ -209,29 +209,32 @@ Options kept on as help for the player, and options that are not about play, are
   whose tile is not a road tile: "Vehicle destroyed: name" (24.39), everyone aboard killed
   (`0x58040`), an explosion; no fall, no owner test. Most road tiles turn into nothing or a non-road
   tile when destroyed (78 of 85 in CITYMAP.DAT).
-- **Fork default:** off. **Upstream default:** on.
-- **Gap left:** the original also destroys a vehicle whose road became a non-road tile; OpenApoc's
-  test only looks for no scenery at all.
+- **Fork default:** off, which is the original's rule: a road vehicle on a tile that is no longer
+  a road (or empty) is destroyed (commit "City: A road vehicle off the road is destroyed",
+  [city-rules-spec.md](city-rules-spec.md) 14). On, a vehicle over an empty tile falls instead.
+  **Upstream default:** on.
 - **Question:** none.
 
 ### CrashingDimensionGate (`OpenApoc.NewFeature.CrashingDimensionGate`)
 - **What it does:** a craft that cannot cross a dimension gate reaching one. On: it crashes. Off: it
-  moves to a random point within 2 tiles (`vehiclemission.cpp:1233-1245`).
+  waits on the gate, as in the original (commit "City: A craft that cannot pass a gate waits on
+  it", [city-rules-spec.md](city-rules-spec.md) 11; before, it moved to a random point within 2
+  tiles).
 - **Original:** the player can order a craft onto a gate (UFO2P `0x4C740`, `0x4B1B0` case 4). At the
   gate (`0x3AC90`, test `0x3AD45`) a craft that cannot pass simply stays on the gate tile: no crash,
   no damage, no message.
-- **Fork default:** off (only the 2-tile shift differs). **Upstream default:** on.
+- **Fork default:** off (= original). **Upstream default:** on.
 - **Question:** none.
 
 ### CrashingOutOfFuel (`OpenApoc.NewFeature.CrashingOutOfFuel`)
 - **What it does:** an X-COM craft whose fuel reaches zero (the fork burns fuel for X-COM only). On:
-  ground vehicles crash, flyers fall. Off: the vehicle is removed silently and anyone aboard dies
-  without a message (`vehicle.cpp:2240-2280`).
+  ground vehicles crash, flyers fall. Off: an explosion, "Vehicle out of fuel", the vehicle is
+  removed and each agent aboard is reported killed, as in the original (commit "City: Out of fuel,
+  an explosion and the crew reported killed", [city-rules-spec.md](city-rules-spec.md) 1).
 - **Original:** UFO2P `0x62780`: an explosion, "Vehicle out of fuel: name" (24.30), the vehicle is
   removed (`0x58040`) and every agent aboard is killed with "Unit killed: name" (24.47, via
   `0x58190` -> `0x7AED0`); road and air craft alike. Nothing lands.
-- **Fork default:** off. **Upstream default:** on.
-- **Gap left:** "off" lacks the explosion and the per-agent messages.
+- **Fork default:** off (= original). **Upstream default:** on.
 - **Question:** none.
 
 ### ArmoredRoads and InvulnerableRoads (`OpenApoc.NewFeature.ArmoredRoads`, `OpenApoc.Mod.InvulnerableRoads`)
@@ -326,14 +329,24 @@ Options kept on as help for the player, and options that are not about play, are
 - **Question:** none.
 
 ### AllowSoldierTaxiUse (`OpenApoc.NewFeature.AllowSoldierTaxiUse`)
-- **What it does:** on: soldiers wait for a taxi first and walk only after 3 hours without one.
-  Off: they walk through the tubes only and stop with "unable to reach" when there is no route
-  (`alertscreen.cpp:108`, `cityview.cpp:631`).
-- **Original:** everyone walks the tubes first, with a Transtellar Autotaxi only as a fallback
-  ([vanilla-audit/city.md](vanilla-audit/city.md) C1-C3).
-- **Fork default:** off (closer). **Upstream default:** on.
-- **Gap left:** the taxi fallback (city work, C1-C3).
+- **What it does:** on: a soldier sent somewhere from the city view or an alert waits for a
+  Transtellar taxi at once instead of walking (`alertscreen.cpp:108`, `cityview.cpp:631`). Off:
+  soldiers walk like everyone else and take a taxi only when no tube leads there. There is no time
+  limit on the wait (OpenApoc's 3-hour `PICKUP_TIMEOUT` is never acted on).
+- **Original:** everyone walks the tubes first; a Transtellar taxi, one per person (an Autotaxi, an
+  Airtaxi for rank 6), only when there is no route, refused when Transtellar is hostile either way
+  ([city-rules-spec.md](city-rules-spec.md) 10, [vanilla-audit/city.md](vanilla-audit/city.md)
+  C1-C3; the fallback is now in the fork for everyone).
+- **Fork default:** off (= original). **Upstream default:** on.
 - **Question:** none.
+
+### CrewQuartersCollapseKills (`OpenApoc.NewFeature.CrewQuartersCollapseKills`)
+- **What it does:** on: every agent in a building dies when the building's crew-quarters tile is
+  destroyed (`Building::buildingPartChange`). Off: nobody is killed.
+- **Original:** damage to a building kills nobody; losing a base below 10% intact rehomes its craft
+  and people, who stay where they are ([city-rules-spec.md](city-rules-spec.md) 3).
+- **Fork default:** off. **Upstream default:** always on (no option).
+- **Question:** none (an OpenApoc invention, no trace in UFO2P).
 
 ## Purchases, transfers and loot
 
@@ -431,12 +444,11 @@ purchases or transfers; they carry only battle loot. (`0x8FC30`, `0x911E0`, `0x9
 - **Fork default:** off (it replaces the original's layout). **Upstream default:** on.
 - **Question:** none.
 
-## City extras without an option yet
+## City extras that became options
 
-These are not options on fork master `b50498bc`; the city work turns each into an option, off by
-default. Described from the code at that commit.
+Always on upstream (no option); the city work made each an option, off by default.
 
-### Nightly building repair at the owners' cost
+### Nightly building repair (`OpenApoc.NewFeature.NightlySceneryRepair`)
 - **What it does:** `City::dailyLoop` -> `City::repairScenery` (`city.cpp:308-320, 496-680`), human
   city only, every night:
   - every damaged (not destroyed) tile is restored, its owner (the building's owner, the Government
@@ -449,11 +461,11 @@ default. Described from the code at that commit.
 - **Original:** the city is never repaired: damage, destroyed buildings and their lost economy are
   permanent ([vanilla-audit/city.md](vanilla-audit/city.md) B1; a negative result, confidence
   medium).
-- **Fork default:** off (from the city work). **Upstream default:** always on.
+- **Fork default:** off. **Upstream default:** always on.
 - **Question:** did anyone see a destroyed building come back in the original? Without repair,
   organisation wars leave the city in ruins over a long campaign: is that the intended feel?
 
-### Rescue craft towing wrecks
+### Rescue craft towing wrecks (`OpenApoc.NewFeature.RescueWreckTowing`)
 - **What it does:** craft of the types the extractor marks as rescue-capable (Annihilator,
   Valkyrie, Retaliator, Hawk, Rescue Transport, Construction Vehicle) recover crashed non-UFO
   vehicles. Idle organisation rescue craft are sent automatically to their own wrecks, then their
@@ -462,16 +474,16 @@ default. Described from the code at that commit.
   not in use has a 10 % chance of being scrapped for 25 % of its price (`vehicle.cpp:1471-1545`).
 - **Original:** not found. A downed craft glides to the nearest ground spot and stays a wreck for
   about 12-29 minutes ([vanilla-audit/city.md](vanilla-audit/city.md) B6, B7, B17).
-- **Fork default:** off (from the city work). **Upstream default:** always on.
+- **Fork default:** off. **Upstream default:** always on.
 - **Question:** does any version of the original recover crashed non-alien craft?
 
-### Weapon on/off toggle
+### Weapon on/off toggle (`OpenApoc.NewFeature.VehicleWeaponToggle`)
 - **What it does:** in the city view the player switches each weapon of a selected X-COM craft off
   and on (`cityview.cpp:1150-1170`, `VEquipment::disabled`); a switched-off weapon never fires
-  (`vequipment.cpp:309`).
+  (`VEquipment::canFire`). With the option off the switches are hidden and every weapon fires.
 - **Original:** each weapon has a switch (+0x126) that is always on; nothing changes it
   ([vehicle-ai-spec.md](vehicle-ai-spec.md) 2, [vanilla-audit/city.md](vanilla-audit/city.md) A 2.8).
-- **Fork default:** off (from the city work). **Upstream default:** always on.
+- **Fork default:** off. **Upstream default:** always on.
 - **Question:** is this an unfinished feature of the original (the switch exists) or only
   OpenApoc's?
 
