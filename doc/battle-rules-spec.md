@@ -217,3 +217,17 @@ unit's stance, so a kneeling or prone unit throws from where it is and stays so,
 **OpenApoc's** throw animation needs a standing unit. The ThrowItem mission now stands the unit
 up and puts it back in its stance afterwards (`BattleUnitMission::returnBodyState`) without
 charging the stance steps.
+
+## 5. Firing at a tile
+
+When a unit is ordered to fire at a tile (`0x3E806`..`0x3E8A0`; the same at `0x610E3`), the target
+point is the tile's corner (x 24, y 24, z 40 voxels) plus the aim offset of the tile's feature, or of
+its ground when it has no feature. The offset is three signed bytes at +0x37..+0x39 of the map part
+record, which the extractor called `unused01`. Typical values: floors (11, 13, 1), walls
+(1, 12, 11) and (12, 1, 11), features at their middle.
+
+**OpenApoc** aimed at a fixed point a quarter of a level above the middle of the tile, so shots
+at a desk or a crate passed over or under it. The extractor now keeps the offset
+(`BattleMapPartType::aimOffset`) and `BattleUnit::getTileAimPosition` aims at it; a tile with no
+ground or feature keeps OpenApoc's point. Firing parallel to the ground (the
+AllowForceFiringParallel option) is an OpenApoc control and is unchanged.

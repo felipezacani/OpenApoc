@@ -10,14 +10,17 @@
 #include "game/state/battle/ai/unitaihelper.h"
 #include "game/state/battle/battle.h"
 #include "game/state/battle/battleitem.h"
+#include "game/state/battle/battlemappart.h"
 #include "game/state/gameevent.h"
 #include "game/state/gamestate.h"
 #include "game/state/rules/battle/battlecommonsamplelist.h"
+#include "game/state/rules/battle/battlemapparttype.h"
 #include "game/state/rules/battle/battleunitanimationpack.h"
 #include "game/state/rules/battle/damage.h"
 #include "game/state/shared/aequipment.h"
 #include "game/state/shared/projectile.h"
 #include "game/state/tilemap/collision.h"
+#include "game/state/tilemap/tileobject_battlemappart.h"
 #include "game/state/tilemap/tileobject_battleunit.h"
 #include "game/state/tilemap/tileobject_shadow.h"
 #include "library/strings_format.h"
@@ -3592,6 +3595,42 @@ bool BattleUnit::updateAttackingRunCanFireChecks(GameState &state, unsigned int 
 	return true;
 }
 
+Vec3<float> BattleUnit::getTileAimPosition(Vec3<int> tile) const
+{
+	// The original aims at the tile's feature, else its ground, at the part's aim offset
+	// (doc/battle-rules-spec.md 5)
+	sp<BattleMapPart> ground, feature;
+	auto &map = tileObject->map;
+	if (map.tileIsValid(tile))
+	{
+		for (auto &obj : map.getTile(tile)->ownedObjects)
+		{
+			if (obj->getType() == TileObject::Type::Ground)
+			{
+				ground = std::static_pointer_cast<TileObjectBattleMapPart>(obj)->getOwner();
+			}
+			else if (obj->getType() == TileObject::Type::Feature)
+			{
+				feature = std::static_pointer_cast<TileObjectBattleMapPart>(obj)->getOwner();
+			}
+		}
+	}
+	return getTileAimPosition(tile, ground ? ground->type.getSp() : nullptr,
+	                          feature ? feature->type.getSp() : nullptr);
+}
+
+Vec3<float> BattleUnit::getTileAimPosition(Vec3<int> tile, sp<BattleMapPartType> ground,
+                                           sp<BattleMapPartType> feature)
+{
+	auto part = feature ? feature : ground;
+	if (!part)
+	{
+		return (Vec3<float>)tile + Vec3<float>{0.5f, 0.5f, 10.0f / 40.0f};
+	}
+	const auto &offset = part->aimOffset;
+	return (Vec3<float>)tile + Vec3<float>{offset.x / 24.0f, offset.y / 24.0f, offset.z / 40.0f};
+}
+
 void BattleUnit::updateAttacking(GameState &state, unsigned int ticks)
 {
 	if (isAttacking())
@@ -3603,7 +3642,6 @@ void BattleUnit::updateAttacking(GameState &state, unsigned int ticks)
 		}
 		// Prepare all needed positions
 		static const Vec3<float> offsetTile = {0.5f, 0.5f, 0.0f};
-		static const Vec3<float> offsetTileGround = {0.5f, 0.5f, 10.0f / 40.0f};
 		Vec3<float> muzzleLocation = getMuzzleLocation();
 		Vec3<float> targetPosition;
 		switch (targetingMode)
@@ -3621,7 +3659,7 @@ void BattleUnit::updateAttacking(GameState &state, unsigned int ticks)
 				break;
 			}
 			case TargetingMode::TileGround:
-				targetPosition = (Vec3<float>)targetTile + offsetTileGround;
+				targetPosition = getTileAimPosition(targetTile);
 				break;
 			case TargetingMode::NoTarget:
 				LogError("Invalid targeting mode NoTarget while targeting");

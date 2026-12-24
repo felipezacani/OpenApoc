@@ -69,6 +69,7 @@ class TileObjectBattleUnit;
 class TileObjectShadow;
 class Battle;
 class DamageType;
+class BattleMapPartType;
 class AIDecision;
 class AIAction;
 class AIMovement;
@@ -494,6 +495,10 @@ class BattleUnit : public StateObject<BattleUnit>, public std::enable_shared_fro
 	void setBehaviorMode(BehaviorMode mode);
 	// Set unit's reserve TU for fire mode
 	void setReserveShotMode(GameState &state, ReserveShotMode mode);
+	// Where a shot at a tile aims (doc/battle-rules-spec.md 5)
+	Vec3<float> getTileAimPosition(Vec3<int> tile) const;
+	static Vec3<float> getTileAimPosition(Vec3<int> tile, sp<BattleMapPartType> ground,
+	                                      sp<BattleMapPartType> feature);
 	// TUs the reserves hold back (doc/battle-rules-spec.md 3.4)
 	int getReserveCost(GameState &state, bool ignoreKneelReserve, bool ignoreShootReserve) const;
 	// After a charge failed: the reserve message and fire mode (doc/battle-rules-spec.md 3.5)

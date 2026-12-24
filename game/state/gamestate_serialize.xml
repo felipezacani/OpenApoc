@@ -635,6 +635,7 @@
     <member>fire_burn_time</member>
     <member>block</member>
     <member>size</member>
+    <member>aimOffset</member>
     <member>damaged_map_part</member>
     <member>alternative_map_part</member>
     <member>animation_frames</member>
