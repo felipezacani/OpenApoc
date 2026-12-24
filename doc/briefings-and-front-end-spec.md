@@ -252,7 +252,9 @@ shaded titles on the light metal header.
   on x = 320 and on y = 378 (wrap at x = 480), and "Always pause to display this message?" (24/32)
   at (137,437). Palette entries 252-255 are set from the table at `0x284D24` while it is up. The
   game waits for the player; afterwards the normal border comes back: `TACBORD2.DAT` if
-  `0xE4D54` (psionic mode) is set, `TACBORD3.DAT` if `0xE9E40` != -1, else `TACBORD.DAT`.
+  `0xE4D54` (psionic mode) is set, `TACBORD3.DAT` if `0xE9E40` != -1 (the priming panel below),
+  else `TACBORD.DAT`; in turn-based play (`0x27A0EA`) the same three are `TACBORD6`, `TACBORD7`
+  and `TACBORD5` (`0x3BC18`-`0x3BD13`).
 - `UFODATA/ENTTACT.PCX` is the TACP loading picture after the briefing (and when a saved battle is
   loaded), with the "Loading"/"Deploying Units" status lines.
 
@@ -282,11 +284,38 @@ the "Always pause" option), not a real-time pause border.
 
 `0xE4D54` is psionic mode: set on entering psionics (`0xA9720`) and to the attack + 1 by the psi
 buttons, cleared by "Exit Psionics" (`0xA8990`); TACBORD2 is the psionics panel (checked by
-rendering it). `0xE9E40` is an object index into `0xEA2BE`, not "a unit selected"; TACBORD3 shows a
-cancel / confirm pair whose use was not traced.
+rendering it). **TACBORD3 / TACBORD7, the priming panel** (settled 2026-12-24). `0xE9E40` is the object
+(`0xEA2BE`, 750 records of 48 bytes) of the explosive being primed, -1 for none. A click on an item
+in hand that is an explosive (a weapon whose record has a payload: the three grenades, the
+Proximity Mine, High Explosive, the Alien Gas, Psi- and Incendiary Grenades, Boomeroid, Vortex
+Mine) starts a throw with the right button (`0x1B25C1`) and opens the panel with the left one
+(`0x3CBBA`, `0x58D60`). The panel (`0x591F0`, drawn at x 264-376 by `0x58DD0`) has two sliders,
+112 pixels wide at x 264:
 
-**Confidence/open:** high for which screen uses which file, the titles and the layout above. Open:
-what TACBORD3's cancel / confirm is for. OpenApoc's battle options screen keeps its own layout.
+- Delay, y 430: from 1 to 30 in real time, each step a quarter second (9 battle ticks; text
+  "Delay = %i" with the whole seconds, then ".25", ".5" or ".75", then "s."); from 1 to 6 in
+  turn-based play: 1 "Activates now.", 2 "Activates at end of turn.", then "Turns before
+  activation: " and the value - 2 (35.11, 35.52-35.54). It keeps its last value.
+- Range, y 460, only for a payload with a trigger type (`+0x22`: 1 the Proximity Mine, 2 the
+  Boomeroid): from 1 to the payload's damage / falloff (8 for the mine, 7 for the Boomeroid),
+  set to half that each time the panel opens; text "Range = %2.1fm." with the value x 1.5
+  (35.12).
+
+The tick (`0x59310`) primes it: in real time with a delay of 9 x the value ticks; in turn-based
+play a value above 2 becomes (value - 2) x the number of sides in the battle + 1 part-turns. The
+cross (`0x594D0`) cancels. Changing the selected unit cancels too (`0x40A46`).
+
+**OpenApoc** (fixed 2026-12-24): it has the same panel (`battle_rt_tab3.form`,
+`battle_tb_tab3.form`). Its real-time delay started at 0 ("Activates now.", which the original
+offers only in turn-based play) and its text lacked the closing full stop; its range slider ran
+from 0 to 6 for every explosive, kept its last value, and showed and primed (value + 1) x 1.5 m.
+Now the real-time delay starts at 1, and the range runs from 1 to damage / falloff, opens halfway
+and gives value x 1.5 m. Also fixed: a test meant to prime a range explosive with "now" was always
+true, so a Proximity Mine set to activate at once in turn-based play lost its range. Not checked
+in a running battle; the turn-based part-turn count was not compared.
+
+**Confidence/open:** high for which screen uses which file, the titles, the layout above and the
+priming panel. OpenApoc's battle options screen keeps its own layout.
 
 ## 5. Per-map battle palettes
 

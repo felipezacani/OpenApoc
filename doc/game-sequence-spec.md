@@ -701,8 +701,10 @@ Settled since the first version of this spec (2026-12-24):
 
 - The 19 unused Ufopaedia pictures: never shown by the original (section 11).
 
-Still open: what the battle's TACBORD3 cancel / confirm panel is for
-(briefings-and-front-end-spec.md 4).
+- TACBORD3 is the priming panel for explosives; OpenApoc has it, with small differences now fixed
+  (briefings-and-front-end-spec.md 4).
+
+Nothing is left open in this list.
 
 ## Addresses (GOG city program)
 
