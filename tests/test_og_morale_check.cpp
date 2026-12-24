@@ -144,9 +144,12 @@ void checkRealTime()
 	}
 	auto near = [&](MoraleState s, int tenths)
 	{ return std::abs(count[s] - trials * tenths / 10) < trials / 25; };
-	check(near(MoraleState::PanicFreeze, 4), format("frozen 4 in 10 ({0})", count[MoraleState::PanicFreeze]));
-	check(near(MoraleState::Berserk, 3), format("berserk 3 in 10 ({0})", count[MoraleState::Berserk]));
-	check(near(MoraleState::PanicRun, 2), format("running 2 in 10 ({0})", count[MoraleState::PanicRun]));
+	check(near(MoraleState::PanicFreeze, 4),
+	      format("frozen 4 in 10 ({0})", count[MoraleState::PanicFreeze]));
+	check(near(MoraleState::Berserk, 3),
+	      format("berserk 3 in 10 ({0})", count[MoraleState::Berserk]));
+	check(near(MoraleState::PanicRun, 2),
+	      format("running 2 in 10 ({0})", count[MoraleState::PanicRun]));
 	check(near(MoraleState::Panic, 1), format("panicked 1 in 10 ({0})", count[MoraleState::Panic]));
 
 	// The chance to break is (31 - morale) / 31

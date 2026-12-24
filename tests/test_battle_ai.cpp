@@ -301,8 +301,7 @@ static bool runBattle(sp<GameState> state, bool turnBased)
 	// Spec 8: the item layer acts in the real-time raid (a short turn-based one may see no contact)
 	bool ok = ai.squadDecisions > 0 && moved > 0 && ai.experiencesGraded > 0 &&
 	          (turnBased || ai.itemActions > 0) &&
-	          state->battleAIExperience.size() > experienceBefore &&
-	          (turnBased || fieldInHand);
+	          state->battleAIExperience.size() > experienceBefore && (turnBased || fieldInHand);
 	ai.battleEnded(*state);
 	ok = ok && state->battleAIModelRebuilt;
 	// What was learned is kept in the battle AI directory, not in the game: loading it gives

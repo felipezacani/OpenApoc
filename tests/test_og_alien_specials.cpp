@@ -3,8 +3,8 @@
 #include "framework/configfile.h"
 #include "framework/framework.h"
 #include "framework/logger.h"
-#include "game/state/battle/battle.h"
 #include "game/state/battle/ai/battleaioriginal.h"
+#include "game/state/battle/battle.h"
 #include "game/state/battle/battleitem.h"
 #include "game/state/battle/battleunit.h"
 #include "game/state/city/building.h"
@@ -13,9 +13,9 @@
 #include "game/state/gamestate.h"
 #include "game/state/rules/agenttype.h"
 #include "game/state/rules/battle/battlemap.h"
+#include "game/state/rules/battle/damage.h"
 #include "game/state/shared/aequipment.h"
 #include "game/state/shared/agent.h"
-#include "game/state/rules/battle/damage.h"
 #include "game/state/shared/organisation.h"
 #include <iostream>
 
@@ -83,7 +83,8 @@ sp<GameState> startBattle()
 		LogError("No building, agents or craft for the battle");
 		exit(EXIT_FAILURE);
 	}
-	std::map<StateRef<AgentType>, int> aliens = {{{state.get(), "AGENTTYPE_MULTIWORM"}, 1}, {{state.get(), "AGENTTYPE_POPPER"}, 2}};
+	std::map<StateRef<AgentType>, int> aliens = {{{state.get(), "AGENTTYPE_MULTIWORM"}, 1},
+	                                             {{state.get(), "AGENTTYPE_POPPER"}, 2}};
 	const int guards = 0, civilians = 0;
 	Battle::beginBattle(*state, false, state->getAliens(), agents, &aliens, &guards, &civilians,
 	                    craft, building);

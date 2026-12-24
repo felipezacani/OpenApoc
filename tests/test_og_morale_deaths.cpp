@@ -142,7 +142,8 @@ void checkDeathMorale()
 	auto victim = squad.back();
 	const int before = killer->agent->modified_stats.morale;
 	victim->die(*state, {state.get(), killer->id});
-	check(killer->agent->modified_stats.morale < before && before - killer->agent->modified_stats.morale < 20,
+	check(killer->agent->modified_stats.morale < before &&
+	          before - killer->agent->modified_stats.morale < 20,
 	      "a teamkill costs the killer only the squad's loss");
 }
 

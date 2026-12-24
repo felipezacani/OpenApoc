@@ -109,8 +109,8 @@ sp<BattleUnit> firstUnit(GameState &state, StateRef<Organisation> owner)
 std::list<sp<AEquipment>> wornArmour(BattleUnit &unit)
 {
 	std::list<sp<AEquipment>> worn;
-	for (auto part : {BodyPart::Body, BodyPart::Legs, BodyPart::Helmet, BodyPart::LeftArm,
-	                  BodyPart::RightArm})
+	for (auto part :
+	     {BodyPart::Body, BodyPart::Legs, BodyPart::Helmet, BodyPart::LeftArm, BodyPart::RightArm})
 	{
 		if (auto e = unit.agent->getArmor(part))
 		{

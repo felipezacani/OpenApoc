@@ -7,14 +7,14 @@
 #include "game/state/battle/battleunit.h"
 #include "game/state/city/building.h"
 #include "game/state/city/city.h"
-#include "game/state/city/vehicle.h"
 #include "game/state/city/research.h"
+#include "game/state/city/vehicle.h"
 #include "game/state/gamestate.h"
 #include "game/state/rules/agenttype.h"
 #include "game/state/rules/battle/battlemap.h"
+#include "game/state/rules/battle/damage.h"
 #include "game/state/shared/aequipment.h"
 #include "game/state/shared/agent.h"
-#include "game/state/rules/battle/damage.h"
 #include "game/state/shared/organisation.h"
 #include <iostream>
 
@@ -151,7 +151,8 @@ void checkShields()
 	auto state = startBattle();
 	auto unit = shieldedUnit(*state);
 	check(unit->getShieldPoints(*state) == 200, "shields start a battle full");
-	const StateRef<AEquipmentType> shield = {state.get(), "AEQUIPMENTTYPE_PERSONAL_DISRUPTOR_SHIELD"};
+	const StateRef<AEquipmentType> shield = {state.get(),
+	                                         "AEQUIPMENTTYPE_PERSONAL_DISRUPTOR_SHIELD"};
 	check(shield->recharge == 0 && shield->rechargeTB == 0, "the shield item does not recharge");
 
 	// A hit smaller than the shield is taken off the shields in order

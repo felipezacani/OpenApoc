@@ -286,10 +286,9 @@ BattleView::BattleView(sp<GameState> gameState)
 		         {"MEDIKIT_LEGS_BUTTON", BodyPart::Legs}})
 		{
 			const auto part = b.second;
-			medikitForms[right]
-			    ->findControlTyped<GraphicButton>(b.first)
-			    ->addCallback(FormEventType::ButtonClick,
-			                  [this, part, right](Event *) { orderHeal(part, right); });
+			medikitForms[right]->findControlTyped<GraphicButton>(b.first)->addCallback(
+			    FormEventType::ButtonClick,
+			    [this, part, right](Event *) { orderHeal(part, right); });
 		}
 	}
 	medikitForms[false]
@@ -1726,11 +1725,11 @@ void BattleView::update()
 					{
 						if (unit->fatalWounds[p] > 0)
 						{
-							medikitBodyParts[right][p][right ? unit->isHealing &&
-							                                       p == unit->healingBodyPart
-							                                 : unit->isHealingLeft &&
-							                                       p == unit->healingBodyPartLeft]
-							    ->setVisible(true);
+							medikitBodyParts[right][p]
+							                [right ? unit->isHealing && p == unit->healingBodyPart
+							                       : unit->isHealingLeft &&
+							                             p == unit->healingBodyPartLeft]
+							                    ->setVisible(true);
 						}
 					}
 					break;

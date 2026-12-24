@@ -116,8 +116,9 @@ void checkWoundLoss()
 	unit->agent->modified_stats.morale = 100;
 	// (15 - 5) x (20 x 50 / 50) / 10 = 20
 	unit->applyDamageDirect(*state, 20, false, BodyPart::Body, 0);
-	check(unit->agent->modified_stats.morale == 80,
-	      format("a 20-point wound costs 20 morale ({0} left)", unit->agent->modified_stats.morale));
+	check(
+	    unit->agent->modified_stats.morale == 80,
+	    format("a 20-point wound costs 20 morale ({0} left)", unit->agent->modified_stats.morale));
 	// Integer steps: (15 - 5) x (3 x 50 / 50) / 10 = 3
 	unit->applyDamageDirect(*state, 3, false, BodyPart::Body, 0);
 	check(unit->agent->modified_stats.morale == 77,

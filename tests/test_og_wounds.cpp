@@ -136,7 +136,8 @@ void checkBleeding()
 	unit->updateWoundsAndHealing(*state, 399);
 	check(health == 50, "no bleeding before 400 ticks");
 	unit->updateWoundsAndHealing(*state, 1);
-	check(health == 47, format("every 400 ticks the unit loses its wounds in health ({0})", health));
+	check(health == 47,
+	      format("every 400 ticks the unit loses its wounds in health ({0})", health));
 	// Turn based: four times a round
 	state->current_battle->mode = Battle::Mode::TurnBased;
 	unit->updateStateAndStats(*state, TICKS_PER_TURN);
@@ -164,8 +165,7 @@ void checkMedikit()
 	check(health == 60, format("each healed wound gives 5 health ({0})", health));
 	check(unit->isHealing && !unit->isHealingLeft, "a healed part frees its hand");
 	unit->updateMedikitHealing(*state, TICKS_PER_MEDIKIT_HEAL);
-	check(unit->fatalWounds[BodyPart::Body] == 0 && health == 60,
-	      "health stays at the maximum");
+	check(unit->fatalWounds[BodyPart::Body] == 0 && health == 60, "health stays at the maximum");
 	check(!unit->isHealingPart(), "nothing left to heal");
 
 	// A hand without a medikit stops healing

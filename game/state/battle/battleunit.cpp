@@ -1372,8 +1372,8 @@ void BattleUnit::applyDeathMorale(GameState &state)
 					highestRank = std::max(highestRank, (int)w.second->agent->rank);
 				}
 			}
-			unit.agent->modified_stats.loseMorale(
-			    (12 - highestRank) * ((15 - bravery) * (share * 100 / sum) / 10) / 10);
+			unit.agent->modified_stats.loseMorale((12 - highestRank) *
+			                                      ((15 - bravery) * (share * 100 / sum) / 10) / 10);
 		}
 		else if (unit.owner->isRelatedTo(owner) == Organisation::Relation::Hostile)
 		{
@@ -1910,8 +1910,8 @@ bool BattleUnit::applyDamage(GameState &state, int power, StateRef<DamageType> d
 	}
 	else
 	{
-		armorValue = std::max(0, agent->getNaturalArmor(state, bodyPart) -
-		                             naturalArmorLoss[bodyPart]);
+		armorValue =
+		    std::max(0, agent->getNaturalArmor(state, bodyPart) - naturalArmorLoss[bodyPart]);
 		damageModifier = agent->type->damage_modifier;
 	}
 

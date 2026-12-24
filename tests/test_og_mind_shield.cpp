@@ -129,8 +129,8 @@ void checkMindShield()
 	emptyHands(*state, *unit);
 	unit->agent->current_stats.psi_defence = 40;
 	psiDefence = 40;
-	auto right = unit->agent->addEquipmentByType(*state, shieldType, EquipmentSlotType::RightHand,
-	                                             false);
+	auto right =
+	    unit->agent->addEquipmentByType(*state, shieldType, EquipmentSlotType::RightHand, false);
 	check(psiDefence == 40, "the shield acts at the next second");
 	second();
 	check(psiDefence == 70, format("a shield in hand gives +30 ({0})", psiDefence));
