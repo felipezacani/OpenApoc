@@ -127,10 +127,16 @@ along its path.
 4. **Frozen (4):** behaviour safe, fire mode none. The movement routine (`0x461DF`, turn-based
    twin `0xBEC9A`) stops a frozen unit once it reaches the next tile; its destination (+0x214..
    +0x218) is kept. Message "Unit has frozen" (24.9).
-5. **Back to normal:** the saved settings are restored, morale +20, the state is cleared; a
-   berserk unit's random spot is cleared; a frozen unit that is not at its destination sets off
-   for it again (`0x4F280`, `0x4F0E0`). Message "Unit has stopped panicking" (24.12). The movement
-   pace is not restored: it is the current pace, not the movement setting (+0x224).
+5. **Back to normal:** the saved settings are restored, morale +20 with no cap, the state is
+   cleared; a berserk unit's random spot is cleared; a frozen unit that is not at its destination
+   sets off for it again (`0x4F280`, `0x4F0E0`). Message "Unit has stopped panicking" (24.12).
+   The movement pace is not restored: it is the current pace, not the movement setting (+0x224);
+   OpenApoc has one setting for both, so the fork gives back the movement setting.
+
+Morale limits: morale is a byte. It is set to 100 at the start of a battle, the gain from deaths
+(section 2.2) stops at 100, and losses stop at 0; the +10 of the turn-based check (3.2) only comes
+at 30 or less. The +20 of back to normal (`0xB1C70`, turn-based `0xC1280`) has no cap: a unit in a
+state whose morale deaths raised above 80 ends above 100, at most 120.
 
 None of the states drops the items in the unit's hands, and none cancels what the unit was doing:
 a panicked or berserk unit keeps walking its path.
@@ -224,15 +230,8 @@ Fixed in the fork (one commit per rule, see the commit messages and
   turn order for low-morale units).
 - **Mind Shield** (section 7): OpenApoc gave +20 per shield switched on with the use button,
   stacking, wherever it was carried, and took it away at once.
-
-Not followed on purpose:
-
-- the brainsucker's death counted twice for morale (section 2.2);
-- morale above 100 after "back to normal" (+20 on top of a raised morale): the fork caps it at 100.
-
-OpenApoc extra kept as an option (off by default): `OpenApoc.NewFeature.PanicDropsItems`, a unit
-that panics or freezes drops what it holds half of the time.
-
+- **Back to normal above 100** (section 4.5): the fork capped the +20 at 100; now it has no cap, as
+  in the original.
 - **Link rate** (section 5): OpenApoc stepped links every 72 ticks and stunned by 7 a step; now
   every 76 ticks (19 original ticks) and by 8.
 - **Turn-based links** (section 5): OpenApoc applied a panic or stun link at once, again and again
@@ -256,3 +255,9 @@ Not followed, and why:
   OpenApoc's other units do.
 - The original's links between line-of-sight blocks are the same for every unit; OpenApoc's are
   per unit type, so a unit running away only uses links its type can walk.
+
+Not followed on purpose (an original bug): the brainsucker's death counted twice for morale
+(section 2.2).
+
+OpenApoc extra kept as an option (off by default): `OpenApoc.NewFeature.PanicDropsItems`, a unit
+that panics or freezes drops what it holds half of the time.

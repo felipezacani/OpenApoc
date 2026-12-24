@@ -151,6 +151,13 @@ void checkPanic()
 	check(unit->movement_mode == MovementMode::Walking &&
 	          unit->behavior_mode == BattleUnit::BehaviorMode::Normal,
 	      "the settings come back");
+	// Back to normal adds 20 with no cap at 100
+	unit->setMoraleState(*state, MoraleState::Panic);
+	unit->agent->modified_stats.morale = 95;
+	unit->checkMorale(*state, false);
+	check(
+	    unit->moraleState == MoraleState::Normal && unit->agent->modified_stats.morale == 115,
+	    format("back to normal at 95 morale gives 115 ({0})", unit->agent->modified_stats.morale));
 }
 
 void checkPanicRun()

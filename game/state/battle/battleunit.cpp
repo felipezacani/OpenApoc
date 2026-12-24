@@ -1368,7 +1368,8 @@ void BattleUnit::endLowMorale(GameState &state)
 	// its random spot, a frozen one goes on to where it was heading
 	const auto oldState = moraleState;
 	moraleState = MoraleState::Normal;
-	agent->modified_stats.gainMorale(20);
+	// +20 with no cap: a unit raised above 80 while in a state ends above 100, as in the original
+	agent->modified_stats.morale += 20;
 	sendAgentEvent(state, GameEventType::AgentPanicOver, true);
 	behavior_mode = moraleSavedBehavior;
 	fire_aiming_mode = moraleSavedAimingMode;

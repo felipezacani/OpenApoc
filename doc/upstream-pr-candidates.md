@@ -1914,3 +1914,14 @@ its own. Upstream's hostility bands are `x < -50` (the fork's organisations work
   (pr/og-bleeding adds it).
 - **Depends on:** pr/og-psi-link-rate, pr/og-bleeding.
 - **Status:** candidate, not opened.
+
+### pr/og-morale-recovery-uncapped: Back to normal adds 20 morale with no cap
+
+- **Fork commits:** "Back to normal adds 20 morale with no cap, as in the original"
+- **Scope:** `BattleUnit::endLowMorale` adds 20 to morale directly instead of `gainMorale`.
+- **Spec file:** doc/morale-spec.md section 4.5 ("Morale limits").
+- **Test:** `checkPanic` in tests/test_og_morale_states.cpp.
+- **Upstream code:** upstream's `endLowMorale` has no +20 at all; this rides on
+  pr/og-morale-check.
+- **Depends on:** pr/og-morale-check, pr/og-morale-states.
+- **Status:** candidate, not opened.
