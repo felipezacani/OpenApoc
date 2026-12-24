@@ -469,7 +469,8 @@ one damaged step, landing pads immune (original: not checked; likely constitutio
 **Fixed** (the threshold and 255): "City: A tile breaks when the damage reaches its constitution"
 (doc/city-rules-spec.md 14). Correction: landing pads are not 255; the human city's two pad tile
 types have constitution 30, and `0x5B840` and its caller (`0x55E59`) have no pad test, so pads can
-be destroyed in the original. OpenApoc keeps them immune (left as a difference).
+be destroyed in the original. **Fixed** too: "City: Landing pads can be destroyed"; a building
+with no standing pad takes no flyers, as `0x4CDB0` checks the live tiles.
 
 #### Correct items, evidence
 

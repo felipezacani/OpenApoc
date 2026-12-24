@@ -325,7 +325,7 @@ bool AgentMission::callTaxi(GameState &state, Agent &a)
 			return false;
 		}
 	}
-	else if (from->landingPadLocations.empty())
+	else if (!from->hasIntactLandingPad())
 	{
 		return false;
 	}

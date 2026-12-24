@@ -679,6 +679,20 @@ its own. Upstream's hostility bands are `x < -50` (the fork's organisations work
 - **Depends on:** none.
 - **Status:** candidate, not opened.
 
+### pr/og-landing-pads-destructible: Landing pads can be destroyed
+
+- **Fork commits:** "City: Landing pads can be destroyed"
+- **Scope:** `Scenery::applyDamage` no longer makes pads immune; new
+  `Building::hasIntactLandingPad` used where a flyer's building is chosen (fork vehicle AI) and
+  for the Airtaxi call.
+- **Spec file:** doc/city-rules-spec.md section 14 (tile damage)
+- **Test:** tests/test_og_tile_damage.cpp, checkLandingPads (upstream: add to TEST_LIST or a
+  test_serialize-style block until ci/auto-register-tests merges)
+- **Upstream code:** the scenery.cpp change and the helper are the same; the two callers are
+  fork-only (vehicle AI, people travel). Upstream's landing code already skips destroyed pads.
+- **Depends on:** pr/og-tile-damage-threshold (same test file).
+- **Status:** candidate, not opened.
+
 ## Bases
 
 <!-- lane: bases. Entries below this line. -->

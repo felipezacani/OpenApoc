@@ -884,7 +884,7 @@ bool VehicleAI::sendHome(GameState &state, Vehicle &v)
 		}
 		hasAny = true;
 		const bool canEnter =
-		    v.type->isGround() ? b->carEntranceLocation.x != -1 : !b->landingPadLocations.empty();
+		    v.type->isGround() ? b->carEntranceLocation.x != -1 : b->hasIntactLandingPad();
 		if (canEnter)
 		{
 			own.push_back(b);

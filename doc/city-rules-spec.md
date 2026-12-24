@@ -337,9 +337,12 @@ lists them with the questions to ask about them.
   half the weapon's damage plus a random 0 to the full damage (OpenApoc's 50-150%). The tile is
   destroyed when that reaches its constitution; a constitution of 255 never breaks. OpenApoc
   destroyed it only above the constitution and did not know 255. The routine has no landing-pad
-  test: the human city's pad tiles have constitution 30 and can be destroyed in the original,
-  while OpenApoc keeps pads immune (a remaining difference; destroying a base's pads would need
-  OpenApoc's landing code to cope with it).
+  test: the human city's pad tiles have constitution 30 and can be destroyed in the original.
+  OpenApoc kept pads immune; now they break like any tile. The original looks for a standing pad
+  tile whenever a craft is to land or a vehicle is made for a building (`0x4CDB0` scans the
+  building's area for a tile whose type is a pad), so a building whose pads are all gone takes no
+  flyers. OpenApoc's landing code already skipped destroyed pads; the vehicle AI's choice of a
+  home building for flyers and the Airtaxi call now ask `Building::hasIntactLandingPad` too.
 - **Building workforce** (UFO2P `0x14FC0`, new game only). Each building's maximum workforce is
   workers per tile x building tiles / 2; 70% of it is staffed and 30% joins the city's unemployed.
   The maximum is never lowered afterwards: the only other writers are the debug editor and the
