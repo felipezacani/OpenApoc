@@ -563,6 +563,7 @@
     <member>timeToSnooze</member>
     <member>currentPlannedPath</member>
     <member>cancelled</member>
+    <member>stuck</member>
   </object>
   <object>
     <name>BattleUnitMission</name>

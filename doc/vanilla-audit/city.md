@@ -581,6 +581,10 @@ does exactly (I read only its use as "route found or not"), whether walking spee
 - The taxi is called only from a building; a person who meets a destroyed tube while walking turns
   back first and calls one from the building it reaches.
 
+**Fixed** too: "City: People arrive at once at the top speed and stay stuck in the tubes as in the
+original": the top speed's instant arrival, the footprint-or-stay rule at a dead end, and no step
+limit on the tube route (doc/city-rules-spec.md 10).
+
 #### C5-C6 Alien infiltration graph
 
 Original (`0x99DB0`, drawing; the screen is around `0x9A11B`). Each organisation has 56 int32

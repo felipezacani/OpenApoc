@@ -712,6 +712,22 @@ its own. Upstream's hostility bands are `x < -50` (the fork's organisations work
 - **Depends on:** pr/og-vehicle-acceleration (mover lines), pr/og-multi-bomb (city.cpp split).
 - **Status:** candidate, not opened.
 
+### pr/og-people-travel-leftovers: Top-speed arrival, tube dead ends and no route step limit
+
+- **Fork commits:** "City: People arrive at once at the top speed and stay stuck in the tubes as
+  in the original"
+- **Scope:** `GameState::updateTurbo` puts agents going to a building (or waiting for a taxi),
+  not aboard a vehicle, into their target in the human city. `AgentMission::start` in the field
+  with no route: the first building whose footprint holds the agent, else a new saved
+  `AgentMission::stuck` that stops it. `setPathTo` searches without the 2000-step limit.
+- **Spec file:** doc/people-travel-spec.md, from doc/city-rules-spec.md section 10
+- **Test:** tests/test_og_people_travel.cpp, checkLeftovers and checkLongRoute (upstream: add to
+  TEST_LIST or a test_serialize-style block until ci/auto-register-tests merges)
+- **Upstream code:** the turbo and limit parts are the same; the dead-end part replaces code that
+  pr/og-people-travel changes.
+- **Depends on:** pr/og-people-travel.
+- **Status:** candidate, not opened.
+
 ## Bases
 
 <!-- lane: bases. Entries below this line. -->

@@ -255,11 +255,34 @@ tube home is no longer sent home every second. The closest-building fallback in 
 takes the closest building. Soldiers waiting for a taxi at once instead of walking is an extra:
 `OpenApoc.NewFeature.AllowSoldierTaxiUse`, off by default.
 
-**Remaining differences** (small, not changed): people in transit do not arrive at once when time
-is skipped at the highest speed (the original puts them straight into their destination); a
-person stopped in the tubes enters the closest building instead of walking back; OpenApoc's tile
-route search (2000 steps) may give up on long routes where the original's 10-building search finds
-one (not measured).
+**Top speed** (UFO2P `0x50AE0`, `0x11520`). The sixth time button, in the human city only, leaps
+the clock to the next 5-minute mark each frame (OpenApoc's turbo, Speed5). Each leap puts every
+person who is not aboard a vehicle and is not at its destination straight into it, walkers and
+people stuck in the tubes alike, with the investigation arrival check. OpenApoc now does the same
+at the start of `GameState::updateTurbo` for agents whose front mission is going to a building,
+investigating one or waiting for a taxi; the normal mission finish then runs. (The original also
+moves vehicles with building orders straight in during a leap; OpenApoc's turbo flies them.)
+
+**Dead ends in the tubes** (`0x32DD0`). The first dead end turns the person round to look for the
+next building on its route; OpenApoc re-plans from where the agent stands, which finds a way on
+whenever one exists. At the second, the person enters the first building (in list order) whose
+footprint holds its tile and calls a taxi from there, or, if it is in that building's destination,
+stops there; outside every footprint it stays where it is until the top speed brings it in.
+OpenApoc now does the same (`AgentMission::stuck`, saved) instead of entering the closest building.
+Deliberate difference: an agent entering its destination this way finishes its mission normally
+(an investigation starts), where the original skips the arrival check on this path.
+
+**Route search** (`0x30540`). An exhaustive depth-first search over the building graph, at most 10
+links deep, with no step limit; while no complete route is known, a route of 9 links ending
+nearest the destination is kept and followed, and the person searches again at its end. OpenApoc's
+tile search had a 2000-step limit, and in the human city about one pair of buildings in ten is
+beyond it (47 of 469 sampled pairs, all of them joined by tubes), so those agents took a taxi
+where the original walks. The limit is now the map's tile count, so a route is found exactly when
+the tubes join the two buildings. Not copied (an original bug): a person whose destination is cut
+off from a large part of the network walks partial routes for ever and never calls a taxi;
+OpenApoc's agent calls the taxi. The original picks the route with the fewest link lengths plus 4
+a link; OpenApoc's search the shortest in tiles; between two nearly equal routes the tube taken
+may differ.
 
 ## 11. Dimension gates
 

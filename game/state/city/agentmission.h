@@ -106,6 +106,9 @@ class AgentMission
 	unsigned int timeToSnooze = 0;
 
 	bool cancelled = false;
+	// Stopped in the tubes with no way on and in no building: waits there until time is skipped
+	// (doc/city-rules-spec.md 10)
+	bool stuck = false;
 
 	std::list<Vec3<int>> currentPlannedPath;
 };

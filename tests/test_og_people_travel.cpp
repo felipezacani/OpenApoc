@@ -6,9 +6,11 @@
 #include "game/state/city/agentmission.h"
 #include "game/state/city/building.h"
 #include "game/state/city/city.h"
+#include "game/state/city/scenery.h"
 #include "game/state/city/vehicle.h"
 #include "game/state/gamestate.h"
 #include "game/state/rules/agenttype.h"
+#include "game/state/rules/city/scenerytiletype.h"
 #include "game/state/rules/city/vehicletype.h"
 #include "game/state/shared/agent.h"
 #include "game/state/shared/organisation.h"
@@ -52,8 +54,8 @@ sp<GameState> load()
 bool tubePath(GameState &state, StateRef<Building> from, StateRef<Building> to)
 {
 	auto &map = *from->city->map;
-	auto path =
-	    map.findShortestPath(from->crewQuarters, to->crewQuarters, 2000, AgentTileHelper{map});
+	auto path = map.findShortestPath(from->crewQuarters, to->crewQuarters,
+	                                 map.size.x * map.size.y * map.size.z, AgentTileHelper{map});
 	return !path.empty() && path.back() == to->crewQuarters;
 }
 
@@ -70,7 +72,9 @@ bool roadPath(StateRef<Building> from, StateRef<Building> to)
 	return !path.empty() && path.back() == to->carEntranceLocation;
 }
 
-// A start building with a landing pad and a road, one building reached by tube and one by road only
+// A start building with a landing pad and a road, one building reached by tube and one reached
+// by road whose tube route is taken away (the human city's tubes join every building), by
+// recording "no route" in the route cache
 bool pickBuildings(GameState &state, StateRef<Building> &start, StateRef<Building> &byTube,
                    StateRef<Building> &byRoad)
 {
@@ -88,17 +92,18 @@ bool pickBuildings(GameState &state, StateRef<Building> &start, StateRef<Buildin
 			{
 				continue;
 			}
-			bool tube = tubePath(state, s, b);
-			if (tube && !byTube)
+			if (!byTube && tubePath(state, s, b))
 			{
 				byTube = b;
 			}
-			if (!tube && !byRoad && roadPath(s, b))
+			else if (!byRoad && roadPath(s, b))
 			{
 				byRoad = b;
 			}
 			if (byTube && byRoad)
 			{
+				auto &map = *state.current_city->map;
+				map.agentPathCache[s->crewQuarters * map.size + byRoad->crewQuarters] = {};
 				start = s;
 				return true;
 			}
@@ -254,6 +259,141 @@ void checkRefusal()
 	}
 }
 
+// Leaves no route from where the agent stands to the target
+void noRoute(GameState &state, const sp<Agent> &a, StateRef<Building> target)
+{
+	auto &map = *state.current_city->map;
+	map.agentPathCache[(Vec3<int>)a->position * map.size + target->crewQuarters] = {};
+}
+
+// A tube tile in the field, inside some building's footprint or outside every one
+bool tubeTile(GameState &state, bool inFootprint, Vec3<int> &tile, StateRef<Building> &holder)
+{
+	for (auto &sc : state.current_city->scenery)
+	{
+		if (!sc->tileObject || sc->type->tile_type != SceneryTileType::TileType::PeopleTube)
+		{
+			continue;
+		}
+		const Vec3<int> pos = sc->currentPosition;
+		holder.clear();
+		for (auto &b : state.current_city->buildings)
+		{
+			if (b->bounds.within(Vec2<int>{pos.x, pos.y}))
+			{
+				holder = b;
+				break;
+			}
+		}
+		if ((bool)holder == inFootprint)
+		{
+			tile = pos;
+			return true;
+		}
+	}
+	return false;
+}
+
+// Stopped in the tubes with no way on: into the building whose footprint holds the agent and a
+// taxi from there, or, outside every footprint, it stays; the top speed brings everyone there
+void checkLeftovers()
+{
+	auto state = load();
+	StateRef<Building> start, byTube, byRoad;
+	if (!pickBuildings(*state, start, byTube, byRoad))
+	{
+		check(false, "found buildings for the test");
+		return;
+	}
+	setRelations(*state, 0.0f, 0.0f);
+	auto scientists = staff(*state, false);
+
+	// Inside a footprint: enters that building and waits for a taxi
+	Vec3<int> tile;
+	StateRef<Building> holder;
+	check(tubeTile(*state, true, tile, holder), "a tube tile under a building");
+	auto a = scientists[0];
+	placeIn(*state, a, start);
+	a->homeBuilding = byRoad;
+	a->leaveBuilding(*state, Vec3<float>{tile} + Vec3<float>{0.5f, 0.5f, 0.5f});
+	StateRef<Building> target = holder == byRoad ? byTube : byRoad;
+	noRoute(*state, a, target);
+	a->setMission(*state, AgentMission::gotoBuilding(*state, *a, target));
+	check(a->currentBuilding == holder && waitsForTaxi(a),
+	      "stopped under a building: in that building, waiting for a taxi");
+
+	// Outside every footprint: stays where it is, still on its way
+	StateRef<Building> none;
+	check(tubeTile(*state, false, tile, none), "a tube tile under no building");
+	auto b = scientists[1];
+	placeIn(*state, b, start);
+	b->homeBuilding = byRoad;
+	b->leaveBuilding(*state, Vec3<float>{tile} + Vec3<float>{0.5f, 0.5f, 0.5f});
+	noRoute(*state, b, byRoad);
+	b->setMission(*state, AgentMission::gotoBuilding(*state, *b, byRoad));
+	const auto stuckAt = b->position;
+	for (int i = 0; i < 10; i++)
+	{
+		b->update(*state, TICKS_PER_SECOND);
+	}
+	check(!b->currentBuilding && b->position == stuckAt && !b->missions.empty() &&
+	          b->missions.front().stuck,
+	      "stopped under no building: stays there");
+
+	// A walker on its way
+	auto c = scientists[2];
+	placeIn(*state, c, start);
+	c->homeBuilding = byTube;
+	c->setMission(*state, AgentMission::gotoBuilding(*state, *c, byTube));
+	check(!c->currentBuilding, "the walker is on its way");
+
+	// The top speed brings the walker and the stuck agent in at once
+	check(state->canTurbo(), "the top speed is available");
+	state->updateTurbo();
+	check(b->currentBuilding == byRoad, "the top speed brings the stuck agent there");
+	check(c->currentBuilding == byTube, "the top speed brings the walker there");
+}
+
+// No step limit on the tube route: a long route the old 2000-step search missed is walked
+void checkLongRoute()
+{
+	auto state = load();
+	auto &map = *state->current_city->map;
+	StateRef<Building> from, to;
+	for (auto &s : state->current_city->buildings)
+	{
+		for (auto &b : state->current_city->buildings)
+		{
+			if (b == s)
+			{
+				continue;
+			}
+			auto shortSearch =
+			    map.findShortestPath(s->crewQuarters, b->crewQuarters, 2000, AgentTileHelper{map});
+			if ((shortSearch.empty() || shortSearch.back() != b->crewQuarters) &&
+			    tubePath(*state, s, b))
+			{
+				from = s;
+				to = b;
+				break;
+			}
+		}
+		if (from)
+		{
+			break;
+		}
+	}
+	check((bool)from, "a pair of buildings beyond 2000 search steps");
+	if (!from)
+	{
+		return;
+	}
+	auto a = staff(*state, false).front();
+	placeIn(*state, a, from);
+	a->setMission(*state, AgentMission::gotoBuilding(*state, *a, to));
+	check(!a->currentBuilding && !waitsForTaxi(a), "the long route is walked");
+}
+
 } // namespace
 
 int main(int argc, char **argv)
@@ -277,6 +417,8 @@ int main(int argc, char **argv)
 
 	checkTravel();
 	checkRefusal();
+	checkLeftovers();
+	checkLongRoute();
 
 	if (failed)
 	{

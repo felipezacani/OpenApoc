@@ -5,6 +5,7 @@
 #include "framework/modinfo.h"
 #include "framework/options.h"
 #include "game/state/battle/battle.h"
+#include "game/state/city/agentmission.h"
 #include "game/state/city/base.h"
 #include "game/state/city/building.h"
 #include "game/state/city/city.h"
@@ -2682,6 +2683,29 @@ void GameState::updateTurbo()
 	if (!this->canTurbo())
 	{
 		LogError("Called when canTurbo() is false");
+	}
+	// At the top speed people walking or waiting in the human city arrive at once, stuck ones too
+	// (doc/city-rules-spec.md 10)
+	if (current_city.id == "CITYMAP_HUMAN")
+	{
+		for (auto &pair : agents)
+		{
+			auto &a = pair.second;
+			if (a->city != current_city || a->currentVehicle || a->isDead() || a->missions.empty())
+			{
+				continue;
+			}
+			auto &m = a->missions.front();
+			if ((m.type != AgentMission::MissionType::GotoBuilding &&
+			     m.type != AgentMission::MissionType::InvestigateBuilding &&
+			     m.type != AgentMission::MissionType::AwaitPickup) ||
+			    !m.targetBuilding || m.targetBuilding == a->currentBuilding)
+			{
+				continue;
+			}
+			a->enterBuilding(*this, m.targetBuilding);
+			a->popFinishedMissions(*this);
+		}
 	}
 	unsigned ticksToUpdate = TURBO_TICKS;
 	// Turbo always re-aligns to TURBO_TICKS (5 minutes)
