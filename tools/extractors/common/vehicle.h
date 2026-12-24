@@ -34,12 +34,13 @@ struct VehicleData
 	uint16_t constitution;
 	uint16_t crash_constitution;
 	uint16_t weight;
+	// The original picks these by the side hit (doc/extracted-data-spec.md section 8)
+	uint16_t armour_front;
 	uint16_t armour_rear;
-	uint16_t armour_top;
 	uint16_t armour_right;
 	uint16_t armour_left;
+	uint16_t armour_top;
 	uint16_t armour_bottom;
-	uint16_t armour_front;
 	uint16_t passenger_capacity;
 	uint16_t aggressiveness;
 	uint16_t score;

@@ -148,3 +148,26 @@ needs no code.
 **OpenApoc.** The extractor did not read the word and the page showed the maximum. Fixed: it is
 extracted into `VEquipmentType::ammo_capacity_divisor` and the page shows
 `getShownAmmoCapacity()`; firing is unchanged.
+
+## 8. Vehicle armour by side (confidence: medium-high)
+
+- The vehicle type record holds six armour words, which the city program copies into each
+  vehicle (vehicle +0x154 to +0x15E). On a hit, `0x57A80` takes the armour word picked by a side
+  number 0..5 from `0x5BA00`.
+- `0x5BA00` works from the voxel hit in the vehicle's model: the hit point's direction from the
+  model's centre, in eighths clockwise from north, minus the vehicle's facing (eighths, 0 =
+  north, as its sprites), halved to a quarter: the front quarter (centred on the facing) gives
+  0, the rear 1, the right 2, the left 3. A hit on the model's top layer gives 4 and on its bottom
+  layer 5, when the voxel one step further out (in x and y) is part of the model, that is, when
+  the hit is on the face rather than at its edge.
+- So the record's order is **front, rear, right, left, top, bottom**. The X-COM craft carry their
+  heaviest armour at the front by this reading (Hawk Air Warrior 15 front, 5 rear, 7 on each
+  side and on top, 5 below), which supports it. The facing convention is taken from the sprite
+  order; it was not traced further.
+
+**OpenApoc.** The extractor read the six words as rear, top, right, left, bottom, front, so a
+hit on the front used the bottom armour, from behind the front's, from above the rear's, and from
+below the top's. Fixed: the record's order above. OpenApoc still picks the side from the
+projectile's direction rather than from the voxel hit (`Vehicle::handleCollision`, city code);
+both give the face the projectile meets for straight hits, but they can differ for hits at an
+angle or near an edge.

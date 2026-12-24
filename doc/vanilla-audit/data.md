@@ -282,6 +282,9 @@ it; nothing to do. Field +0x0A (engines 160..100) is never read.
 - Shield re-sum timing (2.4).
 - Vehicle type armour direction mapping (`0x57A80`, cases 0..5) vs the extractor's
   rear/top/right/left/bottom/front order not verified.
+  **Checked 2026-12-24 and fixed** (commit "Extractor: vehicle armour by the original's side
+  order"): the order is front, rear, right, left, top, bottom ([extracted-data-spec.md](../extracted-data-spec.md)
+  section 8).
 - Not checked at all: doodads/explosions, scenery tile types and map parts, minimap colours, crew
   tables (`0xDCEBC`, `0x130500`), battle map sizes (`0xDFFBC`), building infiltration speeds
   (`0xE0D48`), alien building score (`0x1304D8`), vehicle equipment layouts (`0x12A31C`), the
