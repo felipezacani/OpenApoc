@@ -263,6 +263,21 @@ Our upstream PRs already open are #1790-#1811; they are not repeated here.
 - **Depends on:** none.
 - **Status:** candidate, not opened.
 
+### pr/og-building-defence-cooldown: Defenders launch only with the attack report, 30-second cooldown
+
+- **Fork commits:** "City: Building defenders launch only with the attack report"
+- **Scope:** `Building::underAttack` returns unless the attacker is hostile, the human city is
+  shown and the cooldown has run out; then the message and `VehicleAI::defendBuilding`.
+  `TICKS_ATTACK_EVENT_TIMEOUT` becomes 30 game seconds (was one hour).
+- **Spec file:** doc/building-defence-spec.md, from doc/vehicle-ai-spec.md section 10
+- **Test:** tests/test_og_building_defence.cpp (upstream: add to TEST_LIST or a
+  test_serialize-style block until ci/auto-register-tests merges)
+- **Upstream code:** differs: upstream's `underAttack` sends every capable vehicle parked in the
+  building on patrol and has no `VehicleAI::defendBuilding`; the PR there is the cooldown value,
+  the human-city test and launching only when the message is raised.
+- **Depends on:** the fork's vehicle AI (pr for doc/vehicle-ai-spec.md 10) for the defence itself.
+- **Status:** candidate, not opened.
+
 ## Bases
 
 <!-- lane: bases. Entries below this line. -->

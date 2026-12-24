@@ -19,7 +19,8 @@ static const int ALIEN_MOVEMENT_RANGE = 14;
 // and choose among at most this many of them
 static const size_t ALIEN_MOVEMENT_MAX_CANDIDATES = 15;
 // How frequently building attack events are emitted
-static const unsigned int TICKS_ATTACK_EVENT_TIMEOUT = TICKS_PER_HOUR;
+// 1080 of the original's ticks (doc/vehicle-ai-spec.md section 10)
+static const unsigned int TICKS_ATTACK_EVENT_TIMEOUT = 30 * TICKS_PER_SECOND;
 
 class BuildingDef;
 class Agent;

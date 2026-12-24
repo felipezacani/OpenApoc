@@ -437,7 +437,7 @@ the original posts it under toggle 11 (a bug not reproduced).
 | Vehicle has no engine: v | Launch check | 0 | Same |
 | UFO crash landed: v | Shot down onto ground in the human city | 0 | Same |
 | Unmanned UFO recovered: u | Reaching a crashed UFO that needs no battle | 0 | Same text (research effect: see research-spec) |
-| Building under attack: b  Attacked by: o | Shot by a craft on an attack order (or the selected X-COM craft in attack mode), owner already hostile, cooldown 1,080, human city | 0 | Any hostile attack, cooldown one hour; text and human city fixed (6517c0f6) |
+| Building under attack: b  Attacked by: o | Shot by a craft on an attack order (or the selected X-COM craft in attack mode), owner already hostile, cooldown 1,080, human city | 0 | Deliberate hostile hits; text and human city fixed (6517c0f6); the cooldown is 30 game seconds (1,080 game ticks) and the owner's defenders launch only with the message ("City: Building defenders launch only with the attack report") |
 | X-COM Base destroyed due to collapsing building. / X-COM base destroyed by hostile forces. | Base building below 10% intact / base assault with no defenders | 0 | Same (6517c0f6) |
 | Live Alien spotted. | After the alien alert screen | 0 | Same speeds (6517c0f6): slow if units were sent, paused otherwise |
 | a: Unable to reach destination due to damaged people tube network and / or poor diplomatic relations with Transtellar. | X-COM agent travels while X-COM and Transtellar are hostile | 0 | Raised on path failure |

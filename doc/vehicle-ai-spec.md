@@ -582,7 +582,11 @@ point, never past capacity.
 ## 10. Building defence (`0x5C520`)
 
 Called when a projectile hits a building (`0x54990`, `0x5619B`) and from `0x41580` (`0x41A0A`),
-with the building, its owner and the attacker's organisation. Nothing happens when the owner is
+with the building, its owner and the attacker's organisation, and only together with the "Building
+under attack" message (`0x56002`-`0x5619B`): a deliberate hit, an attacker hostile to the owner,
+the building's timer (+0xCE) at 0 and the human city shown. The message sets the timer to 1080,
+and it counts down one a game tick (`0x2AE18`, in the per-tick step `0x2AD90`), so 30 game
+seconds; OpenApoc `Building::underAttack`, `TICKS_ATTACK_EVENT_TIMEOUT`. Nothing happens when the owner is
 X-COM (organisation 0) or the hostility test `0x92270` fails. Organisations keep their parked
 vehicles as a stock count per type (`0x170EC0`, 0x44 bytes per organisation), not as vehicles in
 buildings. For each of the 34 types with stock, it launches (stock + number of the owner's
@@ -593,7 +597,7 @@ at the attacked building (`0x5D1B0` -> `0x5D210`) and takes one from the stock. 
 profile 6 (`0x5DAA0`), the attacked building as its target building (+0x15A), mission type 0, a
 building order and a first point 0-4 tiles outside the building's footprint (`0x3B930`, the same
 draw as `0x3B670`), then its route (`0x4DEF0`). A road vehicle is removed again at once
-(`0x58040`). Every hit runs this again. Profile 6 then hunts every hostile within 15 tiles and
+(`0x58040`). Every hit that raises the message runs this again. Profile 6 then hunts every hostile within 15 tiles and
 chases it; with nothing to hunt the vehicle returns into the building.
 
 **Organisation vehicle raid** (raid kind 6 of `0x92550`, `0x92EF5`-`0x93067`): two passes; each

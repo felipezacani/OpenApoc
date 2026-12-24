@@ -990,19 +990,23 @@ void Building::alienMovement(GameState &state)
 
 void Building::underAttack(GameState &state, StateRef<Organisation> attacker)
 {
-	// The owner's defence is the original's (doc/vehicle-ai-spec.md section 10)
-	VehicleAI::defendBuilding(state, {&state, shared_from_this()}, attacker);
-	// The original reports attacks in the human city only (doc/game-sequence-spec.md 6)
-	if (owner->isRelatedTo(attacker) == Organisation::Relation::Hostile &&
-	    state.current_city.id == "CITYMAP_HUMAN")
+	// The original reports attacks in the human city only, at most once every 30 seconds
+	// (doc/game-sequence-spec.md 6), and the owner's defenders launch only with the report
+	// (doc/vehicle-ai-spec.md section 10)
+	if (owner->isRelatedTo(attacker) != Organisation::Relation::Hostile ||
+	    state.current_city.id != "CITYMAP_HUMAN")
 	{
-		if (timeOfLastAttackEvent + TICKS_ATTACK_EVENT_TIMEOUT < state.gameTime.getTicks())
-		{
-			timeOfLastAttackEvent = state.gameTime.getTicks();
-			fw().pushEvent(new GameBuildingEvent(GameEventType::BuildingAttacked,
-			                                     {&state, shared_from_this()}, attacker));
-		}
+		return;
 	}
+	if (timeOfLastAttackEvent != 0 &&
+	    state.gameTime.getTicks() < timeOfLastAttackEvent + TICKS_ATTACK_EVENT_TIMEOUT)
+	{
+		return;
+	}
+	timeOfLastAttackEvent = state.gameTime.getTicks();
+	fw().pushEvent(new GameBuildingEvent(GameEventType::BuildingAttacked,
+	                                     {&state, shared_from_this()}, attacker));
+	VehicleAI::defendBuilding(state, {&state, shared_from_this()}, attacker);
 }
 
 void Building::collapse(GameState &state)
