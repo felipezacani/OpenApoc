@@ -240,9 +240,9 @@ slot (`0x5F3BE`), and units without worn armour get their natural armour in the 
 from agent type +0x46..+0x50 (`0x1FEF6`). It also fits the cap of the damage routine on parts 0,
 2 and 3 (the limbs, doc/damage-spec.md step 5).
 
-- Burning, gas and blasts (`0x7AFB0`, `0x7B181`, `0x7D5DE`) hit a random part: random(4) for units of kind 0 and 1
-  (agent type +0x45: humans and humanoid aliens), random(5) for kind 2 (egg, brainsucker,
-  multiworm, hyperworm, chrysalis, popper, queenspawn).
+- Burning, gas and blasts (`0x7AFB0`, `0x7B181`, `0x7D5DE`) hit a random part: random(4) for
+  units of kind 0 and 1 (agent type +0x45: humans and humanoid aliens), random(5) for kind 2 (egg,
+  brainsucker, multiworm, hyperworm, chrysalis, popper, queenspawn).
 - Falling debris (6.3) hits the head of a prone unit (unit +0x21C = 2) and otherwise the body.
 
 OpenApoc has five parts. For kind 2 it picks among the five: the sixth part has the same natural
@@ -321,10 +321,21 @@ when it loses its last ground and feature.
 A falling part (`0x84400`) that lands on a part of its own kind or on a ground, or on a unit:
 
 - hits the unit for max(1, speed) x weight (+0x3A, 1..10) x 4 x (80 + random(40)) / 100 points of
-  type 17 (falling object), on one body part;
+  type 17 (falling object), on one body part (4.4);
 - does the same amount as type 4 damage to the ground and feature of the tile it lands in;
 - if it has its own explosion it explodes; otherwise the tile gets smoke of
   5 x weight + random(10) more than it had, at most 63.
+
+Falling parts move as the original's moving objects (`0x83630`, 30-byte records at `0x1C9810`):
+the position t ticks after the start is start + v x t / 512, and z also drops by 124 x t x t / 2048
+voxels (40 to a level). The tick count goes up by the game speed setting each loop (`0x80440`), so
+t is in ticks of 1/36 s. A part starts falling at rest (`0x86E31` passes v = 0). The speed in the
+damage is round(sqrt(vx^2 + vy^2 + (vz - 0.242 t)^2)) (`0x845FF`, constants 0.484 x 0.5 at
+`0xE31BC`), so for a falling part it is round(0.242 t): about twice its true speed in voxels a
+tick (0.121 t). A part that falls one level (t = 26) hits for a speed of 6, two levels (t = 36) 9.
+
+OpenApoc's falling parts now fall by the same law (before, 22% faster); `fallingSpeed` is 4.5 x
+the speed in voxels per original tick, and the damage takes t back from it.
 
 ## 7. Original bugs not copied
 
@@ -383,8 +394,6 @@ These look odd but are kept because they shape how blasts and clouds behave in t
 
 - The stun routine `0x5FEA0` (shield and armour use for stun) and the damage routine `0x5F240`
   belong to `doc/damage-spec.md`; OpenApoc's own routines are used.
-- The falling speed unit (6.3) is not measured; OpenApoc converts its own fall speed (z units per
-  original tick, 40 to a level).
 - The burning picture on units: OpenApoc shows it while B is above 0; the original's frame rule
   was not read.
 - The AI blast forecasts `0x7D910` / `0x7DC50` use the same grid (battle AI lane).

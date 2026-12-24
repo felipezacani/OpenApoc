@@ -25,6 +25,7 @@
 #include "game/state/shared/organisation.h"
 #include "game/state/shared/projectile.h"
 #include "game/state/tilemap/tilemap.h"
+#include "game/state/tilemap/tileobject_battlemappart.h"
 #include "game/state/tilemap/tileobject_projectile.h"
 #include <iostream>
 #include <set>
@@ -355,15 +356,27 @@ void checkDebris()
 	auto block = partType(*state, "BLOCK", BattleMapPartType::Type::Feature, 255, 255);
 	block->size = 3;
 	auto mp = addPart(*state, block, {1, 1, 2});
-	// A fall speed of 2 of the original's units
-	mp->fallingSpeed = 9.0f;
+	// 20 original ticks of falling: a speed of round(0.242 x 20) = 5
+	mp->falling = true;
+	mp->fallingSpeed = 0.0f;
+	mp->position.z = 3.95f;
+	mp->tileObject->setPosition(mp->position);
+	auto start = mp->position;
+	mp->updateFalling(*state, 20 * TICKS_MULTIPLIER);
+	float drop = (start.z - mp->position.z) * 40.0f;
+	check(drop > 23.5f && drop < 25.5f,
+	      format("20 ticks drop 124 x 400 / 2048 = 24.2 voxels: {0}", drop));
 	std::set<int> seen;
 	for (int i = 0; i < 2000; i++)
 	{
 		seen.insert(mp->getDebrisDamage(*state));
 	}
-	checkEqual(*seen.begin(), 19, "lowest debris damage 2 x 3 x 4 x 80%");
-	checkEqual(*seen.rbegin(), 28, "highest debris damage 2 x 3 x 4 x 120%");
+	checkEqual(*seen.begin(), 48, "lowest debris damage 5 x 3 x 4 x 80%");
+	checkEqual(*seen.rbegin(), 72, "highest debris damage 5 x 3 x 4 x 120%");
+	mp->fallingSpeed = 0.0f;
+	check(mp->getDebrisDamage(*state) >= 9, "a speed of 0 counts as 1");
+	mp->position = Vec3<float>{1.5f, 1.5f, 2.0f};
+	mp->tileObject->setPosition(mp->position);
 
 	// Landing: the ground below takes the damage, other debris leaves smoke of 5 x size + 0..10
 	auto stone = partType(*state, "LANDING", BattleMapPartType::Type::Ground, 255, 255);

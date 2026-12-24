@@ -580,9 +580,10 @@ behaves the same.
   all; where its jump (animation state 22) is started was not looked for.
 - A1.5c: the step charge has no door term; whether opening a door costs TUs somewhere else was not
   traced (the door flag +0x44 is read by drawing code and one routine not read, `0x17630`).
-- A1.4: which of OpenApoc's body parts the original's parts 1 and 4 are (damage-spec question 2);
-  the speed unit in the debris formula; whether a unit falling onto another unit is stunned in the
-  original as in OpenApoc (`battleunit.cpp:3021`).
+- A1.4: whether a unit falling onto another unit is stunned in the original as in OpenApoc
+  (`battleunit.cpp:3021`). **Settled:** parts 1 and 4 are the body and the head (the original's
+  numbering is legs, body, left arm, right arm, head), and the debris speed is round(0.242 x the
+  ticks fallen) (doc/explosions-and-hazards-spec.md 4.4 and 6.3).
 - A1.3b: the meaning of the person flag +0x21 that keeps someone out of a base defence; which spawn
   blocks the original gives the staff.
 - A1.2e: which items use explosion kinds 2 and 4 (payload fields +0x14 / +0x16 probably, see I

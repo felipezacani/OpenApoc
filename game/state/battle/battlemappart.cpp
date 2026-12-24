@@ -144,11 +144,23 @@ void BattleMapPart::die(GameState &state, bool explosive, bool violently)
 	}
 }
 
-// doc/explosions-and-hazards-spec.md 6.3: max(1, speed) x weight x 4 x (80 + random(40)) / 100.
-// The speed is OpenApoc's fall speed in z units (40 a level) per original tick.
+namespace
+{
+// The original drops a falling part 124 x t x t / 2048 voxels after t of its ticks, so its speed
+// grows by 248 / 2048 voxels a tick every tick (doc/explosions-and-hazards-spec.md 6.3).
+// fallingSpeed is in 1/720 of a level per OpenApoc tick: 4.5 x voxels per original tick.
+constexpr float FALL_ACCELERATION_VOXELS = 248.0f / 2048.0f;
+constexpr float FALLING_SPEED_PER_VOXEL_SPEED = 4.5f;
+constexpr float FALLING_ACCELERATION_BATTLE =
+    FALL_ACCELERATION_VOXELS * FALLING_SPEED_PER_VOXEL_SPEED / TICKS_MULTIPLIER;
+} // namespace
+
+// doc/explosions-and-hazards-spec.md 6.3: max(1, speed) x weight x 4 x (80 + random(40)) / 100,
+// where the original's speed is round(0.242 x the ticks fallen)
 int BattleMapPart::getDebrisDamage(GameState &state) const
 {
-	int speed = std::max(1, (int)std::lround(fallingSpeed * 2.0f / 9.0f));
+	float ticksFallen = fallingSpeed / FALLING_SPEED_PER_VOXEL_SPEED / FALL_ACCELERATION_VOXELS;
+	int speed = std::max(1, (int)std::lround(0.484f * 0.5f * ticksFallen));
 	return speed * type->size * 4 * (80 + randBoundsInclusive(state.rng, 0, 40)) / 100;
 }
 
@@ -1182,7 +1194,7 @@ void BattleMapPart::updateFalling(GameState &state, unsigned int ticks)
 	auto newPosition = position;
 	while (fallTicksRemaining-- > 0)
 	{
-		fallingSpeed += FALLING_ACCELERATION_MAP_PART;
+		fallingSpeed += FALLING_ACCELERATION_BATTLE;
 		newPosition -= Vec3<float>{0.0f, 0.0f, (fallingSpeed / TICK_SCALE)} / VELOCITY_SCALE_BATTLE;
 	}
 
