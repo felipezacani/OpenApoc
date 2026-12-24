@@ -57,6 +57,12 @@
         <alignment horizontal="centre" vertical="centre"/>
         <font>smalfont</font>
       </label>
+      <label id="TEXT_PAUSED" text="">
+        <position x="159" y="428"/>
+        <size width="321" height="17"/>
+        <alignment horizontal="centre" vertical="top"/>
+        <font>smalfont</font>
+      </label>
     </style>
   </form>
 </openapoc>

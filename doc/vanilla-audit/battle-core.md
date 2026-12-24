@@ -285,6 +285,11 @@ OpenApoc: the spacebar toggles pause (`battleview.cpp:3170`), but while the hidd
 is up the update forces 16 ticks a frame whatever the speed (`battleview.cpp:1555`), so it cannot
 be paused. Not tested in the game.
 
+Settled 2026-12-24: `0xBA340` builds the turn-based control panel and binds the key to
+`0xBA640`; the strings are 35.97 (paused) and 35.98 (restarted). **Fixed** on the fork ("Battle:
+Hidden movement can be paused, with the original's messages"); rule in
+[battle-rules-spec.md](../battle-rules-spec.md) section 7.
+
 ## 3. Open questions and things not covered
 
 1. The original's frame rate in battle, to settle the real-time fire-rate comparison (2.2) without

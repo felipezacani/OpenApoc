@@ -295,3 +295,16 @@ crawl costs 7/2 of a walking step instead of 3/2.
 
 **OpenApoc** halved the running cost while the unit could run at all (stamina above 0.5) and had
 no exhausted crawl. `BattleUnit::getMovementSpeed`.
+
+## 7. Pausing out-of-turn activity
+
+The turn-based control panel (`0xBA340`) binds a key (the README's spacebar) to `0xBA640`, which
+switches the game speed (`0xE6C24`) between 0 and 2 and shows 35.97 "Out of turn activity paused"
+or 35.98 "Out of turn activity restarted". At speed 0 nothing moves, so the other side's turn,
+seen or hidden, can be stopped and looked at.
+
+**OpenApoc's** spacebar already paused and resumed, without the messages, but behind the hidden
+movement screen the battle ran 16 ticks a frame whatever the speed, so hidden movement could not be
+paused. Now the hidden movement screen honours the pause and says so (a label on
+`battle/hidden.form`), and in turn-based play the spacebar puts the original's message in the
+ticker.

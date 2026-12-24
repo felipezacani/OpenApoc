@@ -1554,7 +1554,12 @@ void BattleView::update()
 	}
 	if (hideDisplay)
 	{
-		ticks = 16;
+		// Out-of-turn activity can be paused behind the hidden movement screen too
+		// (doc/battle-rules-spec.md 7)
+		const bool paused = updateSpeed == BattleUpdateSpeed::Pause;
+		hiddenForm->findControlTyped<Label>("TEXT_PAUSED")
+		    ->setText(paused ? tr("Out of turn activity paused") : "");
+		ticks = paused ? 0 : 16;
 	}
 	// The original's battle music, chosen whenever time runs: the action group while the player
 	// sees a live, conscious unit hostile to it or to which it is hostile, the tense one otherwise
@@ -3189,6 +3194,14 @@ bool BattleView::handleKeyDown(Event *e)
 				setUpdateSpeed(BattleUpdateSpeed::Pause);
 			else
 				setUpdateSpeed(lastSpeed);
+			// The original's turn-based messages (doc/battle-rules-spec.md 7)
+			if (battle.mode == Battle::Mode::TurnBased)
+			{
+				baseForm->findControlTyped<Ticker>("NEWS_TICKER")
+				    ->addMessage(updateSpeed == BattleUpdateSpeed::Pause
+				                     ? tr("Out of turn activity paused")
+				                     : tr("Out of turn activity restarted"));
+			}
 			return true;
 		case SDLK_F1:
 			if (config().getBool("OpenApoc.NewFeature.DebugCommandsVisible"))
