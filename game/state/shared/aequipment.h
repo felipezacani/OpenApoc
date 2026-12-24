@@ -90,6 +90,8 @@ class AEquipment : public std::enable_shared_from_this<AEquipment>, public Equip
 	int getWeight() const;
 
 	// Returned value assumes 100 max TU and must be scaled
+	// The original's throw error, as an accuracy (doc/battle-rules-spec.md 4)
+	int getThrowAccuracy(BodyState bodyState, MovementState movementState, float accuracy) const;
 	int getFireCost(WeaponAimingMode fireMode);
 	int getFireCost(WeaponAimingMode fireMode, int maxTU);
 	bool isFiring() const { return weapon_fire_ticks_remaining > 0 || readyToFire; };
@@ -123,6 +125,14 @@ class AEquipment : public std::enable_shared_from_this<AEquipment>, public Equip
 	                          float &velocityZ) const;
 	bool getCanThrow(const TileMap &map, int strength, Vec3<float> startPos, Vec3<int> target);
 	bool getCanThrow(const BattleUnit &unit, Vec3<int> target);
+	// The original's throw power from strength and weight, before the distance conversion
+	// (doc/battle-rules-spec.md 4)
+	static int getThrowPower(int strength, int weight);
+	// Range in tiles and highest rise in levels for a throw of the given power
+	static int getThrowRange(int power);
+	static int getThrowRise(int power);
+	// This item's throw power in the given unit's hands
+	int getThrowPower(const BattleUnit &unit) const;
 
 	sp<Image> getEquipmentArmorImage() const override;
 	sp<Image> getEquipmentImage() const override;
@@ -134,7 +144,7 @@ class AEquipment : public std::enable_shared_from_this<AEquipment>, public Equip
 	                                          float &velocityZ);
 	static bool getVelocityForThrowLaunch(const BattleUnit *unit, const TileMap &map, int strength,
 	                                      int weight, Vec3<float> startPos, Vec3<int> target,
-	                                      float &velocityXY, float &velocityZ);
+	                                      float &velocityXY, float &velocityZ, int throwPower = -1);
 
   public:
 	// Following members are not serialized, but rather are set in initBattle method

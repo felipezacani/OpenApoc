@@ -576,6 +576,7 @@
     <member>item</member>
     <member>velocityXY</member>
     <member>velocityZ</member>
+    <member>returnBodyState</member>
     <member>timeToSnooze</member>
     <member>allowContinue</member>
     <member>targetBodyState</member>

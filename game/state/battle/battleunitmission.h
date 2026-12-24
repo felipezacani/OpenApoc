@@ -198,6 +198,8 @@ class BattleUnitMission
 
 	float velocityXY = 0.0f;
 	float velocityZ = 0.0f;
+	// The stance a thrower returns to: the original throws from any stance
+	BodyState returnBodyState = BodyState::Standing;
 
 	// [Snooze]
 

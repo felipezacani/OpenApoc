@@ -1130,6 +1130,18 @@ BattleUnitMission *BattleUnitMission::throwItem(BattleUnit &u, sp<AEquipment> it
 	mission->freeTurn = true;
 	mission->velocityXY = velXY;
 	mission->velocityZ = velZ;
+	// The original throws from the unit's stance; OpenApoc's animation stands up, so the stance
+	// is restored afterwards at no cost (doc/battle-rules-spec.md 4)
+	switch (u.target_body_state)
+	{
+		case BodyState::Kneeling:
+		case BodyState::Prone:
+		case BodyState::Flying:
+			mission->returnBodyState = u.target_body_state;
+			break;
+		default:
+			break;
+	}
 	return mission;
 }
 
@@ -1640,7 +1652,7 @@ void BattleUnitMission::update(GameState &state, BattleUnit &u, unsigned int tic
 					item->throwItem(state, targetLocation, velocityXY, velocityZ);
 				}
 				item = nullptr;
-				targetBodyState = BodyState::Standing;
+				targetBodyState = returnBodyState;
 			}
 			return;
 		case Type::ReachGoal:
@@ -1766,7 +1778,8 @@ bool BattleUnitMission::isFinishedInternal(GameState &, BattleUnit &u)
 			return u.target_body_state == u.current_body_state &&
 			       u.current_body_state == targetBodyState;
 		case Type::ThrowItem:
-			return !item && u.current_body_state == BodyState::Standing;
+			return !item && u.target_body_state == u.current_body_state &&
+			       u.current_body_state == targetBodyState;
 		case Type::Turn:
 			return u.goalFacing == u.facing && u.facing == targetFacing &&
 			       u.target_body_state == u.current_body_state &&
@@ -2540,9 +2553,12 @@ bool BattleUnitMission::advanceBodyState(GameState &state, BattleUnit &u, BodySt
 
 	// Calculate and spend cost
 
-	// Cost to reach goal is free
+	// Cost to reach goal is free; so are the stance changes around a throw, which the original
+	// makes from any stance (doc/battle-rules-spec.md 4)
 	int cost =
-	    type == Type::ReachGoal ? 0 : u.getBodyStateChangeCost(u.target_body_state, targetState);
+	    type == Type::ReachGoal || (type == Type::ThrowItem && targetState != BodyState::Throwing)
+	        ? 0
+	        : u.getBodyStateChangeCost(u.target_body_state, targetState);
 	// If insufficient TUs - cancel missions other than GotoLocation
 	// Kneeling down from standing with the kneel reserve set ignores the reserves
 	// (doc/battle-rules-spec.md 3.3)

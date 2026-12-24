@@ -52,7 +52,7 @@ Conventions used below:
 | 23 | Cloaked target: +2000/(d+3) aiming error | correct | - | - | high |
 | 24 | Real-time fire rate (per-hand timer: snap F, auto F/2, aimed 2F original ticks) | wrong (half of that with the fork's tick convention) | high | S | medium |
 | 25 | Throw range formula (strength, weight, off hand x0.9, wounded arm /4) | wrong (made-up formula) | medium | M | medium |
-| 26 | Throw accuracy | not checked | - | - | - |
+| 26 | Throw accuracy (`0x80110`: twice the miss figure, stance, movement, left hand x1.1, wounds) | wrong (plain accuracy) | medium | S | high |
 | 27 | Reaction fire trigger rule (reactions x TU / max TU, strictly higher; on each tile, shot, explosion) | partial | medium | M | medium |
 | 28 | Reaction choice by behaviour (safe moves away, cautious fires and/or moves, aggressive fires) | missing | high | M | medium |
 | 29 | Behaviour setting (safe / cautious / aggressive) effect on the player's units | missing (stored, unused) | high | L | medium |
@@ -213,6 +213,13 @@ decoded; result / 40). The arc check is separate ("No arc of throw", `0x3F446`).
 
 OpenApoc (`aequipment.cpp:931`): its comment calls the formula made up: strength / (weight - 1) - 2
 plus a height term, capped at 30, anything of weight <= 2 goes 30 tiles. No hand or wound effect.
+
+Settled 2026-12-24: `0x80310` gives the range in tiles `round(250 P² / 121) / 24` and the rise in
+levels `round(125 P² / 121) / 40`. Throw accuracy (table row 26) is `0x80110`: twice the miss
+figure with movement and stance factors, x1.1 from the left hand, injury, arm wounds, berserk and
+brainsucker; OpenApoc used the plain accuracy. And the throw keeps the unit's stance (known-issues
+section 3). All three **Fixed** on the fork ("Battle: Throw range, accuracy and stance as in the
+original"); rules in [battle-rules-spec.md](../battle-rules-spec.md) section 4.
 
 ### 2.10 Small TU differences (low, confidence high)
 

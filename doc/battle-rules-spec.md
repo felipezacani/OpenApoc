@@ -159,3 +159,57 @@ than 10 TU wraps round to about 250 TU. OpenApoc keeps the floor of 10.
 
 **OpenApoc** used the same formula with a floor of 8 and no leg wound effect. The body kind is
 extracted as `AgentType::bodyKind` (X-COM's own agent types, filled in by hand, are kind 0).
+
+## 4. Throwing
+
+### 4.1 Range
+
+`0x7E3C0` gives the throw power P of a unit and an item. s is the unit's strength (+0x71):
+
+- from the left hand (item record +5 = 1) s = s x 9 / 10;
+- for a humanoid body kind (+0x45 below 2), a fatal wound in the throwing arm (right arm for the
+  right hand, left for the left) makes s = s / 4; an item not in a hand is weakened so only when
+  both arms are wounded;
+- with w the item's weight (`0x5AE80`), in integers:
+  `P = (7s / 160 + 16) x (49s² / 25 - w²) / (49s² / 25 + 128 w²)`, 0 if below 1.
+
+`0x80310` turns P into a range R in tiles, `round(250 P² / 121) / 24`, and a rise H in levels,
+`round(125 P² / 121) / 40`. A throw is refused with "Too far to throw" (35.104) when the target is
+more than R tiles away across the map (dx² + dy² > R²) or more than H levels above the thrower
+(`0x3F3E6`..`0x3F446`); otherwise, when the arc simulation `0x7E4E0` finds no clear path, with
+"No arc of throw" (35.105). The AI uses the same routines.
+
+Examples: strength 60 and weight 3 give P = 15, 19 tiles and 5 levels; strength 100 gives P = 18
+and 27 tiles; strength 20 cannot throw weight 30 at all.
+
+**OpenApoc** used a made-up range (`strength / (weight - 1) - 2` plus a height term, at most 30,
+anything of weight 2 or less 30 tiles) with no hand or wound effect. `AEquipment::getThrowPower`,
+`getThrowRange` and `getThrowRise` hold the original's numbers for a unit's throw; its own arc
+solver is kept. Launchers keep OpenApoc's distance check.
+
+### 4.2 Accuracy
+
+`0x80110` gives the throw error, fed to the same scatter routine as a shot's error (`0x64050`).
+It is the square root of the sum of the squares of:
+
+1. twice the unit's miss figure (+0x8E), multiplied by the movement factor of section 1, 0.8
+   kneeling or 0.6 prone, and 1.1 when thrown from the left hand;
+2. the injury term of section 1;
+3. for humanoid kinds, 150 per fatal wound in the throwing arm (any arm when not in a hand);
+4. 200 berserk, 1000 with a brainsucker on the unit.
+
+There is no weapon, fire mode, flying, big item or cloaking term. A soldier of accuracy 60
+throwing while standing still has an error of 64 (OpenApoc's accuracy 36).
+
+**OpenApoc** used the unit's accuracy alone (60 in the example), so throws were far more accurate
+than in the original. `AEquipment::getThrowAccuracy`.
+
+### 4.3 Stance
+
+The throw order (`0x3F19F`..`0x3F370`) starts the throw at once: it neither reads nor changes the
+unit's stance, so a kneeling or prone unit throws from where it is and stays so, and pays only the
+20% of the throw.
+
+**OpenApoc's** throw animation needs a standing unit. The ThrowItem mission now stands the unit
+up and puts it back in its stance afterwards (`BattleUnitMission::returnBodyState`) without
+charging the stance steps.
