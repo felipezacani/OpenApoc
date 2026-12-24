@@ -335,6 +335,9 @@ ConfigOptionBool optionPauseOnAgentPsiControlled("Notifications.Battle", "AgentP
                                                  tr("Unit under Psionic control"), true);
 ConfigOptionBool optionPauseOnAgentPsiOver("Notifications.Battle", "AgentPsiOver",
                                            tr("Unit freed from Psionic control"), true);
+// OpenApoc's features and mods: an option that changes the game's rules defaults to what the
+// original does; ones that only help the player (display, controls) may stay on. Each is described,
+// with the original's behaviour, in doc/openapoc-extras.md
 ConfigOptionBool optionDebugCommandsVisible("OpenApoc.NewFeature", "DebugCommandsVisible",
                                             tr("Show the debug commands on screen"), true);
 ConfigOptionBool optionUFODamageModel("OpenApoc.NewFeature", "UFODamageModel",
@@ -342,28 +345,28 @@ ConfigOptionBool optionUFODamageModel("OpenApoc.NewFeature", "UFODamageModel",
 ConfigOptionBool optionInstantExplosionDamage("OpenApoc.NewFeature", "InstantExplosionDamage",
                                               tr("Explosions damage instantly"), true);
 ConfigOptionBool optionGravliftSounds("OpenApoc.NewFeature", "GravliftSounds",
-                                      tr("Gravlift sounds"), true);
+                                      tr("Gravlift sounds"), false);
 ConfigOptionBool optionNoScrollSounds("OpenApoc.NewFeature", "NoScrollSounds",
                                       tr("Disable scrolling sounds"), false);
 ConfigOptionBool optionNoInstantThrows("OpenApoc.NewFeature", "NoInstantThrows",
-                                       tr("Throwing requires proper facing and pose"), true);
+                                       tr("Throwing requires proper facing and pose"), false);
 ConfigOptionBool optionGravliftLineOfFire("OpenApoc.NewFeature", "GravliftLineOfFire",
                                           tr("Gravlift floors don't block line of fire/sight"),
-                                          true);
+                                          false);
 ConfigOptionBool optionFerryChecksRelationshipWhenBuying(
     "OpenApoc.NewFeature", "FerryChecksRelationshipWhenBuying",
-    tr("Transtellar checks relationship when buying items"), true);
+    tr("Transtellar checks relationship when buying items"), false);
 ConfigOptionBool optionAllowManualCityTeleporters("OpenApoc.NewFeature",
                                                   "AllowManualCityTeleporters",
                                                   tr("Allow manual use of teleporters in city"),
-                                                  true);
+                                                  false);
 ConfigOptionBool
     optionAllowManualCargoFerry("OpenApoc.NewFeature", "AllowManualCargoFerry",
-                                tr("Allow manual ferrying of cargo and non-combatants"), true);
+                                tr("Allow manual ferrying of cargo and non-combatants"), false);
 ConfigOptionBool optionAllowSoldierTaxiUse("OpenApoc.NewFeature", "AllowSoldierTaxiUse",
-                                           tr("Allow soldiers to call taxi"), true);
+                                           tr("Allow soldiers to call taxi"), false);
 ConfigOptionBool optionAllowUnloadingClips("OpenApoc.NewFeature", "AdvancedInventoryControls",
-                                           tr("Allow unloading clips and quick equip"), true);
+                                           tr("Allow unloading clips and quick equip"), false);
 ConfigOptionBool optionPayloadExplosion("OpenApoc.NewFeature", "PayloadExplosion",
                                         tr("Ammunition explodes when blown up"), true);
 ConfigOptionBool optionDisplayUnitPaths("OpenApoc.NewFeature", "DisplayUnitPaths",
@@ -372,24 +375,24 @@ ConfigOptionBool optionAdditionalUnitIcons("OpenApoc.NewFeature", "AdditionalUni
                                            tr("Display additional unit icons (fatal, psi)"), true);
 ConfigOptionBool optionAllowForceFiringParallel("OpenApoc.NewFeature", "AllowForceFiringParallel",
                                                 tr("Allow force-firing parallel to the ground"),
-                                                true);
+                                                false);
 ConfigOptionBool optionAllowAttackingOwnedVehicles("OpenApoc.NewFeature",
                                                    "AllowAttackingOwnedVehicles",
-                                                   tr("Allow attacking owned vehicles"), true);
+                                                   tr("Allow attacking owned vehicles"), false);
 ConfigOptionBool optionCallExistingFerry("OpenApoc.NewFeature", "CallExistingFerry",
                                          tr("Call existing transport instead of spawning them"),
-                                         true);
+                                         false);
 ConfigOptionBool
     optionAlternateVehicleShieldSound("OpenApoc.NewFeature", "AlternateVehicleShieldSound",
-                                      tr("Hitting vehicle shield produces alternate sound"), true);
+                                      tr("Hitting vehicle shield produces alternate sound"), false);
 ConfigOptionBool optionEnableAgentTemplates("OpenApoc.NewFeature", "EnableAgentTemplates",
                                             tr("Enable agent equipment templates"), true);
 ConfigOptionBool
     optionStoreDroppedEquipment("OpenApoc.NewFeature", "StoreDroppedEquipment",
-                                tr("Attempt to recover agent equipment dropped in city"), true);
+                                tr("Attempt to recover agent equipment dropped in city"), false);
 ConfigOptionBool optionFallingGroundVehicles(
     "OpenApoc.NewFeature", "CrashingGroundVehicles",
-    tr("Unsupported ground vehicles crash (Weapons and Modules may be lost in crash)"), true);
+    tr("Unsupported ground vehicles crash (Weapons and Modules may be lost in crash)"), false);
 
 ConfigOptionBool optionEnforceCargoLimits("OpenApoc.NewFeature", "EnforceCargoLimits",
                                           tr("Enforce vehicle cargo limits"), false);
@@ -399,29 +402,29 @@ ConfigOptionBool optionAllowNearbyVehicleLootPickup("OpenApoc.NewFeature",
                                                     true);
 ConfigOptionBool optionAllowBuildingLootDeposit("OpenApoc.NewFeature", "AllowBuildingLootDeposit",
                                                 tr("Allow loot to be stashed in the building"),
-                                                true);
+                                                false);
 ConfigOptionBool optionArmoredRoads("OpenApoc.NewFeature", "ArmoredRoads", tr("Armored roads"),
-                                    true);
+                                    false);
 ConfigOptionBool optionVanillaCityControls("OpenApoc.NewFeature", "OpenApocCityControls",
-                                           tr("Improved city control scheme"), true);
+                                           tr("Improved city control scheme"), false);
 ConfigOptionBool optionCollapseRaidedBuilding("OpenApoc.NewFeature", "CollapseRaidedBuilding",
                                               tr("Successful raid collapses building"), false);
 ConfigOptionBool
     optionScrambleOnUnintentionalHit("OpenApoc.NewFeature", "ScrambleOnUnintentionalHit",
                                      tr("Any hit on hostile building provokes retaliation"), false);
 ConfigOptionBool optionMarketRight("OpenApoc.NewFeature", "MarketOnRight",
-                                   tr("Put market stock on the right side"), true);
+                                   tr("Put market stock on the right side"), false);
 ConfigOptionBool optionDGCrashingVehicles(
     "OpenApoc.NewFeature", "CrashingDimensionGate",
     tr("Uncapable vehicles crash when entering gates (Weapons and Modules may be lost in crash)"),
-    true);
+    false);
 ConfigOptionBool optionFuelCrashingVehicles(
     "OpenApoc.NewFeature", "CrashingOutOfFuel",
-    tr("Vehicles crash when out of fuel (Weapons and Modules may be lost in crash)"), true);
+    tr("Vehicles crash when out of fuel (Weapons and Modules may be lost in crash)"), false);
 ConfigOptionBool optionSkipTurbo("OpenApoc.NewFeature", "SkipTurboMovement",
                                  tr("Skip turbo movement calculations"), false);
 ConfigOptionBool optionRunAndKneel("OpenApoc.NewFeature", "RunAndKneel",
-                                   tr("All units run and kneel by default"), true);
+                                   tr("All units run and kneel by default"), false);
 ConfigOptionBool optionSeedRng("OpenApoc.NewFeature", "SeedRng", tr("Seed RNG on game start"),
                                true);
 ConfigOptionBool optionAutoReload("OpenApoc.NewFeature", "AutoReload",
@@ -436,7 +439,7 @@ ConfigOptionBool optionSingleSquadSelect("OpenApoc.NewFeature", "SingleSquadSele
 ConfigOptionBool
     optionATVUFOMission("OpenApoc.NewFeature", "ATVUFOMission",
                         tr("Allow All Terrain Vehicles (ATV) to initiate UFO recovery missions"),
-                        true);
+                        false);
 ConfigOptionInt
     optionMaxTileRepair("OpenApoc.Mod", "MaxTileRepair",
                         tr("Construction Vehicles will repair a maximum of X Tiles per night"), 5);
@@ -446,7 +449,7 @@ ConfigOptionFloat
                                      "pay for a Scenery Tile to be repaired"),
                                   10.0f);
 ConfigOptionBool optionLoadSameAmmo("OpenApoc.NewFeature", "LoadSameAmmo",
-                                    tr("Weapons autoreload only same ammo type"), true);
+                                    tr("Weapons autoreload only same ammo type"), false);
 ConfigOptionBool optionShowCurrentDimensionVehicles(
     "OpenApoc.NewFeature", "ShowCurrentDimensionVehicles",
     tr("Show vehicles in current dimension (or entering / leaving)"), true);
@@ -459,7 +462,8 @@ ConfigOptionBool formatAsCurrency("OpenApoc.NewFeature", "formatAsCurrency",
 ConfigOptionBool optionStunHostileAction("OpenApoc.Mod", "StunHostileAction",
                                          tr("Stunning hurts relationships"), false);
 ConfigOptionBool optionRaidHostileAction("OpenApoc.Mod", "RaidHostileAction",
-                                         tr("Initiating raid hurts relationships"), false);
+                                         tr("Initiating raid makes the owner fully hostile"),
+                                         false);
 ConfigOptionBool optionInvulnerableRoads("OpenApoc.Mod", "InvulnerableRoads",
                                          tr("(MOD) Invulnerable roads"), false);
 
