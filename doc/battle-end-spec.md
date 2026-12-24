@@ -240,3 +240,45 @@ piece worn down to nothing is lost during the battle belongs to the damage rules
   `BattleUnit::dropDown` drops what the original drops; armour no longer falls off a body. (Before:
   any downed unit dropped all its gear, armour after the rest.) What stays on a downed or dead
   unit is recovered after a win (section 3).
+
+## 9. Promotions
+
+At the end of a campaign battle (`0xB26F0`, only when the campaign flag, scenario +0x34 at
+`0x1ED2C8`, is 1) the battle program promotes some of X-COM's agents and lists them on the
+debriefing.
+
+- **Candidates**: units of the player's side (side 0) that are X-COM agents (type id 0, any of the
+  three kinds), still on the map or evacuated, alive, and conscious, or unconscious too when the
+  battle was won (`0x1ED32C` = 1 is the battle result).
+- **Order**: by battle score (+0x42, the sum of the values of the units the agent killed) from the
+  highest down to 5; units with the same score in the order of the unit list. A score below 5 is
+  never promoted, whatever the rank. Each unit is looked at once.
+- **Rank counts**: the whole X-COM soldier roster by rank (UFO2P `0xB0E0F` fills them at battle
+  start, scenario `0x1ED310`..`0x1ED328`), lowered by one for each X-COM soldier who dies in the
+  battle (`0x60080`). After each promotion the new rank's count rises by one; the old rank's count
+  is not lowered.
+- **Rules** (integer division):
+  - Rookie to Squaddie: score above 8;
+  - Squaddie to Squad Leader: squaddies / (squad leaders + 1) + rookies > 4;
+  - Squad Leader to Sergeant: squad leaders / (sergeants + 1) > 3;
+  - Sergeant to Captain: sergeants / (captains + 1) > 2;
+  - Captain to Colonel: captains / (colonels + 1) > 2;
+  - Colonel to Commander: no commander yet and more than one colonel.
+- **At most 7** promotions (the counter starts at -1 and stops at 6, `0xB29DC`). Each line shows
+  the name and the new rank at x 96, y 312 + 24 per line.
+- Each promotion adds 2 to the unit's value (+0x44), which goes back to the agent: a higher rank is
+  worth more as a kill and as a loss.
+
+The squaddie rule adds the rookies after the division (checked in the disassembly at
+`0xB2825`..`0xB283E`: the division comes first, then the rookie count is added). It reads like a
+slip for (rookies + squaddies) / (leaders + 1), the form OpenApoc had. The fork follows the
+original. **Question for others.**
+
+**OpenApoc** (`Battle::finishBattle`, `Battle::pickPromotions`): the rules above, counted from the
+player's living soldiers at the end of the battle (those killed in it left out), with the counts
+updated as promotions are made, at most 7, and none in a skirmish (the original's non-campaign
+battles have none). The debriefing has room for 7 names. (Before: no minimum score above Rookie,
+(rookies + squaddies) / (leaders + 1) for squaddies, > 2 for squad leaders, counts over every
+organisation's soldiers and never updated, unconscious agents promoted after a loss, at most 5.)
+Not done here: the +2 value per rank, which belongs with the units' values (commendations,
+maps-agents-ufopaedia.md A3).

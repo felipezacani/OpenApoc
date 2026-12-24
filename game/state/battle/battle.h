@@ -265,6 +265,10 @@ class Battle : public std::enable_shared_from_this<Battle>
 	// Notify about action happening
 	void notifyAction(Vec3<int> location = {-1, -1, -1}, StateRef<BattleUnit> actorUnit = nullptr);
 
+	// Which of the candidates (battle score, rank number) are promoted, in order, given how many
+	// soldiers hold each rank (doc/battle-end-spec.md section 9)
+	static std::vector<size_t> pickPromotions(const std::vector<std::pair<int, int>> &candidates,
+	                                          std::vector<int> rankCounts);
 	int killStrandedUnits(GameState &state, StateRef<Organisation> org, bool preview = false);
 	void abortMission(GameState &state);
 	void checkMissionEnd(GameState &state, bool retreated, bool forceReCheck = false);

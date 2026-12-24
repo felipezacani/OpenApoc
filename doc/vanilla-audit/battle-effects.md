@@ -227,6 +227,12 @@ OpenApoc (`battle.cpp:3305-3390`): rookie needs 9 (same); squaddie uses
 `(rookies + squaddies) / (leaders + 1) > 4`; leader -> sergeant uses `> 2`; no rating minimum for
 the others; unconscious agents qualify after a loss; at most 5.
 
+**Fixed** (commit "Battle: Promote agents by the original's rules"; rule in
+[battle-end-spec.md](../battle-end-spec.md) section 9). Settled against
+maps-agents-ufopaedia.md A2: candidates are all X-COM agent kinds (type id 0), not humans only;
+`0x1ED2C8` is the campaign flag; field +0x44 is the unit's value. OpenApoc also counted the
+soldiers of every organisation, not the player's only.
+
 ### 2.15 End-of-mission screen (low)
 
 Original (`0xB20B0` -> `0xB22F0`, picture `tacdata/debrief.pcx`): rows are the eight values from

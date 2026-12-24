@@ -3059,6 +3059,18 @@ void Battle::finishBattle(GameState &state)
 	auto aliens = state.getAliens();
 	state.current_battle->unloadResources(state);
 
+	// The player's soldiers by rank, those killed in the battle left out
+	// (doc/battle-end-spec.md section 9)
+	std::vector<int> rankCounts((int)Rank::Commander + 1, 0);
+	for (auto &a : state.agents)
+	{
+		if (a.second->owner == player && a.second->type->role == AgentType::Role::Soldier &&
+		    !a.second->isDead())
+		{
+			rankCounts[(int)a.second->rank]++;
+		}
+	}
+
 	// Remove active battle scanners and deactivate medikits and motion scanners
 	// and unprime any grenades or proximity mines
 	for (auto &u : state.current_battle->units)
@@ -3378,9 +3390,9 @@ void Battle::finishBattle(GameState &state)
 		state.current_battle->units.erase(u->id);
 	}
 
-	// Apply experience to stats of living agents + promotions
-	// Create list of units ranked by combatRating
-	std::map<int, std::list<sp<BattleUnit>>> unitsByRating;
+	// Apply experience to stats of living agents
+	std::vector<sp<BattleUnit>> candidates;
+	std::vector<std::pair<int, int>> candidateScores;
 	for (auto &u : state.current_battle->units)
 	{
 		if (!u.second->agent->type->allowsDirectControl)
@@ -3389,79 +3401,91 @@ void Battle::finishBattle(GameState &state)
 		}
 		u.second->processExperience(state);
 		u.second->completedMission();
-		unitsByRating[-u.second->combatRating].push_back(u.second);
-	}
-	// Create count of ranks
-	std::map<Rank, int> countRanks;
-	for (auto &a : state.agents)
-	{
-		if (!a.second->type->allowsDirectControl ||
-		    a.second->type->role != AgentType::Role::Soldier)
+		// Promotions: the player's soldiers still alive, conscious unless the player won
+		// (doc/battle-end-spec.md section 9)
+		if (u.second->owner == player && u.second->agent->type->role == AgentType::Role::Soldier &&
+		    !u.second->isDead() && (playerSecured || !u.second->isUnconscious()))
 		{
-			continue;
+			candidates.push_back(u.second);
+			candidateScores.push_back({u.second->combatRating, (int)u.second->agent->rank});
 		}
-		countRanks[a.second->rank]++;
 	}
-	// Rank up top 5 units from list that can accept promotion
-	for (auto &l : unitsByRating)
+	if (!state.current_battle->skirmish)
 	{
-		for (auto &u : l.second)
+		for (auto i : pickPromotions(candidateScores, rankCounts))
 		{
-			switch (u->agent->rank)
-			{
-				case Rank::Rookie:
-					if (u->combatRating < 9)
-					{
-						continue;
-					}
-					break;
-				case Rank::Squaddie:
-					if ((countRanks[Rank::Rookie] + countRanks[Rank::Squaddie]) /
-					        (countRanks[Rank::SquadLeader] + 1) <=
-					    4)
-					{
-						continue;
-					}
-					break;
-				case Rank::SquadLeader:
-					if (countRanks[Rank::SquadLeader] / (countRanks[Rank::Sergeant] + 1) <= 2)
-					{
-						continue;
-					}
-					break;
-				case Rank::Sergeant:
-					if (countRanks[Rank::Sergeant] / (countRanks[Rank::Captain] + 1) <= 2)
-					{
-						continue;
-					}
-					break;
-				case Rank::Captain:
-					if (countRanks[Rank::Captain] / (countRanks[Rank::Colonel] + 1) <= 2)
-					{
-						continue;
-					}
-					break;
-				case Rank::Colonel:
-					if (countRanks[Rank::Commander] > 0 || countRanks[Rank::Colonel] <= 1)
-					{
-						continue;
-					}
-					break;
-				case Rank::Commander:
-					continue;
-			}
+			auto &u = candidates[i];
 			u->agent->rank = (Rank)(((int)u->agent->rank) + 1);
 			state.current_battle->unitsPromoted.push_back({&state, u->id});
-			if (state.current_battle->unitsPromoted.size() >= 5)
-			{
-				break;
-			}
-		}
-		if (state.current_battle->unitsPromoted.size() >= 5)
-		{
-			break;
 		}
 	}
+}
+
+std::vector<size_t> Battle::pickPromotions(const std::vector<std::pair<int, int>> &candidates,
+                                           std::vector<int> rankCounts)
+{
+	enum
+	{
+		ROOKIE,
+		SQUADDIE,
+		SQUAD_LEADER,
+		SERGEANT,
+		CAPTAIN,
+		COLONEL,
+		COMMANDER
+	};
+	rankCounts.resize(COMMANDER + 1, 0);
+	auto &n = rankCounts;
+	std::vector<size_t> promoted;
+	int best = 0;
+	for (auto &c : candidates)
+	{
+		best = std::max(best, c.first);
+	}
+	// From the best score down to 5, then in the order of the units; at most 7 promotions
+	for (int score = best; score >= 5 && promoted.size() < 7; score--)
+	{
+		for (size_t i = 0; i < candidates.size() && promoted.size() < 7; i++)
+		{
+			if (candidates[i].first != score)
+			{
+				continue;
+			}
+			const int rank = candidates[i].second;
+			bool promote = false;
+			switch (rank)
+			{
+				case ROOKIE:
+					promote = score > 8;
+					break;
+				case SQUADDIE:
+					// As the original computes it (see the spec)
+					promote = n[SQUADDIE] / (n[SQUAD_LEADER] + 1) + n[ROOKIE] > 4;
+					break;
+				case SQUAD_LEADER:
+					promote = n[SQUAD_LEADER] / (n[SERGEANT] + 1) > 3;
+					break;
+				case SERGEANT:
+					promote = n[SERGEANT] / (n[CAPTAIN] + 1) > 2;
+					break;
+				case CAPTAIN:
+					promote = n[CAPTAIN] / (n[COLONEL] + 1) > 2;
+					break;
+				case COLONEL:
+					promote = n[COMMANDER] == 0 && n[COLONEL] > 1;
+					break;
+				default:
+					break;
+			}
+			if (promote)
+			{
+				// The new rank's count rises; the old one's is not lowered
+				n[rank + 1]++;
+				promoted.push_back(i);
+			}
+		}
+	}
+	return promoted;
 }
 
 // To be called after battle was finished, score screen was shown and before returning to cityscape

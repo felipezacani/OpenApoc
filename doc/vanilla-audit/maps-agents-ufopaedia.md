@@ -107,6 +107,11 @@ OpenApoc (`game/state/battle/battle.cpp:3305-3385`):
 - At most 5 promotions (`battle.cpp:3379/3384`).
 - No +2 value per rank.
 
+**Fixed** except the +2 value per rank (commit "Battle: Promote agents by the original's rules";
+rule in [battle-end-spec.md](../battle-end-spec.md) section 9). Corrections: `0x1ED32C` is the
+battle result (1 = won), so unconscious agents qualify after a win; the rank counts also drop by one
+for each X-COM soldier killed in the battle (TACP `0x60080`). The +2 per rank is left with A3.
+
 ### A3. Commendation points per kill (medium; documented but still wrong)
 
 Original: on a kill, TACP `0x6024A`-`0x60269` adds 1 to the killer's kills (+0x3C) and adds the victim's unit value to both the battle score (+0x42) and the commendation points (+0x40). The value is the type table's +0 byte plus 2 per rank: 10 for humans; egg 4, brainsucker 4, multiworm 8, hyperworm 5, chrysalis 3, anthropod 10, skeletoid 14, spitter 8, popper 8, megaspawn 30, psimorph 30, queenspawn 50, micronoid 15. The medal thresholds (200 / 400 / 700 / 1000 / 1500 at UFO2P `0x86D02`) apply to these points.
