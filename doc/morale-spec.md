@@ -242,19 +242,21 @@ Fixed in the fork (one commit per rule, see the commit messages and
 
 Not followed, and why:
 
-- **Panicked (1) in turn-based play** does not move: the tile it would go to comes from the
-  engine's behaviour positioning (`0x67110` scores the free tiles in a square of 3 to 9 tiles
-  around a unit in contact, `0x673A0` picks one by its cover from and distance to the enemies),
-  which the engine runs for every unit, not only for morale. OpenApoc has no such layer
-  (`UnitAIBehavior` is empty), so no unit, panicked or not, makes those moves. In real time the
-  state gives no move order of its own; the engine runs the same positioning for units in contact
-  there too (from `0x64B60`), and it is missing for the same reason. This belongs with the battle
-  AI and engine work, not with morale.
-- The engine's target choice (`0x67B60`, a score from distance with bonuses for the current and
-  earlier targets) is not ported; units in a state shoot at the nearest enemy their side sees, as
-  OpenApoc's other units do.
-- The original's links between line-of-sight blocks are the same for every unit; OpenApoc's are
-  per unit type, so a unit running away only uses links its type can walk.
+- **Panicked (1)** (section 4.2 item 1 and 4.1 item 1): the engine's positioning is now ported
+  ([battle-behaviour-spec.md](battle-behaviour-spec.md) sections 3 and 4). In turn-based play the
+  panicked unit runs to the cover tile (`UnitAIBehavior::findCoverTile`, from
+  `actLowMoraleTurnBased`); in real time it takes the positioning step as a safe unit
+  (`UnitAILowMorale` calls `UnitAIBehavior::positioningDue`). OpenApoc had no such layer.
+- **Target choice** (section 4): units in a state shoot at the engine's choice (`0x67B60`,
+  `UnitAIBehavior::chooseTarget`, battle-behaviour-spec.md section 5); OpenApoc took the nearest
+  enemy the side sees.
+- **Line-of-sight block links** (section 4.1 item 2): the panic run now uses the links between
+  blocks that are the same for every unit (`Battle::linkAvailable`, blocks that touch) and the
+  blocks' centres, as the original's block table (`0x136148`: links at +0x14, count at +0x5C,
+  centre at +0x10/+0x12); OpenApoc used the links and centres its pathfinding keeps per unit type.
+  The unit heads for the tile nearest the centre that it can stand on.
+
+All three are tested in `tests/test_og_behaviour.cpp`.
 
 Not followed on purpose (an original bug): the brainsucker's death counted twice for morale
 (section 2.2).

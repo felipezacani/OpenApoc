@@ -131,9 +131,11 @@ Original:
 Reactions **Fixed** on the fork in turn-based play ("Battle: Turn-based reactions follow the
 original's rules and the behaviour setting"): who reacts (side has seen the actor, strict value,
 affordability, explosions), and safe / cautious / aggressive choosing between moving away and
-firing, turning to an actor outside the view cone. The flee tile's score is an approximation and
-the real-time behaviour routine `0x65D70` is still not decoded; see
-[battle-behaviour-spec.md](../battle-behaviour-spec.md) (open questions).
+firing, turning to an actor outside the view cone. The cover tile (`0x67110`, `0x673A0`,
+`0x214E0`, `0x67930`), the line-of-fire tolerance, the run at stamina 21, the cautious "move
+instead of fire", the real-time positioning of `0x65D70` and the target choice `0x67B60` are
+**Fixed** too ("Battle: The engine's positioning, reactions and target choice as in the
+original"); see [battle-behaviour-spec.md](../battle-behaviour-spec.md) sections 2 to 5.
 
 OpenApoc:
 - `Battle::giveInterruptChanceToUnit` (`game/state/battle/battle.cpp:2870`..`2896`) has the same
@@ -308,9 +310,10 @@ Hidden movement can be paused, with the original's messages"); rule in
 1. The original's frame rate in battle, to settle the real-time fire-rate comparison (2.2) without
    the fork's tick convention.
 2. `0x80310`: how the throw power becomes a distance; throw accuracy.
-3. The vision ray's per-step cost and the cone width (`0x4AE20`).
-4. What the reacting unit does in `0xBDB20` (TU limit, number of shots) and the full real-time
-   behaviour routine `0x65D70` per setting.
+3. The vision ray's per-step cost and the cone width (`0x4AE20`): settled, battle-vision-spec.md
+   section 2 (seven sixteenths).
+4. What the reacting unit does in `0xBDB20` (TU limit, number of shots). The real-time behaviour
+   routine `0x65D70` per setting is settled (battle-behaviour-spec.md section 4).
 5. The extra terrain cost in `0x49B80` (half of `0x49E10`, probably stairs or height) and how it
    compares with OpenApoc's `movementCostIn`.
 6. In turn-based play, `0xBADA0` applies the tile's hazard (`0x7B090`) once per 4% of max TU

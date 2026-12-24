@@ -7,6 +7,7 @@
 #include "framework/sound.h"
 #include "game/state/battle/ai/aitype.h"
 #include "game/state/battle/ai/battleaioriginal.h"
+#include "game/state/battle/ai/unitaibehavior.h"
 #include "game/state/battle/ai/unitaihelper.h"
 #include "game/state/battle/battle.h"
 #include "game/state/battle/battlehazard.h"
@@ -466,6 +467,11 @@ bool BattleUnit::isInViewCone(Vec2<int> facing, Vec3<float> from, Vec3<float> to
 
 int BattleUnit::getEyeHeight(int fullHeight, BodyState bodyState)
 {
+	return getStanceHeight(fullHeight, bodyState) * 4 / 5;
+}
+
+int BattleUnit::getStanceHeight(int fullHeight, BodyState bodyState)
+{
 	int height = fullHeight;
 	switch (bodyState)
 	{
@@ -480,7 +486,7 @@ int BattleUnit::getEyeHeight(int fullHeight, BodyState bodyState)
 		default:
 			break;
 	}
-	return height * 4 / 5;
+	return height;
 }
 
 bool BattleUnit::isWithinVision(Vec3<int> pos)
@@ -2709,11 +2715,18 @@ std::optional<Vec3<int>> BattleUnit::getPanicRunDestination(GameState &state)
 		}
 		enemies.push_back((Vec3<int>)e.position);
 	}
+	// The links between blocks and their centres are the same for every unit, as in the
+	// original's block table (0x136148); the unit heads for the tile nearest the centre that its
+	// type can stand on
 	const auto type = getType();
 	const int count = (int)battle.losBlocks.size();
 	const int start = battle.getLosBlockID(position.x, position.y, position.z);
-	auto &links = battle.linkCost[type];
-	auto &centres = battle.blockCenterPos[type];
+	auto &links = battle.linkAvailable;
+	std::vector<Vec3<int>> centres;
+	for (auto &b : battle.losBlocks)
+	{
+		centres.push_back((b->start + b->end) / 2);
+	}
 	int current = -1;
 	int next = start;
 	for (int step = 0; step < 10 && next != current; step++)
@@ -2723,7 +2736,7 @@ std::optional<Vec3<int>> BattleUnit::getPanicRunDestination(GameState &state)
 		int bestSum = 0;
 		for (int i = 0; i < count; i++)
 		{
-			if (i == current || links[current + i * count] == -1)
+			if (i == current || !links[current + i * count])
 			{
 				continue;
 			}
@@ -2748,7 +2761,8 @@ std::optional<Vec3<int>> BattleUnit::getPanicRunDestination(GameState &state)
 	{
 		return std::nullopt;
 	}
-	return centres[current];
+	return battle.blockAvailable[type][current] ? battle.blockCenterPos[type][current]
+	                                            : centres[current];
 }
 
 Vec3<int> BattleUnit::getBerserkTarget(GameState &state, bool sameLevel)
@@ -2768,22 +2782,8 @@ Vec3<int> BattleUnit::getBerserkTarget(GameState &state, bool sameLevel)
 
 sp<BattleUnit> BattleUnit::getLowMoraleTarget(GameState &state)
 {
-	sp<BattleUnit> target;
-	float best = 0.0f;
-	for (auto &e : state.current_battle->visibleEnemies[owner])
-	{
-		if (!e->isConscious())
-		{
-			continue;
-		}
-		const float d = glm::distance(e->position, position);
-		if (!target || d < best)
-		{
-			target = e.getSp();
-			best = d;
-		}
-	}
-	return target;
+	// The engine's target choice (0x67B60, doc/battle-behaviour-spec.md 5)
+	return UnitAIBehavior::chooseTarget(state, *this);
 }
 
 void BattleUnit::actLowMoraleTurnBased(GameState &state)
@@ -2798,6 +2798,18 @@ void BattleUnit::actLowMoraleTurnBased(GameState &state)
 	{
 		switch (moraleState)
 		{
+			case MoraleState::Panic:
+			{
+				// Runs to the tile the engine's positioning picks (0xC0E10)
+				moraleActionPending = false;
+				coverTarget = UnitAIBehavior::findCoverTile(state, *this);
+				if (coverTarget.z >= 0 && coverTarget != (Vec3<int>)position &&
+				    setMission(state, BattleUnitMission::gotoLocation(*this, coverTarget)))
+				{
+					return;
+				}
+				break;
+			}
 			case MoraleState::PanicRun:
 				moraleActionPending = false;
 				if (auto destination = getPanicRunDestination(state))
