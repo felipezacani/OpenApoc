@@ -4,6 +4,7 @@
 #include "game/state/city/building.h"
 #include "game/state/city/city.h"
 #include "game/state/city/facility.h"
+#include "game/state/city/research.h"
 #include "game/state/city/vehicle.h"
 #include "game/state/gameevent.h"
 #include "game/state/gamestate.h"
@@ -121,26 +122,61 @@ void Base::die(GameState &state, bool collapse)
 			}
 		}
 	}
-	// Copy both lists before iterating: Agent::die() erases from currentBuilding->currentAgents
-	// and Vehicle::die() from currentBuilding->currentVehicles, so a range-for over the live set
-	// increments an iterator whose node has already been freed. Vehicle::die() already guards its
-	// own agent loop the same way.
-	auto agentsCopy = building->currentAgents;
-	for (auto a : agentsCopy)
+	// The original kills nobody and leaves the building standing: it goes to the Government, and
+	// the base's research, manufacturing, craft and people are dealt with below
+	// (doc/city-rules-spec.md 3)
+	const auto thisId = Base::getId(state, shared_from_this());
+	for (auto &f : facilities)
 	{
-		a->die(state, true);
+		if (!f->lab)
+		{
+			continue;
+		}
+		for (auto &a : f->lab->assigned_agents)
+		{
+			a->lab_assigned = nullptr;
+		}
+		f->lab->assigned_agents.clear();
+		// Research is unassigned and keeps its progress; manufacturing is cancelled
+		if (f->lab->current_project)
+		{
+			f->lab->current_project->current_lab = "";
+			f->lab->current_project = "";
+		}
+		state.research.labs.erase(f->lab.id);
+		f->lab = "";
 	}
-	auto vehiclesCopy = building->currentVehicles;
-	for (auto v : vehiclesCopy)
-	{
-		v->die(state, true);
-	}
+	auto lostBuilding = building;
 	building->base.clear();
 	building->owner = state.getGovernment();
-	building->collapse(state);
 	building.clear();
 
-	state.player_bases.erase(Base::getId(state, shared_from_this()));
+	state.player_bases.erase(thisId);
+	// Craft, then people, whose home was the lost base get the remaining bases' buildings in
+	// turn (round robin)
+	if (!state.player_bases.empty())
+	{
+		std::vector<StateRef<Building>> homes;
+		for (auto &b : state.player_bases)
+		{
+			homes.push_back(b.second->building);
+		}
+		size_t next = 0;
+		for (auto &v : state.vehicles)
+		{
+			if (v.second->owner == state.getPlayer() && v.second->homeBuilding == lostBuilding)
+			{
+				v.second->homeBuilding = homes[next++ % homes.size()];
+			}
+		}
+		for (auto &a : state.agents)
+		{
+			if (a.second->owner == state.getPlayer() && a.second->homeBuilding == lostBuilding)
+			{
+				a.second->homeBuilding = homes[next++ % homes.size()];
+			}
+		}
+	}
 	state.current_base.clear();
 	if (state.player_bases.empty())
 	{

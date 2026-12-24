@@ -1033,8 +1033,6 @@ void Building::collapse(GameState &state)
 
 void Building::buildingPartChange(GameState &state, Vec3<int> part, bool intact)
 {
-	// FIXME: Implement proper base / building dying when enough is destroyed
-	// Implement agents dying when building dies
 	if (intact)
 	{
 		buildingParts.insert(part);
@@ -1042,7 +1040,9 @@ void Building::buildingPartChange(GameState &state, Vec3<int> part, bool intact)
 	else
 	{
 		buildingParts.erase(part);
-		if (buildingParts.find(crewQuarters) == buildingParts.end())
+		// An OpenApoc extra: the original kills nobody when a building is damaged
+		if (config().getBool("OpenApoc.NewFeature.CrewQuartersCollapseKills") &&
+		    buildingParts.find(crewQuarters) == buildingParts.end())
 		{
 			// Copy the list before iterating since die() modifies currentAgents
 			auto agentsCopy = currentAgents;
@@ -1051,12 +1051,10 @@ void Building::buildingPartChange(GameState &state, Vec3<int> part, bool intact)
 				agent->die(state, true);
 			}
 		}
-		if (!isAlive())
+		// The base is lost once its building is below 10% intact (doc/city-rules-spec.md 3)
+		if (base && (isDestroyed() || !isAlive()))
 		{
-			if (base)
-			{
-				base->die(state, true);
-			}
+			base->die(state, true);
 		}
 	}
 }

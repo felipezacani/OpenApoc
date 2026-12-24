@@ -308,6 +308,9 @@ only when `isAlive()` is false, i.e. no building-part tile is left (`building.cp
 alien movement (`building.cpp:913`). game-sequence-spec.md's message table marks the message
 "Same (6517c0f6)"; the text is, the trigger is not. Bases survive far more damage in OpenApoc.
 
+**Fixed** on the fork with B8: "City: Lose a base as the original does" (doc/city-rules-spec.md
+3).
+
 #### B3. Investigate / Raid refused below 10% intact
 
 Original: the building screen's Investigate button (`0x714B6`) and Raid button (`0x717E1`) test
@@ -394,6 +397,10 @@ building (`base.cpp:127-136`), owner = Government, then `building->collapse(stat
 (`base.cpp:140`, every part made to fall). Not checked: whether the original's agents and craft at
 the lost base die elsewhere (after a lost base defence they are dead anyway).
 
+Settled 2026-12-24: nobody dies and no tile is touched; the routine also rehomes craft and people
+and releases research and manufacturing (doc/city-rules-spec.md 3). **Fixed** on the fork: "City:
+Lose a base as the original does".
+
 #### B9. Collapse and falling debris
 
 Original: destroying a tile (`0x7F8D0`) replaces it by its damaged form (+0x2A) repeatedly until
@@ -447,7 +454,8 @@ one damaged step, landing pads immune (original: not checked; likely constitutio
 - 37.91 "Illegal vehicle" use site not found.
 - Road traffic density and spawning were left to organisations-spec.md 6; road route planner to
   vehicle-ai-spec.md.
-- Whether agents at a lost base die in the original (B8).
+- Whether agents at a lost base die in the original (B8). Settled: they do not
+  (doc/city-rules-spec.md 3).
 
 ## Part C: people, travel, gates, screens, lighting (UFO2P_GOG vs fork master 400d4878)
 

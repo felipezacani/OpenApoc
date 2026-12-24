@@ -460,7 +460,8 @@ a destroyed building is lost with it (`0x70650`, then `0xB3DE0`).
 `VehicleAI::alienTargetBuilding` (section 11's `0x70AD0`), and an alien's `AttackBuilding` no
 longer ends by itself. Before, the order ended when OpenApoc judged the UFO's weapons too weak for
 the building (`Vehicle::canDamageBuilding`) or the building had no tile left, and the UFO fell back
-to its default flight with legs to spare. Not done: losing the base in a destroyed building.
+to its default flight with legs to spare. The base in a destroyed building is lost as well
+(doc/city-rules-spec.md 3).
 
 **Point-defence target** (`0x59530`): only for a vehicle with a point-defence weapon (weapon
 data flag `0x129B54`). The choice is stored in +0x164 (-1 for none) and made again at each

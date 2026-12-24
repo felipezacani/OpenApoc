@@ -61,6 +61,36 @@ their capacity is never used.
 OpenApoc treats a weapon with `max_ammo` 0 as one that never runs dry, so the extractor gives
 these weapons `max_ammo` 0. Saves made before the change keep the old rules data.
 
+## 3. Losing a base
+
+**When.** A base is lost (`0xB3DE0`):
+- when its building counts as destroyed (section 4: human city, below 10% intact) after a
+  projectile destroys one of its tiles (`0x55EE8`), after the Overspawn's step (`0x41580`), or
+  when an alien craft firing at the building finds no solid part left (`0x5A5A0`); each posts
+  "X-COM Base destroyed due to collapsing building." (24.36);
+- when an attack on it finds no defenders (`0xACB00`, "X-COM base destroyed by hostile
+  forces.", 24.44), or a base defence is lost (`0xB3FA0`).
+Falling debris does not test the base itself; the next hit does. OpenApoc tests it whenever the
+building loses a part (`Building::buildingPartChange`), which comes to the same.
+
+**What happens** (`0xB3DE0`, helper `0xB3F60`):
+1. The building goes to the Government; the base record is cleared, so its stores and its
+   contained aliens are lost.
+2. If no base is left the game is lost (`0x60BD0`). Otherwise:
+   - research topics at the base are unassigned and keep their progress;
+   - manufacturing orders at the base are cancelled, progress lost, nothing refunded;
+   - every X-COM craft, then every X-COM person, whose home is the lost base gets a new home,
+     handing out the remaining bases in turn (a round robin over the base slots).
+3. **Nobody is killed and no tile is touched.** Craft and people inside stay where they are, in
+   what is now a Government building, until the player moves them; nobody is ordered anywhere.
+
+Not followed in the original: deliveries and transfers still on their way to the lost base.
+OpenApoc keeps its own handling: purchases are refunded, transfers go to another base.
+
+**OpenApoc extra.** OpenApoc also killed every agent in a building when its crew-quarters tile
+was destroyed; the original has nothing like it. It is now the option
+`OpenApoc.NewFeature.CrewQuartersCollapseKills`, off by default.
+
 ## 4. Investigate and Raid refused for a destroyed building
 
 A building counts as **destroyed** when it is in the human city and below 10% intact: 10 x the

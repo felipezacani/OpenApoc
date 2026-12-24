@@ -146,6 +146,11 @@ craft and agents that are away (their homeBuilding keeps pointing at the lost bu
 the labs of the lost base are not removed from state.research.labs in that function. Not traced
 further; marked partial with medium confidence.
 
+Corrected 2026-12-24 (city lane): the table at `0xDE2B1` is the research topic table (+1 base,
++2 lab), not a transfer queue: the routine unassigns the base's research and keeps its progress;
+it does not touch transfers. It kills nobody and leaves the building standing. **Fixed** on the
+fork: "City: Lose a base as the original does" (doc/city-rules-spec.md 3).
+
 ### 2.7 Buying a base (price and checks)
 
 Original (`0x66460` screen, `0x66780` buy, `0x67550` create):

@@ -47,6 +47,7 @@ static const std::list<std::pair<UString, UString>> cityscapeList = {
     {"OpenApoc.NewFeature", "ShowNonXCOMVehiclesPrefix"},
     {"OpenApoc.NewFeature", "IsoOnlyFollow"},
     {"OpenApoc.NewFeature", "formatAsCurrency"},
+    {"OpenApoc.NewFeature", "CrewQuartersCollapseKills"},
     {"OpenApoc.Mod", "MaxTileRepair"},
     {"OpenApoc.Mod", "SceneryRepairCostFactor"},
     {"OpenApoc.Mod", "RaidHostileAction"},

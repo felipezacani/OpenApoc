@@ -93,6 +93,25 @@ Our upstream PRs already open are #1790-#1811; they are not repeated here.
 - **Depends on:** #1738 (the 10% measure).
 - **Status:** candidate, not opened.
 
+### pr/og-base-loss: Lose a base as the original does
+
+- **Fork commits:** "City: Lose a base as the original does"
+- **Scope:** a base is lost once its building is below 10% intact; `Base::die` no longer kills
+  the people and craft inside or collapses the building; it unassigns the base's research
+  (progress kept), removes its labs and workshops, and rehomes X-COM craft and people round robin
+  to the remaining bases. Killing everyone when the crew quarters fall becomes the option
+  `OpenApoc.NewFeature.CrewQuartersCollapseKills`, off by default.
+- **Spec file:** doc/base-loss-spec.md, from doc/city-rules-spec.md section 3
+- **Test:** tests/test_og_base_loss.cpp (upstream: add to TEST_LIST or a test_serialize-style
+  block until ci/auto-register-tests merges)
+- **Upstream code:** base.cpp and building.cpp are the same as the fork's apart from the 10%
+  measure (`isAtLeastTenPercentIntact`, from #1738) and `Building::isDestroyed` (from
+  pr/og-investigate-refusal); without them, the PR can keep the `!isAlive()` trigger and change
+  only `Base::die`. The fork's all-out attack (#1810) does not touch this code.
+- **Depends on:** #1738 for the 10% trigger; pr/og-investigate-refusal for `isDestroyed`
+  (or carry the one-line helper).
+- **Status:** candidate, not opened.
+
 ## Bases
 
 <!-- lane: bases. Entries below this line. -->

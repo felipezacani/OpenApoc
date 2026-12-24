@@ -143,6 +143,7 @@ void dumpOptionsToLog()
 	dumpOption(optionShowNonXCOMVehiclesPrefix);
 	dumpOption(isoOnlyFollow);
 	dumpOption(formatAsCurrency);
+	dumpOption(optionCrewQuartersCollapseKills);
 
 	dumpOption(optionStunHostileAction);
 	dumpOption(optionRaidHostileAction);
@@ -456,6 +457,11 @@ ConfigOptionBool isoOnlyFollow("OpenApoc.NewFeature", "IsoOnlyFollow",
                                tr("Don't follow vehicles in strategy view"), false);
 ConfigOptionBool formatAsCurrency("OpenApoc.NewFeature", "formatAsCurrency",
                                   tr("Use currency formatting"), true);
+// City extras that the original does not have; off by default (doc/openapoc-extras.md)
+ConfigOptionBool
+    optionCrewQuartersCollapseKills("OpenApoc.NewFeature", "CrewQuartersCollapseKills",
+                                    tr("Agents in a building die when its crew quarters collapse"),
+                                    false);
 ConfigOptionBool optionStunHostileAction("OpenApoc.Mod", "StunHostileAction",
                                          tr("Stunning hurts relationships"), false);
 ConfigOptionBool optionRaidHostileAction("OpenApoc.Mod", "RaidHostileAction",
