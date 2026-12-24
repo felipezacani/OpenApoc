@@ -169,6 +169,9 @@ maximum (17%); one with 9% of its TUs left recovers 1/64.
 OpenApoc (`battleunit.cpp:2428`..`2434`, run before the TUs are restored): 2 x max/64 with 18% or
 more TUs left, half that with 9..18%, nothing below. Resting units recover at most 3% per turn.
 
+**Fixed** on the fork ("Battle: Stamina as in the original"); rule in
+[battle-rules-spec.md](../battle-rules-spec.md) section 6.1.
+
 ### 2.6 Leg wounds and the TU floor (medium / low, confidence high)
 
 Original (`0xB9920`, turn start): max TU = base x (16s^2 - w^2) / (16s^2 + w^2) (rounded), then
@@ -228,7 +231,9 @@ original"); rules in [battle-rules-spec.md](../battle-rules-spec.md) section 4.
 - Running at half cost needs stamina >= 20 (`0x46FE8`); OpenApoc only needs `canRun()`
   (internal stamina > 5, original 0.5) (`battleunitmission.cpp:2346`).
 - Crawling with stamina below 5 costs tile x distance x movement speed / 4 (`0x46FBD`); not in
-  OpenApoc (`battleunitmission.cpp:2351`).
+  OpenApoc (`battleunitmission.cpp:2351`). This and the running bullet above **Fixed** on the fork
+  ("Battle: Stamina as in the original"); movement speed is +0x100 (TUs / 8, encumbrance, leg
+  wound); rule in [battle-rules-spec.md](../battle-rules-spec.md) section 6.3.
 - Every percentage cost is at least 1 TU in the original; OpenApoc's can be 0 for low-TU units.
   **Fixed** on the fork ("Battle: Percentage TU costs in quarter percent, at least 1"); the shot
   cost is also computed in quarter percent as in the original (`0x61B3D`), which OpenApoc did not
@@ -248,6 +253,12 @@ moving.
 OpenApoc: real time matches (10/20/30 internal per second, -10 prone, -30 running,
 `battleunit.cpp:2375`..`2420`); turn-based drain is per tile (6 running, 8..9 prone,
 `battleunitmission.cpp:2384`..`2405`, from a forum estimate).
+
+Settled 2026-12-24: the drain does run in turn-based play (the period is skipped only for a unit
+held still by +0x47E, and the rest part checks the turn-based flag `0x27A0EA`); the exertion flag
++0x104 is set when the unit fires (`0x5C7FE`, from the shot routine), and running drains only
+when not flying. **Fixed** on the fork ("Battle: Stamina as in the original"); rule in
+[battle-rules-spec.md](../battle-rules-spec.md) section 6.2.
 
 ### 2.12 Vision range (medium, confidence low)
 

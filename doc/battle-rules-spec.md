@@ -231,3 +231,47 @@ at a desk or a crate passed over or under it. The extractor now keeps the offset
 (`BattleMapPartType::aimOffset`) and `BattleUnit::getTileAimPosition` aims at it; a tile with no
 ground or feature keeps OpenApoc's point. Firing parallel to the ground (the
 AllowForceFiringParallel option) is an OpenApoc control and is unchanged.
+
+## 6. Stamina
+
+Stamina is a byte on the original's scale (max +0x68, current +0x69, up to 200); OpenApoc keeps it
+x10 internally. Values below are the original's.
+
+### 6.1 Turn start
+
+At the start of its side's turn, before its TUs are restored (`0xB71AF`..`0xB7211`), a unit
+recovers `max(1, max / 64) x ((TU left x 400 / max TU) / 36)`, capped at its maximum: 11 x max / 64
+for a unit that did nothing, max / 64 for one with 9% of its TUs left, nothing below.
+
+**OpenApoc** gave 2 x max / 64 with 18% or more left, half that from 9%, so a resting unit
+recovered at most 3% a turn instead of 17%. `BattleUnit::getTurnStaminaRecovery`.
+
+### 6.2 The stamina period
+
+Once a second of game time (every 36 counts of the battle clock, `0x65287`..`0x653B6`), in both
+modes:
+
+- a unit standing still recovers max(1, max / 64), in real time only;
+- a moving unit loses 1 if it fired since the last period, 1 if it is prone, and 3 if it is
+  running and not flying. What is lost is added to the stamina spent for experience.
+
+**OpenApoc** had the real-time part (without the firing term, and running drained flyers too) and
+in turn-based play charged a made-up amount per tile (6 running, 8..9 prone, from a forum
+estimate). `BattleUnit::updateStamina` now runs the period in both modes; `BattleUnit::exertion`
+marks a shot.
+
+### 6.3 Movement cost
+
+The cost of a step (`0x46F71`..`0x46FFC`) is the tile cost x distance, times a factor, divided by 4:
+
+- running: 1 with stamina 20 or more, else 2 (the walking cost);
+- walking: the unit's movement speed, at most 2;
+- prone: 3 with stamina 5 or more, else the movement speed.
+
+The movement speed (+0x100, `0x5B0E0`) is the base speed (+0xFE: TUs / 8, rounded up only above
+a half, 5..14; set at `0x1FDC0`) slowed by the weight carried with the TU formula of section 3.6,
+-1 for a humanoid with a leg wound, at least 1. A soldier with 60 TUs has speed 7, so an exhausted
+crawl costs 7/2 of a walking step instead of 3/2.
+
+**OpenApoc** halved the running cost while the unit could run at all (stamina above 0.5) and had
+no exhausted crawl. `BattleUnit::getMovementSpeed`.

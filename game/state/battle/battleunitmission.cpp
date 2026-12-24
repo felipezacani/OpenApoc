@@ -2139,8 +2139,6 @@ void BattleUnitMission::setPathTo(GameState &state, BattleUnit &u, Vec3<int> tar
 
 bool BattleUnitMission::advanceAlongPath(GameState &state, BattleUnit &u, Vec3<float> &dest)
 {
-	bool realTime = state.current_battle->mode == Battle::Mode::RealTime;
-
 	if (u.isUnconscious() || u.isDead() || currentPlannedPath.empty())
 	{
 		return false;
@@ -2356,16 +2354,25 @@ bool BattleUnitMission::advanceAlongPath(GameState &state, BattleUnit &u, Vec3<f
 		return false;
 	}
 
-	// Running and Proning adjusts cost
+	// Running and Proning adjusts cost. Running pays half only with stamina 20 or more on the
+	// original's scale; an exhausted crawl (below 5) costs by movement speed
+	// (doc/battle-rules-spec.md 6)
 	if (u.agent->canRun() && facingDelta == 0 && !jumped &&
-	    u.movement_mode == MovementMode::Running)
+	    u.movement_mode == MovementMode::Running && u.agent->modified_stats.stamina >= 200)
 	{
 		cost /= 2;
 	}
 	if (u.current_body_state == BodyState::Prone)
 	{
-		cost *= 3;
-		cost /= 2;
+		if (u.agent->modified_stats.stamina < 50)
+		{
+			cost = cost * u.getMovementSpeed() / 2;
+		}
+		else
+		{
+			cost *= 3;
+			cost /= 2;
+		}
 	}
 	int intCost = (int)cost;
 	// See if we can afford doing this move
@@ -2393,30 +2400,6 @@ bool BattleUnitMission::advanceAlongPath(GameState &state, BattleUnit &u, Vec3<f
 				break;
 		}
 		return false;
-	}
-
-	// Spend stamina TB.  As per Mell from forums it takes:
-	// - 0.6 vanilla stamina to run regardless of diagonal or not
-	// - 0.85 vanilla stamina to go prone regardless of diagonal or not
-	if (!realTime)
-	{
-		int staCost = 0;
-		if (u.current_body_state == BodyState::Prone)
-		{
-			staCost = randBoundsInclusive(state.rng, 8, 9);
-		}
-		else if (u.movement_mode == MovementMode::Running)
-		{
-			staCost = 6;
-		}
-		if (u.agent->modified_stats.stamina < staCost)
-		{
-			u.agent->modified_stats.stamina = 0;
-		}
-		else
-		{
-			u.agent->modified_stats.stamina -= staCost;
-		}
 	}
 
 	// Now finally we can go jumping

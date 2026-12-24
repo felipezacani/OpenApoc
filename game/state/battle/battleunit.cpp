@@ -2109,6 +2109,8 @@ void BattleUnit::update(GameState &state, unsigned int ticks)
 		// Unit regeneration
 		updateRegen(state, ticks);
 	}
+	// Stamina is spent by time in both modes (doc/battle-rules-spec.md 6)
+	updateStamina(state, ticks);
 	// Unit cloak - even in TB unit returns to cloaked after firing based on time
 	updateCloak(state, ticks);
 	// Unit events - was under fire, was requested to give way etc.
@@ -2453,68 +2455,83 @@ void BattleUnit::updateRegen(GameState &state, unsigned int ticks)
 		{
 			agent->modified_stats.psi_energy++;
 		}
-		// Sta regen or expenditure RT
-		if (realTime)
-		{
-			switch (current_movement_state)
-			{
-				// Regen if not moving
-				case MovementState::None:
-				{
-					int staRegen = agent->current_stats.stamina >= 1920
-					                   ? 30
-					                   : (agent->current_stats.stamina >= 1280 ? 20 : 10);
-					agent->modified_stats.stamina = std::min(
-					    agent->modified_stats.stamina + staRegen, agent->current_stats.stamina);
-				}
-				break;
-				// No expenditure for special movements
-				case MovementState::Strafing:
-				case MovementState::Brainsuck:
-					break;
-				// If Prone 1/sec
-				case MovementState::Reverse:
-				case MovementState::Normal:
-					if (current_body_state != BodyState::Prone)
-					{
-						break;
-					}
-					if (agent->modified_stats.stamina > 10)
-					{
-						agent->modified_stats.stamina -= 10;
-						experience.staminaSpent += 10;
-					}
-					else
-					{
-						agent->modified_stats.stamina = 0;
-					}
-					break;
-				// If Running 3/sec
-				case MovementState::Running:
-					if (agent->modified_stats.stamina > 30)
-					{
-						agent->modified_stats.stamina -= 30;
-						experience.staminaSpent += 30;
-					}
-					else
-					{
-						agent->modified_stats.stamina = 0;
-					}
-					break;
-			}
-		}
 	}
 	// Sta regen TB
 	if (!realTime)
 	{
-		int staRegen = agent->current_stats.stamina >= 1920
-		                   ? 60
-		                   : (agent->current_stats.stamina >= 1280 ? 40 : 20);
-		int tuLeft = 100 * agent->modified_stats.time_units / agent->current_stats.time_units;
-		staRegen = tuLeft < 9 ? 0 : (tuLeft < 18 ? staRegen / 2 : staRegen);
-		agent->modified_stats.stamina =
-		    std::min(agent->modified_stats.stamina + staRegen, agent->current_stats.stamina);
+		agent->modified_stats.stamina = std::min(
+		    agent->modified_stats.stamina + getTurnStaminaRecovery(), agent->current_stats.stamina);
 	}
+}
+
+int BattleUnit::getTurnStaminaRecovery() const
+{
+	// max(1, max / 64) for every 9% of the TUs left, on the original's scale (internal / 10)
+	const int maxTU = std::max(1, agent->current_stats.time_units);
+	const int perStep = std::max(1, agent->current_stats.stamina / 10 / 64);
+	return 10 * perStep * (agent->modified_stats.time_units * 400 / maxTU / 36);
+}
+
+void BattleUnit::updateStamina(GameState &state, unsigned int ticks)
+{
+	const bool realTime = state.current_battle->mode == Battle::Mode::RealTime;
+	staminaTicksAccumulated += ticks;
+	while (staminaTicksAccumulated >= TICKS_PER_SECOND)
+	{
+		staminaTicksAccumulated -= TICKS_PER_SECOND;
+		const bool moving = current_movement_state != MovementState::None &&
+		                    current_movement_state != MovementState::Brainsuck;
+		if (!moving)
+		{
+			// Rest recovers max(1, max / 64) in real time only
+			if (realTime)
+			{
+				agent->modified_stats.stamina =
+				    std::min(agent->modified_stats.stamina +
+				                 10 * std::max(1, agent->current_stats.stamina / 10 / 64),
+				             agent->current_stats.stamina);
+			}
+		}
+		else
+		{
+			// Firing while moving -1, moving prone -1, running (not flying) -3
+			int drain = exertion ? 10 : 0;
+			if (current_body_state == BodyState::Prone)
+			{
+				drain += 10;
+			}
+			if (current_movement_state == MovementState::Running &&
+			    current_body_state != BodyState::Flying)
+			{
+				drain += 30;
+			}
+			drain = std::min(drain, agent->modified_stats.stamina);
+			agent->modified_stats.stamina -= drain;
+			experience.staminaSpent += drain;
+		}
+		exertion = false;
+	}
+}
+
+int BattleUnit::getMovementSpeed() const
+{
+	// Base speed TU / 8 rounded, 5..14, slowed by encumbrance like the TUs and by a leg wound
+	int base = agent->current_stats.speed / 8 + (agent->current_stats.speed % 8 > 4 ? 1 : 0);
+	base = clamp(base, 5, 14);
+	int weight = 0;
+	for (auto &item : agent->equipment)
+	{
+		weight += item->getWeight();
+	}
+	const int s2 = 16 * agent->current_stats.strength * agent->current_stats.strength;
+	const int w2 = weight * weight;
+	int speed = std::max(0, (2 * base * (s2 - w2) + s2 + w2) / (2 * (s2 + w2)));
+	if (agent->type->bodyKind < 2 && fatalWounds.count(BodyPart::Legs) &&
+	    fatalWounds.at(BodyPart::Legs) > 0)
+	{
+		speed--;
+	}
+	return speed > 0 ? speed : 1;
 }
 
 void BattleUnit::updateEvents(GameState &state)
@@ -3845,6 +3862,7 @@ void BattleUnit::updateFiring(GameState &state, sp<AEquipment> &weaponLeft,
 					firingWeapon->fire(state, targetPosAdjusted,
 					                   targetingMode == TargetingMode::Unit ? targetUnit : nullptr);
 					cloakTicksAccumulated = 0;
+					exertion = true;
 					if (agent->type->inventory)
 					{
 						displayedItem = firingWeapon->type;

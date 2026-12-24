@@ -893,6 +893,8 @@
     <member>isHealing</member>
     <member>woundTicksAccumulated</member>
     <member>regenTicksAccumulated</member>
+    <member>staminaTicksAccumulated</member>
+    <member>exertion</member>
     <member>stunDamage</member>
     <member>enzymeDebuffTicksAccumulated</member>
     <member>fireDebuffTicksAccumulated</member>

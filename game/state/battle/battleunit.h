@@ -249,6 +249,10 @@ class BattleUnit : public StateObject<BattleUnit>, public std::enable_shared_fro
 	unsigned int woundTicksAccumulated = 0;
 	// Ticks towards next regeneration of stats (psi, stamina, stun)
 	unsigned int regenTicksAccumulated = 0;
+	// Ticks towards the next stamina period, in both modes (doc/battle-rules-spec.md 6)
+	unsigned int staminaTicksAccumulated = 0;
+	// Fired since the last stamina period: costs stamina when moving
+	bool exertion = false;
 	// Stun damage acquired
 	int stunDamage = 0;
 	// Ticks accumulated towards next enzyme hit
@@ -773,6 +777,12 @@ class BattleUnit : public StateObject<BattleUnit>, public std::enable_shared_fro
 	void updateWoundsAndHealing(GameState &state, unsigned int ticks);
 	// Updates unit's regeneration
 	void updateRegen(GameState &state, unsigned int ticks);
+	// The original's stamina period: rest in real time, drain while moving in both modes
+	void updateStamina(GameState &state, unsigned int ticks);
+	// Stamina recovered at the start of the unit's turn (doc/battle-rules-spec.md 6)
+	int getTurnStaminaRecovery() const;
+	// The original's movement speed, used for an exhausted crawl (doc/battle-rules-spec.md 6)
+	int getMovementSpeed() const;
 	// Updates unit give way request and events
 	void updateEvents(GameState &state);
 	// Updates unit's give way (give way if requested)
