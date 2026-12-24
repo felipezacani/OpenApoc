@@ -4,6 +4,7 @@
 #include "framework/framework.h"
 #include "framework/logger.h"
 #include "game/state/battle/battle.h"
+#include "game/state/battle/battlehazard.h"
 #include "game/state/battle/battleunit.h"
 #include "game/state/city/building.h"
 #include "game/state/city/city.h"
@@ -214,6 +215,24 @@ void checkTiming()
 	      format("66 steps a turn-based round ({0})", unit->enzymeDebuffIntensity));
 }
 
+void checkGas()
+{
+	auto state = startBattle();
+	auto unit = firstUnit(*state, state->getPlayer());
+	unit->enzymeDebuffIntensity = 10;
+	const Vec3<int> from = unit->position;
+	// One tile towards the middle of the map
+	const int step = from.x < state->current_battle->size.x / 2 ? 1 : -1;
+	const Vec3<int> to = from + Vec3<int>{step, 0, 0};
+	check(BattleHazardMap::get(*state, from) == 0 && BattleHazardMap::get(*state, to) == 0,
+	      "no gas to begin with");
+	unit->setPosition(*state, unit->position + Vec3<float>{(float)step, 0, 0});
+	check(BattleHazardMap::get(*state, from) == 0 && BattleHazardMap::get(*state, to) == 0,
+	      "moving leaves no Entropy gas");
+	unit->applyEnzymeEffect(*state);
+	check(BattleHazardMap::get(*state, to) != 0, "an Entropy step places gas on the unit's tile");
+}
+
 } // namespace
 
 int main(int argc, char **argv)
@@ -239,6 +258,7 @@ int main(int argc, char **argv)
 	checkWornArmour();
 	checkNaturalArmour();
 	checkTiming();
+	checkGas();
 
 	if (failed)
 	{

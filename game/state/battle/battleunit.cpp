@@ -328,9 +328,9 @@ void BattleUnit::setPosition(GameState &state, const Vec3<float> &pos, bool goal
 			state.current_battle->notifyScanners(position);
 			tilesMoved++;
 			// Spread hazards if this agent does so
-			// (this overrides enzyme hazards)
 			// (doc/explosions-and-hazards-spec.md 3.3; how much smoke the original's moving
-			// units leave was not mapped to OpenApoc's agent types)
+			// units leave was not mapped to OpenApoc's agent types). Entropy gas comes from the
+			// Entropy steps, not from moving (doc/entropy-spec.md section 2)
 			if (agent->type->spreadHazardDamageType)
 			{
 				BattleHazardMap::addSmoke(
@@ -338,11 +338,6 @@ void BattleUnit::setPosition(GameState &state, const Vec3<float> &pos, bool goal
 				    randBoundsInclusive(state.rng, 0, 10) +
 				        randBoundsInclusive(state.rng, agent->type->spreadHazardMinPower,
 				                            agent->type->spreadHazardMaxPower));
-			}
-			// Spawn enzyme hazards
-			else if (enzymeDebuffIntensity > 0)
-			{
-				spawnEnzymeSmoke(state);
 			}
 		}
 	}

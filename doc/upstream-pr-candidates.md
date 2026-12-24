@@ -919,3 +919,14 @@ its own. Upstream's hostility bands are `x < -50` (the fork's organisations work
 - **Upstream code:** same as the fork's.
 - **Depends on:** fix/psi-panic-stun (same test).
 - **Status:** candidate, not opened.
+
+### pr/og-entropy-gas: Entropy gas only on the Entropy steps
+
+- **Fork commits:** "Entropy gas comes from the Entropy steps only"
+- **Scope:** `BattleUnit::setPosition` no longer calls `spawnEnzymeSmoke` when an infected unit
+  moves; the call in `applyEnzymeEffect` stays.
+- **Spec file:** doc/entropy-spec.md section 2.
+- **Test:** `checkGas` in tests/test_og_entropy.cpp.
+- **Upstream code:** same as the fork's.
+- **Depends on:** pr/og-entropy (same test file).
+- **Status:** candidate, not opened.

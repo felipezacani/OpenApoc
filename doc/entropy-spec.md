@@ -62,6 +62,7 @@ Fixed in the fork (commit "Entropy follows the original"):
   or 6 times". That code is never reached: the routine clears what is left whenever it reaches the
   items step, whether or not the unit carries anything. It also said items are eaten "by weight x
   size"; it is by width x height only.
-- Not changed: the gas itself. OpenApoc places its smoke hazard (`spawnEnzymeSmoke`); the
-  original's Entropy gas and its strength rule belong with the hazard model
-  ([vanilla-audit/battle-effects.md](vanilla-audit/battle-effects.md) section 2.18).
+- **Gas** (section 2, step 1): OpenApoc placed the gas on every Entropy step and also whenever
+  the unit moved to another tile; now on the Entropy steps only. The strength rule and the smoke
+  model are the hazards lane's (`spawnEnzymeSmoke`,
+  [explosions-and-hazards-spec.md](explosions-and-hazards-spec.md)).
