@@ -583,6 +583,106 @@ its own. Upstream's hostility bands are `x < -50` (the fork's organisations work
 - **Upstream code:** the same; without the hazard candidate the landing smoke would use
   upstream's `placeHazard` instead of `BattleHazardMap::addSmoke`.
 - **Depends on:** pr/og-map-part-damage; pr/og-explosions-and-hazards for the smoke rule.
+- **Status:** candidate, not opened. Fork commit 64b80f91 adds the original's fall law and speed
+  unit to it (see pr/og-falling-law below; they can go up together).
+
+### pr/og-destroyed-items: Destroyed items go off as in the original
+
+- **Fork commits:** 94f27074
+- **Scope:** an item destroyed by a blast, fire, the entropy enzyme or a used-up shield follows the
+  original's item removal: grenades and mines go off one time in three at full and one time in
+  three with doubled falloff; each round of a gun or clip fires a stray shot (no firer) one time
+  in nine; six items have a blast of their own, extracted from item fields +0x0F / +0x10
+  (`destroyed_blast_power`, `destroyed_blast_depletion`). This is what `PayloadExplosion` turns
+  on. Projectiles with no firer are made safe (`Projectile` constructor, `handleProjectileHit`,
+  the interrupt chance).
+- **Spec file:** `doc/destroyed-items-spec.md`, from section 5.1 and bug 7.10 of
+  `doc/explosions-and-hazards-spec.md`; the PayloadExplosion entry of `doc/openapoc-extras.md`.
+- **Test:** `checkDestroyedItems` in `tests/test_og_hazards.cpp`, moved to
+  `test_og_destroyed_items.cpp`.
+- **Upstream code:** `AEquipment::explode` and `BattleItem::applyDamage` are the same as the fork's
+  before this change; the callers in `battleexplosion.cpp` and `battlehazard.cpp` only exist with
+  pr/og-explosions-and-hazards (upstream: the item loops of `BattleExplosion::damage` and
+  `BattleHazard::applyEffect`). The enzyme and shield hunks of `battleunit.cpp` apply by hand.
+- **Depends on:** pr/og-item-fire-resist (same extractor struct); none for the rule itself.
+- **Status:** candidate, not opened.
+
+### pr/og-instant-explosion-default: InstantExplosionDamage off by default
+
+- **Fork commits:** f0e86388
+- **Scope:** the option's default goes from on to off; with the original's blast model it only
+  skips the original's delay of (P / D) / 2 x 2 + 11 ticks.
+- **Spec file:** none; the InstantExplosionDamage entry of `doc/openapoc-extras.md`.
+- **Test:** the option line of `tests/test_og_option_defaults.cpp`.
+- **Upstream code:** one line in `framework/options.cpp`. Without
+  pr/og-explosions-and-hazards the option still chooses between OpenApoc's two growing blasts, so
+  upstream should only take it after that candidate.
+- **Depends on:** pr/og-explosions-and-hazards.
+- **Status:** candidate, not opened.
+
+### pr/og-hazard-flicker: Hazard pictures flicker in turn-based play
+
+- **Fork commits:** e6fbd140
+- **Scope:** in turn-based play a hazard frame above 0 is drawn one lower half of the time, a new
+  choice per tile every 72 original ticks (display only, no save change).
+- **Spec file:** section 3.7 and bug 7.11 of `doc/explosions-and-hazards-spec.md`.
+- **Test:** `checkFlicker` in `tests/test_og_hazards.cpp`.
+- **Upstream code:** upstream's `BattleHazard::getFrame` picks frames by lifetime; the flicker
+  would go into it the same way, keyed on `Battle::mode`.
+- **Depends on:** pr/og-explosions-and-hazards (the frame rule it modifies).
+- **Status:** candidate, not opened.
+
+### pr/og-popper-trail: The popper's smoke trail
+
+- **Fork commits:** adbd2c08
+- **Scope:** a popper leaves 3 x its speed (speed stat / 8 rounded, 5..14; a half walking, a
+  third prone) + random(10) smoke per tile, only while the player sees it; on the tile left in
+  real time and on the tile entered in turn-based play.
+- **Spec file:** section 3.8 and questions 8.7 / 8.8 of `doc/explosions-and-hazards-spec.md`.
+- **Test:** the trail checks at the end of `checkUnits` in `tests/test_og_hazards.cpp`.
+- **Upstream code:** `BattleUnit::setPosition`'s hazard spread is the same as the fork's before;
+  upstream places a `BattleHazard` with a TTL there instead of `BattleHazardMap::addSmoke`.
+- **Depends on:** pr/og-explosions-and-hazards (smoke rule).
+- **Status:** candidate, not opened.
+
+### pr/og-body-part-order: Body part numbers and natural armour order
+
+- **Fork commits:** 7404e4ea
+- **Scope:** the extractor reads agent type natural armour in the original's order (legs, body,
+  left arm, right arm, head, sixth), which swaps the head and legs values and the arms for aliens;
+  hazards and blasts pick random parts in that numbering; debris hits the body, or the head of a
+  prone unit.
+- **Spec file:** section 4.4 of `doc/explosions-and-hazards-spec.md`; also answers
+  `doc/damage-spec.md` question 2.
+- **Test:** `checkBodyParts` in `tests/test_og_hazards.cpp`, moved to `test_og_body_parts.cpp`.
+- **Upstream code:** the extractor lines are the same as the fork's before; the debris line is
+  upstream's flat-50 hit on the helmet (part of pr/og-falling-debris).
+- **Depends on:** none for the armour order; pr/og-falling-debris for the debris part.
+- **Status:** candidate, not opened.
+
+### pr/og-falling-law: Falling parts fall and hit as in the original
+
+- **Fork commits:** 64b80f91
+- **Scope:** falling map parts accelerate by the original's 248 / 2048 voxels per tick per tick
+  (OpenApoc's fell 22% faster); the debris damage speed is round(0.242 x the ticks fallen).
+- **Spec file:** section 6.3 of `doc/explosions-and-hazards-spec.md`.
+- **Test:** `checkDebris` in `tests/test_og_hazards.cpp`.
+- **Upstream code:** `BattleMapPart::updateFalling` is the same; the debris speed needs
+  pr/og-falling-debris.
+- **Depends on:** pr/og-falling-debris.
+- **Status:** candidate, not opened.
+
+### pr/og-burning-picture: The burning picture on units
+
+- **Fork commits:** 405ccea6
+- **Scope:** a burning unit shows frame 3 - burning / 25 (0..3) of the burning picture; OpenApoc
+  drew 4 x burning / 256.
+- **Spec file:** section 4.2 of `doc/explosions-and-hazards-spec.md`.
+- **Test:** the burning frame checks in `checkUnits` of `tests/test_og_hazards.cpp`.
+- **Upstream code:** `TileObjectBattleUnit::draw` is the same, but upstream draws by
+  `fireDebuffTicksRemaining`, a time counter, not the original's burning value, so this needs
+  pr/og-explosions-and-hazards.
+- **Depends on:** pr/og-explosions-and-hazards.
 - **Status:** candidate, not opened.
 
 ## Option defaults and extras
