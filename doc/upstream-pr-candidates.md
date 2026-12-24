@@ -1,0 +1,70 @@
+# Upstream PR candidates
+
+Fork changes that could go to `OpenApoc/OpenApoc`, recorded while upstream PRs are held back
+(decision 4 in [vanilla-plan.md](vanilla-plan.md)). Each entry is cut to become **one isolated PR**:
+branched from `upstream/master`, one rule or bug, its own spec and test files, no shared lists
+touched (rules in vanilla-plan.md, "Upstream PR candidates: keep them isolated").
+
+Our upstream PRs already open are #1790-#1811; they are not repeated here.
+
+## How to read an entry
+
+- **Branch / title:** the proposed upstream branch and PR title.
+- **Fork commits:** the commits on fork `master` that hold the change.
+- **Scope:** what the PR would change, in a few lines.
+- **Spec file:** the `doc/<topic>-spec.md` the PR would add, and where its text comes from in the
+  fork's `doc/`.
+- **Test:** the fork test, and how to register it upstream (upstream lists tests in
+  `tests/CMakeLists.txt` `TEST_LIST` or in a block like `test_serialize`'s, until candidate 0
+  merges).
+- **Upstream code:** the same as the fork's, or how it differs and what must be rewritten.
+- **Depends on:** other candidates or open PRs it needs first ("none" for most).
+- **Status:** candidate, not opened.
+
+## Infrastructure
+
+### ci/auto-register-tests: Register game state tests by name
+
+- **Fork commits:** 5386aaba
+- **Scope:** `tests/CMakeLists.txt` finds every `tests/test_og_*.cpp` and registers it with the
+  game state arguments `test_serialize` uses, so independent PRs add tests without editing the
+  shared list.
+- **Spec file:** none; the description explains the conflict it avoids.
+- **Test:** the build itself; a `test_og_*.cpp` file appears in `ctest -N`.
+- **Upstream code:** upstream's `tests/CMakeLists.txt` also has `TEST_SUPPORT_SOURCES` and a
+  `test_starting_base` special case; keep those, and add `${TEST_SUPPORT_SOURCES}` to the globbed
+  executables.
+- **Depends on:** none.
+- **Status:** candidate, not opened.
+
+## Battle units: aiming, time units, morale, psionics, promotions
+
+<!-- lane: battle units. Entries below this line. -->
+
+## Battle end and recovery
+
+<!-- lane: battle end. Entries below this line. -->
+
+## City
+
+<!-- lane: city. Entries below this line. -->
+
+## Bases
+
+<!-- lane: bases. Entries below this line. -->
+
+## Data and battle maps
+
+<!-- lane: data and maps. Entries below this line. -->
+
+## Ufopaedia and agent screens
+
+<!-- lane: ufopaedia. Entries below this line. -->
+
+## Explosions, fire, smoke and gas
+
+<!-- lane: hazards. Entries below this line. -->
+
+## Option defaults and extras
+
+<!-- lane: options. Entries below this line. -->
