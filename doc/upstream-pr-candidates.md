@@ -303,6 +303,22 @@ Our upstream PRs already open are #1790-#1811; they are not repeated here.
 - **Depends on:** none.
 - **Status:** candidate, not opened.
 
+### pr/og-alien-fleet-refresh: The alien fleet is back at full strength on each visit
+
+- **Fork commits:** "City: The alien fleet is back at full strength on each visit"
+- **Scope:** new `GameState::remakeAlienFleet`, called from `setCurrentCity` for the alien
+  dimension: every alien craft there gets its default equipment (full health, shield, ammo), loses
+  its orders and targets, gets the organisation-fighter profile and a new random free spot.
+  Fixes #1317.
+- **Spec file:** doc/alien-dimension-fleet-spec.md, from doc/city-rules-spec.md section 11
+- **Test:** tests/test_og_alien_fleet.cpp (upstream: add to TEST_LIST or a test_serialize-style
+  block until ci/auto-register-tests merges)
+- **Upstream code:** differs: upstream's `setCurrentCity` is the same, but its AI profiles and
+  `aiTarget`/`lastAttacker`/`givingUp` are fork-only; upstream would clear missions and restore
+  equipment only.
+- **Depends on:** the fork's vehicle AI for the profile part.
+- **Status:** candidate, not opened.
+
 ## Bases
 
 <!-- lane: bases. Entries below this line. -->

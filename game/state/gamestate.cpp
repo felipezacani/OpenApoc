@@ -420,6 +420,78 @@ void GameState::setCurrentCity(StateRef<City> city)
 	{
 		u->forceComplete();
 	}
+	if (city.id == "CITYMAP_ALIEN")
+	{
+		remakeAlienFleet();
+	}
+}
+
+void GameState::remakeAlienFleet()
+{
+	// The original deletes the alien dimension's craft when it is left and makes as many again,
+	// new, when it is entered (UFO2P 0x70710, 0x6DE50); restoring and moving each craft is the
+	// same
+	StateRef<City> alienCity = {this, "CITYMAP_ALIEN"};
+	if (!alienCity->map)
+	{
+		return;
+	}
+	auto &map = *alienCity->map;
+	for (auto &pair : vehicles)
+	{
+		auto &v = pair.second;
+		if (v->owner != getAliens() || v->city != alienCity || v->isDead() ||
+		    v->betweenDimensions || !v->tileObject || v->crashed || v->falling || v->sliding)
+		{
+			continue;
+		}
+		v->clearMissions(*this, true);
+		v->aiTarget.clear();
+		v->lastAttacker.clear();
+		v->givingUp = false;
+		v->equipDefaultEquipment(*this);
+		v->setAIProfile(*this, VehicleAIProfile::ORGANISATION_FIGHTER);
+		// A random place whose tiles hold no scenery and no other craft (0x60140)
+		const auto size = v->type->size.begin()->second;
+		for (int attempt = 0; attempt < 1000; attempt++)
+		{
+			const Vec3<int> pos = {20 + randBoundsInclusive(rng, 0, 99),
+			                       20 + randBoundsInclusive(rng, 0, 99),
+			                       2 + randBoundsInclusive(rng, 0, 8)};
+			bool free = true;
+			for (int x = pos.x; free && x < pos.x + size.x; x++)
+			{
+				for (int y = pos.y; free && y < pos.y + size.y; y++)
+				{
+					for (int z = pos.z; free && z < pos.z + size.z; z++)
+					{
+						if (!map.tileIsValid({x, y, z}))
+						{
+							continue;
+						}
+						auto tile = map.getTile(x, y, z);
+						if (tile->presentScenery)
+						{
+							free = false;
+						}
+						for (auto &o : tile->ownedObjects)
+						{
+							if (o->getType() == TileObject::Type::Vehicle && o != v->tileObject)
+							{
+								free = false;
+							}
+						}
+					}
+				}
+			}
+			if (free)
+			{
+				v->setPosition(Vec3<float>{pos} + Vec3<float>{0.5f, 0.5f, 0.5f});
+				v->goalPosition = v->position;
+				break;
+			}
+		}
+	}
 }
 
 void GameState::validate()

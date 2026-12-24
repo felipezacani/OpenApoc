@@ -71,7 +71,7 @@ difference from the original.
 | 40 | Fire-mode buttons and "Do not fire": radio behaviour, not applied at once | Battle UI | #1213, #734 | unknown | L-M | medium |
 | 41 | Brainsuckers jump higher in the original (3-4 levels) | Battle | #1384 | unknown | L | low |
 | 42 | Ammunition: partial clips refilled at mission end, guns start half empty, MAC preloaded with random ammo, HE size and wall hits | Battle / base | #738, #519, #1216, #685, #1336, #767, #637 | unknown | L-M | medium |
-| 43 | UFO damage and shields kept between alien-dimension visits | Alien dimension | #1317 | unknown | M | low (original rule not known) |
+| 43 | UFO damage and shields kept between alien-dimension visits | Alien dimension | #1317 | **yes** (UFO2P `0x70710` deletes the fleet on leaving, `0x6DE50` makes it new on entering). **Fixed**: "City: The alien fleet is back at full strength on each visit" (doc/city-rules-spec.md 11) | M | high |
 | 44 | Craft entering the alien dimension should auto-route to the next building (first visit: Sleeping Chamber) | Alien dimension | #761 | **yes** (UFO2P `0x6EEF0`: the first researched, unwon alien building; the human city sends it home, which OpenApoc did). **Fixed**: "City: Craft arriving in the alien dimension fly to the next building" (doc/city-rules-spec.md 11) | M | high |
 | 45 | Gate generator: opposite pillar disabled with its pair, lasers removed; alien building collapse incomplete | Alien dimension | #764, #765, #763, #264.11 | unknown | L | low |
 | 46 | Battle message log names unit types (e.g. "Building Security") instead of the organisation | Battle UI | #1751 | unknown | L | medium |

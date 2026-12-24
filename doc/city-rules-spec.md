@@ -156,6 +156,19 @@ order, then:
   a random point up to 5 tiles from the gate (x and y each - 5 + random(10)).
 OpenApoc only moved it up to 2 tiles in the alien dimension (#761).
 
+**The alien fleet between visits** (#1317). The original keeps a count of UFOs per type for each
+city (`0x143A6C`); a UFO that goes through a gate is added to the destination's count, one
+destroyed is taken off. When the view leaves the alien dimension, every alien craft there is
+deleted without a trace (`0x70710`); when it is entered again (`0x6E080`), as many are made as the
+counts say (`0x6DE50`): new craft at full health, shield and ammunition, with the organisation
+fighters' behaviour (hunt hostiles within 15 tiles, then return), each at a random spot
+(x, y = random(99), z = 1 + random(8) in the original's coordinates) whose cells hold no scenery
+and no craft (`0x60140`). So every visit meets the whole fleet, undamaged, in new places.
+OpenApoc keeps the alien fleet as persistent craft (the counts behave the same), so
+`GameState::remakeAlienFleet`, run when the alien dimension is shown, restores each one in place
+of making it again: full strength, orders and targets cleared, the fighters' profile, a new
+random free spot.
+
 ## 12. Deliberate differences: the shield and the Dimension Shifter
 
 Decided (vanilla-plan.md decision 1): the fork does not copy these two original bugs. They are

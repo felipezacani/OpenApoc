@@ -272,6 +272,9 @@ class GameState : public std::enable_shared_from_this<GameState>
 	void applyMods();
 
 	void setCurrentCity(StateRef<City> city);
+	// Each visit to the alien dimension meets its fleet at full strength in new places
+	// (doc/city-rules-spec.md 11)
+	void remakeAlienFleet();
 
 	// Validates gamestate, sanity checks for all the possible fuck-ups
 	void validate();
