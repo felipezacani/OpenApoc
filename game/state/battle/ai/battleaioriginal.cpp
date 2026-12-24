@@ -3398,7 +3398,10 @@ void BattleAIOriginal::resumeOrder(GameState &state, BattleUnit &u)
 void BattleAIOriginal::actOnItem(GameState &state, BattleUnit &u, const ItemOption &o)
 {
 	auto &battle = *state.current_battle;
-	if (!o.item || u.isAttacking() || u.isThrowing())
+	// The original skips only a unit with a command still queued (move, attack, hand moves,
+	// throw); a unit firing at what it sees still acts (TACP 0x8D130). OpenApoc carries out
+	// those commands at once, so only a throw under way is left.
+	if (!o.item || u.isThrowing())
 	{
 		return;
 	}
