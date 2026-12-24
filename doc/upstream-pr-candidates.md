@@ -289,6 +289,70 @@ section copied out.
 - **Depends on:** none.
 - **Status:** candidate, not opened.
 
+### fix/debug-hotkeys-option: Options: The debug hotkeys need an option, off by default
+
+- **Fork commits:** 640696ce, 0fd36ce7 (the option's declaration, left out of the first)
+- **Scope:** `OpenApoc.NewFeature.DebugHotkeys` (framework/options), listed in More Options; F1 in
+  `TileView` switches `debugHotkeyMode` only with it on.
+- **Spec file:** doc/openapoc-extras.md, the DebugHotkeys section
+- **Test:** `tests/test_og_option_defaults.cpp`, the DebugHotkeys line
+- **Upstream code:** same as the fork's (F1 always switches the mode upstream).
+- **Depends on:** none; fix/teleporter-cheat reads the same mode.
+- **Status:** candidate, not opened.
+
+### pr/og-other-hand-off: Battle: Switching an item on stops the other hand's gun in turn-based play
+
+- **Fork commits:** 49ba1b13
+- **Scope:** `BattleUnit::switchOffOtherHand`, called when a motion scanner or medikit is switched
+  on.
+- **Spec file:** doc/battle-rules-spec.md section 11
+- **Test:** `tests/test_og_tu_costs.cpp`, `checkOtherHand` (move it to its own file)
+- **Upstream code:** same as the fork's, except the motion scanner hunk, which sits in
+  pr/og-cloak-scanner's version of the scanner code.
+- **Depends on:** pr/og-cloak-scanner (scanner hunk).
+- **Status:** candidate, not opened.
+
+### pr/og-view-cone: Battle: The view cone, eye height and spitter sight as in the original
+
+- **Fork commits:** 70d1a354
+- **Scope:** `BattleUnit::getDirectionSector`, `isInViewCone`, `getEyeHeight`; `isWithinVision`
+  uses the cone for every unit (no all-round sight for static units); `getEyeLocation` and the
+  ray's end use the eye height; a spitter skips the ray within 33 fine units.
+- **Spec file:** doc/battle-vision-spec.md section 2
+- **Test:** `tests/test_og_vision.cpp`, `checkCone` and `checkEyes`
+- **Upstream code:** same as the fork's in `getEyeLocation`; `isWithinVision` and
+  `calculateVisionToUnit` are pr/og-sight-range's versions.
+- **Depends on:** pr/og-sight-range.
+- **Status:** candidate, not opened.
+
+### fix/ai-items-while-firing: Battle AI: The item layer also acts for units that are firing
+
+- **Fork commits:** 3b5d9fed
+- **Scope:** `BattleAIOriginal::actOnItem` skips only a unit throwing, not one attacking.
+- **Spec file:** doc/battle-ai-spec.md section 8 (acting on the chosen item)
+- **Test:** `tests/test_battle_ai.cpp`, the cloaking field in hand
+- **Upstream code:** none: `BattleAIOriginal` is the fork's (upstream PR #1740 carries it).
+- **Depends on:** the battle AI (#1740).
+- **Status:** candidate, not opened; fold into #1740 rather than a PR of its own.
+
+### pr/og-positioning: Battle: The engine's positioning, reactions and target choice as in the original
+
+- **Fork commits:** e150ebe1
+- **Scope:** `UnitAIBehavior` (cover tile `findCoverTile` with its rules, reaction choice,
+  line of fire, explosive test, target choice `chooseTarget`, real-time `positioningStep`);
+  `BattleUnit` cover fields (saved), `getStanceHeight`, the panicked unit's turn-based move,
+  `getLowMoraleTarget` and the panic run's shared block links; `UnitAILowMorale` runs the
+  positioning for a panicked unit; `UnitAIDefault`'s automatic fire takes `chooseTarget`.
+- **Spec file:** doc/battle-behaviour-spec.md sections 2 to 5; morale-spec.md section 8
+- **Test:** `tests/test_og_behaviour.cpp`
+- **Upstream code:** `UnitAIBehavior` is empty upstream; the morale hunks sit on the morale lane's
+  versions (`MoraleState::Panic`, `actLowMoraleTurnBased`, `getPanicRunDestination`), the
+  automatic fire hunk on upstream's `UnitAIDefault`.
+- **Depends on:** pr/og-reactions, pr/og-view-cone (cone and eye height), the morale lane's
+  morale states entry. Large; it could be split into the cover search with reactions, the
+  real-time step, and the target choice, in that order.
+- **Status:** candidate, not opened.
+
 ## Battle end and recovery
 
 <!-- lane: battle end. Entries below this line. -->
