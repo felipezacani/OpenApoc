@@ -197,6 +197,38 @@ anyone still aboard dies with it (section 1). OpenApoc's guessed per-type table 
 hours) is replaced. Not copied: at the ultra speed the original's time skip takes 9 steps a
 minute off wrecks, about twice the normal rate.
 
+## 10. People and taxis
+
+**Walking first** (UFO2P `0x32DD0`, `0x30540`). Everyone, X-COM soldiers and staff and
+organisation people alike, walks through the people tubes. A person in a building looks for a
+route first; only with a route does it leave. With none, or when a tube ahead is gone, it calls a
+taxi from the building it is in (a person stopped in the tubes first goes back into a building).
+
+**The taxi** (`0x7A890`). Refused when Transtellar is hostile to the person's organisation or
+that organisation is hostile to Transtellar (relation -50 or less, either way). Refused, an X-COM
+person gets "Unable to reach destination due to damaged people tube network and / or poor
+diplomatic relations with Transtellar." and stays where it is (it stops trying); others just stay.
+Otherwise Transtellar makes a taxi at the building for that person alone: an Airtaxi for rank 6
+(an organisation's leader or an X-COM Commander), an Autotaxi for everyone else. An Autotaxi needs
+a road route to the destination and an Airtaxi a landing pad; without one, the person tries again
+later. The taxi takes the person to the destination; there is no waiting time limit. A destroyed
+taxi kills the people aboard ("Unit killed" for X-COM people, section 1).
+
+**In OpenApoc.** `AgentMission::start` now finds the route before leaving the building and asks
+for a taxi when there is none (`AgentMission::requestTaxi`, with the two-way Transtellar test);
+`AgentMission::callTaxi`, each second from `Agent::updateEachSecond`, makes the taxi and puts the
+agent aboard. Staff no longer go straight to a taxi, hired and transferred agents walk too, and
+`Building::updateCargo` no longer sends ferries for agents. A staff member refused a taxi with no
+tube home is no longer sent home every second. The closest-building fallback in the tubes now
+takes the closest building. Soldiers waiting for a taxi at once instead of walking is an extra:
+`OpenApoc.NewFeature.AllowSoldierTaxiUse`, off by default.
+
+**Remaining differences** (small, not changed): people in transit do not arrive at once when time
+is skipped at the highest speed (the original puts them straight into their destination); a
+person stopped in the tubes enters the closest building instead of walking back; OpenApoc's tile
+route search (2000 steps) may give up on long routes where the original's 10-building search finds
+one (not measured).
+
 ## 11. Dimension gates
 
 **Where the gates are** (UFO2P `0x6EB10` at the new game, `0x70790` at each incursion; the

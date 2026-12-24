@@ -220,24 +220,9 @@ void Building::updateCargo(GameState &state)
 		bool spawnedFerry = false;
 		do
 		{
-			// See if cargo or passengers exist
-			bool needCallFerry = false;
+			// See if cargo exists; agents call their own taxis (AgentMission::callTaxi)
+			bool needCallFerry = !cargo.empty();
 			spawnedFerry = false;
-			if (!cargo.empty())
-			{
-				needCallFerry = true;
-			}
-			else
-				for (auto &a : currentAgents)
-				{
-					if (a->missions.empty() ||
-					    a->missions.front().type != AgentMission::MissionType::AwaitPickup)
-					{
-						continue;
-					}
-					needCallFerry = true;
-					break;
-				}
 			if (!needCallFerry)
 			{
 				break;
@@ -301,55 +286,6 @@ void Building::updateCargo(GameState &state)
 #endif
 				break;
 			}
-			// Ferry for agents
-			for (auto &a : currentAgents)
-			{
-				if (a->missions.empty() ||
-				    a->missions.front().type != AgentMission::MissionType::AwaitPickup)
-				{
-					continue;
-				}
-				// Find org that will ferry for us
-				StateRef<Organisation> ferryCompany;
-				for (auto &o : ferryCompanies)
-				{
-					if (o->isRelatedTo(a->owner) == Organisation::Relation::Hostile)
-					{
-						continue;
-					}
-					ferryCompany = o;
-					break;
-				}
-				// Noone wants to ferry for us
-				if (!ferryCompany)
-				{
-					continue;
-				}
-				// Find a vehicle type that will work for agents
-				std::list<StateRef<VehicleType>> ferries;
-				for (auto &t : state.vehicle_types)
-				{
-					if (t.second->provideFreightAgent)
-					{
-						ferries.emplace_back(&state, t.first);
-					}
-				}
-				if (ferries.empty())
-				{
-					LogError("There is no ferry type for agents in the game!?");
-					return;
-				}
-				// Spawn a random vehicle type and provide service
-				auto v = city->placeVehicle(state, pickRandom(state.rng, ferries), ferryCompany);
-				v->enterBuilding(state, thisRef);
-				v->provideService(state, true);
-				spawnedFerry = true;
-#ifdef DEBUG_VERBOSE_CARGO_SYSTEM
-				LogWarning("Spawned passenger ferry {0} owned by {1} at {2}", v->type.id,
-				           ferryCompany.id, thisRef.id);
-#endif
-				break;
-			}
 			// Finally clear empty cargo
 			for (auto it = cargo.begin(); it != cargo.end();)
 			{
@@ -400,20 +336,6 @@ void Building::updateCargo(GameState &state)
 		{
 			containsPurchase.insert(c.destination);
 		}
-	}
-	for (auto &a : currentAgents)
-	{
-		if (a->missions.empty() ||
-		    a->missions.front().type != AgentMission::MissionType::AwaitPickup)
-		{
-			continue;
-		}
-#ifdef DEBUG_VERBOSE_CARGO_SYSTEM
-		LogWarning("AGENT: {0} needs to deliver to {1}", thisRef.id,
-		           a->missions.front().targetBuilding.id);
-#endif
-		spaceNeeded[a->missions.front().targetBuilding][a->owner].resize(3);
-		spaceNeeded[a->missions.front().targetBuilding][a->owner][2]++;
 	}
 
 	// Step 04: Find if carrying capacity is satisfied by incoming ferries

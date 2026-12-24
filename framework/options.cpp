@@ -365,7 +365,7 @@ ConfigOptionBool
     optionAllowManualCargoFerry("OpenApoc.NewFeature", "AllowManualCargoFerry",
                                 tr("Allow manual ferrying of cargo and non-combatants"), true);
 ConfigOptionBool optionAllowSoldierTaxiUse("OpenApoc.NewFeature", "AllowSoldierTaxiUse",
-                                           tr("Allow soldiers to call taxi"), true);
+                                           tr("Allow soldiers to call taxi"), false);
 ConfigOptionBool optionAllowUnloadingClips("OpenApoc.NewFeature", "AdvancedInventoryControls",
                                            tr("Allow unloading clips and quick equip"), true);
 ConfigOptionBool optionPayloadExplosion("OpenApoc.NewFeature", "PayloadExplosion",

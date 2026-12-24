@@ -396,6 +396,23 @@ Our upstream PRs already open are #1790-#1811; they are not repeated here.
 - **Depends on:** the fork's vehicle AI for the wanted speed (ramp part only).
 - **Status:** candidate, not opened.
 
+### pr/og-people-travel: People walk first and call a Transtellar taxi only when no tube leads there
+
+- **Fork commits:** "City: People walk first and call a taxi only when no tube leads there"
+- **Scope:** `AgentMission::start` routes before leaving the building; with no route,
+  `requestTaxi` (refused when Transtellar is hostile either way, message for the player only) and
+  `callTaxi` (one Transtellar Autotaxi per agent, Airtaxi for rank 6, needs a road route or a
+  landing pad). Staff no longer forced into taxis; `Agent::hire`/`transfer` walk;
+  `Building::updateCargo` drops its agent ferries; the closest-building loop fix; no automatic
+  return while refused with no tube home; `AllowSoldierTaxiUse` default off.
+- **Spec file:** doc/people-travel-spec.md, from doc/city-rules-spec.md section 10
+- **Test:** tests/test_og_people_travel.cpp (upstream: add to TEST_LIST or a
+  test_serialize-style block until ci/auto-register-tests merges)
+- **Upstream code:** same in agentmission.cpp/.h, agent.cpp and building.cpp (upstream's ferry
+  code is the fork's); the option default differs (upstream on).
+- **Depends on:** pr/og-out-of-fuel-crew for "Unit killed" when a taxi is destroyed (optional).
+- **Status:** candidate, not opened.
+
 ## Bases
 
 <!-- lane: bases. Entries below this line. -->

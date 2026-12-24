@@ -560,6 +560,21 @@ road taxis carrying agents (which other organisations' vehicles spare, vehicle-a
 exist. How I know: decompile of 0x32DD0 and 0x7A890; OpenApoc read. Not checked: what `0x30540`
 does exactly (I read only its use as "route found or not"), whether walking speed matches.
 
+**Fixed** on the fork: "City: People walk first and call a taxi only when no tube leads there"
+(doc/city-rules-spec.md 10). Corrections, from a second reading:
+- Rank 6 is the same field for every person: an organisation's leader **and an X-COM
+  Commander** get the Airtaxi.
+- There is no 3-hour timeout in OpenApoc either: `PICKUP_TIMEOUT` is counted down but nothing ends
+  the wait on it; agents waited for ever.
+- OpenApoc's in-building "unable to reach" branch was dead (the agent left the building before
+  the route was tried), and its closest-building fallback picked the last building of the list
+  (the loop assigned the distance the wrong way round).
+- `0x30540` is a search over the building graph (tube links, at most 10 buildings deep, partial
+  routes allowed), with no owner test, like OpenApoc's tile search; the walking speed matches
+  (1/32 tile a step, about 1.8 game seconds a tile).
+- The taxi is called only from a building; a person who meets a destroyed tube while walking turns
+  back first and calls one from the building it reaches.
+
 #### C5-C6 Alien infiltration graph
 
 Original (`0x99DB0`, drawing; the screen is around `0x9A11B`). Each organisation has 56 int32

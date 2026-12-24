@@ -5,11 +5,15 @@
 #include "game/state/city/building.h"
 #include "game/state/city/city.h"
 #include "game/state/city/scenery.h"
+#include "game/state/city/vehicle.h"
+#include "game/state/city/vehiclemission.h"
 #include "game/state/gameevent.h"
 #include "game/state/gamestate.h"
 #include "game/state/rules/battle/battlecommonsamplelist.h"
 #include "game/state/rules/city/scenerytiletype.h"
+#include "game/state/rules/city/vehicletype.h"
 #include "game/state/shared/agent.h"
+#include "game/state/shared/organisation.h"
 #include "game/state/tilemap/tilemap.h"
 #include "library/strings_format.h"
 #include <glm/glm.hpp>
@@ -210,7 +214,7 @@ AgentMission AgentMission::gotoBuilding(GameState &, Agent &a, StateRef<Building
 	mission.type = MissionType::GotoBuilding;
 	mission.targetBuilding = target ? target : a.homeBuilding;
 	mission.allowTeleporter = allowTeleporter && a.type->role == AgentType::Role::Soldier;
-	mission.allowTaxi = allowTaxi || a.type->role != AgentType::Role::Soldier;
+	mission.allowTaxi = allowTaxi;
 	return mission;
 }
 
@@ -254,8 +258,85 @@ AgentMission AgentMission::investigateBuilding(GameState &, Agent &a, StateRef<B
 	mission.type = MissionType::InvestigateBuilding;
 	mission.targetBuilding = target;
 	mission.allowTeleporter = allowTeleporter && a.type->role == AgentType::Role::Soldier;
-	mission.allowTaxi = allowTaxi || a.type->role != AgentType::Role::Soldier;
+	mission.allowTaxi = allowTaxi;
 	return mission;
+}
+
+bool AgentMission::taxiRefused(GameState &state, const Agent &a)
+{
+	StateRef<Organisation> transtellar = {&state, "ORG_TRANSTELLAR"};
+	return transtellar->isRelatedTo(a.owner) == Organisation::Relation::Hostile ||
+	       a.owner->isRelatedTo(transtellar) == Organisation::Relation::Hostile;
+}
+
+void AgentMission::requestTaxi(GameState &state, Agent &a)
+{
+	if (taxiRefused(state, a))
+	{
+		// The agent stays where it is
+		if (a.owner == state.getPlayer())
+		{
+			fw().pushEvent(new GameAgentEvent(GameEventType::AgentUnableToReach,
+			                                  {&state, a.shared_from_this()}, true));
+		}
+		cancelled = true;
+		return;
+	}
+	a.addMission(state, AgentMission::awaitPickup(state, a, targetBuilding));
+}
+
+bool AgentMission::callTaxi(GameState &state, Agent &a)
+{
+	if (!a.currentBuilding || a.currentVehicle || a.missions.empty() ||
+	    a.missions.front().type != MissionType::AwaitPickup)
+	{
+		return false;
+	}
+	// Relations may have changed while waiting
+	if (taxiRefused(state, a))
+	{
+		if (a.owner == state.getPlayer())
+		{
+			fw().pushEvent(new GameAgentEvent(GameEventType::AgentUnableToReach,
+			                                  {&state, a.shared_from_this()}, true));
+		}
+		for (auto &m : a.missions)
+		{
+			m.cancelled = true;
+		}
+		return false;
+	}
+	auto from = a.currentBuilding;
+	auto target = a.missions.front().targetBuilding;
+	auto &city = from->city;
+	// An Airtaxi for rank 6, an Autotaxi for everyone else; one taxi for each agent
+	StateRef<VehicleType> type = {&state, a.rank == Rank::Commander ? "VEHICLETYPE_AIRTAXI"
+	                                                                : "VEHICLETYPE_AUTOTAXI"};
+	if (type->isGround())
+	{
+		if (from->carEntranceLocation.x < 0 || target->carEntranceLocation.x < 0)
+		{
+			return false;
+		}
+		auto path = city->findShortestPath(from->carEntranceLocation, target->carEntranceLocation,
+		                                   GroundVehicleTileHelper{*city->map, type->type});
+		if (path.empty() || path.back() != target->carEntranceLocation)
+		{
+			return false;
+		}
+	}
+	else if (from->landingPadLocations.empty())
+	{
+		return false;
+	}
+	auto v = city->placeVehicle(state, type, {&state, "ORG_TRANSTELLAR"}, from);
+	if (!v)
+	{
+		return false;
+	}
+	a.enterVehicle(state, {&state, v});
+	v->setMission(state, VehicleMission::offerService(state, *v));
+	return true;
 }
 
 bool AgentMission::teleportCheck(GameState &state, Agent &a)
@@ -394,40 +475,24 @@ void AgentMission::start(GameState &state, Agent &a)
 			{
 				return;
 			}
-			// Can order a taxi?
+			// Waiting for a taxi at once instead of walking (an extra)
 			if (a.currentBuilding && allowTaxi)
 			{
 				allowTaxi = false;
-				a.addMission(state, AgentMission::awaitPickup(state, a, targetBuilding));
+				requestTaxi(state, a);
 				return;
 			}
-			// Need leave building?
-			if (a.currentBuilding)
-			{
-				a.leaveBuilding(state, a.position);
-			}
-			// Need to path there?
+			// Walk first: find the route before leaving the building; with none, a taxi
+			// (doc/city-rules-spec.md 10)
 			if (currentPlannedPath.empty())
 			{
 				this->setPathTo(state, a, this->targetBuilding);
-				// Could not path
 				if (cancelled)
 				{
-					if (a.currentBuilding)
+					cancelled = false;
+					if (!a.currentBuilding)
 					{
-						fw().pushEvent(new GameAgentEvent(GameEventType::AgentUnableToReach,
-						                                  {&state, a.shared_from_this()}, true));
-					}
-					else
-					{
-						// FIXME: Implement agent pathing to closest building when in the field and
-						// unable to path
-						LogWarning("Implement agent pathing to closest building when in the field "
-						           "and unable to path to "
-						           "building");
-						// For now just get into closest building
-						fw().pushEvent(new GameAgentEvent(GameEventType::AgentUnableToReach,
-						                                  {&state, a.shared_from_this()}, true));
+						// Stopped in the tubes: into the closest building, and a taxi from there
 						float closestDistance = FLT_MAX;
 						StateRef<Building> closestBuilding;
 						for (auto &b : a.city->buildings)
@@ -435,14 +500,35 @@ void AgentMission::start(GameState &state, Agent &a)
 							auto distance = glm::length(a.position - (Vec3<float>)b->crewQuarters);
 							if (distance < closestDistance)
 							{
-								distance = closestDistance;
+								closestDistance = distance;
 								closestBuilding = b;
 							}
 						}
-						a.enterBuilding(state, closestBuilding);
+						if (closestBuilding)
+						{
+							a.enterBuilding(state, closestBuilding);
+						}
 					}
+					if (a.currentBuilding == targetBuilding)
+					{
+						return;
+					}
+					if (a.currentBuilding)
+					{
+						requestTaxi(state, a);
+					}
+					else
+					{
+						cancelled = true;
+					}
+					return;
 				}
 			}
+			if (a.currentBuilding)
+			{
+				a.leaveBuilding(state, a.position);
+			}
+			return;
 		}
 		case MissionType::Teleport:
 		{
