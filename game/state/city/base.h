@@ -15,6 +15,7 @@ class Building;
 class Facility;
 class GameState;
 class Organisation;
+class Vehicle;
 
 class Base : public StateObject<Base>, public std::enable_shared_from_this<Base>
 {
@@ -60,6 +61,13 @@ class Base : public StateObject<Base>, public std::enable_shared_from_this<Base>
 	// at the start of the game
 	static int getPurchasePrice(const Building &building);
 	static PurchaseError canPurchase(GameState &state, const Building &building);
+
+	// Transfers (doc/bases-spec.md, "Transfers")
+	// The transport company when every one is hostile to the player (goods and specimens cannot
+	// be transferred), else null
+	static StateRef<Organisation> getHostileTransportCompany(GameState &state);
+	// Make this base the craft's home and send it here, whatever it is doing
+	void transferVehicle(GameState &state, StateRef<Vehicle> vehicle);
 
 	void die(GameState &state, bool collapse);
 

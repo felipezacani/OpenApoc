@@ -247,6 +247,12 @@ base holds specimens even with no facility. Rules in [bases-spec.md](../bases-sp
    case OpenApoc can hit.
 3. Transfers: limits and messages match; the transport (Transtellar) and travel time were not
    compared.
+   **Settled and fixed** (commit "Transfers: Refuse goods as the row is raised and recall
+   transferred craft"): the original creates the Transtellar truck at the source base at once
+   (OpenApoc does the same with CallExistingFerry off, the default since the options lane), so the
+   travel time is the flight from the source base. Two differences fixed: the hostility refusal
+   (per row, goods and specimens only) and the recall of a craft that is away. See
+   [bases-spec.md](../bases-spec.md) section 6.
 4. Base loss (2.6): does OpenApoc rehome craft that are away from a lost base anywhere else (for
    example in Vehicle::die or a mission)? Not found, not proven absent.
 5. The second alien count at base +0x258 is always 0 in play; its purpose is unknown.

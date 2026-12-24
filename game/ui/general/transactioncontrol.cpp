@@ -761,6 +761,12 @@ void TransactionControl::setupCallbacks()
 	scrollBar->addCallback(FormEventType::ScrollBarChange, onScrollChange);
 }
 
+void TransactionControl::resetOrder()
+{
+	tradeState.cancelOrder();
+	scrollBar->setValue(tradeState.getBalance());
+}
+
 int TransactionControl::getCrewDelta(int index) const
 {
 	return isPerson ? -tradeState.shipmentsTotal(index) : 0;

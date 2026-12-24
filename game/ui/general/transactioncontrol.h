@@ -170,6 +170,8 @@ class TransactionControl : public Control
 	void setIndexLeft(int index);
 	void setIndexRight(int index);
 	void updateValues();
+	// Cancel the order between the shown sides and move the scroll bar back
+	void resetOrder();
 	const decltype(linked) &getLinked() const;
 
 	// Transferring/Buying/selling agent equipment and ammo

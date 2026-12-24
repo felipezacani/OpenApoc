@@ -5,6 +5,7 @@
 #include "game/state/city/city.h"
 #include "game/state/city/facility.h"
 #include "game/state/city/vehicle.h"
+#include "game/state/city/vehiclemission.h"
 #include "game/state/gameevent.h"
 #include "game/state/gamestate.h"
 #include "game/state/rules/aequipmenttype.h"
@@ -210,6 +211,41 @@ Base::PurchaseError Base::canPurchase(GameState &state, const Building &building
 		return PurchaseError::NoMoney;
 	}
 	return PurchaseError::NoError;
+}
+
+StateRef<Organisation> Base::getHostileTransportCompany(GameState &state)
+{
+	StateRef<Organisation> hostile;
+	for (auto &o : state.organisations)
+	{
+		if (!o.second->providesTransportationServices)
+		{
+			continue;
+		}
+		if (o.second->isRelatedTo(state.getPlayer()) != Organisation::Relation::Hostile)
+		{
+			return nullptr;
+		}
+		if (!hostile)
+		{
+			hostile = {&state, o.first};
+		}
+	}
+	return hostile;
+}
+
+void Base::transferVehicle(GameState &state, StateRef<Vehicle> vehicle)
+{
+	if (vehicle->homeBuilding == building)
+	{
+		return;
+	}
+	vehicle->homeBuilding = building;
+	// A craft already inside its new home is left alone
+	if (vehicle->currentBuilding != building)
+	{
+		vehicle->setMission(state, VehicleMission::gotoBuilding(state, *vehicle));
+	}
 }
 
 sp<Facility> Base::getFacility(Vec2<int> pos) const

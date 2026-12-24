@@ -241,3 +241,44 @@ vanishes once delivered. Before, the carrier was a Transtellar ferry. With CallE
 destroyed-building skip (a destroyed building is never chosen; the original would choose it and
 then fail to launch), its cargo expiry (6 hours, refunded) and its "seized" cargo, which only
 apply when a delivery is stuck and so do not arise with the original's carriers.
+
+### Transfers
+
+**Carriers** (`0xA1990`, pairs sorted by distance with `0xA1B30`, each applied by `0xA1B60`).
+Goods (`0xA28C0`) and specimens (`0xA2CB0`) go on a Transtellar Airtrans created on the spot in
+the source base's building, ordered to the destination base and leaving at once; a truck made
+earlier in the same confirmation, still in the source base, going to the same base and with
+room, is filled first. A new truck for specimens counts as 20 units of alien space (`0xA2E85`).
+Pairs of bases are handled nearest first. The trucks come from nothing (no Transtellar stock or
+park) and are removed on arrival (`0x5F5E0`, `0x91AF0`), where the goods are added without a
+storage check: "Transferred goods have arrived: " (28.485) or the specimen text 28.513.
+
+**Refusal while Transtellar is hostile** (row handler `0xA0A40`): when a row is raised on an item
+tab or the alien tab and Transtellar's attitude to X-COM is -50 or less, the row is put back and
+the game shows "Transtellar" (9.9) "This hostile organization refuses to carry out the requested
+transfer." (25.27). People and craft are never refused: they travel on their own.
+
+**Failures**: a truck that cannot be made (no free vehicle record of 80, no landing spot or route,
+cargo list full) leaves that row's remainder at the source base, and after all pairs the game
+shows "Industrial Action" (25.22) with 25.23. As for purchases, these come from the original's
+fixed tables and do not arise in OpenApoc.
+
+**Craft** (`0xA2B80`): the craft's home becomes the new base and it is ordered home at once,
+whatever it is doing; only a craft already inside its new home is left alone.
+
+**People** (`0xA2BC0`): the home changes and the lab or workshop assignment is cleared; someone
+in another building walks (people tubes, a Transtellar taxi only as a fallback); someone in a
+craft inside another building gets out and walks; someone in a craft out in the city only gets
+the new home. How agents travel is in [vanilla-audit/city.md](vanilla-audit/city.md).
+
+**Fork.** With CallExistingFerry off (the original's default) `Building::updateCargo` already
+creates a Transtellar Airtrans in the source building at once, which vanishes once delivered, so
+the carriers match. The transfer screen now refuses a goods or specimen row as it is raised when
+every transport company is hostile (`Base::getHostileTransportCompany`), with the original's
+title (the company's name) and text; it used to refuse the whole transfer on confirmation,
+people and craft included. A transferred craft is sent to its new home whatever it is doing
+(`Base::transferVehicle`); OpenApoc used to send it only when it was parked at its old home.
+Not changed: OpenApoc's 6-hour cargo expiry and "No free transport" warning, which belong to
+CallExistingFerry on (an OpenApoc option) or to a delivery that cannot start. The threshold is
+the same: OpenApoc's Hostile relation is an attitude of -50 or less
+([organisations-spec.md](organisations-spec.md) section 0).
