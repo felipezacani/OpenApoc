@@ -1809,6 +1809,9 @@ sp<BattleScanner> Battle::addScanner(GameState &state, AEquipment &item)
 	item.battleScanner = {&state, id};
 	scanner->holder = item.ownerAgent->unit;
 	scanner->lastPosition = scanner->holder->position;
+	// The original takes a first snapshot when it starts showing a holder's scanner
+	scanner->snapshot = scanner->takeSnapshot(state);
+	scanner->previousSnapshot = scanner->snapshot;
 	scanners[id] = scanner;
 	return scanner;
 }
@@ -2342,14 +2345,6 @@ void Battle::setVisible(StateRef<Organisation> org, int x, int y, int z, bool va
 }
 
 void Battle::queueVisionRefresh(Vec3<int> tile) { tilesChangedForVision.insert(tile); }
-
-void Battle::notifyScanners(Vec3<int> position)
-{
-	for (auto &s : scanners)
-	{
-		s.second->notifyMovement(position);
-	}
-}
 
 void Battle::notifyAction(Vec3<int> location, StateRef<BattleUnit> actorUnit)
 {

@@ -361,3 +361,42 @@ bit 2, kept at unit +0x2BC), it is on the destination's level, the destination i
 x or far y edge, and it is within one tile of it in x and y. **OpenApoc** only let a unit leave on
 the exit tile itself, so a flyer that could not settle there stayed. `BattleUnitMission::
 flyerAtEdgeExit`, checked when a move order that allows leaving ends.
+
+## 11. Cloaking field and motion scanner
+
+### 11.1 Cloaking field
+
+`0x75FA0`: a unit is cloaked whenever either hand holds a Personal Cloaking Field (general item
+26). It cannot be switched on or off, there is no delay, and firing does not uncloak it.
+**OpenApoc** needed 2 seconds in hand first and restarted that wait after every shot. Now
+`BattleUnit::updateCloak` cloaks at once while the field is held.
+
+### 11.2 Motion scanner
+
+Only the selected unit's scanner is shown, while it is conscious and has a scanner in use in a hand
+(`0xA10A0`). The grid is 41 x 41 tiles centred on the holder.
+
+- **Real time** (`0xA1150`, once per battle clock count, so faster at higher game speed): a cycle of
+  six steps. Step 0 keeps the snapshot, step 2 takes a new one (`0xA0C60`): 10 for every tile of
+  every unit whose whole footprint is inside (any level), plus the size byte (+0x3A, OpenApoc's
+  `BattleMapPartType::size`) of the ground, both walls and the feature of every tile on the
+  holder's level. Step 4 (`0xA0FF0`) adds the change between the two snapshots to each display
+  cell; a cell of 15 or more becomes 14, any other lit cell fades by 1. So moving units light up
+  (large ones in full), as do doors and parts that change, and everything fades in about 2
+  seconds. When a holder's scanner first shows, a snapshot is taken at once.
+- **Turn-based** (`0xA1280`, every frame): the display is cleared, and every unit within 20 tiles
+  in x and y adds half the tiles it moved since its side's turn began (+0x61) to its cell, at most
+  14 a cell. The original puts the holder one cell right of and below the centre it uses in real
+  time (index 882 = 21 x 41 + 21 for a centre at 20), so the picture shifts by a cell between the
+  modes; this is not copied.
+- Switching a scanner on costs 10% of the TUs in turn-based play (3.2, 3.7).
+
+The screen shows 38 x 39 of the grid, two pixels a cell, with the holder under the unit icon.
+
+**OpenApoc** lit the tile a unit entered for half a turn (one tile for large units), relit every
+unit whenever the holder moved and ignored map parts; turn-based it showed 5 + 2/3 of the tiles
+moved by the fastest unit in a cell. `BattleScanner` now holds the original's display and
+snapshots; `BattleScanner::getTurnBasedGrid` gives the turn-based picture.
+
+Not done: in turn-based play the original switches the other hand's item off when one is switched
+on (`0xA9790`); OpenApoc lets both stay on.

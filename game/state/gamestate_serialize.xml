@@ -2179,6 +2179,9 @@
   <object>
     <name>BattleScanner</name>
     <member>movementTicks</member>
+    <member>snapshot</member>
+    <member>previousSnapshot</member>
+    <member>cycleStep</member>
     <member>version</member>
     <member>updateTicksAccumulated</member>
     <member>lastPosition</member>

@@ -254,7 +254,6 @@ class Battle : public std::enable_shared_from_this<Battle>
 	void queueVisionRefresh(Vec3<int> tile);
 
 	// Notify scanners about movement at position
-	void notifyScanners(Vec3<int> position);
 
 	// Notify about action happening
 	void notifyAction(Vec3<int> location = {-1, -1, -1}, StateRef<BattleUnit> actorUnit = nullptr);

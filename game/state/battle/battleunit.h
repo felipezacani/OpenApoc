@@ -274,7 +274,8 @@ class BattleUnit : public StateObject<BattleUnit>, public std::enable_shared_fro
 	// TU to reserve for shot
 	int reserveShotCost = 0;
 	// Stealth, increases each turn, set to 0 when taking action or no stealth in hand
-	// Unit is cloaked when this is >= CLOAK_TICKS_REQUIRED_UNIT
+	// Unit is cloaked when this is >= CLOAK_TICKS_REQUIRED_UNIT: set at once while a cloaking
+	// field is in hand (doc/battle-rules-spec.md 11)
 	unsigned int cloakTicksAccumulated = 0;
 	// Ticks until sound is emitted
 	int ticksUntillNextCry = 0;

@@ -194,6 +194,21 @@ void checkWounds()
 	state->current_battle = nullptr;
 }
 
+// A cloaking field in hand cloaks at once (spec 11)
+void checkCloak()
+{
+	auto state = prepare();
+	auto s = makeSoldier(*state, "AEQUIPMENTTYPE_MARSEC_M4000_MACHINE_GUN",
+	                     "AEQUIPMENTTYPE_MARSEC_M4000_GUN_CLIP");
+	s.unit->updateCloak(*state, 1);
+	check(!s.unit->isCloaked(), "no cloak without a cloaking field");
+	s.agent->addEquipmentByType(*state, {state.get(), "AEQUIPMENTTYPE_PERSONAL_CLOAKING_FIELD"},
+	                            EquipmentSlotType::LeftHand, false);
+	s.unit->updateCloak(*state, 1);
+	check(s.unit->isCloaked(), "a cloaking field in hand cloaks at once");
+	state->current_battle = nullptr;
+}
+
 } // namespace
 
 int main(int argc, char **argv)
@@ -220,6 +235,7 @@ int main(int argc, char **argv)
 	checkBigItem();
 	checkBrainsucker();
 	checkWounds();
+	checkCloak();
 
 	if (failed)
 	{

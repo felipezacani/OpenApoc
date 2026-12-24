@@ -271,8 +271,6 @@ void BattleUnit::setPosition(GameState &state, const Vec3<float> &pos, bool goal
 		state.current_battle->notifyAction(position, {&state, id});
 		if ((Vec3<int>)oldPosition != (Vec3<int>)position)
 		{
-			// Notify motion scanners
-			state.current_battle->notifyScanners(position);
 			tilesMoved++;
 			// Spread hazards if this agent does so
 			// (this overrides enzyme hazards)
@@ -2140,7 +2138,7 @@ void BattleUnit::update(GameState &state, unsigned int ticks)
 	}
 	// Stamina is spent by time in both modes (doc/battle-rules-spec.md 6)
 	updateStamina(state, ticks);
-	// Unit cloak - even in TB unit returns to cloaked after firing based on time
+	// Unit cloak: cloaked while a cloaking field is in hand
 	updateCloak(state, ticks);
 	// Unit events - was under fire, was requested to give way etc.
 	updateEvents(state);
@@ -2248,22 +2246,18 @@ void BattleUnit::updateTB(GameState &state)
 	updateRegen(state, TICKS_REGEN_PER_TURN);
 }
 
-void BattleUnit::updateCloak(GameState &state [[maybe_unused]], unsigned int ticks)
+void BattleUnit::updateCloak(GameState &state [[maybe_unused]], unsigned int ticks [[maybe_unused]])
 {
 	if (isConscious())
 	{
 		auto e1 = agent->getFirstItemInSlot(EquipmentSlotType::LeftHand);
 		auto e2 = agent->getFirstItemInSlot(EquipmentSlotType::RightHand);
 
-		if (cloakTicksAccumulated < CLOAK_TICKS_REQUIRED_UNIT)
-		{
-			cloakTicksAccumulated += ticks;
-		}
-		if ((!e1 || e1->type->type != AEquipmentType::Type::CloakingField) &&
-		    (!e2 || e2->type->type != AEquipmentType::Type::CloakingField))
-		{
-			cloakTicksAccumulated = 0;
-		}
+		// The original cloaks a unit at once while a hand holds a cloaking field, and firing
+		// does not uncloak it (doc/battle-rules-spec.md 11)
+		const bool held = (e1 && e1->type->type == AEquipmentType::Type::CloakingField) ||
+		                  (e2 && e2->type->type == AEquipmentType::Type::CloakingField);
+		cloakTicksAccumulated = held ? CLOAK_TICKS_REQUIRED_UNIT : 0;
 	}
 }
 
@@ -3897,7 +3891,6 @@ void BattleUnit::updateFiring(GameState &state, sp<AEquipment> &weaponLeft,
 					// Can fire and can afford firing, FIRE!
 					firingWeapon->fire(state, targetPosAdjusted,
 					                   targetingMode == TargetingMode::Unit ? targetUnit : nullptr);
-					cloakTicksAccumulated = 0;
 					exertion = true;
 					if (agent->type->inventory)
 					{
