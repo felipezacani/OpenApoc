@@ -145,6 +145,8 @@ class GameManufactureEvent : public GameEvent
 	StateRef<Lab> lab;
 	unsigned done;
 	unsigned goal;
+	// Halted because the stores are full, not for lack of funds
+	bool storageFull = false;
 
 	GameManufactureEvent(GameEventType type, StateRef<ResearchTopic> topic, unsigned done,
 	                     unsigned goal, StateRef<Lab> lab);

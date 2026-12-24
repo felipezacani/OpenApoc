@@ -4420,12 +4420,14 @@ bool CityView::handleGameStateEvent(Event *e)
 					break;
 			}
 			setUpdateSpeed(CityUpdateSpeed::Pause);
-			auto message_box =
-			    mksp<MessageBox>(tr("MANUFACTURING HALTED"),
-			                     format("{0}\n{1}\n{2} {3}/{4}\n{5}", lab_base->name, item_name,
-			                            tr("Completion status:"), ev->done, ev->goal,
-			                            tr("Production costs exceed your available funds.")),
-			                     MessageBox::ButtonOptions::Ok);
+			auto message_box = mksp<MessageBox>(
+			    tr("MANUFACTURING HALTED"),
+			    format("{0}\n{1}\n{2} {3}/{4}\n{5}", lab_base->name, item_name,
+			           tr("Completion status:"), ev->done, ev->goal,
+			           ev->storageFull ? tr("There is insufficient space to store "
+			                                "production output of this item.")
+			                           : tr("Production costs exceed your available funds.")),
+			    MessageBox::ButtonOptions::Ok);
 			fw().stageQueueCommand({StageCmd::Command::PUSH, message_box});
 		}
 		break;

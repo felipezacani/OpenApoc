@@ -91,6 +91,13 @@ limit.
 
 How I know: decompile of `0xABEC0` and `0xAA5F0`; OpenApoc read and grepped.
 
+**Fixed** (commit "Workshops: Stop manufacturing when the stores are full"). Checked again, with
+two details the audit left out: the finished unit is stored without a check (the check is for
+the *next* unit), and the funds test is strict (a balance equal to the cost halts). The
+order-time check (open question 1) refuses an order whose first unit does not fit; now in
+OpenApoc's research select screen too. Rule in [bases-spec.md](../bases-spec.md) section 3.
+Test: `tests/test_og_workshop_storage.cpp`.
+
 ### 2.3 Alien containment space exceeded on arrival (missing)
 
 Original: when a craft unloads aliens at a base (`0x91AF0`):
@@ -199,7 +206,8 @@ facilities, vehicles and stores match.
 
 1. The order-time check in the workshop screen ("You do not have enough: Storage Space",
    37.254-37.256, near `0xA6ABA`) was seen but not compared with OpenApoc's manufacture
-   screen.
+   screen. **Settled:** see 2.2; `0xAAD30` computes the units the base can afford
+   and store, and a zero refuses the order.
 2. Buy/sell delivery: the original picks the supplier's building nearest the base (factories,
    functions 21-27, first), reuses a parked supplier truck with room, otherwise creates one, and
    refunds with "Industrial action" when it cannot. OpenApoc has its own ferry logic; not

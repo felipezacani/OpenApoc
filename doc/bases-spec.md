@@ -52,3 +52,41 @@ base screen shows the original's title and text.
 
 **Funds.** A balance equal to the cost is not enough: the cost must be less than the balance.
 OpenApoc allowed an equal balance; it now refuses it as the original does.
+
+## 3. Manufacturing
+
+Orders live in a 100-entry table (`0x141668`, 16 bytes: base, lab, product, units left, units
+done, progress). The research spec covers which products can be made (`0xAB090`).
+
+**Placing an order** (workshop screen, `0xA6A09` calling `0xAAD30`). The original works out how
+many units the base could make: the required items held, the balance divided by the unit cost,
+and the free stores space divided by the unit's size. When any of these is zero the order is
+refused with "You do not have enough:" (37.254) followed by what is missing: "Money" (37.255),
+"Storage Space" (37.256) or the item names, joined by ", ". Otherwise the order starts at one
+unit and the first unit's cost is charged at once. Craft need no storage space. The quantity
+buttons were not traced further; the per-unit check below covers them.
+
+**Each hour** (`0xABEC0`), for each order and each engineer working on it, the engineer's skill
+is added to the progress. When the progress reaches the unit's time:
+
+1. the unit is finished and goes into the base's stores (a clip as a full clip), without a
+   storage check: the space was checked before the unit was started;
+2. if it was the last unit, the order is complete ("Manufacture completed" pop-up);
+3. otherwise, before the next unit:
+   - if the balance is **not greater** than the unit cost, the order is cancelled with
+     "Manufacturing halted" (37.366) and the base, the item, "Completion status: done/total" and
+     "Production costs exceed your available funds." (37.363);
+   - else, if the base's free stores space is less than the unit's size (`0xAA5F0`: free space
+     is capacity minus usage, section 4; craft always pass), the order is cancelled with the
+     same pop-up ending in "There is insufficient space to store production output of this
+     item." (37.365);
+   - else the next unit's cost is charged.
+
+So the stores can end over capacity by at most the unit just finished (or by goods that arrive
+meanwhile), but no order keeps filling them.
+
+OpenApoc: `Lab::update` checks funds (strictly greater) and then storage before each next unit,
+and the halt pop-up shows the matching text (`GameManufactureEvent::storageFull`). The research
+select screen refuses an order whose first unit does not fit ("You do not have enough:\nStorage
+Space"), next to its existing funds refusal. Not reproduced: the original also stalls a craft
+order when its vehicle table (80 records) is full; OpenApoc has no such table.

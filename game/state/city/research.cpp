@@ -9,7 +9,9 @@
 #include "game/state/gameevent.h"
 #include "game/state/gamestate.h"
 #include "game/state/rules/aequipmenttype.h"
+#include "game/state/rules/city/vammotype.h"
 #include "game/state/rules/city/vehicletype.h"
+#include "game/state/rules/city/vequipmenttype.h"
 #include "game/state/shared/organisation.h"
 #include "library/strings_format.h"
 
@@ -26,6 +28,29 @@ void ResearchTopic::forceComplete()
 {
 	man_hours_progress = man_hours;
 	started = true;
+}
+
+bool ResearchTopic::fitsInStores(GameState &state, const Base &base) const
+{
+	int space = 0;
+	switch (item_type)
+	{
+		case ItemType::VehicleEquipment:
+			space = StateRef<VEquipmentType>{&state, itemId}->store_space;
+			break;
+		case ItemType::VehicleEquipmentAmmo:
+			space = StateRef<VAmmoType>{&state, itemId}->store_space;
+			break;
+		case ItemType::AgentEquipment:
+			// A clip takes the space of one clip
+			space = StateRef<AEquipmentType>{&state, itemId}->store_space;
+			break;
+		case ItemType::Craft:
+			return true;
+	}
+	const int free = base.getCapacityTotal(FacilityType::Capacity::Stores) -
+	                 base.getCapacityUsed(state, FacilityType::Capacity::Stores);
+	return free >= space;
 }
 
 bool ResearchDependency::satisfied() const
@@ -560,7 +585,13 @@ void Lab::update(unsigned int ticks, StateRef<Lab> lab, sp<GameState> state)
 					}
 					else
 					{
-						if (state->player->balance >= lab->current_project->cost)
+						// Before the next unit: the balance must exceed its cost, then the stores
+						// must have room for it (doc/bases-spec.md, "Manufacturing")
+						auto base = findLabBase(*state, lab);
+						const bool funds = state->player->balance > lab->current_project->cost;
+						const bool room =
+						    !base || lab->current_project->fitsInStores(*state, *base);
+						if (funds && room)
 						{
 							state->player->balance -= lab->current_project->cost;
 							lab->manufacture_man_hours_invested -= lab->current_project->man_hours;
@@ -570,6 +601,7 @@ void Lab::update(unsigned int ticks, StateRef<Lab> lab, sp<GameState> state)
 							auto event = new GameManufactureEvent(
 							    GameEventType::ManufactureHalted, lab->current_project,
 							    lab->manufacture_done, lab->manufacture_goal, lab);
+							event->storageFull = funds;
 							fw().pushEvent(event);
 							Lab::setResearch(lab, {state.get(), ""}, state);
 						}

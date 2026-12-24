@@ -115,6 +115,19 @@ void ResearchSelect::begin()
 				    list->setSelected(current_topic ? control_map[current_topic] : nullptr);
 				    return;
 			    }
+			    // The first unit must fit in the stores (doc/bases-spec.md, "Manufacturing")
+			    if (this->lab->type == ResearchTopic::Type::Engineering && state->current_base &&
+			        !topic->fitsInStores(*state, *state->current_base))
+			    {
+				    LogInfo("No storage space to manufacture");
+				    auto message_box =
+				        mksp<MessageBox>("", tr("You do not have enough:\nStorage Space"),
+				                         MessageBox::ButtonOptions::Ok);
+				    fw().stageQueueCommand({StageCmd::Command::PUSH, message_box});
+				    // Restore previous selection
+				    list->setSelected(current_topic ? control_map[current_topic] : nullptr);
+				    return;
+			    }
 		    }
 		    if (current_topic && topic != current_topic)
 		    {
