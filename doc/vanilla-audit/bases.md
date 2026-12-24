@@ -219,6 +219,12 @@ facilities, vehicles and stores match.
   unfinished one can be refused when the finished ones are full. OpenApoc always allows it. Not
   worth copying.
 
+**Fixed** (commit "Bases: Use the original's destroy refusal and containment texts"). Checked
+again: the original also has its own refusal texts for living quarters, stores and containment
+(37.9, 37.13, 37.29, 37.33), now used too. The containment button opens the screen when the
+base holds specimens even with no facility. Rules in [bases-spec.md](../bases-spec.md) sections
+1 and 2. Test: `tests/test_og_containment_empty.cpp` (the texts themselves are not tested).
+
 ## 3. Open questions
 
 1. The order-time check in the workshop screen ("You do not have enough: Storage Space",

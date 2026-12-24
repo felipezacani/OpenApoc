@@ -498,15 +498,8 @@ bool Base::alienContainmentExists() const
 
 bool Base::alienContainmentIsEmpty(GameState &state)
 {
-	for (const auto &f : facilities)
-	{
-		if (f->type->capacityType == FacilityType::Capacity::Aliens &&
-		    getCapacityUsed(state, f->type->capacityType) != 0)
-		{
-			return false;
-		}
-	}
-	return true;
+	// No specimens held, whether or not the base has a containment facility
+	return getCapacityUsed(state, FacilityType::Capacity::Aliens) == 0;
 }
 
 bool Base::checkAlienArrival(GameState &state, const std::map<UString, unsigned> &arrived)

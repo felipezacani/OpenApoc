@@ -51,6 +51,12 @@ forced, which closes only once the base fits (No keeps the player in it). A base
 specimens now arrive as cargo in the base's building, so they pass the same check once the city
 resumes.
 
+**Alien Containment button** (`0x67930`). It opens the containment screen when the base holds
+any specimen, whether or not it has a containment facility; otherwise "Alien Containment"
+(37.394) "Alien Containment is not in use at this base." (37.395). OpenApoc had its own "Alien
+Containment does not exist at this base." for a base without the facility; it now follows the
+original (`Base::alienContainmentIsEmpty` counts specimens, not facilities).
+
 ## 2. Facilities
 
 **The base grid.** Each base keeps an 8x8 grid of tile types. A facility's type is written on its
@@ -73,6 +79,24 @@ The starting base is placed without this check.
 
 OpenApoc: `Base::canBuildFacility` returns `TooManyLabs` for a paid build over the cap, and the
 base screen shows the original's title and text.
+
+**Destroying a facility** (`0x69C80`, check `0x6C700`). Corridors and the lift cannot be
+destroyed. Otherwise the original refuses, under the title "Facility in use" (37.370), with one
+text per kind:
+
+| Facility | Refused when | Text |
+|---|---|---|
+| Living Quarters | the people left would not fit | "Can't destroy: living quarters in use." (37.9) |
+| Stores | the stores left would be over-full | "Can't destroy: storage in use." (37.13) |
+| Alien Containment | the specimens would not fit | "Can't destroy: containment space in use." (37.29) |
+| Advanced Alien Containment | the same | "Can't destroy: advanced containment space in use." (37.33) |
+| Biochemistry / Quantum Physics lab | a research topic is assigned to it | "Can't destroy: Biochemistry lab in use." / "Can't destroy: Quantum physics lab in use." (37.367, 37.368) |
+| Workshop | it has an order with units left | "Can't destroy: workshop in use." (37.369) |
+
+Otherwise it asks "Destroy facility" (37.40) "Are you sure?" (37.41). OpenApoc had one generic
+"Cannot demolish this facility." for all; the base screen now shows the original's texts. (The
+original does not count a Living Quarters still being built, so destroying an unfinished one can
+be refused when the finished ones are full; this quirk is not copied.)
 
 **Funds.** A balance equal to the cost is not enough: the cost must be less than the balance.
 OpenApoc allowed an equal balance; it now refuses it as the original does.
