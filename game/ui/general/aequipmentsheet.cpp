@@ -2,6 +2,7 @@
 #include "forms/graphic.h"
 #include "forms/label.h"
 #include "game/state/gamestate.h"
+#include "game/state/gametime.h"
 #include "game/state/rules/battle/damage.h"
 
 namespace OpenApoc
@@ -68,13 +69,10 @@ void AEquipmentSheet::displayImplementation(sp<AEquipment> item, const AEquipmen
 
 	form->findControlTyped<Graphic>("SELECTED_IMAGE")->setImage(selectedImage);
 
+	// The lines are those of the original's item panel (doc/agent-screens-spec.md, section 6)
+	row = 1;
 	// when possible, the actual item's weight takes precedence
-	form->findControlTyped<Label>("LABEL_1_L")->setText(tr("Weight"));
-	form->findControlTyped<Label>("LABEL_1_R")
-	    ->setText(format("{0}", item ? item->getWeight() : itemType.weight));
-
-	form->findControlTyped<Label>("LABEL_2_L")->setText(tr("Storage"));
-	form->findControlTyped<Label>("LABEL_2_R")->setText(format("{0}", itemType.store_space));
+	setLine(tr("Weight"), format("{0}", item ? item->getWeight() : itemType.weight));
 
 	if (!researched)
 		return;
@@ -88,25 +86,7 @@ void AEquipmentSheet::displayImplementation(sp<AEquipment> item, const AEquipmen
 			displayAmmo(item, itemType);
 			break;
 		case AEquipmentType::Type::Weapon:
-			if (itemType.ammo_types.empty()) // weapon with built-in ammo like stun grapple
-			{
-				displayAmmo(item, itemType);
-			}
-			else if (item && item->getPayloadType()) // weapon with equipped ammo
-			{
-				displayAmmo(item, *item->getPayloadType());
-			}
-			else if (itemType.ammo_types.size() ==
-			         1) // weapon without ammo but a single ammo type like lawpistol
-			{
-				displayAmmo(item, **itemType.ammo_types.begin());
-			}
-			else
-			{
-				displayWeapon(
-				    item,
-				    itemType); // weapon without ammo but multiple ammo types like the autocannon
-			}
+			displayWeapon(item, itemType);
 			break;
 		case AEquipmentType::Type::Armor:
 			displayArmor(item, itemType);
@@ -116,91 +96,117 @@ void AEquipmentSheet::displayImplementation(sp<AEquipment> item, const AEquipmen
 	}
 }
 
+void AEquipmentSheet::setLine(const UString &label, const UString &value)
+{
+	if (row > 10)
+	{
+		return;
+	}
+	form->findControlTyped<Label>(format("LABEL_{0}_L", row))->setText(label);
+	form->findControlTyped<Label>(format("LABEL_{0}_R", row))->setText(value);
+	row++;
+}
+
+void AEquipmentSheet::setCentredLine(const UString &text)
+{
+	if (row > 10)
+	{
+		return;
+	}
+	form->findControlTyped<Label>(format("LABEL_{0}_C", row))->setText(text);
+	row++;
+}
+
 void AEquipmentSheet::displayGrenade(sp<AEquipment> item [[maybe_unused]],
                                      const AEquipmentType &itemType)
 {
-	form->findControlTyped<Label>("LABEL_3_C")->setText(itemType.damage_type->name);
+	setCentredLine(itemType.damage_type->name);
+	setLine(tr("Power"), format("{0}", itemType.damage));
+}
 
-	form->findControlTyped<Label>("LABEL_4_L")->setText(tr("Power"));
-	form->findControlTyped<Label>("LABEL_4_R")->setText(format("{0}", itemType.damage));
+void AEquipmentSheet::displayFiring(const AEquipmentType &payload)
+{
+	// Accuracy as shown everywhere (100 - stored), fire rate as 1000 / the original's reload
+	// time and range in the original's units of 16
+	setLine(tr("Accuracy"), format("{0}", payload.accuracy));
+	const int fireDelay = payload.fire_delay / (int)TICKS_MULTIPLIER;
+	setLine(tr("Fire rate"), format("{0}", fireDelay > 0 ? 1000 / fireDelay : 0));
+	setLine(tr("Range"), format("{0}", payload.getRangeInMetres()));
+}
+
+void AEquipmentSheet::displayPayload(const AEquipmentType &payload, int rounds)
+{
+	setCentredLine(tr("Ammo Type:"));
+	setCentredLine(payload.damage_type->name);
+	setLine(tr("Power"), format("{0}", payload.damage));
+	setLine(tr("Rounds"), format("{0}", rounds));
+	if (payload.turn_rate != 0)
+	{
+		setLine(tr("Turn rate"), format("{0}", payload.turn_rate));
+	}
 }
 
 void AEquipmentSheet::displayAmmo(sp<AEquipment> item, const AEquipmentType &itemType)
 {
-	form->findControlTyped<Label>("LABEL_3_L")->setText(tr("Accuracy"));
-	form->findControlTyped<Label>("LABEL_3_R")->setText(format("{0}", itemType.accuracy));
-
-	form->findControlTyped<Label>("LABEL_4_L")->setText(tr("Fire rate"));
-	form->findControlTyped<Label>("LABEL_4_R")
-	    ->setText(format("{0:.2f}", itemType.getRoundsPerSecond()));
-
-	form->findControlTyped<Label>("LABEL_5_L")->setText(tr("Range"));
-	form->findControlTyped<Label>("LABEL_5_R")->setText(format("{0}", itemType.getRangeInTiles()));
-
-	form->findControlTyped<Label>("LABEL_6_C")->setText(tr("Ammo Type:"));
-	form->findControlTyped<Label>("LABEL_7_C")->setText(itemType.damage_type->name);
-
-	form->findControlTyped<Label>("LABEL_8_L")->setText(tr("Power"));
-	form->findControlTyped<Label>("LABEL_8_R")->setText(format("{0}", itemType.damage));
-
-	form->findControlTyped<Label>("LABEL_9_L")->setText(tr("Rounds"));
-	form->findControlTyped<Label>("LABEL_9_R")
-	    ->setText(item ? format("{0} / {1}", item->ammo, itemType.max_ammo)
-	                   : format("{0}", itemType.max_ammo));
-	if (itemType.recharge > 0)
-	{
-		form->findControlTyped<Label>("LABEL_10_C")->setText(tr("(Recharges)"));
-	}
+	displayPayload(itemType, item ? item->ammo : itemType.max_ammo);
 }
 
-void AEquipmentSheet::displayWeapon(sp<AEquipment> item [[maybe_unused]],
-                                    const AEquipmentType &itemType)
+void AEquipmentSheet::displayWeapon(sp<AEquipment> item, const AEquipmentType &itemType)
 {
 	if (itemType.ammo_types.empty())
 	{
-		LogError("Ammo weapon without any ammo types?");
+		// built-in ammunition, which recharges
+		displayFiring(itemType);
+		setCentredLine(tr("Ammo Type:"));
+		setCentredLine(itemType.damage_type->name);
+		setLine(tr("Power"), format("{0}", itemType.damage));
+		setLine(tr("Rounds"), format("{0}", itemType.max_ammo));
+		if (itemType.recharge > 0)
+		{
+			setCentredLine(tr("(Recharges)"));
+		}
 		return;
 	}
 
-	auto &ammoType = *itemType.ammo_types.begin();
-	form->findControlTyped<Label>("LABEL_3_L")->setText(tr("Accuracy"));
-	form->findControlTyped<Label>("LABEL_3_R")->setText(format("{0}", ammoType->accuracy));
+	auto payload = item ? item->getPayloadType() : nullptr;
+	if (payload && item->ammo > 0)
+	{
+		displayFiring(*payload);
+		displayPayload(*payload, item->ammo);
+		return;
+	}
 
-	form->findControlTyped<Label>("LABEL_4_L")->setText(tr("Fire rate"));
-	form->findControlTyped<Label>("LABEL_4_R")
-	    ->setText(format("{0:.2f}", ammoType->getRoundsPerSecond()));
-
-	form->findControlTyped<Label>("LABEL_5_L")->setText(tr("Range"));
-	form->findControlTyped<Label>("LABEL_5_R")->setText(format("{0}", ammoType->getRangeInTiles()));
-
-	form->findControlTyped<Label>("LABEL_6_C")->setText(tr("Ammo types:"));
-	int ammoNum = 1;
-	int currentY = label7CPos;
+	// Not loaded: the first clip's firing lines, then every researched clip it takes
+	displayFiring(**itemType.ammo_types.begin());
+	setCentredLine(tr("Ammo types:"));
+	int currentY =
+	    form->findControlTyped<Label>(format("LABEL_{0}_C", std::min(row, 10)))->Location.y;
 	for (auto &ammo : itemType.ammo_types)
 	{
-		auto ammoLabel = form->findControlTyped<Label>(format("LABEL_{0}_C", 6 + ammoNum));
+		if (!ammo->isResearched())
+		{
+			continue;
+		}
+		if (row > 10)
+		{
+			break;
+		}
+		auto ammoLabel = form->findControlTyped<Label>(format("LABEL_{0}_C", row));
 		ammoLabel->WordWrap = true;
 		ammoLabel->setText(ammo->name);
 
 		int height = ammoLabel->wordWrapped ? wrappedYSize : singleYSize;
 		ammoLabel->Size.y = height;
 		ammoLabel->Location.y = currentY;
-
 		currentY += height;
-
-		if (++ammoNum >= 4)
-		{
-			break;
-		}
+		row++;
 	}
 }
 
-void AEquipmentSheet::displayArmor(sp<AEquipment> item, const AEquipmentType &itemType)
+void AEquipmentSheet::displayArmor(sp<AEquipment> item [[maybe_unused]],
+                                   const AEquipmentType &itemType)
 {
-	form->findControlTyped<Label>("LABEL_3_L")->setText(tr("Protection"));
-	form->findControlTyped<Label>("LABEL_3_R")
-	    ->setText(item ? format("{0} / {1}", item->armor, itemType.armor)
-	                   : format("{0}", itemType.armor));
+	setLine(tr("Protection"), format("{0}", itemType.armor));
 }
 
 void AEquipmentSheet::displayOther(sp<AEquipment> item [[maybe_unused]],

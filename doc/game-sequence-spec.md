@@ -448,9 +448,11 @@ the original posts it under toggle 11 (a bug not reproduced).
 | Mission completed in Alien building. (and the other after-battle lines) | After a battle, by kind | 0 | Same |
 | Welcome to X-COM Apocalypse | New game | 0 | Ticker only, not in the log |
 
-Group 24 also holds texts no code uses (alien corpse found, building purchase refusals, illegal
-road vehicle, staff resignations, VIP attacks, dimension gate spotted, acquisitions) and "There has
-been an explosion.", whose trigger (a vehicle mission nobody sets) looks unreachable.
+Group 24 also holds texts no code uses (alien corpse found, illegal road vehicle, staff
+resignations, VIP attacks, dimension gate spotted, acquisitions) and "There has been an
+explosion.", whose trigger (a vehicle mission nobody sets) looks unreachable. The building
+purchase refusals (24.3, 24.4, 24.5, 24.37) are used, by the buy-base screen
+([bases-spec.md](bases-spec.md) section 5); an earlier version of this list had them as unused.
 
 OpenApoc has events the original does not: cargo expired, expires soon, seized; vehicle recovered,
 module scrapped; and several declared but never raised (`MissionStarted`, `EnterAlienDimension`,

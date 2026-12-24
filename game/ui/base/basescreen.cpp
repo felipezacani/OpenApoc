@@ -127,15 +127,9 @@ void BaseScreen::begin()
 	        FormEventType::ButtonClick,
 	        [this](Event *)
 	        {
-		        if (!this->state->current_base->alienContainmentExists())
-		        {
-			        fw().stageQueueCommand(
-			            {StageCmd::Command::PUSH,
-			             mksp<MessageBox>(tr("Alien Containment"),
-			                              tr("Alien Containment does not exist at this base."),
-			                              MessageBox::ButtonOptions::Ok)});
-		        }
-		        else if (this->state->current_base->alienContainmentIsEmpty(*state))
+		        // The original says "not in use" whenever the base holds no specimens, with or
+		        // without a containment facility (doc/bases-spec.md, "Alien containment")
+		        if (this->state->current_base->alienContainmentIsEmpty(*state))
 		        {
 			        fw().stageQueueCommand(
 			            {StageCmd::Command::PUSH,
@@ -406,6 +400,19 @@ void BaseScreen::eventOccurred(Event *e)
 							                         "possible with your available funds."),
 							                      MessageBox::ButtonOptions::Ok)});
 							break;
+						case Base::BuildError::TooManyLabs:
+							fw().stageQueueCommand(
+							    {StageCmd::Command::PUSH,
+							     mksp<MessageBox>(
+							         tr("Building Regulations"),
+							         tr("Regulation 44(1)(e) of the health and safety at work "
+							            "(labs and workshops) act (2074) prohibits the "
+							            "construction of more than 6 small or more than 4 large "
+							            "labs or workshops in any one basement.  Contractors "
+							            "therefore refuse to carry out the proposed illegal "
+							            "construction work."),
+							         MessageBox::ButtonOptions::Ok)});
+							break;
 						case Base::BuildError::Indestructible:
 							// Indestructible facilities (IE the access lift) are just silently
 							// ignored
@@ -437,11 +444,43 @@ void BaseScreen::eventOccurred(Event *e)
 							                      })});
 							break;
 						case Base::BuildError::Occupied:
+						{
+							// The original's text for each kind of facility (doc/bases-spec.md,
+							// "Facilities")
+							UString text;
+							switch (selFacility->type->capacityType)
+							{
+								case FacilityType::Capacity::Quarters:
+									text = tr("Can't destroy: living quarters in use.");
+									break;
+								case FacilityType::Capacity::Stores:
+									text = tr("Can't destroy: storage in use.");
+									break;
+								case FacilityType::Capacity::Aliens:
+									text = selFacility->type->size > 1
+									           ? tr("Can't destroy: advanced containment space "
+									                "in use.")
+									           : tr("Can't destroy: containment space in use.");
+									break;
+								case FacilityType::Capacity::Chemistry:
+									text = tr("Can't destroy: Biochemistry lab in use.");
+									break;
+								case FacilityType::Capacity::Physics:
+									text = tr("Can't destroy: Quantum physics lab in use.");
+									break;
+								case FacilityType::Capacity::Workshop:
+									text = tr("Can't destroy: workshop in use.");
+									break;
+								default:
+									text = tr("Cannot demolish this facility.");
+									break;
+							}
 							fw().stageQueueCommand(
 							    {StageCmd::Command::PUSH,
-							     mksp<MessageBox>(tr("Facility in use"),
-							                      tr("Cannot demolish this facility."),
+							     mksp<MessageBox>(tr("Facility in use"), text,
 							                      MessageBox::ButtonOptions::Ok)});
+							break;
+						}
 						default:
 							break;
 					}

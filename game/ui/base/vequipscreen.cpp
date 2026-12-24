@@ -296,7 +296,7 @@ void VEquipScreen::eventOccurred(Event *e)
 			if (this->highlightedVehicle->getPassengers() >
 			    (this->highlightedVehicle->getMaxPassengers() - equipment->type->passengers))
 			{
-				UString title(tr("EQUIPMENT IN USE"));
+				UString title(tr("Equipment in use"));
 				UString message(
 				    tr("Passenger module cannot be removed as it is currently in use."));
 
@@ -330,6 +330,17 @@ void VEquipScreen::eventOccurred(Event *e)
 		{
 			if (pair.first.within(mousePos))
 			{
+				// The original does not let unresearched alien items be picked up
+				// (doc/bases-spec.md, "Vehicle equipment")
+				if (!pair.second->research_dependency.satisfied())
+				{
+					auto message_box = mksp<MessageBox>(
+					    tr("Alien artifact"),
+					    tr("You must research Alien technology before you can use it."),
+					    MessageBox::ButtonOptions::Ok);
+					fw().stageQueueCommand({StageCmd::Command::PUSH, message_box});
+					return;
+				}
 				// Dragging an object doesn't (Yet) remove it from the inventory
 				this->draggedEquipment = pair.second;
 				this->draggedEquipmentOffset = pair.first.p0 - mousePos;
@@ -338,16 +349,6 @@ void VEquipScreen::eventOccurred(Event *e)
 				if ((modifierLShift || modifierRShift) &&
 				    config().getBool("OpenApoc.NewFeature.AdvancedInventoryControls"))
 				{
-					if (!draggedEquipment->research_dependency.satisfied())
-					{
-						auto message_box = mksp<MessageBox>(
-						    tr("Alien Artifact"),
-						    tr("You must research Alien technology before you can use it."),
-						    MessageBox::ButtonOptions::Ok);
-						fw().stageQueueCommand({StageCmd::Command::PUSH, message_box});
-						this->draggedEquipment = nullptr;
-						return;
-					}
 					auto e = this->selected->addEquipment(*state, this->draggedEquipment);
 					if (e)
 					{
@@ -374,16 +375,6 @@ void VEquipScreen::eventOccurred(Event *e)
 			equipmentGridPos /= EQUIP_GRID_SLOT_SIZE;
 			if (this->selected->canAddEquipment(equipmentGridPos, this->draggedEquipment))
 			{
-				if (!draggedEquipment->research_dependency.satisfied())
-				{
-					auto message_box = mksp<MessageBox>(
-					    tr("Alien Artifact"),
-					    tr("You must research Alien technology before you can use it."),
-					    MessageBox::ButtonOptions::Ok);
-					fw().stageQueueCommand({StageCmd::Command::PUSH, message_box});
-					this->draggedEquipment = nullptr;
-					return;
-				}
 				if (base->inventoryVehicleEquipment[draggedEquipment->id] <= 0)
 				{
 					LogError("Trying to equip item \"{0}\" with zero inventory",

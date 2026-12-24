@@ -22,7 +22,8 @@ class AEquipmentSheet
 	static constexpr int singleYSize = 15;
 	static constexpr int wrappedBaseY = 118;
 	static constexpr int singleBaseY = 106;
-	static constexpr int label7CPos = 202;
+	// The next line to fill, 1 to 10
+	int row = 1;
 
 	void displayImplementation(sp<AEquipment> item, const AEquipmentType &itemType,
 	                           const bool researched);
@@ -31,6 +32,10 @@ class AEquipmentSheet
 	void displayAmmo(sp<AEquipment> item, const AEquipmentType &itemType);
 	void displayArmor(sp<AEquipment> item, const AEquipmentType &itemType);
 	void displayOther(sp<AEquipment> item, const AEquipmentType &itemType);
+	void displayFiring(const AEquipmentType &payload);
+	void displayPayload(const AEquipmentType &payload, int rounds);
+	void setLine(const UString &label, const UString &value);
+	void setCentredLine(const UString &text);
 	void shiftLabels(const int &baseY);
 	sp<Form> form;
 };

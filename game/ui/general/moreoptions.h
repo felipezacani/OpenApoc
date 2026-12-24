@@ -53,6 +53,7 @@ class MoreOptions : public Stage
 
 	void saveLists();
 	void loadLists();
+	void resetToDefaults();
 
 	// Stage control
 	void begin() override;

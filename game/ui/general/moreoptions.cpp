@@ -72,20 +72,11 @@ static const std::list<std::pair<UString, UString>> battlescapeList = {
     {"OpenApoc.Mod", "StunHostileAction"},
 };
 
-// TODO: Implement vanilla mode
-static const std::list<std::pair<UString, UString>> vanillaList = {
-    {"OpenApoc.NewFeature", "PayloadExplosion"},
-    {"OpenApoc.NewFeature", "DisplayUnitPaths"},
-    {"OpenApoc.NewFeature", "AdditionalUnitIcons"},
-    {"OpenApoc.NewFeature", "AllowForceFiringParallel"},
-    {"OpenApoc.NewFeature", "FerryChecksRelationshipWhenBuying"},
-    {"OpenApoc.NewFeature", "AllowSoldierTaxiUse"},
-    {"OpenApoc.NewFeature", "AllowAttackingOwnedVehicles"},
-    {"OpenApoc.NewFeature", "StoreDroppedEquipment"},
-    {"OpenApoc.NewFeature", "EnforceCargoLimits"},
-    {"OpenApoc.NewFeature", "SeedRng"},
-    {"OpenApoc.NewFeature", "AutoReload"},
-    {"OpenApoc.Mod", "RaidHostileAction"},
+// The general options on the left side of the screen, reset with the two lists above
+static const std::list<UString> generalOptionsList = {
+    "OpenApoc.NewFeature.DebugCommandsVisible", "OpenApoc.NewFeature.NoScrollSounds",
+    "OpenApoc.NewFeature.AdditionalUnitIcons",  "OpenApoc.NewFeature.AdvancedInventoryControls",
+    "OpenApoc.NewFeature.EnableAgentTemplates", "OpenApoc.NewFeature.SeedRng",
 };
 
 // By default, cityscape and battlescape options list treat all options as boolean values
@@ -580,6 +571,27 @@ void MoreOptions::begin()
 	    ->setChecked(config().getBool("Framework.MouseCapture"));
 }
 
+void MoreOptions::resetToDefaults()
+{
+	// The defaults follow the original game (doc/openapoc-extras.md), so this gives a player
+	// whose settings file keeps older values the original's rules back
+	for (const auto *list : {&cityscapeList, &battlescapeList})
+	{
+		for (const auto &option : *list)
+		{
+			config().resetToDefault(getOptionFullName(option.first, option.second));
+		}
+	}
+	for (const auto &option : generalOptionsList)
+	{
+		config().resetToDefault(option);
+	}
+	// Empty the lists first: loadLists() saves what they show before reading the config again
+	menuform->findControlTyped<ListBox>("CITY_NOTIFICATIONS_LIST")->clear();
+	menuform->findControlTyped<ListBox>("BATTLE_NOTIFICATIONS_LIST")->clear();
+	begin();
+}
+
 void MoreOptions::pause() {}
 
 void MoreOptions::resume() {}
@@ -622,6 +634,11 @@ void MoreOptions::eventOccurred(Event *e)
 		if (e->forms().RaisedBy->Name == "BUTTON_OK")
 		{
 			fw().stageQueueCommand({StageCmd::Command::POP});
+			return;
+		}
+		if (e->forms().RaisedBy->Name == "BUTTON_RESET_DEFAULTS")
+		{
+			resetToDefaults();
 			return;
 		}
 	}

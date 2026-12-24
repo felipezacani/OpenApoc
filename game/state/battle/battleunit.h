@@ -270,10 +270,9 @@ class BattleUnit : public StateObject<BattleUnit>, public std::enable_shared_fro
 	int enzymeDebuffIntensity = 0;
 	// Natural armour eaten by Entropy, per body part (doc/entropy-spec.md section 2)
 	std::map<BodyPart, int> naturalArmorLoss;
-	// Ticks accumulated towards next fire hit
-	unsigned int fireDebuffTicksAccumulated = 0;
-	// Fire debuff intensity remaining
-	unsigned int fireDebuffTicksRemaining = 0;
+	// Burning counter and who set it (doc/explosions-and-hazards-spec.md 4.1)
+	int burning = 0;
+	StateRef<BattleUnit> burningAttacker;
 	// State of unit's morale
 	MoraleState moraleState = MoraleState::Normal;
 	// How much time unit has to spend in low morale state
@@ -628,9 +627,6 @@ class BattleUnit : public StateObject<BattleUnit>, public std::enable_shared_fro
 	int getThrowCost() const;
 	// Get cost to use medikit
 	int getMedikitCost() const;
-	// What a kill of this unit is worth: its type's value plus 2 per rank
-	// (doc/screens-and-periodic-steps-spec.md section 5)
-	int getUnitValue() const;
 	// Get cost to use motion scanner
 	int getMotionScannerCost() const;
 	// Get cost to use teleporter
@@ -675,6 +671,9 @@ class BattleUnit : public StateObject<BattleUnit>, public std::enable_shared_fro
 	// Return true if the unit is conscious
 	// and not currently in the dropped state (current and target)
 	bool isConscious() const;
+	// What the unit is worth as a kill or a loss: its type's value, 2 more per rank
+	// (doc/battle-end-spec.md section 9)
+	int getValue() const;
 	// So we can stop going ->isLarge() all the time
 	bool isLarge() const { return agent->type->bodyType->large; }
 	// Whether unit is static - not moving, not falling, not changing body state
@@ -750,6 +749,13 @@ class BattleUnit : public StateObject<BattleUnit>, public std::enable_shared_fro
 	void applyEntropyHit(GameState &state, int damage);
 	// Spawn enzyme smoke on this unit
 	void spawnEnzymeSmoke(GameState &state);
+	// The effect of the hazard on this unit's tile and of burning, once a second in real time
+	// (doc/explosions-and-hazards-spec.md 4.1)
+	void applyHazardEffect(GameState &state);
+	// Burn hit at a strength (spec 4.2)
+	void applyBurnHit(GameState &state, int strength);
+	// Turn-based play: hazard effects for spending time units (spec 4.3)
+	void applyHazardTurnBased(GameState &state, int timeUnits);
 	// Send AgentEvent of specified type
 	// checkOwnership means event not set unless agent owned by player
 	// checkVisibility means event not sent unless agent seen by player

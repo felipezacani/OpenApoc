@@ -1531,4 +1531,20 @@ void Agent::incrementKillCount(unsigned int victimValue)
 
 void Agent::recordHealthLost(int amount) { victoryPoints += std::max(0, amount); }
 
+int Agent::getImprovement() const
+{
+	// The ten stats in the units the original shows them; health counts at its maximum
+	auto shownTotal = [](const AgentStats &s)
+	{
+		return s.health + s.accuracy + s.reactions + s.speed + s.getDisplayStaminaValue() +
+		       s.bravery + s.strength + s.psi_energy + s.psi_attack + s.psi_defence;
+	};
+	const int initial = shownTotal(initial_stats);
+	if (initial <= 0)
+	{
+		return 0;
+	}
+	return shownTotal(current_stats) * 100 / initial - 100;
+}
+
 } // namespace OpenApoc

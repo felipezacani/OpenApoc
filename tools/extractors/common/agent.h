@@ -82,3 +82,13 @@ struct AgentInfiltrationSpeed
 static_assert(sizeof(struct AgentInfiltrationSpeed) == 4, "Invalid OrgInfiltrationSpeed size");
 #define AGENT_INFILTRATION_SPEED_OFFSET_START 1397788
 #define AGENT_INFILTRATION_SPEED_OFFSET_END 1397844
+
+// Alien containment space per species, indexed by the original's alien order (Multiworm Egg,
+// Brainsucker, Multiworm, ...), the same for live and dead specimens
+struct AlienContainmentSize
+{
+	uint8_t size;
+};
+static_assert(sizeof(struct AlienContainmentSize) == 1, "Invalid AlienContainmentSize size");
+#define ALIEN_CONTAINMENT_SIZE_OFFSET_START 0x1405B1
+#define ALIEN_CONTAINMENT_SIZE_OFFSET_END (ALIEN_CONTAINMENT_SIZE_OFFSET_START + 15)

@@ -295,6 +295,15 @@ class ConfigFileImpl
 		this->modifiedOptions[key] = value;
 	}
 
+	bool resetToDefault(const UString &key)
+	{
+		const auto *option = findOption(key);
+		if (!option || !option->defaultValue)
+			return false;
+		this->modifiedOptions[key] = *option->defaultValue;
+		return true;
+	}
+
 	bool parseOptions(int argc, const char *const argv[])
 	{
 		if (this->parsed)
@@ -623,6 +632,7 @@ void ConfigFile::set(const UString &key, const UString value) { this->pimpl->set
 void ConfigFile::set(const UString &key, const int value) { this->pimpl->set(key, value); }
 void ConfigFile::set(const UString &key, const bool value) { this->pimpl->set(key, value); }
 void ConfigFile::set(const UString &key, const float value) { this->pimpl->set(key, value); }
+bool ConfigFile::resetToDefault(const UString &key) { return this->pimpl->resetToDefault(key); }
 
 void ConfigFile::addOptionString(const UString section, const UString longName,
                                  const UString shortName, const UString description,

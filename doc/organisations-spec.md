@@ -312,6 +312,14 @@ is 3, but only 0 and 2 are ever written there (2 by the alien sighting `0x6F9B0`
 set-up would drop the stored organisation's attitude to X-COM to -60 and play an ordinary building
 battle.
 
+**X-COM's raid (settled 2026-12-24).** The building screen's Raid button (`0x717E1`) starts battle
+kind 3 for a building of an organisation in the human city (kind 0 in the alien city;
+`0x718B8`-`0x718DA`). Its set-up (`0xACDC0`) drops the owner's attitude to X-COM to -60 if it was
+higher, in the current table and in X-COM's last-known view (`0x16F078`), with no ripple; the
+mirror then copies it into X-COM's row. **Fixed:** `Organisation::raidedByPlayer`, called when the
+raid starts unless the `RaidHostileAction` mod (owner to -100) is on. OpenApoc has no last-known
+view table.
+
 **Fixed (2a4143b4).** The "deliberate" test is OpenApoc's: manual fire, or an attack-building order (any building). The +2 back on a destroyed vehicle is from the attacker's owner. Before: **OpenApoc** bands differ at the edges (OpenApoc: hostile below -50, unfriendly below -25;
 original: hostile at -50 and below, unfriendly at -25 and below), so an organisation at exactly
 -50 is not hostile in OpenApoc. Vehicle downed: -5 if already hostile else -30

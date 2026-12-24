@@ -18,21 +18,23 @@ Training, healing and the training texts are in screens-and-periodic-steps-spec 
 | M4 | Power Station buildings use the Space Port map | wrong | medium | S | high |
 | M1 | Sector placement algorithm (mandatory by size, optional random, gaps allowed) | partial (own algorithm) | low-medium | M | high |
 | A1b | Human strength at hire 40..55 | wrong (40..60) | low | S | high |
-| A4 | Service record "Improvement" percentage | missing | low | S | high |
+| A4 | Service record "Improvement" percentage | **Fixed** (agent-screens-spec section 1) | low | S | high |
 | A5 | Stat bars (1 px per point, three segments) | correct (close enough) | low | - | medium |
 | A6 | Encumbered speed formula | correct | - | - | high |
-| A6b | Cannot move when weight > 4 x strength (OpenApoc rule) | not checked in original | ? | - | low |
+| A6b | Cannot move when weight > 4 x strength (OpenApoc rule) | **Fixed** (no such rule in the original; agent-screens-spec section 2) | low | S | medium |
 | U1 | Ufopaedia entry set | correct (only never-unlocked entries absent) | - | - | high |
-| U1b | Bio-Transport Module (V32) visible from the start | wrong (needs research) | low | S | high |
-| U2 | Section order and entry order | wrong (alphabetical) | low | S | high |
-| U3a | Vehicle, facility, organisation stat pages | correct | - | - | high |
-| U3b | Vehicle equipment pages: Teleports / Dimension shifts lines | missing | low | S | high |
-| U3c | Armour pages: Weight and Protection | missing | low-medium | S | high |
-| U3d | Building pages: "Alien infiltration potential" | missing | low-medium | S | high |
+| U1b | Bio-Transport Module (V32) visible from the start | **Fixed** (ufopaedia-spec section 4) | low | S | high |
+| U2 | Section order and entry order | **Fixed** (ufopaedia-spec sections 1-2) | low | S | high |
+| U3a | Vehicle, facility, organisation stat pages | **Fixed** (line heights; ufopaedia-spec section 3) | - | - | high |
+| U3b | Vehicle equipment pages: Teleports / Dimension shifts lines | **Fixed** (ufopaedia-spec section 3.2) | low | S | high |
+| U3c | Armour pages: Weight and Protection | **Fixed** (ufopaedia-spec section 3.3) | low-medium | S | high |
+| U3d | Building pages: "Alien infiltration potential" | **Fixed** (ufopaedia-spec section 3.5) | low-medium | S | high |
 | M5 | UFO crash map per UFO type | correct | - | - | high |
 | M7 | Map codes 0xE6..0xED turned into units by TACP | not checked (base turrets only in OpenApoc) | ? | ? | low |
 | - | Lighting, destructible terrain, civilian and staff placement | not checked | - | - | - |
-| - | Equipment screen slots, assign screen, memorial, auto-equip and templates | not checked | - | - | - |
+| - | Memorial, auto-equip and templates | checked (agent-screens-spec sections 3-4): no memorial in the original; templates are an OpenApoc extra | - | - | high |
+| - | Assign screen: names change colour, no boxes (#1201) | **Fixed** (agent-screens-spec section 5) | low | S | high |
+| - | Equipment screen slots and item panel | **Fixed** (agent-screens-spec section 6) | low | S | high |
 
 ## 2. Gaps in detail
 
@@ -107,6 +109,12 @@ OpenApoc (`game/state/battle/battle.cpp:3305-3385`):
 - At most 5 promotions (`battle.cpp:3379/3384`).
 - No +2 value per rank.
 
+**Fixed**, the +2 value per rank in commit "Battle: Each rank adds 2 to a unit's value" (commit "Battle: Promote agents by the original's rules";
+rule in [battle-end-spec.md](../battle-end-spec.md) section 9). Corrections: `0x1ED32C` is the
+battle result (1 = won), so unconscious agents qualify after a win; the rank counts also drop by one
+for each X-COM soldier killed in the battle (TACP `0x60080`). The commendation points of A3 are not
+part of it.
+
 ### A3. Commendation points per kill (medium; documented but still wrong)
 
 **Fixed** in the fork ("A kill adds the victim's value to the commendation points"); rule in
@@ -143,23 +151,49 @@ Original (`0xB0F70` driving `0xB1820`, `0xB1A00`, `0xB1AE0`, `0xB1C60`):
 
 OpenApoc (`BattleMap::generateMap`, `battlemap.cpp:690` onward) uses its own algorithm. It requires a complete map (`isMapComplete`, `battlemap.cpp:934/1013/1019`), picks uniformly among all locations, and falls back to other sizes when it cannot complete a map. The layouts are statistically different: the original puts large rooms first and allows gaps. The fallback is what turns M2 into a smaller map.
 
-### A4. Service record Improvement (low)
+### A4. Service record Improvement (low) - Fixed
+
+**Fixed** 2026-12-24: see [agent-screens-spec.md](../agent-screens-spec.md), section 1. The
+original's label is "Days service"; OpenApoc's was "Days In Service".
 
 Original (`0x863F0`, string 29.17 near `0x86CF0`): the service record shows days of service, missions, kills, and "Improvement", which is the sum of current stats x 100 / sum of initial stats - 100, then the medals. OpenApoc's `AgentSheet::displayHistory` (`game/ui/general/agentsheet.cpp`) has no Improvement line, and no form contains such a label.
 
-### U1b. Bio-Transport Module page (low)
+### U1b. Bio-Transport Module page (low) - Fixed
+
+**Fixed** 2026-12-24: the page no longer needs research ([ufopaedia-spec.md](../ufopaedia-spec.md),
+section 4).
 
 Original: entry 151 (V32) starts with its visible flag set (initial table `0x1302C6` + 151 = 1; the BETA build has 0). OpenApoc's PAEDIAENTRY_BIO_TRANSPORT_MODULE requires RESEARCH_BIO-TRANSPORT_MODULE (`data/mods/base` gamestate ufopaedia entries).
 
 Apart from this, the comparison script (`maps-agents-ufopaedia/scripts/paedia_cmp.py`) shows that OpenApoc lacks only the entries the original never unlocks: A-GEN, 21CELL-F, W28-W32, W38, W40, W53, W54 and PPL-GEN.
 
-### U2. Ufopaedia order (low)
+### U2. Ufopaedia order (low) - Fixed
+
+**Fixed** 2026-12-24: see [ufopaedia-spec.md](../ufopaedia-spec.md), sections 1 and 2.
+Correction: entries are shown in the order of their data index, not table order; the two differ
+for the buildings (the Sensodrome and Car Factory records are at the end of the table but are
+shown 9th and 24th).
 
 Original section order (`0xF6114`): Organisations, Vehicles, Vehicle equipment, Equipment, Facilities, UFOs, Aliens, Alien buildings, Buildings. Entries within a section are in table order (aliens: Brainsucker Pod, Brainsucker, its autopsy, Egg, ...).
 
 OpenApoc goes through its sections in std::map key order, which is alphabetical (`game/ui/ufopaedia/ufopaediacategoryview.cpp`, next/previous section). Its entries in `ufopaedia.xml` are listed alphabetically.
 
-### U3b/c/d. Stat page lines (low)
+### U3b/c/d. Stat page lines (low) - Fixed
+
+**Fixed** 2026-12-24: see [ufopaedia-spec.md](../ufopaedia-spec.md), section 3. Corrections to
+the lines below and to U3a, found when re-reading the pages:
+
+- U3a is not quite correct: the original starts the lines at y 72 (vehicles) or 80 (facilities,
+  vehicle equipment, equipment) and at y 66 only on building pages; OpenApoc started every page
+  at y 66, and its values ended at x 610 instead of 600.
+- Vehicle and agent equipment pages: OpenApoc had a "Storage" line the original does not have.
+- Vehicle equipment: the original's label is "Aliens Held" (OpenApoc: "Max Samples"); "Cloaks
+  Craft" is a centred line without a value, like the two others. "Ammo capacity" is the maximum
+  ammunition divided by a per-shot field that OpenApoc does not extract (2 for the Rendor Plasma
+  Gun, 3 for the Plasma Multi-System, 1 for the rest); not fixed, see the spec, section 5.
+- The Dimension Shifter page (text "NOT USED!") had no item linked, so it showed no lines.
+- Armour: the original shows the set (total weight, then each piece's armour value), not one
+  piece.
 
 - Vehicle equipment (`0x8AAF0`): the original adds "Teleports" (37.190) and "Dimension shifts" (37.191) when the item has those abilities. OpenApoc has the flags (`vequipmenttype.h:92-93`) but does not show these lines.
 - Armour (`0x8B750`): the original shows Weight and Protection for each armour piece. OpenApoc's equipment page has a not-implemented FIXME for armour (`ufopaediacategoryview.cpp:504`).
@@ -177,16 +211,16 @@ OpenApoc goes through its sections in std::map key order, which is alphabetical 
 ## 4. Open questions and things I did not get to
 
 - **M7.** TACP `0x24390` scans a map buffer for bytes 0xE6..0xED and creates a unit of type 0x15 for each one, facing (byte - 0xE6). The SMP sector files of many city maps contain these values in their scenery byte (for example 05RESCUE, 08PORT, 10ASTRO, 32POWER). OpenApoc reads them as turrets only in base maps (`tools/extractors/extract_battlescape_map.cpp:610`). I did not settle which buffer TACP scans or what unit type 0x15 is, so whether city maps get turrets or other fixed units is open.
-- **A6b.** OpenApoc forbids movement when weight > 4 x strength (`overEncumbred`, `battleunit.cpp:1548`). I did not find or rule out this rule in TACP.
+- **A6b.** OpenApoc forbids movement when weight > 4 x strength (`overEncumbred`, `battleunit.cpp:1548`). I did not find or rule out this rule in TACP. **Fixed** 2026-12-24: TACP has no such limit; an overloaded unit gets the minimum speed ([agent-screens-spec.md](../agent-screens-spec.md), section 2).
 - The meaning of scenario flag `0x1ED32C` (lets unconscious units be promoted).
 - **M6** detail: what the grid +0x56 flag and sectors 0x22 / 0x23 are (presumably construction-site sectors).
 - Not checked at all:
   - map lighting and which terrain is destructible;
   - civilian and building staff placement;
-  - the equipment screen (slots, weight display, armour);
-  - the assign screen;
-  - the memorial (the original's "The following people have been reported dead" message, 11.0/11.1, was not traced; OpenApoc gives per-unit death notifications);
-  - auto-equip and equipment templates (OpenApoc's templates are behind the OpenApoc.NewFeature.EnableAgentTemplates option);
+  - the equipment screen (slots, weight display, armour) - **Fixed** 2026-12-24: armour slots and the item panel lines now match; no total weight in either game (agent-screens-spec section 6);
+  - the assign screen - **Fixed** 2026-12-24: names in the original's selected / not selected / header colours, no boxes (agent-screens-spec section 5, #1201);
+  - the memorial - checked 2026-12-24: strings 11.0/11.1 are never used; the original gives a "Unit killed:" city message per agent, as OpenApoc does (agent-screens-spec section 3);
+  - auto-equip and equipment templates - checked 2026-12-24: the original has neither; it rearms agents at bases, as OpenApoc does (agent-screens-spec section 4);
   - the recruit screen columns;
   - the friendly-kill penalty;
   - OpenApoc's hard-coded 40spawn spawn locations (`extract_battlescape_map.cpp:249-263`) against the original.

@@ -255,6 +255,9 @@ class Agent : public StateObject<Agent>,
 	unsigned int getMissions() const;
 	unsigned int getVictoryPoints(const GameState &state) const;
 	unsigned int getMedalTier(const GameState &state) const;
+	// The service record's "Improvement": the percentage the shown stats have grown since the
+	// agent was created (doc/agent-screens-spec.md, section 1)
+	int getImprovement() const;
 
 	void incrementMissionCount();
 	// A kill adds the victim's value to the commendation points

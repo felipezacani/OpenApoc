@@ -5,15 +5,18 @@
 #include "game/state/city/city.h"
 #include "game/state/city/facility.h"
 #include "game/state/city/vehicle.h"
+#include "game/state/city/vehiclemission.h"
 #include "game/state/gameevent.h"
 #include "game/state/gamestate.h"
 #include "game/state/rules/aequipmenttype.h"
 #include "game/state/rules/city/baselayout.h"
 #include "game/state/rules/city/facilitytype.h"
+#include "game/state/rules/city/scenerytiletype.h"
 #include "game/state/rules/city/vammotype.h"
 #include "game/state/rules/city/vequipmenttype.h"
 #include "game/state/shared/organisation.h"
 #include "library/strings_format.h"
+#include <algorithm>
 #include <random>
 
 namespace OpenApoc
@@ -160,6 +163,111 @@ void Base::die(GameState &state, bool collapse)
 	}
 }
 
+int Base::getPurchasePrice(const Building &building)
+{
+	// Bounds are inclusive in the original: x1 = p1.x - 1
+	const int x0 = building.bounds.p0.x, x1 = building.bounds.p1.x - 1;
+	const int y0 = building.bounds.p0.y, y1 = building.bounds.p1.y - 1;
+	const int startX = std::max(x0, (x0 + x1) / 2 - 3);
+	const int startY = std::max(y0, (y0 + y1) / 2 - 3);
+	const int width = std::min(x1 - startX + 1, 8);
+	const int height = std::min(y1 - startY + 1, 8);
+	int columns = 0;
+	for (int y = startY; y < startY + height; y++)
+	{
+		for (int x = startX; x < startX + width; x++)
+		{
+			for (int z = 0; z < 10; z++)
+			{
+				auto it = building.city->initial_tiles.find({x, y, z});
+				if (it != building.city->initial_tiles.end() && it->second->basement)
+				{
+					columns++;
+					break;
+				}
+			}
+		}
+	}
+	return columns * 2000;
+}
+
+Base::PurchaseError Base::canPurchase(GameState &state, const Building &building)
+{
+	if (!building.isAtLeastTenPercentIntact())
+	{
+		return PurchaseError::Destroyed;
+	}
+	if (!building.base_layout || building.owner != state.getGovernment() || building.base)
+	{
+		return PurchaseError::NotForSale;
+	}
+	if (state.player_bases.size() >= MAX_PLAYER_BASES)
+	{
+		return PurchaseError::TooManyBases;
+	}
+	// The price must be less than the balance
+	if (getPurchasePrice(building) >= state.getPlayer()->balance)
+	{
+		return PurchaseError::NoMoney;
+	}
+	return PurchaseError::NoError;
+}
+
+bool Base::canBeFirstBase(const Building &building)
+{
+	if (!building.base_layout)
+	{
+		return false;
+	}
+	// Bounds are exclusive here: the original's x1 - x0 >= 3 with x1 inclusive
+	if (building.bounds.p1.x - building.bounds.p0.x < 4 ||
+	    building.bounds.p1.y - building.bounds.p0.y < 4)
+	{
+		return false;
+	}
+	int cells = 0;
+	for (auto &rect : building.base_layout->baseCorridors)
+	{
+		cells += rect.size().x * rect.size().y;
+	}
+	return cells >= 20;
+}
+
+StateRef<Organisation> Base::getHostileTransportCompany(GameState &state)
+{
+	StateRef<Organisation> hostile;
+	for (auto &o : state.organisations)
+	{
+		if (!o.second->providesTransportationServices)
+		{
+			continue;
+		}
+		if (o.second->isRelatedTo(state.getPlayer()) != Organisation::Relation::Hostile)
+		{
+			return nullptr;
+		}
+		if (!hostile)
+		{
+			hostile = {&state, o.first};
+		}
+	}
+	return hostile;
+}
+
+void Base::transferVehicle(GameState &state, StateRef<Vehicle> vehicle)
+{
+	if (vehicle->homeBuilding == building)
+	{
+		return;
+	}
+	vehicle->homeBuilding = building;
+	// A craft already inside its new home is left alone
+	if (vehicle->currentBuilding != building)
+	{
+		vehicle->setMission(state, VehicleMission::gotoBuilding(state, *vehicle));
+	}
+}
+
 sp<Facility> Base::getFacility(Vec2<int> pos) const
 {
 	for (auto &facility : facilities)
@@ -286,9 +394,32 @@ Base::BuildError Base::canBuildFacility(StateRef<FacilityType> type, Vec2<int> p
 			LogError("Building disappeared");
 			return BuildError::OutOfBounds;
 		}
-		else if (building->owner->balance - type->buildCost < 0)
+		// The cost must be less than the balance (doc/bases-spec.md, "Facilities")
+		else if (building->owner->balance <= type->buildCost)
 		{
 			return BuildError::NoMoney;
+		}
+		// At most 6 small and 4 large labs and workshops per base, counting those still being
+		// built (doc/bases-spec.md, "Facilities")
+		if (type->capacityType == FacilityType::Capacity::Chemistry ||
+		    type->capacityType == FacilityType::Capacity::Physics ||
+		    type->capacityType == FacilityType::Capacity::Workshop)
+		{
+			int count = 0;
+			for (const auto &f : facilities)
+			{
+				if ((f->type->capacityType == FacilityType::Capacity::Chemistry ||
+				     f->type->capacityType == FacilityType::Capacity::Physics ||
+				     f->type->capacityType == FacilityType::Capacity::Workshop) &&
+				    f->type->size == type->size)
+				{
+					count++;
+				}
+			}
+			if (count >= (type->size > 1 ? 4 : 6))
+			{
+				return BuildError::TooManyLabs;
+			}
 		}
 	}
 	return BuildError::NoError;
@@ -475,14 +606,20 @@ bool Base::alienContainmentExists() const
 
 bool Base::alienContainmentIsEmpty(GameState &state)
 {
-	for (const auto &f : facilities)
+	// No specimens held, whether or not the base has a containment facility
+	return getCapacityUsed(state, FacilityType::Capacity::Aliens) == 0;
+}
+
+bool Base::checkAlienArrival(GameState &state, const std::map<UString, unsigned> &arrived)
+{
+	// doc/bases-spec.md, "Alien containment"
+	if (arrived.empty() || !alienContainmentExists() ||
+	    getCapacityUsed(state, FacilityType::Capacity::Aliens) <=
+	        getCapacityTotal(FacilityType::Capacity::Aliens))
 	{
-		if (f->type->capacityType == FacilityType::Capacity::Aliens &&
-		    getCapacityUsed(state, f->type->capacityType) != 0)
-		{
-			return false;
-		}
+		return false;
 	}
+	fw().pushEvent(new GameAlienArrivalEvent({&state, shared_from_this()}, arrived));
 	return true;
 }
 
@@ -565,8 +702,10 @@ int Base::getCapacityUsed(GameState &state, FacilityType::Capacity type) const
 			for (const auto &e : inventoryAgentEquipment)
 			{
 				StateRef<AEquipmentType> ae = {&state, e.first};
+				// Clips are held as rounds; only full clips take space (doc/bases-spec.md,
+				// "Stores")
 				total += ae->type == AEquipmentType::Type::Ammo
-				             ? ae->store_space * ((e.second + ae->max_ammo - 1) / ae->max_ammo)
+				             ? ae->store_space * (e.second / ae->max_ammo)
 				             : ae->store_space * e.second;
 			}
 			for (const auto &e : inventoryVehicleEquipment)
@@ -578,6 +717,31 @@ int Base::getCapacityUsed(GameState &state, FacilityType::Capacity type) const
 			{
 				StateRef<VAmmoType> va = {&state, e.first};
 				total += va->store_space * e.second;
+			}
+			// Goods on their way to this base count too, so purchases and transfers cannot
+			// overbook the stores (doc/bases-spec.md, "Stores")
+			{
+				auto inTransit = [this, &total](const Cargo &c)
+				{
+					if (c.count > 0 && c.type != Cargo::Type::Bio && c.destination == building)
+					{
+						total += c.space * (c.count / c.divisor);
+					}
+				};
+				for (const auto &b : state.buildings)
+				{
+					for (const auto &c : b.second->cargo)
+					{
+						inTransit(c);
+					}
+				}
+				for (const auto &v : state.vehicles)
+				{
+					for (const auto &c : v.second->cargo)
+					{
+						inTransit(c);
+					}
+				}
 			}
 			break;
 		case FacilityType::Capacity::Aliens:

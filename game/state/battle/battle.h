@@ -72,8 +72,14 @@ class BattleScore
 	int liveAlienCaptured = 0;
 	int equipmentCaptured = 0;
 	int equipmentLost = 0;
+	// What the player could gain at most, and per side what it could lose at most, in this
+	// battle; they set the rating's thresholds (doc/battle-end-spec.md section 5)
+	int ratingBest = 0;
+	std::map<StateRef<Organisation>, int> ratingWorst;
 	int getTotal();
 	UString getText();
+	// Count a unit, with what it carries, toward ratingBest and ratingWorst
+	void addRatingPotential(GameState &state, BattleUnit &unit, bool reinforcement = false);
 };
 
 class Battle : public std::enable_shared_from_this<Battle>
@@ -158,6 +164,15 @@ class Battle : public std::enable_shared_from_this<Battle>
 	StateRefMap<BattleDoor> doors;
 	std::set<sp<BattleExplosion>> explosions;
 	std::set<sp<BattleHazard>> hazards;
+	// Hazard map state (doc/explosions-and-hazards-spec.md 3.2): the next row to update, the
+	// original ticks since the last once-a-second effect, OpenApoc ticks not yet run, and 1 once
+	// the hazards follow the original's model (0 in older saves)
+	int hazardRowCursor = 0;
+	int hazardTickCounter = 0;
+	unsigned int hazardTicksAccumulated = 0;
+	int hazardModel = 0;
+	// Not serialized: the hazard of each tile, built by BattleHazardMap::init
+	std::vector<sp<BattleHazard>> hazardGrid;
 
 	up<TileMap> map;
 
@@ -259,6 +274,10 @@ class Battle : public std::enable_shared_from_this<Battle>
 	// Notify about action happening
 	void notifyAction(Vec3<int> location = {-1, -1, -1}, StateRef<BattleUnit> actorUnit = nullptr);
 
+	// Which of the candidates (battle score, rank number) are promoted, in order, given how many
+	// soldiers hold each rank (doc/battle-end-spec.md section 9)
+	static std::vector<size_t> pickPromotions(const std::vector<std::pair<int, int>> &candidates,
+	                                          std::vector<int> rankCounts);
 	int killStrandedUnits(GameState &state, StateRef<Organisation> org, bool preview = false);
 	void abortMission(GameState &state);
 	void checkMissionEnd(GameState &state, bool retreated, bool forceReCheck = false);
@@ -296,10 +315,6 @@ class Battle : public std::enable_shared_from_this<Battle>
 	sp<BattleUnit> placeUnit(GameState &state, StateRef<Agent> agent);
 	sp<BattleUnit> placeUnit(GameState &state, StateRef<Agent> agent, Vec3<float> position);
 	sp<BattleItem> placeItem(GameState &state, sp<AEquipment> item, Vec3<float> position);
-	sp<BattleHazard> placeHazard(GameState &state, StateRef<Organisation> owner,
-	                             StateRef<BattleUnit> unit, StateRef<DamageType> type,
-	                             Vec3<int> position, int ttl, int power,
-	                             int initialAgeTTLDivizor = 1, bool delayVisibility = true);
 	sp<BattleScanner> addScanner(GameState &state, AEquipment &item);
 	void removeScanner(GameState &state, AEquipment &item);
 

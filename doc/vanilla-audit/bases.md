@@ -70,6 +70,11 @@ matters is 6 small labs and workshops per base.
 
 How I know: decompile of `0x690F0` and the strings at those indices.
 
+**Fixed** (commit "Bases: Cap labs and workshops at 6 small and 4 large"). Checked again: the
+count reads the base's tile grid, where a size-2 facility marks only its top-left tile with its
+type, so it counts facilities, under construction included. Rule in
+[bases-spec.md](../bases-spec.md) section 2. Test: `tests/test_og_lab_cap.cpp`.
+
 ### 2.2 Manufacturing does not halt when stores are full (missing)
 
 Original: the hourly workshop step (`0xABEC0`, orders at `0x141668`, 16-byte records) checks,
@@ -85,6 +90,13 @@ OpenApoc: game/state/city/research.cpp:496-535 puts the finished item into inven
 limit.
 
 How I know: decompile of `0xABEC0` and `0xAA5F0`; OpenApoc read and grepped.
+
+**Fixed** (commit "Workshops: Stop manufacturing when the stores are full"). Checked again, with
+two details the audit left out: the finished unit is stored without a check (the check is for
+the *next* unit), and the funds test is strict (a balance equal to the cost halts). The
+order-time check (open question 1) refuses an order whose first unit does not fit; now in
+OpenApoc's research select screen too. Rule in [bases-spec.md](../bases-spec.md) section 3.
+Test: `tests/test_og_workshop_storage.cpp`.
 
 ### 2.3 Alien containment space exceeded on arrival (missing)
 
@@ -105,6 +117,13 @@ also only checks that the facility exists.
 
 How I know: decompile of `0x91AF0` and `0xBD760`; string 25.20; OpenApoc read.
 
+**Fixed** (commit "Bases: Ask what to do with specimens that overfill the containment").
+Checked again: the containment screen clamps the kept specimens to the capacity and, on leaving
+with new specimens, asks "Confirm Alien Containment Orders" (Yes stores what is kept, No stays),
+so the open point above is settled: the base cannot stay over capacity. Base defence loot goes
+through the same routine (called at `0xB2B83`). Rule in [bases-spec.md](../bases-spec.md)
+section 1. Test: `tests/test_og_containment_overflow.cpp` (the pop-up itself not seen in play).
+
 ### 2.4 Stores usage ignores goods in transit (partial)
 
 Original: stores usage (`0x5EEA0`) sums vehicle equipment x size, agent equipment x size (clips
@@ -119,6 +138,16 @@ only, so two quick purchases before delivery can overfill the stores.
 How I know: decompile of `0x5EEA0`. Medium confidence on the exact transit test (type 14 and the
 order target field); the inventory part is certain.
 
+**Fixed** (commit "Bases: Count goods in transit against the stores"). Checked again in the
+disassembly (`0x5EFD0`-`0x5F009`): a vehicle record in use, of type 14 (Airtrans), with standing
+order 0 (go to building) whose target is the base's building; its cargo entries are counted by
+kind. Rule in [bases-spec.md](../bases-spec.md) section 4. Test:
+`tests/test_og_stores_in_transit.cpp`.
+
+Found on the way (not in the table above): the original divides a clip's rounds by its capacity
+with integer division, so a part clip takes no space; OpenApoc rounded up. **Fixed** (commit
+"Bases: A part clip takes no stores space"). Test: `tests/test_og_stores_clips.cpp`.
+
 ### 2.5 Alien containment sizes (wrong)
 
 Original: size table `0xDEF0D`, indexed by alien id % 15, alive and dead alike:
@@ -130,6 +159,10 @@ dead 5 (line ~1170, original 1) and Psimorph live 5 (line ~1182, original 12; de
 All the others match.
 
 How I know: table dump, the readers above, extractor read.
+
+**Fixed** (commit "Extractor: Read alien containment sizes from the original's table"). The
+extractor reads the table and gives the dead Multiworm 1; rule in
+[bases-spec.md](../bases-spec.md) section 1. Test: `tests/test_og_containment_sizes.cpp`.
 
 ### 2.6 Base loss when other bases remain (partial)
 
@@ -164,6 +197,11 @@ bounding box rather than the tile count; only check is balance >= price (line 77
 (data/difficulty*_patch/gamestate/buildings.xml vs table `0xE0EE8`, layout = building index %
 16).
 
+**Fixed** (commit "City: Buy a base at the original's price and with its refusals"). Checked
+again: the price counts columns that hold a tile with the *basement* flag (scenery record
++0x20), not building-part tiles, and it is computed once at new game. Rule in
+[bases-spec.md](../bases-spec.md) section 5. Test: `tests/test_og_base_purchase.cpp`.
+
 ### 2.8 First base choice
 
 Original (`0x15620`): a random for-sale building whose bounding box is at least 4x4 and whose
@@ -172,6 +210,11 @@ tiles (list `0xE3504`), and the starting stores are set (`0xE351E`).
 
 OpenApoc (game/state/gamestate.cpp:1013-1040): any building with a base layout. The starting
 facilities, vehicles and stores match.
+
+**Fixed** (commit "New game: Start in a site as large as the original requires"). Checked again:
+"at least 4x4" is right (x1 - x0 >= 3 with inclusive bounds); the draw walks forward from a
+random building to the next site. Rule in [bases-spec.md](../bases-spec.md) section 8. Test:
+`tests/test_og_first_base.cpp` (map 1 excludes Warehouse Three only).
 
 ### 2.9 Texts (low)
 
@@ -186,20 +229,42 @@ facilities, vehicles and stores match.
   unfinished one can be refused when the finished ones are full. OpenApoc always allows it. Not
   worth copying.
 
+**Fixed** (commit "Bases: Use the original's destroy refusal and containment texts"). Checked
+again: the original also has its own refusal texts for living quarters, stores and containment
+(37.9, 37.13, 37.29, 37.33), now used too. The containment button opens the screen when the
+base holds specimens even with no facility. Rules in [bases-spec.md](../bases-spec.md) sections
+1 and 2. Test: `tests/test_og_containment_empty.cpp` (the texts themselves are not tested).
+
 ## 3. Open questions
 
 1. The order-time check in the workshop screen ("You do not have enough: Storage Space",
    37.254-37.256, near `0xA6ABA`) was seen but not compared with OpenApoc's manufacture
-   screen.
+   screen. **Settled:** see 2.2; `0xAAD30` computes the units the base can afford
+   and store, and a zero refuses the order.
 2. Buy/sell delivery: the original picks the supplier's building nearest the base (factories,
    functions 21-27, first), reuses a parked supplier truck with room, otherwise creates one, and
    refunds with "Industrial action" when it cannot. OpenApoc has its own ferry logic; not
    compared.
+   **Settled and fixed** (commit "Purchases: Deliver from the seller's nearest factory in its own
+   Airtrans"): confirmed, with the details in [bases-spec.md](../bases-spec.md) section 6. The
+   supplier truck is created at once at the supplier building, never fetched. The refunds come
+   from the original's fixed vehicle and cargo tables, except a seller with no building, the only
+   case OpenApoc can hit.
 3. Transfers: limits and messages match; the transport (Transtellar) and travel time were not
    compared.
+   **Settled and fixed** (commit "Transfers: Refuse goods as the row is raised and recall
+   transferred craft"): the original creates the Transtellar truck at the source base at once
+   (OpenApoc does the same with CallExistingFerry off, the default since the options lane), so the
+   travel time is the flight from the source base. Two differences fixed: the hostility refusal
+   (per row, goods and specimens only) and the recall of a craft that is away. See
+   [bases-spec.md](../bases-spec.md) section 6.
 4. Base loss (2.6): does OpenApoc rehome craft that are away from a lost base anywhere else (for
    example in Vehicle::die or a mission)? Not found, not proven absent.
 5. The second alien count at base +0x258 is always 0 in play; its purpose is unknown.
 6. The vehicle equipment screen `0x738F0` was only skimmed (it finds the vehicle's base by its
    current building `+0x10A`); the slot and size rules were not compared beyond the two rules
    already in OpenApoc.
+   **Settled and fixed** (commit "Vehicle equipment: Whole engine and weapon slots, no pick-up
+   of alien items"): engine and weapon slots take any item of their type that is no larger,
+   placed at the slot origin; unresearched alien items cannot be picked up; equipping raises no
+   ammunition message. The rest matches. See [bases-spec.md](../bases-spec.md) section 7.

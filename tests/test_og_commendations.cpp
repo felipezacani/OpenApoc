@@ -119,9 +119,9 @@ void checkKillValue()
 	      format("a Skeletoid kill adds 14 commendation points (added {0})",
 	             killer->agent->victoryPoints - pointsBefore));
 	check(killer->agent->getKills() == killsBefore + 1, "a kill adds one to the kill count");
-	check(victim->getUnitValue() == 14, "a rookie Skeletoid is worth 14");
+	check(victim->getValue() == 14, "a rookie Skeletoid is worth 14");
 	victim->agent->rank = Rank::Sergeant;
-	check(victim->getUnitValue() == 20, "each rank adds 2 to the value");
+	check(victim->getValue() == 20, "each rank adds 2 to the value");
 }
 
 } // namespace
