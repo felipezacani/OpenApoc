@@ -79,13 +79,34 @@ the agent's position (`0x7AED0`). OpenApoc does the same (`gameevent.cpp`, "Unit
   routine for them. OpenApoc's templates (`OpenApoc.NewFeature.EnableAgentTemplates`, on by
   default) are an OpenApoc extra.
 
-## 5. Not compared yet
+## 5. Assign screen
 
-- **Assign screen.** The original's "Unassigned Agents" / "Vehicle Assignments" screen
-  (`0x72300`-`0x72800`) draws its texts in several colours (font colour values 1, 2, 3 and 6).
-  From play (upstream issue #1201): names and vehicles are dim, and turn bright when selected, one
-  by one or all of a vehicle's crew by selecting the vehicle; OpenApoc draws boxes instead. Which
-  colour value means what was not traced.
+The "Unassigned Agents" / "Vehicle Assignments" screen (`0x71990`; its list entries are drawn by
+`0xB9900`-`0xB9E60`) marks a selection by the colour of the name only; it draws no boxes and nothing on hover:
+
+- an agent or craft that is selected: colour 2, an agent or craft that is not: colour 3 (the
+  item's selected flag picks one of the two);
+- base and building headers: colour 4.
+
+Text colours are a table of three palette indices each (`0xE69F0`): the small font's two ink
+values (stroke and edge) are replaced by the table's second and third entries. Colour 0 or 1
+keeps the font's own (white and grey). With the screen's palette (`location.pcx`,
+`locatn2.pcx`, `buildscr.pcx` and `agenteqp.pcx` share these entries):
+
+| Colour | Indices | Stroke | Edge |
+|---|---|---|---|
+| 2 selected | 7, 97 | (112, 217, 255) | (68, 141, 117) |
+| 3 not selected | 109, 86 | (2, 130, 165) | (7, 74, 130) |
+| 4 headers | 96, 101 | (76, 162, 134) | (43, 80, 74) |
+
+From play (upstream issue #1201): selecting a craft selects its crew; OpenApoc already does that.
+
+OpenApoc: `AgentAssignment` drew a box around selected and hovered items and all names in white.
+Since 2026-12-24 it draws the names with these colours (a copy of the font palette with the two ink
+colours replaced) and draws no boxes.
+
+## 6. Not compared yet
+
 - **Agent equipment screen.** The item panel (`0x86E00`-`0x873A0`) draws each stat as a label,
   a value and a bar (`0x87450`): Weight (bar scale 500), then for a weapon with its clip Power,
   Accuracy (100 - stored), Fire rate (1000 / reload) and Range (stored / 16), then "Ammo Type:"

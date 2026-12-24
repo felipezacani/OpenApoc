@@ -28,6 +28,8 @@ class Label : public Control
 	VerticalAlignment TextVAlign;
 	bool WordWrap;
 	Colour Tint{255, 255, 255, 255};
+	// Draw the text with another palette than the font's, to change its colours
+	void setPalette(sp<Palette> newPalette) { palette = newPalette; }
 	bool wordWrapped;
 
 	Label(const UString &Text = "", sp<BitmapFont> font = nullptr);
