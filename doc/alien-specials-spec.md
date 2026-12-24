@@ -60,10 +60,12 @@ On every step of a moving unit (`0x58830`), each armed proximity item lying on t
   out. In turn-based play the same loop runs in the ticks the game plays while units act
   (`0xBCD00`, `0xBDC30`, `0xBE780`, `0xBFF00`; the movement twin `0xBEC00` calls `0x58830`), so
   the fuse is the same half second of game time there.
-- a Boomeroid out of range remembers the nearest such unit, starting from 15 tiles when primed.
-  The event loop then throws it (`0x7E4E0`) towards that unit: the difference in x and y is
-  halved until both are under 5 tiles, so a hop is at most 4 tiles along each axis, and the
-  remembered distance goes back to 15 tiles.
+- a Boomeroid out of range remembers the unit if it is nearer than the one it remembers (the
+  distance starts at 30, 15 tiles straight, when primed). On its next tick with a remembered
+  distance under 30, the event loop throws it (`0x7E4E0`) towards that unit: the difference in x
+  and y is halved until both are under 5 tiles, so a hop is at most 4 tiles along each axis, and
+  the remembered distance goes back to 30. So it chases the nearest of the units that moved since
+  its last hop.
 
 Nothing checks whether the unit is organic.
 
@@ -88,7 +90,7 @@ Fixed in the fork (commit "Multiworms, Poppers and proximity items follow the or
   only for a unit on the item's level, after the fuse above, counted in game ticks in both modes
   (`BattleItem::proximityFuseTicks`; OpenApoc's grenade timers count whole turns in turn-based
   play, so the fuse has its own counter).
-- **Boomeroid** (section 4): OpenApoc hopped towards a unit within 14 tiles on any level by a
-  random 1 to 4 tiles. Now within 15 tiles on its level, by the halved difference.
-- Not followed: the Boomeroid chases the nearest of the units that moved since its last hop; in
-  OpenApoc it hops towards the unit whose step called it.
+- **Boomeroid** (section 4): OpenApoc hopped at once towards the unit whose step called it, within
+  14 tiles on any level, by a random 1 to 4 tiles. Now it remembers the nearest unit that moved
+  within 15 tiles on its level (`boomeroidTarget`, `boomeroidDistance`) and hops towards it on its
+  next update, by the halved difference.

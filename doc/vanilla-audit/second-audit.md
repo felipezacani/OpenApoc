@@ -301,7 +301,7 @@ audit (effects table row 25) called this correct; only the placement was compare
 
 #### I5 Boomeroid (low)
 
-**Fixed** in the fork ("Multiworms, Poppers and proximity items follow the original"), except that OpenApoc hops towards the unit whose step called it, not the nearest of the units that moved; [alien-specials-spec.md](../alien-specials-spec.md) section 4. **Correction:** after a hop the boomeroid does not wait 30 ticks: the remembered distance is set back to 30 (15 tiles).
+**Fixed** in the fork ("Multiworms, Poppers and proximity items follow the original", then "A Boomeroid chases the nearest unit that moved": it remembers the nearest moving unit and hops on its next update); [alien-specials-spec.md](../alien-specials-spec.md) section 4. **Correction:** after a hop the boomeroid does not wait 30 ticks: the remembered distance is set back to 30 (15 tiles).
 
 **Original.** On every unit step (`0x58830`, called from the movement routine `0x46348` and its
 turn-based twin `0xBED22`) each lying, armed proximity item on the moving unit's level is checked:

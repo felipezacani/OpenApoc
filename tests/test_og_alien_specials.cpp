@@ -254,6 +254,45 @@ void checkProximity()
 	check(!mine->tileObject, "then it explodes, in turn-based play as well");
 }
 
+void checkBoomeroid()
+{
+	auto state = startBattle();
+	auto &battle = *state->current_battle;
+	std::vector<sp<BattleUnit>> soldiers;
+	for (auto &u : battle.units)
+	{
+		if (u.second->owner == state->getPlayer() && !u.second->isDead())
+		{
+			soldiers.push_back(u.second);
+		}
+	}
+	check(soldiers.size() >= 2, "two soldiers");
+	auto boomeroid = mksp<AEquipment>();
+	boomeroid->type = {state.get(), "AEQUIPMENTTYPE_BOOMEROID"};
+	boomeroid->ammo = 1;
+	boomeroid->prime(false, 0, 1.0f);
+	boomeroid->activated = true;
+	Vec3<int> at = soldiers[0]->position;
+	const int dx = at.x < battle.size.x / 2 ? 8 : -8;
+	auto item = battle.placeItem(
+	    *state, boomeroid, Vec3<float>{at.x + dx + 0.5f, at.y + 0.5f, soldiers[0]->position.z});
+	item->falling = false;
+	// 8 tiles straight is 16 in the original's distance; the nearer of two moving units wins
+	soldiers[1]->setPosition(
+	    *state, Vec3<float>{at.x + dx / 2 + 0.5f, at.y + 0.5f, soldiers[0]->position.z});
+	soldiers[0]->triggerProximity(*state);
+	check(item->boomeroidTarget == soldiers[0] && item->boomeroidDistance == 16,
+	      format("it remembers a unit 8 tiles away ({0})", item->boomeroidDistance));
+	soldiers[1]->triggerProximity(*state);
+	check(item->boomeroidTarget == soldiers[1] && item->boomeroidDistance == 8,
+	      format("and the nearer one ({0})", item->boomeroidDistance));
+	soldiers[0]->triggerProximity(*state);
+	check(item->boomeroidTarget == soldiers[1], "a farther unit does not take its place");
+	item->update(*state, 1);
+	check(item->falling && item->boomeroidDistance == 30 && !item->boomeroidTarget,
+	      "then it hops and forgets");
+}
+
 } // namespace
 
 int main(int argc, char **argv)
@@ -280,6 +319,7 @@ int main(int argc, char **argv)
 	checkPopperBlast();
 	checkPlayerPopper();
 	checkProximity();
+	checkBoomeroid();
 
 	if (failed)
 	{

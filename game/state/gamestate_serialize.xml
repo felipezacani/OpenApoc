@@ -978,6 +978,8 @@
     <member>ticksUntilCollapse</member>
     <member>hatchTicksAccumulated</member>
     <member>proximityFuseTicks</member>
+    <member>boomeroidTarget</member>
+    <member>boomeroidDistance</member>
     <member>owner</member>
   </object>
   <object>

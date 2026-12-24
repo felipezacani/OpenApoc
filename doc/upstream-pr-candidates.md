@@ -971,6 +971,19 @@ its own. Upstream's hostility bands are `x < -50` (the fork's organisations work
 - **Depends on:** pr/og-proximity-fuse.
 - **Status:** candidate, not opened.
 
+### pr/og-boomeroid-chase: A Boomeroid chases the nearest unit that moved
+
+- **Fork commits:** "A Boomeroid chases the nearest unit that moved"
+- **Scope:** `BattleItem::boomeroidTarget` / `boomeroidDistance` (original map distance, start
+  30); `triggerProximity` remembers the nearer unit; `BattleItem::update` hops and resets;
+  `BOOMEROID_RANGE` removed.
+- **Spec file:** doc/alien-specials-spec.md section 4.
+- **Test:** `checkBoomeroid` in tests/test_og_alien_specials.cpp.
+- **Upstream code:** same as the fork's after pr/og-proximity-fuse.
+- **Depends on:** pr/og-proximity-fuse; the distance helper comes with pr/og-morale-states (or
+  move it with this change).
+- **Status:** candidate, not opened.
+
 ### pr/og-psi-links-tb: Turn-based psionic links step between rounds
 
 - **Fork commits:** "Turn-based psionic links step between rounds"

@@ -4299,11 +4299,16 @@ void BattleUnit::triggerProximity(GameState &state)
 				i->proximityFuseTicks = 4 * (payload->damage / falloff / 2 * 2 + 10);
 			}
 		}
-		// Boomeroid hopping trigger
-		else if (i->item->triggerType == TriggerType::Boomeroid &&
-		         BattleUnitTileHelper::getDistanceStatic(position, i->position) <= BOOMEROID_RANGE)
+		// Out of reach, a Boomeroid remembers the nearest unit that moves, and hops towards it
+		// (BattleItem::update)
+		else if (i->item->triggerType == TriggerType::Boomeroid)
 		{
-			i->hopTo(state, position);
+			const int distance = originalDistance(position, i->position);
+			if (distance < i->boomeroidDistance)
+			{
+				i->boomeroidDistance = distance;
+				i->boomeroidTarget = {&state, id};
+			}
 		}
 	}
 }
