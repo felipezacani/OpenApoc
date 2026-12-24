@@ -588,8 +588,10 @@ int Base::getCapacityUsed(GameState &state, FacilityType::Capacity type) const
 			for (const auto &e : inventoryAgentEquipment)
 			{
 				StateRef<AEquipmentType> ae = {&state, e.first};
+				// Clips are held as rounds; only full clips take space (doc/bases-spec.md,
+				// "Stores")
 				total += ae->type == AEquipmentType::Type::Ammo
-				             ? ae->store_space * ((e.second + ae->max_ammo - 1) / ae->max_ammo)
+				             ? ae->store_space * (e.second / ae->max_ammo)
 				             : ae->store_space * e.second;
 			}
 			for (const auto &e : inventoryVehicleEquipment)
@@ -609,7 +611,7 @@ int Base::getCapacityUsed(GameState &state, FacilityType::Capacity type) const
 				{
 					if (c.count > 0 && c.type != Cargo::Type::Bio && c.destination == building)
 					{
-						total += c.space * ((c.count + c.divisor - 1) / c.divisor);
+						total += c.space * (c.count / c.divisor);
 					}
 				};
 				for (const auto &b : state.buildings)

@@ -116,3 +116,6 @@ transfers are cargo too. `Base::getCapacityUsed` for stores now adds every cargo
 than specimens, whose destination is the base's building, wherever it waits or travels: that is
 what the original's Airtrans cargo is, since the original loads purchases onto a vehicle at
 once.
+
+OpenApoc also rounded a part clip up to a whole clip's space; it now uses the original's integer
+division, so a part clip takes no space, in the stores and in transit alike.

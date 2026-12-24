@@ -137,6 +137,10 @@ order 0 (go to building) whose target is the base's building; its cargo entries 
 kind. Rule in [bases-spec.md](../bases-spec.md) section 4. Test:
 `tests/test_og_stores_in_transit.cpp`.
 
+Found on the way (not in the table above): the original divides a clip's rounds by its capacity
+with integer division, so a part clip takes no space; OpenApoc rounded up. **Fixed** (commit
+"Bases: A part clip takes no stores space"). Test: `tests/test_og_stores_clips.cpp`.
+
 ### 2.5 Alien containment sizes (wrong)
 
 Original: size table `0xDEF0D`, indexed by alien id % 15, alive and dead alike:
