@@ -13,6 +13,7 @@
 #include "game/state/rules/city/scenerytiletype.h"
 #include "game/state/tilemap/tilemap.h"
 #include "library/strings_format.h"
+#include <set>
 #include <unordered_map>
 
 namespace OpenApoc
@@ -287,10 +288,14 @@ sp<RGBImage> BaseGraphics::drawMinimap(sp<GameState> state, const Building &sele
 
 	// Draw the city tiles
 	std::map<Vec2<int>, int> minimap_z;
+	// The original marks only the cells of a base's building that hold a basement tile
+	std::set<Vec2<int>> basementCells;
 	for (auto &pair : city->initial_tiles)
 	{
 		auto &pos = pair.first;
 		auto &tile = pair.second;
+		if (tile->basement)
+			basementCells.insert({pos.x, pos.y});
 		if (pos.x < offset.x || pos.x > city->size.x - offset.x || pos.y < offset.y ||
 		    pos.y > city->size.y - offset.y)
 			continue;
@@ -314,6 +319,8 @@ sp<RGBImage> BaseGraphics::drawMinimap(sp<GameState> state, const Building &sele
 		{
 			for (int x = base->building->bounds.p0.x; x < base->building->bounds.p1.x; x++)
 			{
+				if (basementCells.find({x, y}) == basementCells.end())
+					continue;
 				l.set({x - offset.x, y - offset.y}, {255, 255, 0, 255});
 			}
 		}
@@ -324,6 +331,8 @@ sp<RGBImage> BaseGraphics::drawMinimap(sp<GameState> state, const Building &sele
 	{
 		for (int x = selected.bounds.p0.x; x < selected.bounds.p1.x; x++)
 		{
+			if (basementCells.find({x, y}) == basementCells.end())
+				continue;
 			l.set({x - offset.x, y - offset.y}, {255, 0, 0, 255});
 		}
 	}

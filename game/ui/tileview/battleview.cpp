@@ -1530,7 +1530,12 @@ void BattleView::update()
 	}
 	if (hideDisplay)
 	{
-		ticks = 16;
+		// Out-of-turn activity can be paused behind the hidden movement screen too
+		// (doc/battle-rules-spec.md 7)
+		const bool paused = updateSpeed == BattleUpdateSpeed::Pause;
+		hiddenForm->findControlTyped<Label>("TEXT_PAUSED")
+		    ->setText(paused ? tr("Out of turn activity paused") : "");
+		ticks = paused ? 0 : 16;
 	}
 	// The original's battle music, chosen whenever time runs: the action group while the player
 	// sees a live, conscious unit hostile to it or to which it is hostile, the tense one otherwise
@@ -2613,6 +2618,11 @@ void BattleView::orderThrow(Vec3<int> target, bool right)
 	{
 		return;
 	}
+	if (!unit->checkActionTU(*state, unit->getThrowCost(),
+	                         tr("Not enough TU's - TU cost per throw: ")))
+	{
+		return;
+	}
 
 	if (unit->setMission(*state, BattleUnitMission::throwItem(*unit, item, target)))
 	{
@@ -2883,8 +2893,9 @@ void BattleView::orderTeleport(Vec3<int> target, bool right)
 	auto item = unit->agent->getFirstItemInSlot(right ? EquipmentSlotType::RightHand
 	                                                  : EquipmentSlotType::LeftHand);
 
-	// FIXME: REMOVE TEMPORARY CHEAT
-	if (!item || item->type->type != AEquipmentType::Type::Teleporter)
+	// The free teleport is a debug cheat (debug hotkey mode, middle click) and never happens in
+	// play
+	if ((!item || item->type->type != AEquipmentType::Type::Teleporter) && debugHotkeyMode)
 	{
 		LogWarning("Using teleporter cheat!");
 		item = mksp<AEquipment>();
@@ -2893,7 +2904,12 @@ void BattleView::orderTeleport(Vec3<int> target, bool right)
 		item->ammo = item->type->max_ammo;
 	}
 
-	if (!item)
+	if (!item || item->type->type != AEquipmentType::Type::Teleporter)
+	{
+		return;
+	}
+	if (!unit->checkActionTU(*state, unit->getTeleporterCost(),
+	                         tr("Not enough TU's - TU cost to use: ")))
 	{
 		return;
 	}
@@ -3009,7 +3025,7 @@ void BattleView::orderPsiAttack(StateRef<BattleUnit> u, PsiStatus status, bool r
 	auto item = unit->agent->getFirstItemInSlot(right ? EquipmentSlotType::RightHand
 	                                                  : EquipmentSlotType::LeftHand);
 
-	if (unit->startAttackPsi(*state, u, status, item->type))
+	if (unit->orderPsiAttack(*state, u, status, item->type))
 	{
 		activeTab->findControlTyped<RadioButton>("BUTTON_CONTROL")->setChecked(false);
 		activeTab->findControlTyped<RadioButton>("BUTTON_PANIC")->setChecked(false);
@@ -3022,6 +3038,12 @@ void BattleView::orderPsiAttack(StateRef<BattleUnit> u, PsiStatus status, bool r
 void BattleView::orderHeal(BodyPart part, bool right)
 {
 	auto unit = battle.battleViewSelectedUnits.front();
+	if (unit->fatalWounds[part] > 0 &&
+	    !unit->checkActionTU(*state, unit->getMedikitCost(),
+	                         tr("Not enough TU's - TU cost per wound: ")))
+	{
+		return;
+	}
 
 	unit->useMedikit(*state, part, right);
 }
@@ -3151,6 +3173,14 @@ bool BattleView::handleKeyDown(Event *e)
 				setUpdateSpeed(BattleUpdateSpeed::Pause);
 			else
 				setUpdateSpeed(lastSpeed);
+			// The original's turn-based messages (doc/battle-rules-spec.md 7)
+			if (battle.mode == Battle::Mode::TurnBased)
+			{
+				baseForm->findControlTyped<Ticker>("NEWS_TICKER")
+				    ->addMessage(updateSpeed == BattleUpdateSpeed::Pause
+				                     ? tr("Out of turn activity paused")
+				                     : tr("Out of turn activity restarted"));
+			}
 			return true;
 		case SDLK_F1:
 			if (config().getBool("OpenApoc.NewFeature.DebugCommandsVisible"))
@@ -4502,9 +4532,7 @@ sp<RGBImage> BattleView::drawMotionScanner(BattleScanner &scanner)
 		{
 			for (int y = 0; y < MOTION_SCANNER_Y; y++)
 			{
-				auto &color =
-				    colors.at(std::min(15, scanner.movementTicks[y * MOTION_SCANNER_X + x] * 16 /
-				                               (int)TICKS_SCANNER_REMAIN_LIT));
+				auto &color = colors.at(std::min(15, scanner.getDisplayValue(x, y)));
 				for (int i = 0; i <= 1; i++)
 				{
 					for (int j = 0; j <= 1; j++)
@@ -4540,40 +4568,21 @@ sp<RGBImage> BattleView::drawMotionScanner(Vec2<int> position)
 	                                           {208, 208, 208, 255},
 	                                           {224, 224, 224, 255},
 	                                           {240, 240, 240, 255}};
-	static const Vec2<int> midPos = {MOTION_SCANNER_X / 2, MOTION_SCANNER_Y / 2};
 	auto scannerDisplay = mksp<RGBImage>(Vec2<int>{MOTION_SCANNER_X * 2, MOTION_SCANNER_Y * 2});
 	{
 		RGBImageLock l(scannerDisplay);
 
-		auto movementTicks = std::vector<int>(MOTION_SCANNER_X * MOTION_SCANNER_Y);
-
-		for (auto &u : battle.units)
-		{
-			if (!u.second->isConscious() || u.second->tilesMoved == 0)
-			{
-				continue;
-			}
-			auto pos = Vec2<int>(u.second->position.x, u.second->position.y) - position + midPos;
-			if (pos.x < 0 || pos.y < 0 || pos.x >= MOTION_SCANNER_X || pos.y >= MOTION_SCANNER_Y)
-			{
-				continue;
-			}
-			if (movementTicks[pos.y * MOTION_SCANNER_X + pos.x] < u.second->tilesMoved)
-			{
-				movementTicks[pos.y * MOTION_SCANNER_X + pos.x] = u.second->tilesMoved;
-			}
-		}
+		// The original's turn-based display (doc/battle-rules-spec.md 11.2)
+		auto grid = BattleScanner::getTurnBasedGrid(*state, {position.x, position.y, 0});
+		const int offsetX = MOTION_SCANNER_GRID / 2 - MOTION_SCANNER_X / 2;
+		const int offsetY = MOTION_SCANNER_GRID / 2 - MOTION_SCANNER_Y / 2;
 
 		for (int x = 0; x < MOTION_SCANNER_X; x++)
 		{
 			for (int y = 0; y < MOTION_SCANNER_Y; y++)
 			{
-				if (movementTicks[y * MOTION_SCANNER_X + x] > 0)
-				{
-					movementTicks[y * MOTION_SCANNER_X + x] =
-					    5 + movementTicks[y * MOTION_SCANNER_X + x] * 2 / 3;
-				}
-				auto &color = colors.at(std::min(15, movementTicks[y * MOTION_SCANNER_X + x]));
+				auto &color = colors.at(
+				    std::min(15, grid[(y + offsetY) * MOTION_SCANNER_GRID + x + offsetX]));
 				for (int i = 0; i <= 1; i++)
 				{
 					for (int j = 0; j <= 1; j++)

@@ -46,6 +46,10 @@ class BattleHazard : public std::enable_shared_from_this<BattleHazard>
 	sp<Image> getFrame() const;
 	void updateTileVisionBlock(GameState &state);
 
+	// Turn-based flicker of the pictures (spec 3.7): -1 in real time, else the number of the
+	// current flicker period. Display only, set by Battle::update.
+	static int64_t flickerPeriod;
+
 	BattleHazard() = default;
 	~BattleHazard() = default;
 

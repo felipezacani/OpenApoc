@@ -147,7 +147,7 @@ void InitialGameStateExtractor::extractBuildings(GameState &state, UString bldFi
 				break;
 			// 31 Space Ship is not used in vanilla
 			// Still, we should provide a reasonable substitute
-			case 31:
+			case 30:
 				battle_map_index = 7; // 08 Space Port
 				break;
 			// 34 Outdoor Parks is not used in vanilla

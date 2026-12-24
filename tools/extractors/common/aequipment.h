@@ -69,7 +69,8 @@ struct AgentEquipmentData
 	uint8_t store_space;
 	uint8_t armor;
 	uint8_t fire_resist;
-	uint16_t unused01;
+	uint8_t destroyed_blast_power;
+	uint8_t destroyed_blast_depletion;
 	uint8_t artifact;
 };
 #pragma pack(pop)

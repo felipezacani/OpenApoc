@@ -39,6 +39,9 @@ class VEquipmentType : public StateObject<VEquipmentType>
 	UString name;
 	int weight = 0;
 	int max_ammo = 0;
+	// The original's Ufopaedia shows max_ammo divided by this as the capacity, and no capacity
+	// when it is 0; firing still takes one per shot (doc/extracted-data-spec.md section 7)
+	int ammo_capacity_divisor = 1;
 	int burst = 1;
 	StateRef<VAmmoType> ammo_type;
 	sp<Image> equipscreen_sprite;
@@ -99,6 +102,8 @@ class VEquipmentType : public StateObject<VEquipmentType>
 
 	int getRangeInTiles() const;
 	int getRangeInMetres() const;
+	// The ammunition capacity the original's Ufopaedia shows; 0 means no capacity line
+	int getShownAmmoCapacity() const;
 };
 
 } // namespace OpenApoc

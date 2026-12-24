@@ -48,9 +48,10 @@ Projectile::Projectile(Type type, StateRef<BattleUnit> firer, StateRef<BattleUni
                        std::list<StateRef<AEquipmentType>> splitIntoTypes, bool manualFire)
     : type(type), position(position), velocity(velocity), turnRate(turnRate), age(0),
       lifetime(lifetime), damage(damage), delay_ticks_remaining(delay),
-      depletionRate(depletionRate), firerUnit(firer), firerPosition(firer->position),
-      trackedUnit(target), targetPosition(targetPosition), previousPosition(position),
-      spritePositions({position}), tail_length(tail_length), projectile_sprites(projectile_sprites),
+      depletionRate(depletionRate), firerUnit(firer),
+      firerPosition(firer ? firer->position : position), trackedUnit(target),
+      targetPosition(targetPosition), previousPosition(position), spritePositions({position}),
+      tail_length(tail_length), projectile_sprites(projectile_sprites),
       sprite_distance(1.0f / TILE_Y_BATTLE), voxelMapLof(turnRate > 0 ? voxelMap : nullptr),
       voxelMapLos(voxelMap), manualFire(manualFire), impactSfx(impactSfx), doodadType(doodadType),
       damageType(damageType), velocityScale(VELOCITY_SCALE_BATTLE), stunTicks(stunTicks),

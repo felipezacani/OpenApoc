@@ -23,7 +23,9 @@ struct VehicleEquipmentData
 	uint16_t weight;
 	uint16_t max_ammo;
 	uint16_t ammo_type;
-	uint16_t unknown1;
+	// The Ufopaedia shows max_ammo divided by this as the capacity (doc/extracted-data-spec.md
+	// section 7)
+	uint16_t ammo_capacity_divisor;
 	uint16_t sprite_idx;
 	uint8_t size_x;
 	uint8_t size_y;
@@ -61,7 +63,8 @@ struct VehicleWeaponData
 static_assert(sizeof(struct VehicleWeaponData) == 34, "Invalid vehicle_weapon_data size");
 
 #define VEHICLE_WEAPON_DATA_OFFSET_START 1618400
-#define VEHICLE_WEAPON_DATA_OFFSET_END 1619248
+// 25 records: the 24 weapons and the Multi-Bomb fragment (record 24)
+#define VEHICLE_WEAPON_DATA_OFFSET_END 1619250
 #pragma pack(push, 1)
 struct VehicleEngineData
 {

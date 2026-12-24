@@ -207,6 +207,8 @@ UString GameAgentEvent::message()
 			return "";
 		case GameEventType::AgentOutOfAmmo:
 			return format(tr("{0}: Out of ammo"), agent->name);
+		case GameEventType::AgentMessage:
+			return text;
 		default:
 			LogError("Invalid agent event type");
 			break;

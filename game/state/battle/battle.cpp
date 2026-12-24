@@ -327,7 +327,8 @@ bool Battle::initialMapCheck(GameState &state, std::list<StateRef<Agent>> agents
 			auto ePos = Vec3<float>((enemySpawn->start.x + enemySpawn->end.x) / 2.0f + 0.5f,
 			                        (enemySpawn->start.y + enemySpawn->end.y) / 2.0f + 0.5f,
 			                        enemySpawn->start.z + 0.5f);
-			if (glm::length(ePos - sPos) > VIEW_DISTANCE ||
+			// OpenApoc's own spawn rule, kept at its 20 tiles (not the sight range)
+			if (glm::length(ePos - sPos) > 20.0f ||
 			    map->findCollision(sPos, ePos, {}, nullptr, true))
 			{
 				continue;
@@ -580,6 +581,7 @@ bool Battle::initialUnitSpawnOriginal(GameState &state)
 		entranceMask |= battle_map->allow_entrance[MapDirection::East] ? 2 : 0;
 		entranceMask |= battle_map->allow_entrance[MapDirection::South] ? 4 : 0;
 		entranceMask |= battle_map->allow_entrance[MapDirection::West] ? 8 : 0;
+		entranceMask &= ~closedEntrances;
 		entryMin = battle_map->entrance_level_min;
 		entryMax = battle_map->entrance_level_max;
 	}
@@ -1624,6 +1626,16 @@ sp<BattleExplosion> Battle::addExplosion(GameState &state, Vec3<int> position,
 		doodadType = {&state, "DOODAD_30_EXPLODING_PAYLOAD"};
 	}
 	placeDoodad(doodadType, position);
+	// An explosion lets every unit react to its owner, seen or not (doc/battle-behaviour-spec.md
+	// 1)
+	if (mode == Mode::TurnBased && ownerUnit)
+	{
+		for (auto &u : units)
+		{
+			giveInterruptChanceToUnit(state, ownerUnit, {&state, u.first},
+			                          ownerUnit->agent->getReactionValue());
+		}
+	}
 
 	// Sound
 	if (!damageType->explosionSounds.empty())
@@ -1718,6 +1730,9 @@ sp<BattleScanner> Battle::addScanner(GameState &state, AEquipment &item)
 	item.battleScanner = {&state, id};
 	scanner->holder = item.ownerAgent->unit;
 	scanner->lastPosition = scanner->holder->position;
+	// The original takes a first snapshot when it starts showing a holder's scanner
+	scanner->snapshot = scanner->takeSnapshot(state);
+	scanner->previousSnapshot = scanner->snapshot;
 	scanners[id] = scanner;
 	return scanner;
 }
@@ -2035,6 +2050,10 @@ void Battle::update(GameState &state, unsigned int ticks)
 	{
 		BattleHazardMap::update(state, ticks);
 	}
+	// Turn-based flicker of hazard pictures, a new choice every 72 original ticks (spec 3.7)
+	BattleHazard::flickerPeriod =
+	    mode == Mode::TurnBased ? (int64_t)(state.gameTime.getTicks() / (72 * TICKS_MULTIPLIER))
+	                            : -1;
 	for (auto it = this->explosions.begin(); it != this->explosions.end();)
 	{
 		auto d = *it++;
@@ -2255,14 +2274,6 @@ void Battle::setVisible(StateRef<Organisation> org, int x, int y, int z, bool va
 }
 
 void Battle::queueVisionRefresh(Vec3<int> tile) { tilesChangedForVision.insert(tile); }
-
-void Battle::notifyScanners(Vec3<int> position)
-{
-	for (auto &s : scanners)
-	{
-		s.second->notifyMovement(position);
-	}
-}
 
 void Battle::notifyAction(Vec3<int> location, StateRef<BattleUnit> actorUnit)
 {
@@ -2605,10 +2616,11 @@ void Battle::handleProjectileHit(GameState &state, sp<Projectile> projectile, bo
 {
 	if (projectile->damageType->explosive)
 	{
-		auto explosion =
-		    addExplosion(state, projectile->position, projectile->doodadType,
-		                 projectile->damageType, projectile->damage, projectile->depletionRate,
-		                 projectile->firerUnit->owner, projectile->firerUnit);
+		auto explosion = addExplosion(
+		    state, projectile->position, projectile->doodadType, projectile->damageType,
+		    projectile->damage, projectile->depletionRate,
+		    projectile->firerUnit ? projectile->firerUnit->owner : StateRef<Organisation>(),
+		    projectile->firerUnit);
 	}
 	if (displayDoodad && projectile->doodadType)
 	{
@@ -2805,13 +2817,35 @@ void Battle::giveInterruptChanceToUnits(GameState &state, StateRef<BattleUnit> g
 	{
 		return;
 	}
+	// Units whose side has seen the actor get a chance (doc/battle-behaviour-spec.md 1)
 	for (auto &u : units)
 	{
-		if (u.second->visibleEnemies.find(giver) != u.second->visibleEnemies.end())
+		if (visibleUnits[u.second->owner].find(giver) != visibleUnits[u.second->owner].end())
 		{
 			giveInterruptChanceToUnit(state, giver, {&state, u.second->id}, reactionValue);
 		}
 	}
+}
+
+bool Battle::canAffordReaction(BattleUnit &u)
+{
+	// Aggressive units need the TUs of a shot in their fire mode, the others 2 TUs
+	// (doc/battle-behaviour-spec.md 1)
+	int cost = 2;
+	if (u.behavior_mode == BattleUnit::BehaviorMode::Aggressive)
+	{
+		cost = 0;
+		for (auto &e : {u.agent->getFirstItemInSlot(EquipmentSlotType::RightHand),
+		                u.agent->getFirstItemInSlot(EquipmentSlotType::LeftHand)})
+		{
+			if (e && e->type->type == AEquipmentType::Type::Weapon && e->getPayloadType())
+			{
+				cost = e->getFireCost(u.fire_aiming_mode, u.agent->current_stats.time_units);
+				break;
+			}
+		}
+	}
+	return cost <= u.agent->modified_stats.time_units;
 }
 
 void Battle::giveInterruptChanceToUnit(GameState &state, StateRef<BattleUnit> giver,
@@ -2819,7 +2853,10 @@ void Battle::giveInterruptChanceToUnit(GameState &state, StateRef<BattleUnit> gi
 {
 	if (mode != Mode::TurnBased || receiver->owner == currentActiveOrganisation ||
 	    receiver->getAIType() == AIType::None || receiver->getAIType() == AIType::Civilian ||
-	    interruptQueue.find(receiver) != interruptQueue.end())
+	    interruptQueue.find(receiver) != interruptQueue.end() || !receiver->isConscious() ||
+	    (receiver->owner->isRelatedTo(giver->owner) != Organisation::Relation::Hostile &&
+	     giver->owner->isRelatedTo(receiver->owner) != Organisation::Relation::Hostile) ||
+	    !canAffordReaction(*receiver))
 	{
 		return;
 	}

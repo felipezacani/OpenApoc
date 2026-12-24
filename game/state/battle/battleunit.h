@@ -31,8 +31,12 @@
 #define FALLING_ACCELERATION_UNIT 0.16666667f // 1/6th
 // How far should unit spread information about seeing an enemy
 #define DISTANCE_TO_RELAY_VISIBLE_ENEMY_INFORMATION 5
-// How far does unit see
-#define VIEW_DISTANCE 20
+// How far does unit see, in tiles along an axis: the original's sight budget of 1200 at 48 a tile
+// (doc/battle-vision-spec.md)
+#define VIEW_DISTANCE 25
+#define SIGHT_BUDGET 1200
+#define SIGHT_BUDGET_PSIMORPH 1800
+#define SIGHT_COST_CLOAKED 600
 // Base movement ticks consumption rate, this allows us to divide by 2,3,4,5,6,8,9,10,12,15,18,20..
 #define BASE_MOVETICKS_CONSUMPTION_RATE 360
 // Movement cost in TUs for walking movement to adjacent (non-diagonal) tile
@@ -75,6 +79,7 @@ class TileObjectBattleUnit;
 class TileObjectShadow;
 class Battle;
 class DamageType;
+class BattleMapPartType;
 class AIDecision;
 class AIAction;
 class AIMovement;
@@ -262,6 +267,10 @@ class BattleUnit : public StateObject<BattleUnit>, public std::enable_shared_fro
 	unsigned int woundTicksAccumulated = 0;
 	// Ticks towards next regeneration of stats (psi, stamina, stun)
 	unsigned int regenTicksAccumulated = 0;
+	// Ticks towards the next stamina period, in both modes (doc/battle-rules-spec.md 6)
+	unsigned int staminaTicksAccumulated = 0;
+	// Fired since the last stamina period: costs stamina when moving
+	bool exertion = false;
 	// Stun damage acquired
 	int stunDamage = 0;
 	// Ticks accumulated towards next enzyme hit
@@ -295,7 +304,8 @@ class BattleUnit : public StateObject<BattleUnit>, public std::enable_shared_fro
 	// TU to reserve for shot
 	int reserveShotCost = 0;
 	// Stealth, increases each turn, set to 0 when taking action or no stealth in hand
-	// Unit is cloaked when this is >= CLOAK_TICKS_REQUIRED_UNIT
+	// Unit is cloaked when this is >= CLOAK_TICKS_REQUIRED_UNIT: set at once while a cloaking
+	// field is in hand (doc/battle-rules-spec.md 11)
 	unsigned int cloakTicksAccumulated = 0;
 	// Ticks until sound is emitted
 	int ticksUntillNextCry = 0;
@@ -309,6 +319,8 @@ class BattleUnit : public StateObject<BattleUnit>, public std::enable_shared_fro
 	KneelingMode kneeling_mode = KneelingMode::None;
 	ReserveShotMode reserve_shot_mode = ReserveShotMode::None;
 	KneelingMode reserve_kneel_mode = KneelingMode::None;
+	// The "TUs reserved for ..." message was shown this turn
+	bool reserveMessageShown = false;
 
 	// Body
 
@@ -347,6 +359,8 @@ class BattleUnit : public StateObject<BattleUnit>, public std::enable_shared_fro
 	unsigned int flyingSpeedModifier = 0;
 	// Freefalling
 	bool falling = false;
+	// Height a fall started from, for fall damage (doc/battle-rules-spec.md 8)
+	float fallStartZ = 0.0f;
 	// Launched (will check launch goal if falling, will travel by parabola if moving)
 	bool launched = false;
 	// Goal we launched for, after reaching this will set xy velocity to 0
@@ -527,6 +541,14 @@ class BattleUnit : public StateObject<BattleUnit>, public std::enable_shared_fro
 	void setBehaviorMode(BehaviorMode mode);
 	// Set unit's reserve TU for fire mode
 	void setReserveShotMode(GameState &state, ReserveShotMode mode);
+	// Where a shot at a tile aims (doc/battle-rules-spec.md 5)
+	Vec3<float> getTileAimPosition(Vec3<int> tile) const;
+	static Vec3<float> getTileAimPosition(Vec3<int> tile, sp<BattleMapPartType> ground,
+	                                      sp<BattleMapPartType> feature);
+	// TUs the reserves hold back (doc/battle-rules-spec.md 3.4)
+	int getReserveCost(GameState &state, bool ignoreKneelReserve, bool ignoreShootReserve) const;
+	// After a charge failed: the reserve message and fire mode (doc/battle-rules-spec.md 3.5)
+	void notifyReserve(GameState &state, bool ignoreKneelReserve, bool ignoreShootReserve);
 	// Set unit's reserve TU for kneeling mode
 	void setReserveKneelMode(KneelingMode mode);
 
@@ -576,6 +598,13 @@ class BattleUnit : public StateObject<BattleUnit>, public std::enable_shared_fro
 	void jumpDown(GameState &state, Vec3<float> landing, BodyState bodyState);
 	// Start unit's falling routine
 	void startFalling(GameState &state);
+	// The original's fall damage for a drop of the given number of levels, 0 if none
+	static int getFallDamage(float levels);
+	// The original's sight distance for a difference in tiles: 24 units a tile across, 40 a level
+	// up, an octagonal measure with diagonals and levels costing more (doc/battle-vision-spec.md)
+	static int getSightDistance(Vec3<int> diff);
+	// The sight budget left to see a unit once its distance is spent, below 0 if it is too far
+	static int getSightBudgetLeft(const BattleUnit &target, Vec3<int> diff);
 	// Make unit move
 	void startMoving(GameState &state);
 	// Set unit's position
@@ -626,12 +655,22 @@ class BattleUnit : public StateObject<BattleUnit>, public std::enable_shared_fro
 	             bool ignoreShootReserve = false, bool allowInterrupt = false);
 	// Spend all remaining TUs for the unit
 	void spendRemainingTU(GameState &state, bool allowInterrupt = false);
+	// In turn-based play, whether the unit can afford an action; if not, the reserve message and
+	// the original's "Not enough TU's - ..." text followed by the cost
+	// (doc/battle-rules-spec.md 3.7)
+	bool checkActionTU(GameState &state, int cost, const UString &text);
+	// A psi attack as ordered: 10% of the turn's TUs per attempt in turn-based play, then the
+	// attack (doc/battle-rules-spec.md 3.7)
+	bool orderPsiAttack(GameState &state, StateRef<BattleUnit> target, PsiStatus status,
+	                    StateRef<AEquipmentType> item);
 	// Do routine that must be done at unit's turn start
 	// Called after updateTB was called
 	void beginTurn(GameState &state);
 
 	// TU costs
 
+	// A cost in quarter percent of the turn's TUs, at least 1
+	int getPercentageCost(int quarterPercent) const;
 	// Get cost to pick up item from ground
 	int getPickupCost() const;
 	// Get cost to throw item
@@ -642,6 +681,8 @@ class BattleUnit : public StateObject<BattleUnit>, public std::enable_shared_fro
 	int getMotionScannerCost() const;
 	// Get cost to use teleporter
 	int getTeleporterCost() const;
+	// Get cost of a psi attempt
+	int getPsiAttemptCost() const;
 	// Teleporter charge a jump to the target uses: its distance in tiles
 	int getTeleporterCharge(Vec3<int> target) const;
 	// Get cost to turn 1 frame
@@ -760,6 +801,11 @@ class BattleUnit : public StateObject<BattleUnit>, public std::enable_shared_fro
 	void applyEntropyHit(GameState &state, int damage);
 	// Spawn enzyme smoke on this unit
 	void spawnEnzymeSmoke(GameState &state);
+	// Frame of the burning picture: 3 - burning / 25, 0 to 3
+	// (doc/explosions-and-hazards-spec.md 4.2)
+	int getBurningFrame() const { return clamp(3 - burning / 25, 0, 3); }
+	// The popper's smoke trail after moving out of a tile (doc/explosions-and-hazards-spec.md 3.8)
+	void leaveSmokeTrail(GameState &state, Vec3<int> left);
 	// The effect of the hazard on this unit's tile and of burning, once a second in real time
 	// (doc/explosions-and-hazards-spec.md 4.1)
 	void applyHazardEffect(GameState &state);
@@ -770,6 +816,8 @@ class BattleUnit : public StateObject<BattleUnit>, public std::enable_shared_fro
 	// Send AgentEvent of specified type
 	// checkOwnership means event not set unless agent owned by player
 	// checkVisibility means event not sent unless agent seen by player
+	// Show a message about one of the player's own units
+	void sendAgentMessage(GameState &state, const UString &text) const;
 	void sendAgentEvent(GameState &state, GameEventType type, bool checkOwnership = false,
 	                    bool checkVisibility = false) const;
 	// Trigger proximity mines around unit
@@ -831,6 +879,12 @@ class BattleUnit : public StateObject<BattleUnit>, public std::enable_shared_fro
 	void updateMedikitHealing(GameState &state, unsigned int ticks);
 	// Updates unit's regeneration
 	void updateRegen(GameState &state, unsigned int ticks);
+	// The original's stamina period: rest in real time, drain while moving in both modes
+	void updateStamina(GameState &state, unsigned int ticks);
+	// Stamina recovered at the start of the unit's turn (doc/battle-rules-spec.md 6)
+	int getTurnStaminaRecovery() const;
+	// The original's movement speed, used for an exhausted crawl (doc/battle-rules-spec.md 6)
+	int getMovementSpeed() const;
 	// Updates unit give way request and events
 	void updateEvents(GameState &state);
 	// Updates unit's give way (give way if requested)

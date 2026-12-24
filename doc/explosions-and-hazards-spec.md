@@ -34,6 +34,9 @@ explosive, 5 stun, 6 psionic blast. Kinds above 6 do nothing.
   blast always fits in the grid.
 - The whole effect is applied at once (there is no growing front).
 
+OpenApoc applies the delay unless the option `OpenApoc.NewFeature.InstantExplosionDamage` is on;
+it is off by default (`doc/openapoc-extras.md`).
+
 ### 2.2 The grid
 
 The blast is worked out on a 21 x 21 x 13 grid of bytes, all 0 at the start (`0x7C690`). Grid cell
@@ -172,11 +175,34 @@ random neighbours (3.3).
 ### 3.7 Drawing and sight
 
 Smoke and gas (`0x7ABF0`) use the 8-frame pictures 18 (smoke), 19 (anti-alien gas) and 20 (stun
-gas), frame 7 - strength / 8; fire uses the 12-frame picture 17, frame 11 - min(I / 8, 11). Turn
-based play adds a random one-frame flicker.
+gas), frame 7 - strength / 8; fire uses the 12-frame picture 17, frame 11 - min(I / 8, 11). In
+turn-based play, where the hazards do not change between rounds, a frame above 0 is drawn one
+lower half of the time: the choice is a coin toss per tile that changes every 72 ticks (at game
+speed 1; the counter goes up by the game speed every loop). The original gets its coin by
+seeding the game's random numbers with 1800 x tile number + counter / 72 while drawing (7.11);
+OpenApoc uses a hash of the tile and the period and leaves the game's random numbers alone.
 
 Line of sight (`0x73578`): crossing a smoke tile costs 8 x strength of the 1200 sight budget,
 anti-alien and stun gas 4 x strength, fire nothing.
+
+### 3.8 The popper's smoke trail
+
+The unit movement routine (`0x46300`), each time a unit finishes a step, leaves smoke by the rule
+of `0x225E0`: nothing on a fire, else the smoke there plus 3 x the unit's current speed +
+random(10), at most 63 (`BattleHazardMap::addSmoke`). It does so only for units whose race number
+(unit +0x22, from agent type record +0x40) is 9, the popper (agent type 42), only while the
+player's side sees the unit (unit +0x25E + player) and not in multiplayer games. In real time the
+smoke goes on the tile left; in turn-based play the unit is first moved to the tile entered and
+the smoke goes there.
+
+The current speed (unit +0xF8) climbs towards a target speed by 1 a tick (by 1 every second tick
+at game speed 1). The target is the top speed for running, half of it for walking and a third
+prone (`0x4F2B1`, at least 1). The top speed is the speed stat / 8, rounded, held to 5..14 (unit
+set-up `0x1FDC0`), less for a heavy load (`0x5B0E0`). A popper (speed 110) runs at 14, so it
+leaves 42 + random(10) a step.
+
+OpenApoc uses the target speed from the first step (the climb takes about one step) and no load
+(poppers carry nothing). Before, OpenApoc left random(10) + 1 on every tile, seen or not.
 
 ## 4. Units
 
@@ -200,6 +226,10 @@ For each unit with health (`0x7B090`), with burning counter B and the hazard byt
 A burn hit at strength s (`0x7AFB0`) is (s + 19) / 20 points of type 2 damage on a random body
 part, credited to the unit that set the burning counter.
 
+A burning unit (B above 0) is drawn with the 4-frame burning picture (sprites 28 to 31 of
+`ptang.pck`), frame 3 - B / 25 held to 0..3 (`0xAC396`, and `0xAD648` for the second view), so the
+picture shrinks as the burning dies down. OpenApoc drew frame 4 x B / 256, the other way round.
+
 ### 4.3 Turn-based play
 
 Each time a unit spends time units (`0xBADA0`) it takes its tile's effect N times, N =
@@ -207,12 +237,69 @@ Each time a unit spends time units (`0xBADA0`) it takes its tile's effect N time
 for the time units it has left. That is about 25 a turn. The loop stops when the unit dies or is
 knocked out.
 
+### 4.4 Body parts
+
+The original numbers body parts 0 legs, 1 body, 2 left arm, 3 right arm, 4 head, and 5 a sixth
+part some aliens have. The proof: worn armour sits in unit slot +0x46 + 2 x the armour type's body
+part byte (`0x59DCE`, `0x52A21`), whose values 0..4 OpenApoc's extractor already reads as legs,
+body, left arm, right arm and helmet; the damage routine reads the armour of part P from the same
+slot (`0x5F3BE`), and units without worn armour get their natural armour in the same six slots
+from agent type +0x46..+0x50 (`0x1FEF6`). It also fits the cap of the damage routine on parts 0,
+2 and 3 (the limbs, doc/damage-spec.md step 5).
+
+- Burning, gas and blasts (`0x7AFB0`, `0x7B181`, `0x7D5DE`) hit a random part: random(4) for
+  units of kind 0 and 1 (agent type +0x45: humans and humanoid aliens), random(5) for kind 2 (egg,
+  brainsucker, multiworm, hyperworm, chrysalis, popper, queenspawn).
+- Falling debris (6.3) hits the head of a prone unit (unit +0x21C = 2) and otherwise the body.
+
+OpenApoc has five parts. For kind 2 it picks among the five: the sixth part has the same natural
+armour as the others for every kind-2 alien except the multiworm (legs 3, body and arms 8, head 7,
+sixth 3), so only the multiworm is hit on armour 3 a little less often (1 in 5 instead of 2 in 6).
+
+OpenApoc's extractor read the natural armour in the order head, body, right arm, left arm, legs;
+it now reads it in the original's order, which moves values between the head and the legs and
+between the arms (megaspawn: legs 28 and head 34, before the other way round).
+
 ## 5. Items in fire
 
 Once every 36 ticks, in both modes (`0x7B4B0`, `0x7B410`), each item lying on a fire tile of
 intensity I loses d - d x r / 100 armour points, where d = (I + 19) / 20 and r is the item type's
 fire resistance (item field +0x0E, the extractor's `unknown01`; 87 records of 18 bytes at
-`0x2B2852`). It is destroyed at 0.
+`0x2B2852`). It is destroyed at 0 (5.1).
+
+### 5.1 What a destroyed item does
+
+The original removes an item destroyed by damage with `0x59540` and its "set off" flag. A carried
+item is first dropped at its carrier's tile, so the rules are the same in hand and on the ground.
+The flag is set by:
+
+- blasts on items on the ground (2.5) and fire (5);
+- the entropy enzyme eating a carried item (`0x222A0`);
+- a carried shield item used up by a hit (`0x57870`, from the unit damage routine).
+
+Blasts and fire never touch carried items. The item table gives the class (record byte 2) and,
+in bytes +0x0F and +0x10, a power and falloff for a high explosive blast of the item's own:
+
+- **Grenades and mines** (a weapon whose record has a grenade payload; OpenApoc types Grenade and
+  Popper): random(2) picks nothing, the item's blast (payload power, damage type and falloff), or
+  the same blast with doubled falloff.
+- **Guns** (any other weapon): each loaded round goes off with a chance of 1 in 9 (random(8) is
+  0), as one shot of the loaded payload in a random direction (`0x59970`); explosive shots explode
+  where they land. Then the item's own blast if its power is above 0.
+- **Clips** (general items with an ammunition type): with rounds left, each round goes off with a
+  chance of 1 in 9 as above, and there is no blast of its own; an empty clip blows up with the
+  item's own blast if it has one.
+- **Anything else**: the item's own blast if it has one.
+
+Six items have an own blast: Power Sword 90 / 20, Dimension Missile 100 / 25, Energy Pod 40 / 10,
+Entropy Pod 50 / 15, Vortex Mine 50 / 15 and the popper's bomb 100 / 0. The mine and the bomb are
+grenades, so theirs is never used.
+
+The direction of a shot: a line from voxel (120, 120, 200) towards a random voxel of
+(0..216, 0..216, 0..360), with 24 voxels to a tile across and 40 to a level. OpenApoc uses a
+random point of the same box around its centre (7.10). Shots have no firer. The original fires a
+brainsucker pod's payload too; OpenApoc has no projectile for a pod (the launcher throws it) and
+fires nothing for it.
 
 ## 6. Terrain damage and collapse
 
@@ -241,10 +328,21 @@ when it loses its last ground and feature.
 A falling part (`0x84400`) that lands on a part of its own kind or on a ground, or on a unit:
 
 - hits the unit for max(1, speed) x weight (+0x3A, 1..10) x 4 x (80 + random(40)) / 100 points of
-  type 17 (falling object), on one body part;
+  type 17 (falling object), on one body part (4.4);
 - does the same amount as type 4 damage to the ground and feature of the tile it lands in;
 - if it has its own explosion it explodes; otherwise the tile gets smoke of
   5 x weight + random(10) more than it had, at most 63.
+
+Falling parts move as the original's moving objects (`0x83630`, 30-byte records at `0x1C9810`):
+the position t ticks after the start is start + v x t / 512, and z also drops by 124 x t x t / 2048
+voxels (40 to a level). The tick count goes up by the game speed setting each loop (`0x80440`), so
+t is in ticks of 1/36 s. A part starts falling at rest (`0x86E31` passes v = 0). The speed in the
+damage is round(sqrt(vx^2 + vy^2 + (vz - 0.242 t)^2)) (`0x845FF`, constants 0.484 x 0.5 at
+`0xE31BC`), so for a falling part it is round(0.242 t): about twice its true speed in voxels a
+tick (0.121 t). A part that falls one level (t = 26) hits for a speed of 6, two levels (t = 36) 9.
+
+OpenApoc's falling parts now fall by the same law (before, 22% faster); `fallingSpeed` is 4.5 x
+the speed in voxels per original tick, and the damage takes t back from it.
 
 ## 7. Original bugs not copied
 
@@ -270,6 +368,12 @@ Each of these is fixed in OpenApoc. They are listed so the decision can be check
    updated from the wrong place. OpenApoc updates every tile once.
 9. **Small maps** (3.2): fewer than 72 rows would give 0 rows a tick and freeze all hazards.
    OpenApoc scans at least one row a tick.
+10. **Stray shot directions** (5.1): the line starts at (120, 120, 200) while the random box's
+    centre is (108, 108, 180), so destroyed ammunition fires more often towards -x, -y and down.
+    OpenApoc centres the box.
+11. **Drawing reseeds the random numbers** (3.7): in turn-based play the original seeds the game's
+    random number generator from the tile and a display counter for every hazard tile it draws,
+    so what is on screen changes the rolls that follow. OpenApoc's flicker does not touch them.
 
 ## 8. Kept as in the original (questions to ask)
 
@@ -287,26 +391,16 @@ These look odd but are kept because they shape how blasts and clouds behave in t
    may be the intended rule.
 5. **Anti-alien gas does not hurt a deeply stunned unit** (4.1).
 6. **About 25 effects a turn in turn-based play** (4.3), against 4 a turn-length of real time.
+7. **Poppers leave smoke only where the player sees them** (3.8). The smoke blocks sight and
+   stuns, so an unseen popper moves differently from a seen one. This may have been meant as a
+   cosmetic trail.
+8. **The trail goes on the tile entered in turn-based play** and on the tile left in real time
+   (3.8).
 
 ## 9. Not covered
 
+Nothing in this spec's scope is left open. Two routines it calls belong to other specs:
+
 - The stun routine `0x5FEA0` (shield and armour use for stun) and the damage routine `0x5F240`
-  belong to `doc/damage-spec.md`; OpenApoc's own routines are used.
-- Body part numbers (damage-spec question 2): which part "random body part" and debris hit is not
-  mapped; OpenApoc uses a random part for hazards and its own choice elsewhere.
-- The falling speed unit (6.3) is not measured; OpenApoc converts its own fall speed (z units per
-  original tick, 40 to a level).
-- The burning picture on units: OpenApoc shows it while B is above 0; the original's frame rule
-  was not read.
-- The AI blast forecasts `0x7D910` / `0x7DC50` use the same grid (battle AI lane).
-- Turn-based drawing: the original shows hazard frames with a random one-frame flicker in turn
-  based play (3.7); OpenApoc draws the plain frame in both modes.
-- Smoke trails of moving units: the original's movement code (`0x46300`) leaves smoke of
-  3 x speed through the rule of 3.6 (`0x225E0`) for units whose field +0x22 is 9 and a per-unit
-  flag is set. Which OpenApoc agent type that is was not settled; OpenApoc keeps its popper trail
-  (1 + random(10) through the same rule).
-- Items destroyed by fire (5) or by a blast (2.5) go through OpenApoc's item destruction, which
-  sets off grenades; the original's item removal (`0x59540`) is called with its flag for this set,
-  and what it does then was not compared in detail.
-- The delay of 2.1 is applied unless the OpenApoc option `OpenApoc.NewFeature.InstantExplosionDamage`
-  is on; it is on by default, so blasts hurt at once unless the player turns it off.
+  are `doc/damage-spec.md`'s; OpenApoc's own routines are used.
+- The AI blast forecasts `0x7D910` / `0x7DC50` use the same grid; they belong to the battle AI.

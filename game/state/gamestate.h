@@ -147,6 +147,11 @@ class GameState : public std::enable_shared_from_this<GameState>
 	// Set by winning the Control Chamber: the next incursion is the aliens' all-out attack
 	// (doc/organisations-spec.md 10.1)
 	bool alienAllOutAttack = false;
+	// Engines hold fuel in points, 1000 to a unit of stores (doc/city-rules-spec.md 1); older
+	// saves held units and are converted on load
+	bool fuelInPoints = false;
+	// Serial number of the next vehicle made, shared by every owner (doc/city-rules-spec.md 14)
+	unsigned vehicleSerial = 0;
 	// Index of the next human-city building the alien detection examines
 	unsigned detectionCursor = 0;
 	// Slot of the original's organisation cycle the next takeover check looks at
@@ -269,6 +274,9 @@ class GameState : public std::enable_shared_from_this<GameState>
 	void applyMods();
 
 	void setCurrentCity(StateRef<City> city);
+	// Each visit to the alien dimension meets its fleet at full strength in new places
+	// (doc/city-rules-spec.md 11)
+	void remakeAlienFleet();
 
 	// Validates gamestate, sanity checks for all the possible fuck-ups
 	void validate();

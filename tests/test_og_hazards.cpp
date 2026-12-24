@@ -4,6 +4,7 @@
 #include "framework/logger.h"
 #include "game/state/battle/battle.h"
 #include "game/state/battle/battledoor.h"
+#include "game/state/battle/battleexplosion.h"
 #include "game/state/battle/battlehazard.h"
 #include "game/state/battle/battleitem.h"
 #include "game/state/battle/battlemappart.h"
@@ -18,10 +19,14 @@
 #include "game/state/rules/battle/battlemap.h"
 #include "game/state/rules/battle/battlemapparttype.h"
 #include "game/state/rules/battle/damage.h"
+#include "game/state/rules/doodadtype.h"
 #include "game/state/shared/aequipment.h"
 #include "game/state/shared/agent.h"
 #include "game/state/shared/organisation.h"
+#include "game/state/shared/projectile.h"
 #include "game/state/tilemap/tilemap.h"
+#include "game/state/tilemap/tileobject_battlemappart.h"
+#include "game/state/tilemap/tileobject_projectile.h"
 #include <iostream>
 #include <set>
 
@@ -351,15 +356,27 @@ void checkDebris()
 	auto block = partType(*state, "BLOCK", BattleMapPartType::Type::Feature, 255, 255);
 	block->size = 3;
 	auto mp = addPart(*state, block, {1, 1, 2});
-	// A fall speed of 2 of the original's units
-	mp->fallingSpeed = 9.0f;
+	// 20 original ticks of falling: a speed of round(0.242 x 20) = 5
+	mp->falling = true;
+	mp->fallingSpeed = 0.0f;
+	mp->position.z = 3.95f;
+	mp->tileObject->setPosition(mp->position);
+	auto start = mp->position;
+	mp->updateFalling(*state, 20 * TICKS_MULTIPLIER);
+	float drop = (start.z - mp->position.z) * 40.0f;
+	check(drop > 23.5f && drop < 25.5f,
+	      format("20 ticks drop 124 x 400 / 2048 = 24.2 voxels: {0}", drop));
 	std::set<int> seen;
 	for (int i = 0; i < 2000; i++)
 	{
 		seen.insert(mp->getDebrisDamage(*state));
 	}
-	checkEqual(*seen.begin(), 19, "lowest debris damage 2 x 3 x 4 x 80%");
-	checkEqual(*seen.rbegin(), 28, "highest debris damage 2 x 3 x 4 x 120%");
+	checkEqual(*seen.begin(), 48, "lowest debris damage 5 x 3 x 4 x 80%");
+	checkEqual(*seen.rbegin(), 72, "highest debris damage 5 x 3 x 4 x 120%");
+	mp->fallingSpeed = 0.0f;
+	check(mp->getDebrisDamage(*state) >= 9, "a speed of 0 counts as 1");
+	mp->position = Vec3<float>{1.5f, 1.5f, 2.0f};
+	mp->tileObject->setPosition(mp->position);
 
 	// Landing: the ground below takes the damage, other debris leaves smoke of 5 x size + 0..10
 	auto stone = partType(*state, "LANDING", BattleMapPartType::Type::Ground, 255, 255);
@@ -412,6 +429,149 @@ void checkCrashSite()
 	{
 		check(v == 31 || v == 47, format("63 spread into empty tiles gives 31, then 47: {0}", v));
 	}
+}
+
+// Spec 4.4: natural armour in the original's body part order
+void checkBodyParts()
+{
+	auto state = prepare();
+	StateRef<AgentType> mega = {state.get(), "AGENTTYPE_MEGASPAWN"};
+	checkEqual(mega->armor[BodyPart::Legs], 28, "megaspawn legs");
+	checkEqual(mega->armor[BodyPart::Body], 37, "megaspawn body");
+	checkEqual(mega->armor[BodyPart::Helmet], 34, "megaspawn head");
+	StateRef<AgentType> worm = {state.get(), "AGENTTYPE_MULTIWORM"};
+	checkEqual(worm->armor[BodyPart::Legs], 3, "multiworm legs");
+	checkEqual(worm->armor[BodyPart::Helmet], 7, "multiworm head");
+	StateRef<AgentType> skeletoid = {state.get(), "AGENTTYPE_SKELETOID"};
+	checkEqual(skeletoid->armor[BodyPart::Legs], 14, "skeletoid legs");
+	checkEqual(skeletoid->armor[BodyPart::Helmet], 15, "skeletoid head");
+}
+
+// Spec 3.7: in turn-based play a frame above 0 is one lower half of the time
+void checkFlicker()
+{
+	auto state = prepare();
+	newBattle(*state, {3, 3, 1});
+	auto &b = *state->current_battle;
+	BattleHazardMap::set(*state, {1, 1, 0}, BattleHazardMap::make(SMOKE, 40));
+	BattleHazardMap::set(*state, {0, 1, 0}, BattleHazardMap::make(SMOKE, 63));
+	sp<BattleHazard> thin, thick;
+	for (auto &h : b.hazards)
+	{
+		(h->power == 40 ? thin : thick) = h;
+	}
+	check(thin && thick && thin->hazardType && thin->hazardType->doodadType &&
+	          thin->hazardType->doodadType->frames.size() == 8,
+	      "smoke has 8 frames");
+	if (!thin || !thick || !thin->hazardType || !thin->hazardType->doodadType ||
+	    thin->hazardType->doodadType->frames.size() != 8)
+	{
+		return;
+	}
+	auto &frames = thin->hazardType->doodadType->frames;
+	BattleHazard::flickerPeriod = -1;
+	check(thin->getFrame() == frames[2].image, "real time: strength 40 is frame 7 - 5 = 2");
+	int lower = 0;
+	for (int period = 0; period < 200; period++)
+	{
+		BattleHazard::flickerPeriod = period;
+		auto image = thin->getFrame();
+		check(image == frames[2].image || image == frames[1].image, "turn-based: frame 2 or 1");
+		lower += image == frames[1].image ? 1 : 0;
+		check(thick->getFrame() == frames[0].image, "frame 0 does not flicker");
+	}
+	check(lower > 60 && lower < 140, format("about half the periods are one lower: {0}", lower));
+	BattleHazard::flickerPeriod = -1;
+}
+
+// Spec 5.1: what items destroyed by damage do
+void checkDestroyedItems()
+{
+	auto state = prepare();
+	newBattle(*state, {9, 9, 3});
+	auto &b = *state->current_battle;
+	auto make = [&](const UString &id, int ammo)
+	{
+		auto e = mksp<AEquipment>();
+		e->type = {state.get(), id};
+		e->ammo = ammo;
+		return e;
+	};
+	const Vec3<float> at = {4.5f, 4.5f, 1.0f};
+	auto clear = [&]()
+	{
+		b.explosions.clear();
+		for (auto &p : b.projectiles)
+		{
+			p->tileObject->removeFromMap();
+			p->tileObject.reset();
+		}
+		b.projectiles.clear();
+	};
+	config().set("OpenApoc.NewFeature.PayloadExplosion", true);
+
+	// A grenade: one in three nothing, the blast, or the blast with doubled falloff
+	auto grenade = make("AEQUIPMENTTYPE_MEGAPOL_AP_GRENADE", 1);
+	const int depletion = grenade->type->explosion_depletion_rate;
+	std::map<int, int> outcomes;
+	for (int i = 0; i < 900; i++)
+	{
+		clear();
+		grenade->destroyedByDamage(*state, at);
+		int result = b.explosions.empty() ? 0 : (*b.explosions.begin())->depletionRate;
+		check(b.explosions.size() <= 1, "at most one blast");
+		check(result == 0 || result == depletion || result == 2 * depletion,
+		      format("grenade falloff {0}", result));
+		outcomes[result]++;
+	}
+	for (int result : {0, depletion, 2 * depletion})
+	{
+		check(outcomes[result] > 240 && outcomes[result] < 360,
+		      format("each grenade outcome about a third: {0} for {1}", outcomes[result], result));
+	}
+
+	// A full clip: each round fires with a chance of 1 in 9, no blast
+	auto pod = make("AEQUIPMENTTYPE_ENERGY_POD", 18);
+	int shots = 0;
+	for (int i = 0; i < 300; i++)
+	{
+		clear();
+		pod->destroyedByDamage(*state, at);
+		check(b.explosions.empty(), "a clip with rounds does not blow up");
+		shots += (int)b.projectiles.size();
+	}
+	check(shots > 480 && shots < 720,
+	      format("18 rounds fire 2 shots on average: {0} / 300", shots));
+
+	// An empty one blows up with the item table's power and falloff
+	clear();
+	auto empty = make("AEQUIPMENTTYPE_ENERGY_POD", 0);
+	empty->destroyedByDamage(*state, at);
+	check(b.explosions.size() == 1 && (*b.explosions.begin())->power == 40 &&
+	          (*b.explosions.begin())->depletionRate == 10 &&
+	          (*b.explosions.begin())->damageType.id == "DAMAGETYPE_EXPLOSIVE",
+	      "an empty energy pod blows up with power 40 and falloff 10");
+
+	// Plain items do nothing
+	clear();
+	make("AEQUIPMENTTYPE_MEGAPOL_BODY_ARMOR", 0)->destroyedByDamage(*state, at);
+	check(b.explosions.empty() && b.projectiles.empty(), "armour does nothing");
+
+	// Without the option: grenades go off at full, nothing else does
+	config().set("OpenApoc.NewFeature.PayloadExplosion", false);
+	for (int i = 0; i < 20; i++)
+	{
+		clear();
+		grenade->destroyedByDamage(*state, at);
+		check(b.explosions.size() == 1 && (*b.explosions.begin())->depletionRate == depletion,
+		      "option off: the grenade goes off as thrown");
+	}
+	clear();
+	empty->destroyedByDamage(*state, at);
+	pod->destroyedByDamage(*state, at);
+	check(b.explosions.empty() && b.projectiles.empty(), "option off: clips do nothing");
+	config().set("OpenApoc.NewFeature.PayloadExplosion", true);
+	clear();
 }
 
 // A real battle for the unit effects
@@ -554,6 +714,14 @@ void checkUnits()
 	u->burning = 4;
 	u->applyHazardEffect(s);
 	checkEqual(u->burning, 0, "4 or less goes out");
+	// The burning picture: frame 3 - burning / 25, 0 to 3
+	for (auto pair :
+	     std::vector<std::pair<int, int>>{{1, 3}, {24, 3}, {25, 2}, {74, 1}, {75, 0}, {200, 0}})
+	{
+		u->burning = pair.first;
+		checkEqual(u->getBurningFrame(), pair.second, format("burning {0} frame", pair.first));
+	}
+	u->burning = 0;
 
 	// Fire of age 13 (intensity 70): a burn hit of 4; a unit that is hurt burns at 70
 	bare(s, *u);
@@ -592,6 +760,65 @@ void checkUnits()
 		      format("anti-alien gas 10 hurts an anthropod by 26: {0}", alienLost));
 		BattleHazardMap::set(s, at, 0);
 	}
+
+	// Spec 3.8: the popper's trail, 3 x speed + random(10) where the player sees the unit
+	auto trail = [&](BattleUnit &unit, Vec3<int> left)
+	{
+		BattleHazardMap::set(s, left, 0);
+		BattleHazardMap::set(s, unit.position, 0);
+		unit.leaveSmokeTrail(s, left);
+		return BattleHazardMap::strength(BattleHazardMap::get(s, left));
+	};
+	Vec3<int> left = {tile.x, tile.y, tile.z};
+	left.x = left.x > 0 ? left.x - 1 : left.x + 1;
+	u->agent->current_stats.speed = 110;
+	u->movement_mode = MovementMode::Running;
+	std::set<int> runs, walks, crawls;
+	for (int i = 0; i < 300; i++)
+	{
+		runs.insert(trail(*u, left));
+	}
+	u->movement_mode = MovementMode::Walking;
+	for (int i = 0; i < 300; i++)
+	{
+		walks.insert(trail(*u, left));
+	}
+	u->movement_mode = MovementMode::Prone;
+	for (int i = 0; i < 300; i++)
+	{
+		crawls.insert(trail(*u, left));
+	}
+	checkEqual(*runs.begin(), 42, "speed 110 runs at 14: at least 42");
+	checkEqual(*runs.rbegin(), 52, "speed 110 runs at 14: at most 52");
+	checkEqual(*walks.begin(), 21, "walking at 7: at least 21");
+	checkEqual(*crawls.begin(), 12, "prone at 4: at least 12");
+	u->agent->current_stats.speed = 20;
+	u->movement_mode = MovementMode::Running;
+	std::set<int> slow;
+	for (int i = 0; i < 300; i++)
+	{
+		slow.insert(trail(*u, left));
+	}
+	checkEqual(*slow.begin(), 15, "speed 20 rounds to 3, held at 5: at least 15");
+	s.current_battle->mode = Battle::Mode::TurnBased;
+	BattleHazardMap::set(s, left, 0);
+	BattleHazardMap::set(s, tile, 0);
+	u->leaveSmokeTrail(s, left);
+	check(BattleHazardMap::get(s, left) == 0 && BattleHazardMap::get(s, tile) != 0,
+	      "turn-based: the smoke goes on the tile entered");
+	s.current_battle->mode = Battle::Mode::RealTime;
+	BattleHazardMap::set(s, tile, 0);
+	if (alien)
+	{
+		Vec3<int> at = alien->position;
+		Vec3<int> from = {at.x > 0 ? at.x - 1 : at.x + 1, at.y, at.z};
+		StateRef<BattleUnit> ref = {&s, alien->id};
+		s.current_battle->visibleUnits[s.getPlayer()].erase(ref);
+		checkEqual(trail(*alien, from), 0, "no trail where the player does not see the unit");
+		s.current_battle->visibleUnits[s.getPlayer()].insert(ref);
+		check(trail(*alien, from) > 0, "a trail where the player sees the unit");
+		BattleHazardMap::set(s, from, 0);
+	}
 }
 
 } // namespace
@@ -622,6 +849,9 @@ int main(int argc, char **argv)
 	checkItemsInFire();
 	checkDebris();
 	checkCrashSite();
+	checkFlicker();
+	checkBodyParts();
+	checkDestroyedItems();
 	checkUnits();
 
 	if (failed)

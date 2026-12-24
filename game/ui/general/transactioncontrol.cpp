@@ -568,7 +568,7 @@ sp<TransactionControl> TransactionControl::createControl(GameState &state,
 			price += state.economy[e->type.id].currentPrice;
 			if (e->ammo > 0 && state.economy.find(e->type->ammo_type.id) != state.economy.end())
 			{
-				price += e->ammo * state.economy[e->type->ammo_type.id].currentPrice;
+				price += e->getAmmoStoreUnits() * state.economy[e->type->ammo_type.id].currentPrice;
 			}
 			LogInfo("Vehicle type {0} price increased to {1} after counting {2}", vehicle->type.id,
 			        price, e->type.id);

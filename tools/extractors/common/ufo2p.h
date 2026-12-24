@@ -14,6 +14,7 @@
 #include "tools/extractors/common/canonstring.h"
 #include "tools/extractors/common/crew.h"
 #include "tools/extractors/common/datachunk.h"
+#include "tools/extractors/common/doodads.h"
 #include "tools/extractors/common/economy.h"
 #include "tools/extractors/common/facilities.h"
 #include "tools/extractors/common/organisations.h"
@@ -88,6 +89,7 @@ class UFO2P
 
 	std::unique_ptr<DataChunk<BulletSprite>> bullet_sprites;
 	std::unique_ptr<DataChunk<ProjectileSprites>> projectile_sprites;
+	std::unique_ptr<DataChunk<CityDoodadData>> doodads;
 
 	std::unique_ptr<DataChunk<CrewData>> crew_ufo_downed;
 	std::unique_ptr<DataChunk<CrewData>> crew_ufo_deposit;

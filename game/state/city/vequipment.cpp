@@ -215,10 +215,59 @@ void VEquipment::noAmmoToReload(const GameState &state [[maybe_unused]],
 int VEquipment::reload(int ammoAvailable)
 {
 	// TODO implement proper reloading speed. Now it is instant
-	int ammoRequired = this->type->max_ammo - this->ammo;
+	int ammoRequired = getMaxAmmo() - this->ammo;
 	int reloadAmount = std::min(ammoRequired, ammoAvailable);
 	this->ammo += reloadAmount;
 	return reloadAmount;
+}
+
+int VEquipment::getMaxAmmo() const
+{
+	if (type->type == EquipmentSlotType::VehicleEngine)
+	{
+		return type->max_ammo * FUEL_POINTS_PER_UNIT;
+	}
+	return type->max_ammo;
+}
+
+int VEquipment::getAmmoStoreUnits() const
+{
+	if (type->type == EquipmentSlotType::VehicleEngine)
+	{
+		return ammo / FUEL_POINTS_PER_UNIT;
+	}
+	return ammo;
+}
+
+void VEquipment::refuel(GameState &state, StateRef<Base> base)
+{
+	const int missing = getMaxAmmo() - ammo;
+	if (missing <= 0 || !type->ammo_type)
+	{
+		return;
+	}
+	auto &stored = base->inventoryVehicleAmmo[type->ammo_type.id];
+	if (stored <= 0)
+	{
+		// Said once for each stay at the base
+		if (!owner->fuelShortageReported)
+		{
+			owner->fuelShortageReported = true;
+			noAmmoToReload(state, this);
+		}
+		return;
+	}
+	// One unit of stores a step
+	stored--;
+	ammo += std::min(missing, FUEL_POINTS_PER_UNIT);
+	if (ammo >= getMaxAmmo())
+	{
+		fw().pushEvent(new GameVehicleEvent(GameEventType::VehicleRefuelled, owner));
+	}
+	else if (stored <= 0)
+	{
+		noAmmoToReload(state, this);
+	}
 }
 
 bool VEquipment::reload(GameState &state, StateRef<Base> base)
@@ -231,9 +280,24 @@ bool VEquipment::reload(GameState &state, StateRef<Base> base)
 		}
 		if (!type->ammo_type)
 		{
-			return reload(type->max_ammo) > 0;
+			return reload(getMaxAmmo()) > 0;
 		}
 		int ammoAvailable = base->inventoryVehicleAmmo[type->ammo_type.id];
+		if (type->type == EquipmentSlotType::VehicleEngine)
+		{
+			// Whole units of stores fill the tank (city-rules-spec.md 1)
+			const int missing = getMaxAmmo() - ammo;
+			const int units = std::min(ammoAvailable,
+			                           (missing + FUEL_POINTS_PER_UNIT - 1) / FUEL_POINTS_PER_UNIT);
+			const int added = reload(units * FUEL_POINTS_PER_UNIT);
+			base->inventoryVehicleAmmo[type->ammo_type.id] -= units;
+			if (base->inventoryVehicleAmmo[type->ammo_type.id] == 0 && added < missing)
+			{
+				noAmmoToReload(state, this);
+				return false;
+			}
+			return added > 0;
+		}
 		auto ammoSpent = reload(ammoAvailable);
 		base->inventoryVehicleAmmo[type->ammo_type.id] -= ammoSpent;
 		int ammoAfterReload = base->inventoryVehicleAmmo[type->ammo_type.id];
@@ -250,7 +314,7 @@ bool VEquipment::reload(GameState &state, StateRef<Base> base)
 	}
 	else
 	{
-		auto ammoSpent = reload(type->max_ammo);
+		auto ammoSpent = reload(getMaxAmmo());
 		return ammoSpent > 0;
 	}
 }
@@ -278,7 +342,7 @@ void VEquipment::unequipToBase(GameState &state [[maybe_unused]], StateRef<Base>
 	base->inventoryVehicleEquipment[type.id]++;
 	if (ammo > 0 && type->ammo_type)
 	{
-		base->inventoryVehicleAmmo[type->ammo_type.id] += ammo;
+		base->inventoryVehicleAmmo[type->ammo_type.id] += getAmmoStoreUnits();
 	}
 }
 
@@ -318,7 +382,9 @@ bool VEquipment::canFire() const
 		LogError("canFire() called on non-Weapon");
 		return false;
 	}
-	return !disabled && this->weaponState == WeaponState::Ready;
+	// Switching a weapon off is an OpenApoc extra (doc/city-rules-spec.md 13)
+	return (!disabled || !config().getBool("OpenApoc.NewFeature.VehicleWeaponToggle")) &&
+	       this->weaponState == WeaponState::Ready;
 }
 
 sp<Image> VEquipment::getEquipmentArmorImage() const

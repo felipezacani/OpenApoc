@@ -3694,7 +3694,7 @@ void BattleAIOriginal::psiStep(GameState &state)
 	{
 		u.stopAttackPsi(state);
 	}
-	if (u.startAttackPsi(state, target, status, bender->type))
+	if (u.orderPsiAttack(state, target, status, bender->type))
 	{
 		psiAttacks++;
 	}

@@ -153,6 +153,22 @@ void GameState::initState()
 		current_battle->initBattle(*this);
 	}
 
+	// Saves from before the fuel rule held engine fuel in units of stores
+	if (!fuelInPoints)
+	{
+		for (auto &v : vehicles)
+		{
+			for (auto &e : v.second->equipment)
+			{
+				if (e->type->type == EquipmentSlotType::VehicleEngine)
+				{
+					e->ammo = std::min(e->ammo * FUEL_POINTS_PER_UNIT, e->getMaxAmmo());
+				}
+			}
+		}
+		fuelInPoints = true;
+	}
+
 	for (auto &c : this->cities)
 	{
 		auto &city = c.second;
@@ -403,6 +419,78 @@ void GameState::setCurrentCity(StateRef<City> city)
 	for (auto &u : current_city->researchUnlock)
 	{
 		u->forceComplete();
+	}
+	if (city.id == "CITYMAP_ALIEN")
+	{
+		remakeAlienFleet();
+	}
+}
+
+void GameState::remakeAlienFleet()
+{
+	// The original deletes the alien dimension's craft when it is left and makes as many again,
+	// new, when it is entered (UFO2P 0x70710, 0x6DE50); restoring and moving each craft is the
+	// same
+	StateRef<City> alienCity = {this, "CITYMAP_ALIEN"};
+	if (!alienCity->map)
+	{
+		return;
+	}
+	auto &map = *alienCity->map;
+	for (auto &pair : vehicles)
+	{
+		auto &v = pair.second;
+		if (v->owner != getAliens() || v->city != alienCity || v->isDead() ||
+		    v->betweenDimensions || !v->tileObject || v->crashed || v->falling || v->sliding)
+		{
+			continue;
+		}
+		v->clearMissions(*this, true);
+		v->aiTarget.clear();
+		v->lastAttacker.clear();
+		v->givingUp = false;
+		v->equipDefaultEquipment(*this);
+		v->setAIProfile(*this, VehicleAIProfile::ORGANISATION_FIGHTER);
+		// A random place whose tiles hold no scenery and no other craft (0x60140)
+		const auto size = v->type->size.begin()->second;
+		for (int attempt = 0; attempt < 1000; attempt++)
+		{
+			const Vec3<int> pos = {20 + randBoundsInclusive(rng, 0, 99),
+			                       20 + randBoundsInclusive(rng, 0, 99),
+			                       2 + randBoundsInclusive(rng, 0, 8)};
+			bool free = true;
+			for (int x = pos.x; free && x < pos.x + size.x; x++)
+			{
+				for (int y = pos.y; free && y < pos.y + size.y; y++)
+				{
+					for (int z = pos.z; free && z < pos.z + size.z; z++)
+					{
+						if (!map.tileIsValid({x, y, z}))
+						{
+							continue;
+						}
+						auto tile = map.getTile(x, y, z);
+						if (tile->presentScenery)
+						{
+							free = false;
+						}
+						for (auto &o : tile->ownedObjects)
+						{
+							if (o->getType() == TileObject::Type::Vehicle && o != v->tileObject)
+							{
+								free = false;
+							}
+						}
+					}
+				}
+			}
+			if (free)
+			{
+				v->setPosition(Vec3<float>{pos} + Vec3<float>{0.5f, 0.5f, 0.5f});
+				v->goalPosition = v->position;
+				break;
+			}
+		}
 	}
 }
 
@@ -911,6 +999,7 @@ void GameState::updatePoliceReplacement()
 
 void GameState::startGame()
 {
+	fuelInPoints = true;
 	if (config().getBool("OpenApoc.NewFeature.SeedRng"))
 	{
 		const auto seed = static_cast<uint64_t>(std::time(nullptr));
@@ -1077,7 +1166,8 @@ void GameState::fillPlayerStartingProperty()
 		for (auto &eq : pair.second)
 		{
 			auto device = v->addEquipment(*this, eq);
-			device->ammo = eq->max_ammo;
+			// Engines hold fuel in points (1000 per stores unit), not in units
+			device->ammo = device->getMaxAmmo();
 		}
 	}
 	// Give the player initial vehicle equipment
@@ -1764,6 +1854,15 @@ void GameState::updateEndOfFiveMinutes()
 		updateAgentFacilities();
 	}
 
+	// X-COM craft out in the current city burn fuel (city-rules-spec.md 1)
+	for (auto &v : vehicles)
+	{
+		if (v.second->city == current_city)
+		{
+			v.second->burnFuel(*this);
+		}
+	}
+
 	for (auto &b : current_city->buildings)
 	{
 		if (!b->base || b->owner != getPlayer())
@@ -1794,6 +1893,11 @@ void GameState::updateEndOfFiveMinutes()
 				// Only show events for vehicles owned by current player
 				if (v->owner->name == getPlayer()->name)
 				{
+					if (e->type->type == EquipmentSlotType::VehicleEngine)
+					{
+						e->refuel(*this, base);
+						continue;
+					}
 					if (e->reload(*this, base))
 					{
 						switch (e->type->type)
@@ -2127,6 +2231,26 @@ void GameState::updateEndOfDay()
 // capped by UFO_GROWTH_LIMIT minus the alien fleet already present.
 void GameState::updateUfoGrowth()
 {
+	// The original makes no more UFOs once X-COM has won the Control Chamber (its "won" topic is
+	// open); no other alien building matters (doc/first-infestation-spec.md 2)
+	{
+		StateRef<City> alienCity = {this, "CITYMAP_ALIEN"};
+		for (auto &b : alienCity->buildings)
+		{
+			if (b->function.id != "BUILDINGFUNCTION_CONTROL_CHAMBER")
+			{
+				continue;
+			}
+			for (auto &topic : b->researchUnlock)
+			{
+				if (topic->isComplete())
+				{
+					return;
+				}
+			}
+		}
+	}
+
 	const int week = static_cast<int>(this->gameTime.getWeek());
 
 	// TODO: Make this query the UFOGrowth::week value?

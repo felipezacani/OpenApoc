@@ -55,10 +55,10 @@ static const int FV_CHANCE_TO_RECOVER_VEHICLE = 100;
 static const int FV_CHANCE_TO_RECOVER_EQUIPMENT = 90;
 // How much percent is "scrapped" sold for
 static const int FV_SCRAPPED_COST_PERCENT = 25;
-// How much ticks is accumulated per second of engine usage
-static const int FUEL_TICKS_PER_SECOND = 144;
-// How much ticks is required to spend one unit of fuel
-static const int FUEL_TICKS_PER_UNIT = 40000;
+// Fuel points in one unit of stores; an engine holds its capacity x this (city-rules-spec.md 1)
+static const int FUEL_POINTS_PER_UNIT = 1000;
+// Every 5 minutes out in the city an X-COM craft burns its weight / this (city-rules-spec.md 1)
+static const int FUEL_WEIGHT_DIVISOR = 50;
 // Correction factor for turning slowdown mechanic, purely found by data analysis, could not
 // establish any logical conclusion
 static const float TURNING_SLOW_DOWN_CORRECTION = 38.893f;
@@ -206,6 +206,10 @@ class Vehicle : public StateObject<Vehicle>,
 	int flightArea = 2;
 	// The speed the AI wants (spec 5), in the type's speed units; 0 = top speed
 	int wantedSpeed = 0;
+	// The speed the vehicle moves at, which goes towards the wanted speed by its acceleration
+	// every 2 original ticks (doc/city-rules-spec.md 8), and the ticks counted towards a step
+	int currentSpeed = 0;
+	unsigned speedTicks = 0;
 	// Keeping distance (spec 6): the steps planned towards the point the re-plan chose (the
 	// original plans up to 7), and the steps taken on the mission's route since the last re-plan
 	std::list<Vec3<int>> keepDistancePath;
@@ -278,7 +282,8 @@ class Vehicle : public StateObject<Vehicle>,
 	bool crashed = false;
 	bool falling = false;
 	bool sliding = false;
-	int fuelSpentTicks = 0;
+	// "Not enough fuel" already said for this stay at a base (city-rules-spec.md 1)
+	bool fuelShortageReported = false;
 	// Cloak, increases each turn, set to 0 when firing or no cloaking device on vehicle
 	// Vehicle is cloaked when this is >= CLOAK_TICKS_REQUIRED_VEHICLE
 	unsigned int cloakTicksAccumulated = 0;
@@ -402,6 +407,10 @@ class Vehicle : public StateObject<Vehicle>,
 	int getWeight() const;
 	int getMaxFuel() const;
 	int getFuel() const;
+	// Fuel points burnt in one 5-minute step out in the city
+	int getFuelStep() const;
+	// The 5-minute fuel step for a craft out in the city (city-rules-spec.md 1)
+	void burnFuel(GameState &state);
 	int getMaxPassengers() const;
 	int getPassengers() const;
 	int getMaxCargo() const;
@@ -409,6 +418,8 @@ class Vehicle : public StateObject<Vehicle>,
 	int getMaxBio() const;
 	int getBio() const;
 	float getSpeed() const;
+	// Moves the current speed towards the wanted one (doc/city-rules-spec.md 8)
+	void updateSpeed(unsigned int ticks);
 	float getAngularSpeed() const;
 
 	void nextFrame(int ticks);
@@ -452,6 +463,11 @@ class Vehicle : public StateObject<Vehicle>,
 	std::list<std::pair<Vec2<int>, sp<Equipment>>> getEquipment() const override;
 
 	const UString getFormattedVehicleNameForEventMessage(GameState &state) const;
+	// The name of a vehicle being made: X-COM's are numbered per type, all others by a serial
+	// shared by every vehicle; a UFO of a type not yet researched is "UFO n"
+	// (doc/city-rules-spec.md 14)
+	static UString newName(GameState &state, const StateRef<VehicleType> &type,
+	                       const StateRef<Organisation> &owner);
 
 	const bool cargoContainsAlienLoot() const;
 	bool cargoDeliverableAtCurrentBuilding(const Cargo &c) const;

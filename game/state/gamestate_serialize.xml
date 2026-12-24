@@ -79,6 +79,8 @@
     <member>firstDetection</member>
     <member>nextInvasion</member>
     <member>alienAllOutAttack</member>
+    <member>fuelInPoints</member>
+    <member>vehicleSerial</member>
     <member>briefingTexts</member>
     <member>briefingTitles</member>
     <member>lastMessageId</member>
@@ -149,6 +151,7 @@
     <member>armor</member>
     <member>damage_modifier</member>
     <member>inventory</member>
+    <member>bodyKind</member>
     <member>built_in_weapon_left</member>
     <member>built_in_weapon_right</member>
     <member>equipment_layout</member>
@@ -480,6 +483,8 @@
     <member>walkerTicks</member>
     <member>damageSinceDecision</member>
     <member>wantedSpeed</member>
+    <member>currentSpeed</member>
+    <member>speedTicks</member>
     <member>keepDistancePath</member>
     <member>stepsSinceReplan</member>
     <member>altitude</member>
@@ -505,7 +510,7 @@
     <member>falling</member>
     <member>crashed</member>
     <member>sliding</member>
-    <member>fuelSpentTicks</member>
+    <member>fuelShortageReported</member>
     <member>cloakTicksAccumulated</member>
     <member>teleportTicksAccumulated</member>
     <member>ticksAutoActionAvailable</member>
@@ -576,6 +581,7 @@
     <member>item</member>
     <member>velocityXY</member>
     <member>velocityZ</member>
+    <member>returnBodyState</member>
     <member>timeToSnooze</member>
     <member>allowContinue</member>
     <member>targetBodyState</member>
@@ -634,6 +640,7 @@
     <member>fire_burn_time</member>
     <member>block</member>
     <member>size</member>
+    <member>aimOffset</member>
     <member>damaged_map_part</member>
     <member>alternative_map_part</member>
     <member>animation_frames</member>
@@ -729,6 +736,7 @@
     <member>mapPartsDamaged</member>
     <member>reinforcementsInterval</member>
     <member>ticksUntilNextReinforcement</member>
+    <member>closedEntrances</member>
     <member>battleViewZLevel</member>
     <member>battleViewScreenCenter</member>
     <member>battleViewGroupMove</member>
@@ -902,6 +910,8 @@
     <member>healingTicksRemainingLeft</member>
     <member>woundTicksAccumulated</member>
     <member>regenTicksAccumulated</member>
+    <member>staminaTicksAccumulated</member>
+    <member>exertion</member>
     <member>stunDamage</member>
     <member>enzymeDebuffTicksAccumulated</member>
     <member>enzymeDebuffIntensity</member>
@@ -929,6 +939,7 @@
     <member>kneeling_mode</member>
     <member>reserve_shot_mode</member>
     <member>reserve_kneel_mode</member>
+    <member>reserveMessageShown</member>
     <member>body_animation_ticks_remaining</member>
     <member>body_animation_ticks_total</member>
     <member>body_animation_ticks_static</member>
@@ -954,6 +965,7 @@
     <member>retreated</member>
     <member>destroyed</member>
     <member>falling</member>
+    <member>fallStartZ</member>
     <member>launched</member>
     <member>launchGoal</member>
     <member>bounced</member>
@@ -1298,6 +1310,8 @@
     <member>store_space</member>
     <member>armor</member>
     <member>fire_resist</member>
+    <member>destroyed_blast_power</member>
+    <member>destroyed_blast_depletion</member>
     <member>score</member>
     <member>research_dependency</member>
     <member>two_handed</member>
@@ -1343,6 +1357,7 @@
     <member>name</member>
     <member>weight</member>
     <member>max_ammo</member>
+    <member>ammo_capacity_divisor</member>
     <member>burst</member>
     <member>ammo_type</member>
     <member>equipscreen_sprite</member>
@@ -2185,6 +2200,9 @@
   <object>
     <name>BattleScanner</name>
     <member>movementTicks</member>
+    <member>snapshot</member>
+    <member>previousSnapshot</member>
+    <member>cycleStep</member>
     <member>version</member>
     <member>updateTicksAccumulated</member>
     <member>lastPosition</member>

@@ -11,21 +11,33 @@ namespace OpenApoc
 
 void InitialGameStateExtractor::extractDoodads(GameState &state) const
 {
+	// The original's doodads show a new frame every 2 of its ticks, in both games
+	// (doc/extracted-data-spec.md section 9); OpenApoc counts doodad time in the original's ticks
+	static const int FRAME_TIME = 2;
 	static const int frameTTL = 1;
+	// The frames of the battle program's doodad record (from 1)
+	auto getBattleDoodadFrames = [this](int record)
+	{
+		std::vector<int> frames;
+		const auto data = tacp.doodads->get(record - 1);
+		for (int f = 0; f < data.frame_count && f < 20; f++)
+		{
+			frames.push_back(data.frames[f]);
+		}
+		return frames;
+	};
 
 	// DOODADS UFO2P
 	{
-		static const std::vector<Vec2<int>> doodadTabOffsets = {
-		    {0, 4},     {4, 8},     {8, 28},    {28, 29},   {29, 42},
-		    {42, 74},   {74, 84},   {84, 90},   {90, 96},   {96, 102},
-		    {102, 108}, {108, 114}, {114, 126}, {126, 143}, {143, 160},
-		};
+		// The original's record for each of these, from 1; 12 is not an original doodad (it is the
+		// second half of 11's frames) and is not used
+		static const std::vector<int> originalRecord = {1, 2,  3,  4, 5,  6,  7, 8,
+		                                                9, 10, 11, 0, 12, 13, 14};
 
 		for (int i = 1; i <= 15; i++)
 		{
 			auto d = mksp<DoodadType>();
 			UString doodad_id;
-			bool slow = false;
 			switch (i)
 			{
 				case UFO_DOODAD_1:
@@ -42,11 +54,9 @@ void InitialGameStateExtractor::extractDoodads(GameState &state) const
 					break;
 				case UFO_DOODAD_5:
 					doodad_id = "DOODAD_5_SMOKE_EXPLOSION";
-					slow = true;
 					break;
 				case UFO_DOODAD_6:
 					doodad_id = "DOODAD_6_DIMENSION_GATE";
-					slow = true;
 					d->repeatable = true;
 					break;
 				case UFO_DOODAD_7:
@@ -79,18 +89,30 @@ void InitialGameStateExtractor::extractDoodads(GameState &state) const
 					break;
 			}
 
-			auto tabOffsets = doodadTabOffsets[i - 1];
+			std::vector<int> frames;
+			const int record = originalRecord[i - 1];
+			if (record > 0)
+			{
+				const auto data = ufo2p.doodads->get(record - 1);
+				for (int f = 0; f < data.frame_count && f < 32; f++)
+				{
+					frames.push_back(data.frames[f]);
+				}
+			}
+			else
+			{
+				frames = {108, 109, 110, 111, 112, 113};
+			}
 
 			d->imageOffset = CITY_IMAGE_OFFSET;
-			d->lifetime = (tabOffsets.y - tabOffsets.x) * frameTTL * (slow ? 2 : 1);
-			for (int j = tabOffsets.x; j < tabOffsets.y; j++)
+			d->lifetime = (int)frames.size() * FRAME_TIME;
+			for (int j : frames)
 			{
-
 				d->frames.push_back(
 				    {fw().data->loadImage(format("PCK:xcom3/ufodata/ptang.pck:xcom3/ufodata/"
 				                                 "ptang.tab:{0}",
 				                                 j)),
-				     frameTTL * (slow ? 2 : 1)});
+				     FRAME_TIME});
 			}
 
 			state.doodad_types[doodad_id] = d;
@@ -157,7 +179,22 @@ void InitialGameStateExtractor::extractDoodads(GameState &state) const
 					break;
 			}
 
-			auto tabOffsets = doodadTabOffsets[i - 16];
+			// 16 and 17 are OpenApoc's own; the others are the original's records 18 to 28, and 29
+			// is its record 3
+			std::vector<int> frames;
+			if (i == CUSTOM_DOODAD_16 || i == CUSTOM_DOODAD_17)
+			{
+				auto tabOffsets = doodadTabOffsets[i - 16];
+				for (int j = tabOffsets.x; j < tabOffsets.y; j++)
+				{
+					frames.push_back(j);
+				}
+			}
+			else
+			{
+				frames = getBattleDoodadFrames(i == CUSTOM_DOODAD_29 ? 3 : i);
+				ttlmult = FRAME_TIME;
+			}
 			auto d = mksp<DoodadType>();
 
 			// For some reason, not equal to other offsets, which are 23,34?
@@ -165,9 +202,9 @@ void InitialGameStateExtractor::extractDoodads(GameState &state) const
 			// Let's try common one
 			// FIXME: ENSURE CORRECT
 			d->imageOffset = BATTLE_IMAGE_OFFSET;
-			d->lifetime = (tabOffsets.y - tabOffsets.x) * frameTTL * ttlmult;
+			d->lifetime = (int)frames.size() * frameTTL * ttlmult;
 			d->repeatable = false;
-			for (int j = tabOffsets.x; j < tabOffsets.y; j++)
+			for (int j : frames)
 			{
 				d->frames.push_back(
 				    {fw().data->loadImage(format("PCK:xcom3/tacdata/ptang.pck:xcom3/tacdata/"
@@ -186,25 +223,25 @@ void InitialGameStateExtractor::extractDoodads(GameState &state) const
 
 			// FIXME: ENSURE CORRECT
 			d->imageOffset = BATTLE_IMAGE_OFFSET;
-			d->lifetime = (2) * frameTTL;
 			d->repeatable = false;
-			d->frames.push_back(
-			    {fw().data->loadImage(format("PCK:xcom3/tacdata/ptang.pck:xcom3/tacdata/"
-			                                 "ptang.tab:{0}",
-			                                 78)),
-			     frameTTL});
-			d->frames.push_back(
-			    {fw().data->loadImage(format("PCK:xcom3/tacdata/ptang.pck:xcom3/tacdata/"
-			                                 "ptang.tab:{0}",
-			                                 77)),
-			     frameTTL});
+			// The original's record 8
+			const auto frames = getBattleDoodadFrames(8);
+			d->lifetime = (int)frames.size() * FRAME_TIME;
+			for (int j : frames)
+			{
+				d->frames.push_back(
+				    {fw().data->loadImage(format("PCK:xcom3/tacdata/ptang.pck:xcom3/tacdata/"
+				                                 "ptang.tab:{0}",
+				                                 j)),
+				     FRAME_TIME});
+			}
 			state.doodad_types[id] = d;
 		}
 
 		// CUSTOM EXPLOSION DOODADS
 		{
-			int ttlmult = 2;
-			static const std::vector<int> indexes = {68, 79, 88, 97, 106};
+			// The original's record for each facing
+			static const std::vector<int> records = {11, 10, 14, 9, 13, 17, 12, 16, 15};
 
 			static const std::map<int, UString> facingMap = {
 			    {0, "00"}, // North West
@@ -228,18 +265,17 @@ void InitialGameStateExtractor::extractDoodads(GameState &state) const
 
 				// FIXME: ENSURE CORRECT
 				d->imageOffset = BATTLE_IMAGE_OFFSET;
-				d->lifetime = (int)indexes.size() * frameTTL * ttlmult;
+				const auto frames = getBattleDoodadFrames(records[facing]);
+				d->lifetime = (int)frames.size() * FRAME_TIME;
 				d->repeatable = false;
 
-				for (int frame = 0; frame < (int)indexes.size(); frame++)
+				for (int idx : frames)
 				{
-					int idx = indexes[frame] + facing;
-
 					d->frames.push_back(
 					    {fw().data->loadImage(format("PCK:xcom3/tacdata/ptang.pck:xcom3/tacdata/"
 					                                 "ptang.tab:{0}",
 					                                 idx)),
-					     frameTTL * ttlmult});
+					     FRAME_TIME});
 				}
 
 				state.doodad_types[id] = d;

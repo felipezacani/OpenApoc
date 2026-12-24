@@ -179,6 +179,10 @@ OpenApoc: no fall damage at all (`battleunit.cpp:2982` FIXME); debris does a fla
 falling when their floor goes in both. Confidence: high for the fall rule (clear branch), medium for
 the debris formula's speed unit and for which body parts 1 and 4 are (not mapped, damage-spec Q2).
 
+**Fixed** on the fork (units lane, "Battle: Units take fall damage as in the original"): the fall
+rule; damage to the legs as the unit's body part 1. Falling debris is not changed. Rule in
+[battle-rules-spec.md](../battle-rules-spec.md) section 8.
+
 #### A1.5 Time units for movement, doors, lifts, jumps, flying
 
 Original turn-based charge per step (`0x45ED0`, `0x46F15`..`0x47009`): tile cost (`0x49B80`: the
@@ -200,6 +204,11 @@ speed when stamina < 5), walk x2, run x1 (x2 when stamina < 20).
   step was not checked. Confidence: low.
 - Turning (`0x47204`, 1 TU per 45 degrees) and stance (`0x52740`, `0x53E20`, 10%) are battle-core.
 
+Settled 2026-12-24 (units lane): the direction factor is 2a + b + c as stated; a jump is charged
+like one step whether the path holds it as one node or two, 8 TU (12 diagonal) walking. Lift and
+jump **Fixed** on the fork ("Battle: Gravity lifts, jumps and flyers leaving the map as in the
+original"); [battle-rules-spec.md](../battle-rules-spec.md) section 10.
+
 #### A1.6 Leaving the map (flyers)
 
 Original (`0x22670`): a unit leaves when its destination tile is an exit (one of the last 4 ground
@@ -209,6 +218,8 @@ x and y. OpenApoc (`battleunitmission.cpp:1607`): only on the exit tile itself, 
 order that allows running away. The exit tiles are the same (last 4 ground parts,
 `extract_battlescape_map_parts.cpp:31`). Low impact (flyers that cannot settle on the edge tile).
 Confidence: medium-high.
+
+**Fixed** on the fork (`BattleUnitMission::flyerAtEdgeExit`, same commit as A1.5).
 
 ### Area 2: special items in use (TACP_GOG)
 
@@ -240,6 +251,10 @@ dry in turn-based play. Real time matches (TICKS_PER_RECHARGE = 4 s, `aequipment
 **How I know.** Decompile of `0x5A7E0`; disassembly of `0xB6F76`..`0xB7099` and `0x659A6`. Not
 settled: whether `0xB6E50` runs once per full round or once per side's turn (called twice from the
 main loop, `0x109E6`, `0x109F5`), so +11 per round or per side. Either way far from a full refill.
+
+Settled 2026-12-24 (units lane): `0xB6E50` runs once per full round, so +11 a round. **Fixed** on
+the fork ("Battle: Recharging weapons regain 11 a round in turn-based play"; the Disruptor Shield
+keeps its own rule); [battle-rules-spec.md](../battle-rules-spec.md) section 9.
 
 #### I2 Popper's live explosion (medium)
 
@@ -361,6 +376,11 @@ passes `0x23BB0` and is not the cloaking field (`0x420E0`); only the motion scan
 In turn-based play switching one hand on switches the other hand's item off (`0xA9790` gate).
 OpenApoc's 10% (`battleunit.cpp:1367`, `5288-5296`) matches, minus the minimum of 1.
 
+**Fixed** on the fork ("Battle: Cloaking at once and the original's motion scanner"): the
+real-time snapshot cycle, the turn-based grid (without the original's off-by-one centre) and the
+minimum of 1; [battle-rules-spec.md](../battle-rules-spec.md) section 11. Not done: the turn-based
+switch-off of the other hand's item (`0xA9790`).
+
 #### I10 Cloaking field (low)
 
 **Original.** `0x75FA0`: a unit is cloaked whenever either hand holds a Personal Cloaking Field
@@ -374,6 +394,8 @@ by nine routines in `0xAA940`..`0xAD3A0` (probably the unit panels; not read).
 speaks of decloaking after firing but nothing resets it on firing. Sight is halved (`:626`).
 Difference: only the 2-second warm-up (and units at battle start are cloaked at once,
 `battle.cpp:1668`).
+
+**Fixed** on the fork (no warm-up; same commit as I7 / I8).
 
 **How I know.** Decompile of `0x75FA0` and its three callers.
 
@@ -407,6 +429,9 @@ Still as documented: OpenApoc charges by distance as the beta does (`battleunitm
 the release needs a full charge, `0xABB00`, and empties it, `0xABC5C`). Side finding:
 `BattleView` hands out a free teleporter when the hand holds none (`battleview.cpp:2906-2915`,
 "FIXME: REMOVE TEMPORARY CHEAT"); reachable only if the teleport selection outlives the item.
+
+The cheat is **Fixed** on the fork ("Battle: Not enough TU messages, and psi attempts cost 10% of
+the TUs"): it needs the debug hotkey mode.
 
 ### Area 3: claims from the issue tracker (UFO2P and TACP, GOG)
 
@@ -590,9 +615,10 @@ behaves the same.
   all; where its jump (animation state 22) is started was not looked for.
 - A1.5c: the step charge has no door term; whether opening a door costs TUs somewhere else was not
   traced (the door flag +0x44 is read by drawing code and one routine not read, `0x17630`).
-- A1.4: which of OpenApoc's body parts the original's parts 1 and 4 are (damage-spec question 2);
-  the speed unit in the debris formula; whether a unit falling onto another unit is stunned in the
-  original as in OpenApoc (`battleunit.cpp:3021`).
+- A1.4: whether a unit falling onto another unit is stunned in the original as in OpenApoc
+  (`battleunit.cpp:3021`). **Settled:** parts 1 and 4 are the body and the head (the original's
+  numbering is legs, body, left arm, right arm, head), and the debris speed is round(0.242 x the
+  ticks fallen) (doc/explosions-and-hazards-spec.md 4.4 and 6.3).
 - A1.3b: the meaning of the person flag +0x21 that keeps someone out of a base defence; which spawn
   blocks the original gives the staff.
 - A1.2e: which items use explosion kinds 2 and 4 (payload fields +0x14 / +0x16 probably, see I

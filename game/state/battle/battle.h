@@ -200,6 +200,9 @@ class Battle : public std::enable_shared_from_this<Battle>
 	int reinforcementsInterval = 0;
 	// RF timer
 	int ticksUntilNextReinforcement = 0;
+	// Map edges closed to the player's entry by the map's layout, as in allow_entrance bits
+	// (north 1, east 2, south 4, west 8; doc/battle-maps-spec.md section 6)
+	int closedEntrances = 0;
 
 	// Turn end allowed by current org
 	bool turnEndAllowed = false;
@@ -269,9 +272,10 @@ class Battle : public std::enable_shared_from_this<Battle>
 	void queueVisionRefresh(Vec3<int> tile);
 
 	// Notify scanners about movement at position
-	void notifyScanners(Vec3<int> position);
 
 	// Notify about action happening
+	// Whether a unit has the TUs to react (doc/battle-behaviour-spec.md 1)
+	static bool canAffordReaction(BattleUnit &u);
 	void notifyAction(Vec3<int> location = {-1, -1, -1}, StateRef<BattleUnit> actorUnit = nullptr);
 
 	// Which of the candidates (battle score, rank number) are promoted, in order, given how many

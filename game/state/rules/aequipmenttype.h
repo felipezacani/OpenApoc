@@ -84,6 +84,10 @@ class AEquipmentType : public StateObject<AEquipmentType>
 	// Percentage of fire damage resisted while lying in fire
 	// (doc/explosions-and-hazards-spec.md 5)
 	int fire_resist = 0;
+	// High explosive blast when the item is destroyed by damage
+	// (doc/explosions-and-hazards-spec.md 5.1)
+	int destroyed_blast_power = 0;
+	int destroyed_blast_depletion = 0;
 	int score = 0;
 	ResearchDependency research_dependency;
 	// Whether item is carried two-handed (for display purposes)

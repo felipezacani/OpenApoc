@@ -44,7 +44,7 @@ Conventions used below:
 | 15 | Stamina recovery in real time (max/64 per period when standing) | correct (same tiers) | - | - | medium |
 | 16 | Stamina recovery in turn-based play (max/64 per 9% of TU left, up to 11x) | wrong (at most 2x max/64) | medium | S | high |
 | 17 | Stamina drain (time-based in both modes: run -3, prone -1, exertion -1 per period) | partial (TB charged per tile with community values) | low | M | medium |
-| 18 | Aiming error terms (stance, fire mode, flying, berserk, wounds, weapon accuracy, two-handed) | mostly correct | - | - | high |
+| 18 | Aiming error terms (stance, fire mode, flying, berserk, wounds, weapon accuracy, two-handed) | mostly correct (wound term by inventory, not body kind; fixed) | low | S | high |
 | 19 | Aiming error: health term divides by max health | wrong (OpenApoc divides by current health) | high | S | high |
 | 20 | Aiming error while moving: by current speed (walk ~ run, x1.25) | wrong (walking 0.95) | medium | S | medium |
 | 21 | Big-item penalty when either hand holds a big item | partial (only when the firing weapon is big) | low | S | high |
@@ -52,7 +52,7 @@ Conventions used below:
 | 23 | Cloaked target: +2000/(d+3) aiming error | correct | - | - | high |
 | 24 | Real-time fire rate (per-hand timer: snap F, auto F/2, aimed 2F original ticks) | wrong (half of that with the fork's tick convention) | high | S | medium |
 | 25 | Throw range formula (strength, weight, off hand x0.9, wounded arm /4) | wrong (made-up formula) | medium | M | medium |
-| 26 | Throw accuracy | not checked | - | - | - |
+| 26 | Throw accuracy (`0x80110`: twice the miss figure, stance, movement, left hand x1.1, wounds) | wrong (plain accuracy) | medium | S | high |
 | 27 | Reaction fire trigger rule (reactions x TU / max TU, strictly higher; on each tile, shot, explosion) | partial | medium | M | medium |
 | 28 | Reaction choice by behaviour (safe moves away, cautious fires and/or moves, aggressive fires) | missing | high | M | medium |
 | 29 | Behaviour setting (safe / cautious / aggressive) effect on the player's units | missing (stored, unused) | high | L | medium |
@@ -86,6 +86,9 @@ OpenApoc (`game/state/shared/aequipment.cpp:239`): `(current_stats.health - modi
 is 1.0 (100), at a quarter 3.0 (300, accuracy 0). Wounded soldiers shoot far worse than in the
 original.
 
+**Fixed** on the fork ("Battle: Aiming injury term divides by maximum health"); rule in
+[battle-rules-spec.md](../battle-rules-spec.md) section 1.
+
 ### 2.2 Real-time fire rate (high, confidence medium)
 
 Original: after a shot the hand's timer (+0x250 + 2 x hand) is set to F for snap, F / 2 for auto,
@@ -99,6 +102,11 @@ original ticks. With the fork's own convention (one original tick = 4 OpenApoc t
 shot is right; only the real-time interval differs. Confidence is medium because the tick
 convention is an assumption shared with the AI port, not checked against the original's frame
 rate.
+
+Checked 2026-12-24: the main loop waits for the next BIOS clock tick (18.2 a second) before each
+frame and normal speed steps the timers by 2, so the battle clock runs at about 36 units a second
+and the claim stands. **Fixed** on the fork ("Battle: Real-time fire rate follows the original's
+hand timers"); rule in [battle-rules-spec.md](../battle-rules-spec.md) section 2.
 
 ### 2.3 Behaviour setting and reactions (high, confidence medium)
 
@@ -119,6 +127,13 @@ Original:
   at `0x65062`) branches on the behaviour setting (+0x222) for every unit; the branches call
   cover, pursue and return-to-position routines (`0x66D30`, `0x6CDD0`, `0x6A730`, `0x69C30`). Not
   analysed further.
+
+Reactions **Fixed** on the fork in turn-based play ("Battle: Turn-based reactions follow the
+original's rules and the behaviour setting"): who reacts (side has seen the actor, strict value,
+affordability, explosions), and safe / cautious / aggressive choosing between moving away and
+firing, turning to an actor outside the view cone. The flee tile's score is an approximation and
+the real-time behaviour routine `0x65D70` is still not decoded; see
+[battle-behaviour-spec.md](../battle-behaviour-spec.md) (open questions).
 
 OpenApoc:
 - `Battle::giveInterruptChanceToUnit` (`game/state/battle/battle.cpp:2870`..`2896`) has the same
@@ -145,6 +160,13 @@ OpenApoc: stance costs are flat 8 TU per step, 16 prone to standing
 (`battleunit.cpp:1291`) and the kneel reserve is the 8-TU kneel cost (`battleunit.cpp:1318`);
 no reserve message.
 
+Reserve and reserve message **Fixed** on the fork ("Battle: TU reserves as in the original, with
+the reserve message"); rules in [battle-rules-spec.md](../battle-rules-spec.md) sections 3.4 and
+3.5. The original also counts the reserve when firing, which OpenApoc did not.
+
+Stance cost **Fixed** on the fork ("Battle: Each stance step costs 10% of the turn's TUs");
+rule in [battle-rules-spec.md](../battle-rules-spec.md) section 3.3.
+
 ### 2.5 Turn-based stamina recovery (medium, confidence high)
 
 Original (`0xB71AF`..`0xB7211`, turn start): stamina += max(1, max stamina / 64) x
@@ -154,6 +176,9 @@ maximum (17%); one with 9% of its TUs left recovers 1/64.
 OpenApoc (`battleunit.cpp:2428`..`2434`, run before the TUs are restored): 2 x max/64 with 18% or
 more TUs left, half that with 9..18%, nothing below. Resting units recover at most 3% per turn.
 
+**Fixed** on the fork ("Battle: Stamina as in the original"); rule in
+[battle-rules-spec.md](../battle-rules-spec.md) section 6.1.
+
 ### 2.6 Leg wounds and the TU floor (medium / low, confidence high)
 
 Original (`0xB9920`, turn start): max TU = base x (16s^2 - w^2) / (16s^2 + w^2) (rounded), then
@@ -161,6 +186,10 @@ Original (`0xB9920`, turn start): max TU = base x (16s^2 - w^2) / (16s^2 + w^2) 
 
 OpenApoc (`game/state/shared/agent.cpp:836`): same formula, floor 8, no leg wound penalty
 (`fatalWounds[BodyPart::Legs]` is never read).
+
+**Fixed** on the fork ("Battle: A leg wound costs humanoids 10 TU, floor 10 TU"); rule in
+[battle-rules-spec.md](../battle-rules-spec.md) section 3.6. The original's floor wraps for a unit
+below 10 TU (unsigned byte); that bug is not copied.
 
 ### 2.7 Aiming error while moving (medium, confidence medium)
 
@@ -171,6 +200,9 @@ is above 2/5 and gets x1.25 like a running one; a crawling one gets x1.0.
 
 OpenApoc (`aequipment.cpp:165`..`179`): walking x0.95, running x1.25, prone movement x0.95.
 
+**Fixed** on the fork ("Battle: Aiming while moving, with a big item and under a brainsucker");
+rule in [battle-rules-spec.md](../battle-rules-spec.md) section 1.
+
 ### 2.8 Two other aiming terms (low)
 
 - Big item (`0x63FB0`): the x1.4 applies when both hands hold something and either item is
@@ -178,6 +210,9 @@ OpenApoc (`aequipment.cpp:165`..`179`): walking x0.95, running x1.25, prone move
 - A term of 1000 while the firer's byte +0x2E is set (`0x63F4A`). It is cleared in the
   brainsucker routine (`0x6BEC5`, `0x6C2B6`), so it is most likely "a brainsucker is on this
   unit". Not in OpenApoc. Confidence low.
+
+Settled 2026-12-24: +0x2E holds the brainsucker sitting on the unit; a brainsucker looking for a
+victim skips units with it set (`0x6BA0D`). Both terms **Fixed** on the fork (same commit as 2.7).
 
 ### 2.9 Throw range (medium, confidence medium)
 
@@ -189,17 +224,33 @@ decoded; result / 40). The arc check is separate ("No arc of throw", `0x3F446`).
 OpenApoc (`aequipment.cpp:931`): its comment calls the formula made up: strength / (weight - 1) - 2
 plus a height term, capped at 30, anything of weight <= 2 goes 30 tiles. No hand or wound effect.
 
+Settled 2026-12-24: `0x80310` gives the range in tiles `round(250 P² / 121) / 24` and the rise in
+levels `round(125 P² / 121) / 40`. Throw accuracy (table row 26) is `0x80110`: twice the miss
+figure with movement and stance factors, x1.1 from the left hand, injury, arm wounds, berserk and
+brainsucker; OpenApoc used the plain accuracy. And the throw keeps the unit's stance (known-issues
+section 3). All three **Fixed** on the fork ("Battle: Throw range, accuracy and stance as in the
+original"); rules in [battle-rules-spec.md](../battle-rules-spec.md) section 4.
+
 ### 2.10 Small TU differences (low, confidence high)
 
-- Throw: 20% of max TU (`0x3EFEB`); OpenApoc 18% (`battleunit.cpp:1363`).
+- Throw: 20% of max TU (`0x3EFEB`); OpenApoc 18% (`battleunit.cpp:1363`). **Fixed** on the fork
+  ("Battle: A throw costs 20% of the turn's TUs").
 - Running at half cost needs stamina >= 20 (`0x46FE8`); OpenApoc only needs `canRun()`
   (internal stamina > 5, original 0.5) (`battleunitmission.cpp:2346`).
 - Crawling with stamina below 5 costs tile x distance x movement speed / 4 (`0x46FBD`); not in
-  OpenApoc (`battleunitmission.cpp:2351`).
+  OpenApoc (`battleunitmission.cpp:2351`). This and the running bullet above **Fixed** on the fork
+  ("Battle: Stamina as in the original"); movement speed is +0x100 (TUs / 8, encumbrance, leg
+  wound); rule in [battle-rules-spec.md](../battle-rules-spec.md) section 6.3.
 - Every percentage cost is at least 1 TU in the original; OpenApoc's can be 0 for low-TU units.
+  **Fixed** on the fork ("Battle: Percentage TU costs in quarter percent, at least 1"); the shot
+  cost is also computed in quarter percent as in the original (`0x61B3D`), which OpenApoc did not
+  (an auto shot of F = 15 was 3%, the original's 3.75%).
 - The "Not enough TUs - TU cost per ..." popups for throw, medikit, use, activate and psi
   (`0x3F059`, `0x400D5`, `0xAA477`, `0x3EBBD`, `0x3F5FF`) are missing; OpenApoc only has the
-  pick-up one (`aequipscreen.cpp:682`).
+  pick-up one (`aequipscreen.cpp:682`). **Fixed** on the fork ("Battle: Not enough TU messages, and
+  psi attempts cost 10% of the TUs"). Also found: the psi attempt itself costs 10% of the TUs
+  (`0x3F505`), which OpenApoc never charged. Rule in
+  [battle-rules-spec.md](../battle-rules-spec.md) section 3.7.
 
 ### 2.11 Stamina drain model (low, confidence medium)
 
@@ -213,6 +264,12 @@ OpenApoc: real time matches (10/20/30 internal per second, -10 prone, -30 runnin
 `battleunit.cpp:2375`..`2420`); turn-based drain is per tile (6 running, 8..9 prone,
 `battleunitmission.cpp:2384`..`2405`, from a forum estimate).
 
+Settled 2026-12-24: the drain does run in turn-based play (the period is skipped only for a unit
+held still by +0x47E, and the rest part checks the turn-based flag `0x27A0EA`); the exertion flag
++0x104 is set when the unit fires (`0x5C7FE`, from the shot routine), and running drains only
+when not flying. **Fixed** on the fork ("Battle: Stamina as in the original"); rule in
+[battle-rules-spec.md](../battle-rules-spec.md) section 6.2.
+
 ### 2.12 Vision range (medium, confidence low)
 
 Original (`0x72530` loop, LOS ray `0x73780`, cone `0x63100`): a candidate must be within 1200
@@ -225,6 +282,12 @@ settled (between about 25 and 50 tiles).
 OpenApoc: fixed 20 tiles (`battleunit.h:34`), halved for cloaked targets, smoke handled by a
 budget in `TileMap::findCollision`. Same idea; the numbers are not confirmed.
 
+Settled 2026-12-24: the ray pays 2 a fine step along an axis, 3 diagonally and 2 more for a step
+in height, the same measure as `0x1F1F0`, so the range is 24 tiles along an axis, 16 diagonally
+and 14 levels up. Kind 11 (psimorph) is the target, not the viewer; the spitter's 33-unit rule
+skips the ray but not the view cone. **Fixed** on the fork ("Battle: Sight range as in the
+original"); rule in [battle-vision-spec.md](../battle-vision-spec.md).
+
 ### 2.13 Pausing hidden movement (medium, confidence medium)
 
 Original: in turn-based play the not-my-turn screen has a button (`0xBA36E`, handler `0xBA640`)
@@ -234,6 +297,11 @@ running (speed 2); the README says the spacebar pauses hidden movement.
 OpenApoc: the spacebar toggles pause (`battleview.cpp:3170`), but while the hidden-movement screen
 is up the update forces 16 ticks a frame whatever the speed (`battleview.cpp:1555`), so it cannot
 be paused. Not tested in the game.
+
+Settled 2026-12-24: `0xBA340` builds the turn-based control panel and binds the key to
+`0xBA640`; the strings are 35.97 (paused) and 35.98 (restarted). **Fixed** on the fork ("Battle:
+Hidden movement can be paused, with the original's messages"); rule in
+[battle-rules-spec.md](../battle-rules-spec.md) section 7.
 
 ## 3. Open questions and things not covered
 

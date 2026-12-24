@@ -30,7 +30,7 @@ Training, healing and the training texts are in screens-and-periodic-steps-spec 
 | U3c | Armour pages: Weight and Protection | **Fixed** (ufopaedia-spec section 3.3) | low-medium | S | high |
 | U3d | Building pages: "Alien infiltration potential" | **Fixed** (ufopaedia-spec section 3.5) | low-medium | S | high |
 | M5 | UFO crash map per UFO type | correct | - | - | high |
-| M7 | Map codes 0xE6..0xED turned into units by TACP | not checked (base turrets only in OpenApoc) | ? | ? | low |
+| M7 | Map codes 0xE6..0xED turned into units by TACP | settled: base defence only, as OpenApoc; turret weapons fixed | - | - | high |
 | - | Lighting, destructible terrain, civilian and staff placement | not checked | - | - | - |
 | - | Memorial, auto-equip and templates | checked (agent-screens-spec sections 3-4): no memorial in the original; templates are an OpenApoc extra | - | - | high |
 | - | Assign screen: names change colour, no boxes (#1201) | **Fixed** (agent-screens-spec section 5) | low | S | high |
@@ -53,6 +53,8 @@ OpenApoc:
 
 Fix: extract the 59/60 sectors (they use their own tileset, so each alien map needs them added as extra sectors) and add them to the alien maps.
 
+**Fixed** (commit "Extractor: alien dimension maps take their filler sectors"): checked again 2026-12-24 at `0xB0FB1`-`0xB0FED`; the claims hold, with one correction: the filler maps have no tile set of their own (no `BUILDING.DAT` or `MAPUNITS`), so their sectors use the building's tiles. Rule in [battle-maps-spec.md](../battle-maps-spec.md) section 4.
+
 ### M6. Base defence map extent (medium, confidence medium)
 
 Original (`0xB4590`, with `0xB48D0` computing the extent):
@@ -65,6 +67,8 @@ OpenApoc (`BattleMap::generateBase`, `battlemap.cpp:1035-1090`):
 - Facilities still being built are skipped and leave the corridor or earth sector in place (`battlemap.cpp:1076`).
 
 Effect: in the original a base defence is fought only over the used part of the base, at most 36 chunks (e.g. 6x6), and a large base is cut on its far side. OpenApoc always plays the whole 8x8 grid. I did not check what sectors 0x22 / 0x23 look like.
+
+**Fixed** (commit "Base defence: the map is the used part of the base"): checked again 2026-12-24. Corrections: the in-use test and the sector are the same byte (base record +0x16 + cell); the map keeps the whole bounding box's size and only the filled cells are cut to 36, so the cut part stays empty; sectors 0x22 / 0x23 (34 / 35) are the 1x1 and 2x2 construction sites, chosen by the facility's size. Rule in [battle-maps-spec.md](../battle-maps-spec.md) section 7.
 
 ### A1. Hire stats (stamina medium; strength low)
 
@@ -84,6 +88,8 @@ OpenApoc:
 Result: X-COM agents have half the original's stamina, and the stamina training roll (`agent.cpp:1229`, against stamina / 10) is easier than it should be. Fix: double the six stamina values.
 
 Human strength: original 40..55, OpenApoc 40..60 (`agent_types.xml:464/476`). All other ranges for the three types match, including bravery generated in steps of 10.
+
+**Fixed** (commit "X-COM recruits get the original's stamina and strength"): checked again 2026-12-24 in `0xF3ED0` and `0x79350`; every screen already shows stamina halved through `getDisplayStaminaValue`, as the original's agent screen does, so only the patch changed. Rule in [extracted-data-spec.md](../extracted-data-spec.md) section 1.
 
 ### A2. Promotions (medium)
 
@@ -132,6 +138,8 @@ Original: in sector placement (`0xB2170`), when the map is in the alien dimensio
 
 OpenApoc: the entrance mask comes only from the static `allow_entrance` per map (`battle.cpp:596`, `battlemap.cpp:1300`). Grepped for any per-sector change; none found.
 
+**Fixed** (commit "Alien dimension: a big room closes the map edges it touches"): checked again 2026-12-24 in `0xB2170`. Correction: the building function 9 that is excluded is the Dimension Gate Generator (alien functions count from 0), whose map is a single 2x2 sector. Rule in [battle-maps-spec.md](../battle-maps-spec.md) section 6.
+
 ### M4. Building function to map (medium for Power Station)
 
 Original: table at `0xDF8A2` (one u16 per function) gives the map number. OpenApoc (`tools/extractors/extract_buildings.cpp:120-160`) uses function - 1 as the index into `battleMapPaths` (`tools/extractors/extractors.cpp`), with substitutions.
@@ -139,6 +147,8 @@ Original: table at `0xDF8A2` (one u16 per function) gives the map number. OpenAp
 - **Bug:** the substitution labelled "31 Space Ship" is `case 31:`, but index 31 is function 32, Power Station (`battleMapPaths[31]` = 32power). Every Power Station building (1 or 2 per city in CITYMAP1-5.BLD) gets the 08PORT map instead of 32POWER. Function 31 itself would get the placeholder entry, but no city has a function 31 building. Fix: `case 30:`.
 - Functions 13, 17 and 29 get 11PARK / 20WATER / 11PARK where the original gives 12SHOPS / 18HYDRO / 28SLUMS. No city building has these functions (counted from the BLD files), so there is no effect in play.
 - All functions that exist in the cities (1-12, 14, 15, 18-28, 30, 32, 33, 36) otherwise match, including Sensodrome = 50SENSO and Car Factory = 25FLYER. Alien buildings (39 + function) match. No data patch overrides battle_map (grepped data/ for BATTLEMAP_).
+
+**Fixed** (commit "Extractor: Power Station battles use the Power Station map"): the substitution is on index 30. Checked again 2026-12-24 against `0xDF8A2`: the claims above hold, and no building of the five cities has function 13, 16, 17, 29, 31 or 34, so the other substitutions are left. Rule in [battle-maps-spec.md](../battle-maps-spec.md) section 1.
 
 ### M1. Sector placement (low-medium)
 
@@ -150,6 +160,8 @@ Original (`0xB0F70` driving `0xB1820`, `0xB1A00`, `0xB1AE0`, `0xB1C60`):
 - Mandatory sectors that do not fit the map size are skipped (for example the 2x2x2 sectors of 02POLICE at the original's one-level sizes).
 
 OpenApoc (`BattleMap::generateMap`, `battlemap.cpp:690` onward) uses its own algorithm. It requires a complete map (`isMapComplete`, `battlemap.cpp:934/1013/1019`), picks uniformly among all locations, and falls back to other sizes when it cannot complete a map. The layouts are statistically different: the original puts large rooms first and allows gaps. The fallback is what turns M2 into a smaller map.
+
+**Fixed** (commit "Battle maps: place sectors by the original's rules"): checked again 2026-12-24 in `0xB0F70`, `0xB1820`, `0xB1A00` and `0xB1AE0`; the claims hold. Two details added: the mandatory phase ends at the first sector that cannot be placed, and the random pick among candidates favours the first one (a `random(n)` off-by-one, not copied). Rule in [battle-maps-spec.md](../battle-maps-spec.md) section 5.
 
 ### A4. Service record Improvement (low) - Fixed
 
@@ -211,9 +223,11 @@ the lines below and to U3a, found when re-reading the pages:
 ## 4. Open questions and things I did not get to
 
 - **M7.** TACP `0x24390` scans a map buffer for bytes 0xE6..0xED and creates a unit of type 0x15 for each one, facing (byte - 0xE6). The SMP sector files of many city maps contain these values in their scenery byte (for example 05RESCUE, 08PORT, 10ASTRO, 32POWER). OpenApoc reads them as turrets only in base maps (`tools/extractors/extract_battlescape_map.cpp:610`). I did not settle which buffer TACP scans or what unit type 0x15 is, so whether city maps get turrets or other fixed units is open.
+  **Settled 2026-12-24:** the scan runs only in a base defence (scenario type 2, caller `0x107ED`), so in city maps these values are ordinary scenery; unit kind 21 is the turret (agent type record 5), and the value - 0xE6 is the turret kind, not a facing. OpenApoc's base-only reading was right; its turret weapons and armour were not (second audit C2): **Fixed** (commit "Base turrets carry the original's weapons and armour"). Rule in [battle-maps-spec.md](../battle-maps-spec.md) section 3.
 - **A6b.** OpenApoc forbids movement when weight > 4 x strength (`overEncumbred`, `battleunit.cpp:1548`). I did not find or rule out this rule in TACP. **Fixed** 2026-12-24: TACP has no such limit; an overloaded unit gets the minimum speed ([agent-screens-spec.md](../agent-screens-spec.md), section 2).
+- **Base defence participants** (from the second audit, A1.3b): **Fixed** (commit "Base defence takes the original's defenders"); the person flag +0x21 marks records out of the game (dead, dismissed or unused). Rule in [battle-maps-spec.md](../battle-maps-spec.md) section 2.
 - The meaning of scenario flag `0x1ED32C` (lets unconscious units be promoted).
-- **M6** detail: what the grid +0x56 flag and sectors 0x22 / 0x23 are (presumably construction-site sectors).
+- **M6** detail: what the grid +0x56 flag and sectors 0x22 / 0x23 are (presumably construction-site sectors). **Settled 2026-12-24:** +0x56 marks cells under construction; 34 / 35 are the 1x1 / 2x2 construction sites (battle-maps-spec.md section 7).
 - Not checked at all:
   - map lighting and which terrain is destructible;
   - civilian and building staff placement;
@@ -224,3 +238,5 @@ the lines below and to U3a, found when re-reading the pages:
   - the recruit screen columns;
   - the friendly-kill penalty;
   - OpenApoc's hard-coded 40spawn spawn locations (`extract_battlescape_map.cpp:249-263`) against the original.
+
+**Ammo capacity** (from the Ufopaedia lane, item record +0x0A): **Fixed** (commit "Ufopaedia: vehicle weapons show the original's ammo capacity"); the word is read only by this page, firing takes one unit per shot. Rule in [extracted-data-spec.md](../extracted-data-spec.md) section 7.

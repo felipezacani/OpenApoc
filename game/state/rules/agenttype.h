@@ -177,6 +177,9 @@ class AgentType : public StateObject<AgentType>
 	StateRef<DamageModifier> damage_modifier;
 
 	bool inventory = false;
+	// The original's body kind (agent type +0x45): 0 human, 1 humanoid, 2 other; only humanoid
+	// kinds (below 2) lose TUs to a leg wound (doc/battle-rules-spec.md 3.6)
+	int bodyKind = 0;
 	// Only used if no inventory
 	StateRef<AEquipmentType> built_in_weapon_left;
 	StateRef<AEquipmentType> built_in_weapon_right;

@@ -459,7 +459,7 @@
         <accuracy>15</accuracy>
         <reactions>10</reactions>
         <speed>70</speed>
-        <stamina>40</stamina>
+        <stamina>80</stamina>
         <bravery>20</bravery>
         <strength>40</strength>
         <psi_energy>5</psi_energy>
@@ -471,9 +471,9 @@
         <accuracy>35</accuracy>
         <reactions>40</reactions>
         <speed>85</speed>
-        <stamina>60</stamina>
+        <stamina>120</stamina>
         <bravery>70</bravery>
-        <strength>60</strength>
+        <strength>55</strength>
         <psi_energy>20</psi_energy>
         <psi_attack>20</psi_attack>
         <psi_defence>30</psi_defence>
@@ -704,7 +704,7 @@
         <accuracy>20</accuracy>
         <reactions>15</reactions>
         <speed>60</speed>
-        <stamina>50</stamina>
+        <stamina>100</stamina>
         <bravery>20</bravery>
         <strength>30</strength>
         <psi_energy>30</psi_energy>
@@ -716,7 +716,7 @@
         <accuracy>40</accuracy>
         <reactions>45</reactions>
         <speed>75</speed>
-        <stamina>70</stamina>
+        <stamina>140</stamina>
         <bravery>50</bravery>
         <strength>40</strength>
         <psi_energy>45</psi_energy>
@@ -904,7 +904,7 @@
         <accuracy>30</accuracy>
         <reactions>15</reactions>
         <speed>60</speed>
-        <stamina>60</stamina>
+        <stamina>120</stamina>
         <bravery>60</bravery>
         <strength>55</strength>
         <psi_defence>100</psi_defence>
@@ -914,7 +914,7 @@
         <accuracy>50</accuracy>
         <reactions>40</reactions>
         <speed>80</speed>
-        <stamina>85</stamina>
+        <stamina>170</stamina>
         <bravery>100</bravery>
         <strength>85</strength>
         <psi_defence>100</psi_defence>
@@ -971,7 +971,7 @@
           <value>0</value>
         </entry>
       </armor>
-      <damage_modifier>DAMAGEMODIFIER_ANDROID</damage_modifier>
+      <damage_modifier>DAMAGEMODIFIER_HUMAN</damage_modifier>
       <inventory>true</inventory>
       <improvementPercentagePhysical>10</improvementPercentagePhysical>
 	  <improvementPercentagePsi>0</improvementPercentagePsi>
@@ -1036,10 +1036,10 @@
     </value>
   </entry>
   <entry>
-    <key>AGENTTYPE_X-COM_BASE_TURRET_LASER</key>
+    <key>AGENTTYPE_X-COM_BASE_TURRET_PLASMA</key>
     <value>
-      <id>AGENTTYPE_X-COM_BASE_TURRET_LASER</id>
-      <name>X-COM Laser Base Turret</name>
+      <id>AGENTTYPE_X-COM_BASE_TURRET_PLASMA</id>
+      <name>X-COM Plasma Base Turret</name>
       <role>Soldier</role>
       <possible_genders>
         <entry>Male</entry>
@@ -1105,30 +1105,31 @@
       <armor>
         <entry>
           <key>Legs</key>
-          <value>0</value>
+          <value>35</value>
         </entry>
         <entry>
           <key>Body</key>
-          <value>0</value>
+          <value>35</value>
         </entry>
         <entry>
           <key>LeftArm</key>
-          <value>0</value>
+          <value>35</value>
         </entry>
         <entry>
           <key>RightArm</key>
-          <value>0</value>
+          <value>35</value>
         </entry>
         <entry>
           <key>Helmet</key>
-          <value>0</value>
+          <value>35</value>
         </entry>
       </armor>
       <damage_modifier>DAMAGEMODIFIER_GUN_EMPLACEMENT</damage_modifier>
       <equipment_layout>AGENTEQUIPMENTLAYOUT_BUILTIN</equipment_layout>
       <aiType>Loner</aiType>
       <score>0</score>
-      <built_in_weapon_right>AEQUIPMENTTYPE_X-COM_BASE_TURRET_LASER</built_in_weapon_right>
+      <built_in_weapon_right>AEQUIPMENTTYPE_MEGAPOL_PLASMA_GUN</built_in_weapon_right>
+      <built_in_weapon_left>AEQUIPMENTTYPE_MEGAPOL_PLASMA_POD</built_in_weapon_left>
     </value>
   </entry>
   <entry>
@@ -1202,30 +1203,30 @@
       <armor>
         <entry>
           <key>Legs</key>
-          <value>0</value>
+          <value>35</value>
         </entry>
         <entry>
           <key>Body</key>
-          <value>0</value>
+          <value>35</value>
         </entry>
         <entry>
           <key>LeftArm</key>
-          <value>0</value>
+          <value>35</value>
         </entry>
         <entry>
           <key>RightArm</key>
-          <value>0</value>
+          <value>35</value>
         </entry>
         <entry>
           <key>Helmet</key>
-          <value>0</value>
+          <value>35</value>
         </entry>
       </armor>
       <damage_modifier>DAMAGEMODIFIER_GUN_EMPLACEMENT</damage_modifier>
       <equipment_layout>AGENTEQUIPMENTLAYOUT_BUILTIN</equipment_layout>
       <aiType>Loner</aiType>
       <score>0</score>
-      <built_in_weapon_right>AEQUIPMENTTYPE_X-COM_BASE_TURRET_DISRUPTOR</built_in_weapon_right>
+      <built_in_weapon_right>AEQUIPMENTTYPE_DISRUPTOR_GUN</built_in_weapon_right>
     </value>
   </entry>
 </agent_types>

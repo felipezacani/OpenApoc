@@ -9,6 +9,7 @@
 #include "game/state/city/base.h"
 #include "game/state/city/building.h"
 #include "game/state/city/city.h"
+#include "game/state/city/research.h"
 #include "game/state/city/scenery.h"
 #include "game/state/city/vehicle.h"
 #include "game/state/city/vehicleai.h"
@@ -42,20 +43,9 @@ static const Vec3<float> offsetFlying{0.5f, 0.5f, 0.5f};
 static const Vec3<float> offsetLandInto{0.5f, 0.5f, 0.01f};
 static const Vec3<float> offsetLaunch{0.5f, 0.5f, -1.0f};
 
-// Self-destruct timer for UFOs.
-// division /5 because need to round to 5 mins
-// TODO: find a way how to extract from the game data
-static const std::map<UString, std::pair<unsigned, unsigned>> selfDestructTimer = {
-    {"VEHICLETYPE_ALIEN_PROBE", {10 / 5 * TICKS_PER_MINUTE, 90 / 5 * TICKS_PER_MINUTE}},
-    {"VEHICLETYPE_ALIEN_SCOUT", {10 / 5 * TICKS_PER_MINUTE, 90 / 5 * TICKS_PER_MINUTE}},
-    {"VEHICLETYPE_ALIEN_TRANSPORTER", {15 / 5 * TICKS_PER_MINUTE, 120 / 5 * TICKS_PER_MINUTE}},
-    {"VEHICLETYPE_ALIEN_FAST_ATTACK_SHIP", {15 / 5 * TICKS_PER_MINUTE, 120 / 5 * TICKS_PER_MINUTE}},
-    {"VEHICLETYPE_ALIEN_DESTROYER", {15 / 5 * TICKS_PER_MINUTE, 120 / 5 * TICKS_PER_MINUTE}},
-    {"VEHICLETYPE_ALIEN_ASSAULT_SHIP", {15 / 5 * TICKS_PER_MINUTE, 180 / 5 * TICKS_PER_MINUTE}},
-    {"VEHICLETYPE_ALIEN_BOMBER", {10 / 5 * TICKS_PER_MINUTE, 120 / 5 * TICKS_PER_MINUTE}},
-    {"VEHICLETYPE_ALIEN_ESCORT", {15 / 5 * TICKS_PER_MINUTE, 120 / 5 * TICKS_PER_MINUTE}},
-    {"VEHICLETYPE_ALIEN_BATTLESHIP", {60 / 5 * TICKS_PER_MINUTE, 240 / 5 * TICKS_PER_MINUTE}},
-    {"VEHICLETYPE_ALIEN_MOTHERSHIP", {60 / 5 * TICKS_PER_MINUTE, 240 / 5 * TICKS_PER_MINUTE}}};
+// A wreck lasts 50 + random(75) steps of 500 original ticks, the same for every type
+// (doc/city-rules-spec.md 9)
+static const unsigned WRECK_STEP_TICKS = 500 * TICKS_MULTIPLIER;
 } // namespace
 
 FlyingVehicleTileHelper::FlyingVehicleTileHelper(TileMap &map, const Vehicle &v)
@@ -240,6 +230,10 @@ bool FlyingVehicleTileHelper::canLandOnTile(Tile *to) const
 	{
 		for (int x = 0; x < size.x; x++)
 		{
+			if (!map.tileIsValid({x + toPos.x, y + toPos.y, toPos.z}))
+			{
+				return false;
+			}
 			for (auto &obj : map.getTile(x + toPos.x, y + toPos.y, toPos.z)->ownedObjects)
 			{
 				if (obj->getType() == TileObject::Type::Scenery)
@@ -258,7 +252,8 @@ bool FlyingVehicleTileHelper::canLandOnTile(Tile *to) const
 
 Vec3<int> FlyingVehicleTileHelper::findTileToLandOn(GameState &, sp<TileObjectVehicle> vTile) const
 {
-	const int lookupRaduis = 10;
+	// The original searches up to 100 tiles away (UFO2P 0x409C0), the whole map
+	const int lookupRaduis = 100;
 	auto startPos = vTile->getOwningTile()->position;
 	// Make sure we check from high enough altitude
 	auto startZ = std::max(startPos.z, 4);
@@ -272,7 +267,7 @@ Vec3<int> FlyingVehicleTileHelper::findTileToLandOn(GameState &, sp<TileObjectVe
 			{
 				// Ensure we're not trying to land into a tile that's blocked
 				bool lastHasScenery = true;
-				for (int z = startZ; z >= 0; z--)
+				for (int z = startZ; z >= 0 && map.tileIsValid({x, y, 0}); z--)
 				{
 					auto tile = map.getTile(x, y, z);
 					bool hasScenery = false;
@@ -479,15 +474,9 @@ VehicleMission VehicleMission::snooze(GameState &, Vehicle &, unsigned int snooz
 	return mission;
 }
 
-VehicleMission VehicleMission::selfDestruct(GameState &state, Vehicle &v)
+VehicleMission VehicleMission::selfDestruct(GameState &state, Vehicle &v [[maybe_unused]])
 {
-	unsigned timer = TICKS_PER_HOUR;
-	auto timerUFO = selfDestructTimer.find(v.type.id);
-	if (timerUFO != selfDestructTimer.cend())
-	{
-		timer = 5 * std::uniform_int_distribution<unsigned>(timerUFO->second.first,
-		                                                    timerUFO->second.second)(state.rng);
-	}
+	const unsigned timer = (50 + randBoundsInclusive(state.rng, 0, 75)) * WRECK_STEP_TICKS;
 	VehicleMission mission;
 	mission.type = MissionType::SelfDestruct;
 	mission.timeToSnooze = timer;
@@ -1231,17 +1220,14 @@ void VehicleMission::update(GameState &state, Vehicle &v, unsigned int ticks, bo
 			}
 			if (finished)
 			{
-				// Cannot port out?
+				// Cannot port out? The original leaves the craft waiting on the gate
+				// (doc/city-rules-spec.md 11); crashing is an OpenApoc extra
 				if (!v.hasDimensionShifter())
 				{
 					if (config().getBool("OpenApoc.NewFeature.CrashingDimensionGate"))
 					{
 						v.velocity = v.type->directionToVector(v.direction) * v.getSpeed();
 						v.crash(state, nullptr);
-					}
-					else
-					{
-						takePositionNearPortal(state, v);
 					}
 				}
 				else // Port out
@@ -2028,9 +2014,9 @@ void VehicleMission::start(GameState &state, Vehicle &v)
 		}
 		case MissionType::Crash:
 		{
-			if (v.type->type != VehicleType::Type::UFO)
+			if (v.type->isGround())
 			{
-				LogError("Only UFOs can crash, how did we end up starting this?");
+				LogError("Ground vehicles cannot crash land, how did we end up starting this?");
 				cancelled = true;
 				return;
 			}
@@ -2617,9 +2603,28 @@ void VehicleMission::start(GameState &state, Vehicle &v)
 						return;
 					}
 					v.leaveDimensionGate(state);
+					// The player's craft flies home, or in the alien dimension to the building
+					// open to a raid (doc/city-rules-spec.md 11)
 					if (v.city.id == "CITYMAP_HUMAN" && v.owner == state.getPlayer())
 					{
 						v.addMission(state, VehicleMission::gotoBuilding(state, v));
+					}
+					else if (v.owner == state.getPlayer())
+					{
+						auto target = nextRaidableAlienBuilding(*v.city);
+						if (target)
+						{
+							v.addMission(state, VehicleMission::gotoBuilding(state, v, target));
+						}
+						else
+						{
+							const int x =
+							    (int)v.position.x - 5 + randBoundsInclusive(state.rng, 0, 10);
+							const int y =
+							    (int)v.position.y - 5 + randBoundsInclusive(state.rng, 0, 10);
+							v.addMission(state, VehicleMission::gotoLocation(
+							                        state, v, v.getPreferredPosition(x, y)));
+						}
 					}
 					else
 					{
@@ -3175,6 +3180,29 @@ void VehicleMission::takePositionNearPortal(GameState &state, Vehicle &v)
 	                        state, v, v.getPreferredPosition(xPos(state.rng), yPos(state.rng))));
 }
 
+StateRef<Building> VehicleMission::nextRaidableAlienBuilding(const City &city)
+{
+	// The first building, in the map's order, whose access is researched and that has not been
+	// won yet (UFO2P 0x4A1E0)
+	for (auto &b : city.buildings)
+	{
+		if (!b->accessTopic || !b->accessTopic->isComplete())
+		{
+			continue;
+		}
+		bool won = false;
+		for (auto &topic : b->researchUnlock)
+		{
+			won = won || topic->isComplete();
+		}
+		if (!won)
+		{
+			return b;
+		}
+	}
+	return {};
+}
+
 bool VehicleMission::canRecoverVehicle(const GameState &state, const Vehicle &v,
                                        const Vehicle &target)
 {
@@ -3200,8 +3228,9 @@ bool VehicleMission::canRecoverVehicle(const GameState &state, const Vehicle &v,
 	{
 		return false;
 	}
-	// Can't rescue
-	if (target.owner != state.getAliens() && !v.type->canRescueCrashed)
+	// Can't rescue. Towing crashed craft home is an OpenApoc extra (doc/city-rules-spec.md 13)
+	if (target.owner != state.getAliens() &&
+	    (!v.type->canRescueCrashed || !config().getBool("OpenApoc.NewFeature.RescueWreckTowing")))
 	{
 		return false;
 	}

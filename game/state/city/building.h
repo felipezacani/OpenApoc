@@ -19,7 +19,8 @@ static const int ALIEN_MOVEMENT_RANGE = 14;
 // and choose among at most this many of them
 static const size_t ALIEN_MOVEMENT_MAX_CANDIDATES = 15;
 // How frequently building attack events are emitted
-static const unsigned int TICKS_ATTACK_EVENT_TIMEOUT = TICKS_PER_HOUR;
+// 1080 of the original's ticks (doc/vehicle-ai-spec.md section 10)
+static const unsigned int TICKS_ATTACK_EVENT_TIMEOUT = 30 * TICKS_PER_SECOND;
 
 class BuildingDef;
 class Agent;
@@ -124,7 +125,9 @@ class Building : public StateObject<Building>, public std::enable_shared_from_th
 	// At least 10% of the building's original structure still stands. The original game requires
 	// this of UFO infiltration and alien movement targets (doc/first-infestation-spec.md 4 and 6).
 	bool isAtLeastTenPercentIntact() const;
-	void updateWorkforce();
+	// A human-city building below 10% intact: the original refuses to investigate or raid it and
+	// loses an X-COM base in it (doc/city-rules-spec.md 3 and 4)
+	bool isDestroyed() const;
 	int calculateIncome() const;
 
 	void underAttack(GameState &state, StateRef<Organisation> attacker);

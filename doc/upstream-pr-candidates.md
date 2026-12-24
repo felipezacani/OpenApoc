@@ -41,6 +41,254 @@ Our upstream PRs already open are #1790-#1811; they are not repeated here.
 
 <!-- lane: battle units. Entries below this line. -->
 
+All the entries below come from the units lane (branch `feat/og-vanilla-units`, merged into fork
+`master` without a rebase, so the hashes stay). They were checked with
+`git diff upstream/master <fork base> -- <file>`: every function they change is the same upstream
+as on the fork before the change, except where an entry says otherwise. Tests that share a file
+(`tests/test_og_tu_costs.cpp`, `test_og_aiming.cpp`, `test_og_stamina.cpp`) are split per PR:
+each PR takes its own `check...` function and the file's small helpers. Rules are in
+doc/battle-rules-spec.md unless an entry names another spec; the PR's spec file is the named
+section copied out.
+
+### fix/injury-aim-penalty: Battle: The aiming injury term divides by maximum health
+
+- **Fork commits:** 8fdcea4a
+- **Scope:** `AEquipment::getAccuracy`: the injury term divides lost health by the unit's maximum
+  health, not the current one.
+- **Spec file:** doc/battle-aiming-spec.md, from battle-rules-spec.md section 1 (injury term)
+- **Test:** `tests/test_og_aiming.cpp`, the injury check
+- **Upstream code:** same as the fork's.
+- **Depends on:** none.
+- **Status:** candidate, not opened.
+
+### pr/og-fire-rate: Battle: Real-time fire rate follows the original's hand timers
+
+- **Fork commits:** 5e276255
+- **Scope:** `AEquipment` fire delay in real time: F battle time units between snap shots, F/2 on
+  auto and 2F aimed (OpenApoc divided the delay by the mode, firing twice as fast).
+- **Spec file:** doc/battle-fire-rate-spec.md, from battle-rules-spec.md section 2
+- **Test:** `tests/test_og_fire_rate.cpp`
+- **Upstream code:** same as the fork's.
+- **Depends on:** none.
+- **Status:** candidate, not opened.
+
+### fix/tu-cost-minimum: Battle: Percentage TU costs in quarter percent, at least 1
+
+- **Fork commits:** 0a0459b5
+- **Scope:** `BattleUnit::getPercentageCost` (new): the original's cost of a share of the turn's
+  TUs, counted in quarter percent and never below 1; used for the fire cost.
+- **Spec file:** doc/battle-tu-costs-spec.md, from battle-rules-spec.md section 3
+- **Test:** `tests/test_og_tu_costs.cpp`, the percentage check
+- **Upstream code:** same as the fork's.
+- **Depends on:** none.
+- **Status:** candidate, not opened.
+
+### fix/throw-tu-cost: Battle: A throw costs 20% of the turn's TUs
+
+- **Fork commits:** 5ca9f355
+- **Scope:** `BattleUnit::getThrowCost`: 20% (80 quarter percent) instead of 18%.
+- **Spec file:** doc/battle-tu-costs-spec.md, section 3 (throw)
+- **Test:** `tests/test_og_tu_costs.cpp`, the throw cost check
+- **Upstream code:** same as the fork's.
+- **Depends on:** fix/tu-cost-minimum.
+- **Status:** candidate, not opened.
+
+### pr/og-stance-cost: Battle: Each stance step costs 10% of the turn's TUs
+
+- **Fork commits:** 72a96f3d
+- **Scope:** `BattleUnit::getBodyStateChangeCost` and the ChangeBodyState mission: each step
+  between standing, kneeling and prone costs 10%.
+- **Spec file:** doc/battle-tu-costs-spec.md, section 3 (stance)
+- **Test:** `tests/test_og_tu_costs.cpp`, the stance check
+- **Upstream code:** same as the fork's.
+- **Depends on:** fix/tu-cost-minimum.
+- **Status:** candidate, not opened.
+
+### pr/og-tu-reserve: Battle: TU reserves as in the original, with the reserve message
+
+- **Fork commits:** b9eae5d5
+- **Scope:** `BattleUnit::canAfford` / `notifyReserve`: the auto reserve holds three auto shots,
+  every shot reserve adds 4 TU, the kneel reserve is 10%, shots respect the reserve in the unit's
+  own turn; a blocked charge tells the player once a turn and switches to the reserved fire mode
+  (new `GameEventType` for agent messages); saved fields.
+- **Spec file:** doc/battle-tu-costs-spec.md, section 3 (reserves)
+- **Test:** `tests/test_og_tu_costs.cpp`, the reserve check
+- **Upstream code:** same as the fork's; `gamestate_serialize.xml` differs around the field (place
+  it next to the class's members).
+- **Depends on:** fix/tu-cost-minimum.
+- **Status:** candidate, not opened.
+
+### pr/og-leg-wound-tu: Battle: A leg wound costs humanoids 10 TU, floor 10 TU
+
+- **Fork commits:** 50fb0dc0
+- **Scope:** `AgentType::bodyKind` (extracted from the original's agent type data) and
+  `Agent::updateSpeed`: a fatal leg wound takes 10 TU from humanoid kinds, never below 10.
+- **Spec file:** doc/battle-tu-costs-spec.md, section 3 (wounds)
+- **Test:** `tests/test_og_tu_costs.cpp`, the leg wound check
+- **Upstream code:** same as the fork's; needs the data re-extracted (`extract_agent_types.cpp`).
+- **Depends on:** none.
+- **Status:** candidate, not opened.
+
+### pr/og-aim-moving: Battle: Aiming while moving, with a big item and under a brainsucker
+
+- **Fork commits:** 860a7d21
+- **Scope:** `AEquipment::getAccuracy`: walking at full pace aims like running, crawling is
+  unaffected; the big-item penalty applies when either hand's item is big; a brainsucker on the
+  head adds an error of 1000. Can be cut in two PRs by hunk (movement; big item and brainsucker).
+- **Spec file:** doc/battle-aiming-spec.md, battle-rules-spec.md section 1
+- **Test:** `tests/test_og_aiming.cpp`, the movement, big item and brainsucker checks
+- **Upstream code:** same as the fork's.
+- **Depends on:** none.
+- **Status:** candidate, not opened.
+
+### pr/og-throw-range: Battle: Throw range, accuracy and stance as in the original
+
+- **Fork commits:** 8617f323
+- **Scope:** `AEquipment::getThrowPower` / `getThrowRange` / `getThrowRise` /
+  `getThrowAccuracy`; the ThrowItem mission keeps the unit's stance (`returnBodyState`, saved).
+- **Spec file:** doc/battle-throw-spec.md, from battle-rules-spec.md section 4
+- **Test:** `tests/test_og_throw.cpp`
+- **Upstream code:** same as the fork's; `gamestate_serialize.xml` context differs.
+- **Depends on:** pr/og-leg-wound-tu (`bodyKind`).
+- **Status:** candidate, not opened.
+
+### fix/aim-wound-body-kind: Battle: Wounds spoil the aim of humanoid units only
+
+- **Fork commits:** 7f28f960
+- **Scope:** `AEquipment::getAccuracy` and the throw's wound term: arm wounds count only for
+  humanoid body kinds; an item not in a hand needs both arms wounded.
+- **Spec file:** doc/battle-aiming-spec.md, section 1 (wounds)
+- **Test:** `tests/test_og_aiming.cpp`, `checkWounds`
+- **Upstream code:** same as the fork's.
+- **Depends on:** pr/og-leg-wound-tu (`bodyKind`); the throw hunk on pr/og-throw-range.
+- **Status:** candidate, not opened.
+
+### pr/og-tile-aim-offset: Battle: A shot at a tile aims at the map part's aim offset
+
+- **Fork commits:** 722ae130
+- **Scope:** `BattleMapPartType::aimOffset` (extracted, saved) and
+  `BattleUnit::getTileAimPosition`, used when firing at a tile.
+- **Spec file:** doc/battle-tile-aim-spec.md, from battle-rules-spec.md section 5
+- **Test:** `tests/test_og_tile_aim.cpp`
+- **Upstream code:** same as the fork's; needs the tilesets re-extracted
+  (`extract_battlescape_map_parts.cpp`).
+- **Depends on:** none.
+- **Status:** candidate, not opened.
+
+### pr/og-stamina: Battle: Stamina as in the original
+
+- **Fork commits:** f7193582
+- **Scope:** `BattleUnit::updateStamina` (both modes), `getTurnStaminaRecovery`,
+  `getMovementSpeed`; running and exhausted movement costs; two saved fields.
+- **Spec file:** doc/battle-stamina-spec.md, from battle-rules-spec.md section 6
+- **Test:** `tests/test_og_stamina.cpp` (without `checkSteps`)
+- **Upstream code:** same as the fork's.
+- **Depends on:** none.
+- **Status:** candidate, not opened.
+
+### pr/og-tu-messages: Battle: Not enough TU messages, and psi attempts cost 10% of the TUs
+
+- **Fork commits:** facbca1e (without the teleporter hunk)
+- **Scope:** `BattleUnit::checkActionTU` and `orderPsiAttack`; BattleView calls them for throws,
+  teleports, medikits and psi attacks; the original's messages.
+- **Spec file:** doc/battle-tu-costs-spec.md, section 3.7
+- **Test:** `tests/test_og_tu_costs.cpp`, `checkActions`
+- **Upstream code:** same as the fork's for these functions; upstream has no
+  `battleaioriginal.cpp`, so leave out that hunk.
+- **Depends on:** fix/tu-cost-minimum.
+- **Status:** candidate, not opened.
+
+### fix/teleporter-cheat: Battle: The teleport without a teleporter needs the debug hotkeys
+
+- **Fork commits:** facbca1e (the `BattleView::orderTeleport` hunk only)
+- **Scope:** teleporting a unit that holds no teleporter is a debug cheat; it now needs
+  `debugHotkeyMode`.
+- **Spec file:** none (a bug).
+- **Test:** none (UI).
+- **Upstream code:** same as the fork's.
+- **Depends on:** none.
+- **Status:** candidate, not opened.
+
+### pr/og-hidden-movement-pause: Battle: Hidden movement can be paused, with the original's messages
+
+- **Fork commits:** 44e9fa49
+- **Scope:** `BattleView::update` honours the pause while the hidden-movement screen is up; space
+  in turn-based play adds the original's messages; `hidden.form` gets the "paused" label.
+- **Spec file:** doc/battle-hidden-movement-spec.md, from battle-rules-spec.md section 7
+- **Test:** none (UI); seen in a turn-based arena run.
+- **Upstream code:** `BattleView::update` and `handleKeyDown` differ from the fork's (other fork
+  changes nearby): rewrite the two hunks by hand.
+- **Depends on:** none.
+- **Status:** candidate, not opened.
+
+### pr/og-fall-damage: Battle: Units take fall damage as in the original
+
+- **Fork commits:** 9e89b067
+- **Scope:** `BattleUnit::getFallDamage` and `fallStartZ` (saved): a fall of more than one level
+  hurts the legs; brainsuckers are exempt.
+- **Spec file:** doc/battle-fall-spec.md, from battle-rules-spec.md section 8
+- **Test:** `tests/test_og_fall.cpp`
+- **Upstream code:** same as the fork's.
+- **Depends on:** none.
+- **Status:** candidate, not opened.
+
+### pr/og-tb-recharge: Battle: Recharging weapons regain 11 a round in turn-based play
+
+- **Fork commits:** 2cef7424
+- **Scope:** `AEquipment::updateInner` in turn-based play counts a full round of recharge ticks.
+- **Spec file:** doc/battle-recharge-spec.md, from battle-rules-spec.md section 9
+- **Test:** `tests/test_og_recharge.cpp`
+- **Upstream code:** same as the fork's.
+- **Depends on:** none.
+- **Status:** candidate, not opened.
+
+### pr/og-lift-jump-exit: Battle: Gravity lifts, jumps and flyers leaving the map as in the original
+
+- **Fork commits:** ffaaf337
+- **Scope:** `BattleUnitMission::getStepCost`, `getJumpCost`, `flyerAtEdgeExit`.
+- **Spec file:** doc/battle-movement-spec.md, from battle-rules-spec.md section 10
+- **Test:** `tests/test_og_stamina.cpp`, `checkSteps`
+- **Upstream code:** same as the fork's.
+- **Depends on:** pr/og-stamina (stamina thresholds in the step cost).
+- **Status:** candidate, not opened.
+
+### pr/og-cloak-scanner: Battle: Cloaking at once and the original's motion scanner
+
+- **Fork commits:** 07962053
+- **Scope:** `BattleUnit::updateCloak` (no warm-up, no reset on firing); `BattleScanner`
+  rewritten to the original's 41 x 41 grid and six-step cycle (saved), with the turn-based grid;
+  `Battle::notifyScanners` removed.
+- **Spec file:** doc/battle-scanner-spec.md, from battle-rules-spec.md section 11
+- **Test:** `tests/test_og_scanner.cpp`; the cloak check in `test_og_aiming.cpp`
+- **Upstream code:** same as the fork's.
+- **Depends on:** none. Can be cut in two (cloak; scanner).
+- **Status:** candidate, not opened.
+
+### pr/og-reactions: Battle: Turn-based reactions follow the original's rules and the behaviour setting
+
+- **Fork commits:** 6aedef21, 6145b345, c502212e
+- **Scope:** `Battle::giveInterruptChanceToUnit(s)` and `canAffordReaction`: the side that has seen
+  the actor reacts, if it can afford it; explosions let units react to an unseen attacker;
+  `BattleUnit::onReachGoal` drops OpenApoc's mutual surprise rule; `UnitAIBehavior` (empty
+  upstream) makes the safe / cautious / aggressive choice.
+- **Spec file:** doc/battle-behaviour-spec.md
+- **Test:** `tests/test_og_tu_costs.cpp`, `checkReactionCost` (move it to test_og_reactions.cpp)
+- **Upstream code:** same as the fork's.
+- **Depends on:** fix/tu-cost-minimum (fire cost); c502212e uses `getSightBudgetLeft` from
+  pr/og-sight-range.
+- **Status:** candidate, not opened.
+
+### pr/og-sight-range: Battle: Sight range as in the original
+
+- **Fork commits:** 054b7cf6
+- **Scope:** `VIEW_DISTANCE` 25, `BattleUnit::getSightDistance` / `getSightBudgetLeft`,
+  `isWithinVision` and `calculateVisionToUnit`; the spawn rule in `Battle` keeps its 20 tiles.
+- **Spec file:** doc/battle-vision-spec.md
+- **Test:** `tests/test_og_vision.cpp`. Upstream has no `test_battle_ai.cpp`; leave that hunk out.
+- **Upstream code:** same as the fork's.
+- **Depends on:** none.
+- **Status:** candidate, not opened.
+
 ## Battle end and recovery
 
 <!-- lane: battle end. Entries below this line. -->
@@ -302,6 +550,370 @@ its own. Upstream's hostility bands are `x < -50` (the fork's organisations work
 
 <!-- lane: city. Entries below this line. -->
 
+### fix/beam-weapon-ammo: Vehicle weapons with no ammunition item never run dry
+
+- **Fork commits:** "City: Weapons with no ammunition item never run dry"
+- **Scope:** the extractor gives vehicle weapons whose original ammunition item is -1 (the three
+  Disruptor Beams, the Plasma Defense Array) `max_ammo` 0, which the game already treats as
+  unlimited. UFOs no longer run out after 100-450 shots.
+- **Spec file:** doc/beam-weapon-ammo-spec.md, from doc/city-rules-spec.md section 2
+- **Test:** tests/test_og_beam_weapons.cpp (upstream: add to TEST_LIST or a test_serialize-style
+  block until ci/auto-register-tests merges)
+- **Upstream code:** same as the fork's (tools/extractors/extract_vehicle_equipment.cpp).
+- **Depends on:** none.
+- **Status:** candidate, not opened.
+
+### pr/og-fuel-rate: Fuel burns and refuels as in the original
+
+- **Fork commits:** "City: Fuel burns and refuels as in the original"
+- **Scope:** every 5 minutes an X-COM craft out in the city burns its weight / 50 points from a
+  tank of 1000 x the engine's capacity, moving or not; one step or less left sends it home and
+  refuses a launch; refuelling adds one unit of stores (1000 points) per 5 minutes with the
+  original's messages; old saves' fuel is converted on load; the stats screen shows fuel in %.
+- **Spec file:** doc/fuel-spec.md, from doc/city-rules-spec.md section 1
+- **Test:** tests/test_og_fuel.cpp, plus the launch check in tests/test_messages.cpp (fork-only
+  test; upstream: fold the launch check into test_og_fuel.cpp). Upstream: add to TEST_LIST or a
+  test_serialize-style block until ci/auto-register-tests merges.
+- **Upstream code:** differs: upstream warns at 2 units left but has no return home and no
+  launch refusal (those come with the fork's game-sequence work, #1798); write `burnFuel` on
+  upstream's `updateEachSecond` code and leave the low-fuel order to #1798. Upstream already has
+  the owner fix (795eb522).
+- **Depends on:** #1798 for the low-fuel return home and launch refusal parts.
+- **Status:** candidate, not opened.
+
+### pr/og-investigate-refusal: Refuse to investigate or raid a building below 10% intact
+
+- **Fork commits:** "City: Refuse to investigate or raid a destroyed building"
+- **Scope:** `Building::isDestroyed` (human city, below 10% intact); the building screen refuses
+  Investigate and Raid with their own texts when it is true, instead of only when no part is left.
+- **Spec file:** doc/investigate-refusal-spec.md, from doc/city-rules-spec.md section 4
+- **Test:** tests/test_og_building_destroyed.cpp (upstream: add to TEST_LIST or a
+  test_serialize-style block until ci/auto-register-tests merges)
+- **Upstream code:** upstream's buildingscreen.cpp is the same; upstream has no
+  `isAtLeastTenPercentIntact`/`originalStructure` (they come with #1738).
+- **Depends on:** #1738 (the 10% measure).
+- **Status:** candidate, not opened.
+
+### pr/og-base-loss: Lose a base as the original does
+
+- **Fork commits:** "City: Lose a base as the original does"
+- **Scope:** a base is lost once its building is below 10% intact; `Base::die` no longer kills
+  the people and craft inside or collapses the building; it unassigns the base's research
+  (progress kept), removes its labs and workshops, and rehomes X-COM craft and people round robin
+  to the remaining bases. Killing everyone when the crew quarters fall becomes the option
+  `OpenApoc.NewFeature.CrewQuartersCollapseKills`, off by default.
+- **Spec file:** doc/base-loss-spec.md, from doc/city-rules-spec.md section 3
+- **Test:** tests/test_og_base_loss.cpp (upstream: add to TEST_LIST or a test_serialize-style
+  block until ci/auto-register-tests merges)
+- **Upstream code:** base.cpp and building.cpp are the same as the fork's apart from the 10%
+  measure (`isAtLeastTenPercentIntact`, from #1738) and `Building::isDestroyed` (from
+  pr/og-investigate-refusal); without them, the PR can keep the `!isAlive()` trigger and change
+  only `Base::die`. The fork's all-out attack (#1810) does not touch this code.
+- **Depends on:** #1738 for the 10% trigger; pr/og-investigate-refusal for `isDestroyed`
+  (or carry the one-line helper).
+- **Status:** candidate, not opened.
+
+### pr/og-ufo-production-stop: Stop UFO production once the Control Chamber is won
+
+- **Fork commits:** "City: Stop UFO production once the Control Chamber is won"
+- **Scope:** `GameState::updateUfoGrowth` returns at once when the Control Chamber's
+  `researchUnlock` topic is complete. No new state.
+- **Spec file:** doc/ufo-production-spec.md, from doc/first-infestation-spec.md section 2 (the
+  stop rule)
+- **Test:** tests/test_og_ufo_production.cpp (upstream: add to TEST_LIST or a
+  test_serialize-style block until ci/auto-register-tests merges)
+- **Upstream code:** differs: upstream has 48e25160 and 7dc7f36c (#1730, #1786), which stop
+  growth when every `spawnsUfos` building (the Organic Factory) is destroyed. The PR replaces that
+  check with the Control Chamber rule and explains why (the original never reads the buildings'
+  tiles; winning the Organic Factory changes nothing); it can drop or keep the unused
+  `spawnsUfos` field. The rest of upstream's `updateUfoGrowth` is the same.
+- **Depends on:** none.
+- **Status:** candidate, not opened.
+
+### pr/og-city-damage-score: Score "damage to city" per hit by X-COM or the aliens (#776)
+
+- **Fork commits:** "City: Score damage to the city per hit, as the original does"
+- **Scope:** `Scenery::scoreHit`, called from `handleCollision`: every projectile hit by an X-COM
+  or alien craft on a building's tile in the human city costs the tile's value; `Scenery::die` no
+  longer scores destroyed tiles (any cause, roads included).
+- **Spec file:** doc/city-damage-score-spec.md, from doc/city-rules-spec.md section 5
+- **Test:** tests/test_og_city_damage_score.cpp (upstream: add to TEST_LIST or a
+  test_serialize-style block until ci/auto-register-tests merges)
+- **Upstream code:** the score lines in `Scenery::die` are the same; upstream's
+  `handleCollision` differs only in its relation code (the fork's #1802), which the PR leaves
+  alone: add the `scoreHit` call before `applyDamage`.
+- **Depends on:** none.
+- **Status:** candidate, not opened.
+
+### pr/og-infiltration-graph: Infiltration graph on the original's scale, days and curves
+
+- **Fork commits:** "City: Draw the infiltration graph as the original does"
+- **Scope:** the graph shows 0..200 (not 0..100, which clipped every organisation over 100), 56
+  days at 6 pixels a day, as B-spline curves, placed on the original's clip rectangle
+  (`data/forms/city/infiltration.form`); organisations keep 55 past days instead of every day.
+- **Spec file:** doc/infiltration-graph-spec.md, from doc/city-rules-spec.md section 6
+- **Test:** tests/test_og_infiltration_history.cpp (the history length); the graph itself was
+  checked on screen. Upstream: add to TEST_LIST or a test_serialize-style block until
+  ci/auto-register-tests merges.
+- **Upstream code:** same as the fork's (infiltrationscreen.cpp, the form, organisation.cpp's
+  history function).
+- **Depends on:** none.
+- **Status:** candidate, not opened.
+
+### opt/nightly-scenery-repair: Make nightly building repair an option
+
+- **Fork commits:** "City: Nightly building repair becomes an option, off by default"
+- **Scope:** `City::dailyLoop` runs `repairScenery` only with the new option
+  `OpenApoc.NewFeature.NightlySceneryRepair`. Upstream would likely want the option **on** by
+  default (it is upstream's own feature); the PR's point is the switch and the documentation that
+  the original never repairs the city.
+- **Spec file:** doc/scenery-repair-spec.md, from doc/city-rules-spec.md section 13
+- **Test:** the repair part of tests/test_og_city_extras.cpp (upstream: add to TEST_LIST or a
+  test_serialize-style block until ci/auto-register-tests merges)
+- **Upstream code:** same as the fork's (city.cpp `dailyLoop`, options.cpp/.h, moreoptions.cpp).
+- **Depends on:** none.
+- **Status:** candidate, not opened.
+
+### opt/rescue-wreck-towing: Make towing crashed vehicles an option
+
+- **Fork commits:** "City: Towing wrecks home becomes an option, off by default"
+- **Scope:** `VehicleMission::canRecoverVehicle` and the city view's recovery order allow towing a
+  crashed non-alien vehicle only with `OpenApoc.NewFeature.RescueWreckTowing`. Upstream would
+  likely want it on by default; the PR documents that the original has no towing.
+- **Spec file:** doc/wreck-towing-spec.md, from doc/city-rules-spec.md section 13
+- **Test:** the towing part of tests/test_og_city_extras.cpp (upstream: add to TEST_LIST or a
+  test_serialize-style block until ci/auto-register-tests merges)
+- **Upstream code:** same as the fork's (vehiclemission.cpp `canRecoverVehicle`, cityview.cpp).
+- **Depends on:** none.
+- **Status:** candidate, not opened.
+
+### opt/vehicle-weapon-toggle: Make the vehicle weapon switches an option
+
+- **Fork commits:** "City: The vehicle weapon switches become an option, off by default"
+- **Scope:** `VEquipment::canFire` ignores `disabled` and the city view hides the weapon switches
+  unless `OpenApoc.NewFeature.VehicleWeaponToggle` is on. Upstream would likely want it on by
+  default; the PR documents that the original has no such switch.
+- **Spec file:** doc/vehicle-weapon-toggle-spec.md, from doc/city-rules-spec.md section 13
+- **Test:** the weapon part of tests/test_og_city_extras.cpp (upstream: add to TEST_LIST or a
+  test_serialize-style block until ci/auto-register-tests merges)
+- **Upstream code:** same as the fork's (vequipment.cpp `canFire`, cityview.cpp).
+- **Depends on:** none.
+- **Status:** candidate, not opened.
+
+### pr/og-tile-damage-threshold: A city tile breaks when the damage reaches its constitution
+
+- **Fork commits:** "City: A tile breaks when the damage reaches its constitution"
+- **Scope:** `Scenery::applyDamage`: destroy at damage >= constitution (was >), never for
+  constitution 255.
+- **Spec file:** doc/city-tile-damage-spec.md, from doc/city-rules-spec.md section 14
+- **Test:** tests/test_og_tile_damage.cpp (upstream: add to TEST_LIST or a test_serialize-style
+  block until ci/auto-register-tests merges)
+- **Upstream code:** same as the fork's (scenery.cpp `applyDamage`).
+- **Depends on:** none.
+- **Status:** candidate, not opened.
+
+### pr/og-building-workforce: Damage does not lower a building's workforce
+
+- **Fork commits:** "City: Damage no longer lowers a building's workforce"
+- **Scope:** removes `Building::updateWorkforce` and its daily call in `City::dailyLoop`; the
+  maximum set by `initBuilding` stays.
+- **Spec file:** doc/building-workforce-spec.md, from doc/city-rules-spec.md section 14
+- **Test:** tests/test_og_building_workforce.cpp (upstream: add to TEST_LIST or a
+  test_serialize-style block until ci/auto-register-tests merges)
+- **Upstream code:** same as the fork's (city.cpp `dailyLoop`, building.cpp/.h).
+- **Depends on:** none.
+- **Status:** candidate, not opened.
+
+### doc/og-shield-shifter: Document the shield and Dimension Shifter differences (no code change)
+
+- **Fork commits:** "City: Record the shield and Shifter differences as deliberate"
+- **Scope:** documentation and a guard test only. Upstream already behaves like the fork (excess-only
+  shield, Shifter grants gate passage); the PR would add the spec and the test so the choice is
+  visible, and correct nothing.
+- **Spec file:** doc/shield-and-gates-spec.md, from doc/city-rules-spec.md section 12 (also the
+  altitude note in section 14: no difference)
+- **Test:** tests/test_og_shield_shifter.cpp (upstream: add to TEST_LIST or a test_serialize-style
+  block until ci/auto-register-tests merges)
+- **Upstream code:** same as the fork's (vehicle.cpp `applyDamage`, `hasDimensionShifter`).
+- **Depends on:** none. Low priority; only if upstream wants the record.
+- **Status:** candidate, not opened.
+
+### pr/og-out-of-fuel-crew: Out of fuel explodes and reports the crew killed
+
+- **Fork commits:** "City: Out of fuel, an explosion and the crew reported killed"
+- **Scope:** with `CrashingOutOfFuel` off, the craft explodes (doodad and sound) before it is
+  removed; `Vehicle::die` kills its agents with `Agent::die(state, false)`, so each of the
+  player's agents killed aboard gets "Unit killed", whatever removed the craft.
+- **Spec file:** doc/fuel-spec.md (with pr/og-fuel-rate), from doc/city-rules-spec.md section 1
+- **Test:** the out-of-fuel part of tests/test_og_fuel.cpp (upstream: add to TEST_LIST or a
+  test_serialize-style block until ci/auto-register-tests merges)
+- **Upstream code:** `Vehicle::die`'s agent loop is the same; upstream's out-of-fuel code differs
+  (no `burnFuel`; the silent `die` sits in `updateEachSecond`), so the explosion goes there.
+- **Depends on:** pr/og-fuel-rate for the test (or rewrite the test on upstream's fuel ticks).
+- **Status:** candidate, not opened.
+
+### pr/og-gate-refused-wait: A craft that cannot pass a gate waits on it
+
+- **Fork commits:** "City: A craft that cannot pass a gate waits on it"
+- **Scope:** `VehicleMission::update`, GotoPortal finished, without a way through and with
+  `CrashingDimensionGate` off: no `takePositionNearPortal`; the mission ends and the craft stays.
+- **Spec file:** doc/dimension-gates-spec.md, from doc/city-rules-spec.md section 11
+- **Test:** tests/test_og_gate_rules.cpp, the waiting part (upstream: add to TEST_LIST or a
+  test_serialize-style block until ci/auto-register-tests merges)
+- **Upstream code:** same as the fork's (vehiclemission.cpp GotoPortal).
+- **Depends on:** none.
+- **Status:** candidate, not opened.
+
+### pr/og-building-defence-cooldown: Defenders launch only with the attack report, 30-second cooldown
+
+- **Fork commits:** "City: Building defenders launch only with the attack report"
+- **Scope:** `Building::underAttack` returns unless the attacker is hostile, the human city is
+  shown and the cooldown has run out; then the message and `VehicleAI::defendBuilding`.
+  `TICKS_ATTACK_EVENT_TIMEOUT` becomes 30 game seconds (was one hour).
+- **Spec file:** doc/building-defence-spec.md, from doc/vehicle-ai-spec.md section 10
+- **Test:** tests/test_og_building_defence.cpp (upstream: add to TEST_LIST or a
+  test_serialize-style block until ci/auto-register-tests merges)
+- **Upstream code:** differs: upstream's `underAttack` sends every capable vehicle parked in the
+  building on patrol and has no `VehicleAI::defendBuilding`; the PR there is the cooldown value,
+  the human-city test and launching only when the message is raised.
+- **Depends on:** the fork's vehicle AI (pr for doc/vehicle-ai-spec.md 10) for the defence itself.
+- **Status:** candidate, not opened.
+
+### pr/og-road-vehicle-off-road: A road vehicle whose tile is not a road is destroyed
+
+- **Fork commits:** "City: A road vehicle off the road is destroyed"
+- **Scope:** `GroundVehicleMover::update`: for Road-type vehicles, a non-road owning tile destroys
+  the vehicle (an empty tile still falls with `CrashingGroundVehicles`). ATVs keep the old test.
+- **Spec file:** doc/road-vehicles-spec.md, from doc/city-rules-spec.md section 14
+- **Test:** the off-road part of tests/test_og_tile_damage.cpp (upstream: add to TEST_LIST or a
+  test_serialize-style block until ci/auto-register-tests merges)
+- **Upstream code:** same as the fork's (vehicle.cpp `GroundVehicleMover::update`).
+- **Depends on:** none.
+- **Status:** candidate, not opened.
+
+### pr/og-gate-arrival-route: Craft arriving in the alien dimension fly to the next building
+
+- **Fork commits:** "City: Craft arriving in the alien dimension fly to the next building"
+- **Scope:** ArriveFromDimensionGate start: the player's craft in the alien dimension gets a
+  GotoBuilding to `VehicleMission::nextRaidableAlienBuilding` (first building with its access
+  researched and its unlock topic not complete), else a GotoLocation within 5 tiles. Fixes #761.
+- **Spec file:** doc/dimension-gates-spec.md, from doc/city-rules-spec.md section 11
+- **Test:** tests/test_og_gate_rules.cpp, the arrival part (upstream: add to TEST_LIST or a
+  test_serialize-style block until ci/auto-register-tests merges)
+- **Upstream code:** same as the fork's (vehiclemission.cpp ArriveFromDimensionGate start).
+- **Depends on:** none.
+- **Status:** candidate, not opened.
+
+### pr/og-alien-fleet-refresh: The alien fleet is back at full strength on each visit
+
+- **Fork commits:** "City: The alien fleet is back at full strength on each visit"
+- **Scope:** new `GameState::remakeAlienFleet`, called from `setCurrentCity` for the alien
+  dimension: every alien craft there gets its default equipment (full health, shield, ammo), loses
+  its orders and targets, gets the organisation-fighter profile and a new random free spot.
+  Fixes #1317.
+- **Spec file:** doc/alien-dimension-fleet-spec.md, from doc/city-rules-spec.md section 11
+- **Test:** tests/test_og_alien_fleet.cpp (upstream: add to TEST_LIST or a test_serialize-style
+  block until ci/auto-register-tests merges)
+- **Upstream code:** differs: upstream's `setCurrentCity` is the same, but its AI profiles and
+  `aiTarget`/`lastAttacker`/`givingUp` are fork-only; upstream would clear missions and restore
+  equipment only.
+- **Depends on:** the fork's vehicle AI for the profile part.
+- **Status:** candidate, not opened.
+
+### pr/og-vehicle-numbers: Vehicle numbers and "UFO n" names as in the original
+
+- **Fork commits:** "City: Vehicle numbers and UFO names as in the original"
+- **Scope:** new `Vehicle::newName` used by `City::createVehicle` and the skirmish: X-COM craft
+  numbered per type (`VehicleType::numCreated`, now X-COM only), all others by the new saved
+  `GameState::vehicleSerial`; an alien UFO of an unresearched type is named "UFO n" when made.
+  The city view shows the stored name instead of a bare "UFO". Fixes #1404.
+- **Spec file:** doc/vehicle-names-spec.md, from doc/city-rules-spec.md section 14
+- **Test:** tests/test_og_vehicle_names.cpp (upstream: add to TEST_LIST or a test_serialize-style
+  block until ci/auto-register-tests merges)
+- **Upstream code:** same as the fork's (city.cpp `createVehicle`, skirmish.cpp, cityview.cpp's
+  hostile panel, gamestate.h and the serialize xml).
+- **Depends on:** none.
+- **Status:** candidate, not opened.
+
+### pr/og-crash-landing: Craft glide down below the crash constitution; wreck lifetime
+
+- **Fork commits:** "City: Craft glide down below the crash constitution; wrecks last 12-29 minutes"
+- **Scope:** `Vehicle::applyDamage`: strictly below `crash_health`, `crash()` for every type (no
+  physics fall); `Vehicle::crash`: Flying types get the Crash mission like UFOs; the Crash
+  mission only refuses ground types; the landing search covers the map (radius 100, bounds
+  checked). `VehicleMission::selfDestruct`: (50 + random(75)) x 2000 ticks for every type (the
+  per-type table goes). `VehicleAI::canBeTargeted` allows health equal to the threshold.
+- **Spec file:** doc/crash-landing-spec.md, from doc/city-rules-spec.md section 9
+- **Test:** tests/test_og_crash.cpp (upstream: add to TEST_LIST or a test_serialize-style block
+  until ci/auto-register-tests merges)
+- **Upstream code:** applyDamage, crash, the Crash mission, findTileToLandOn and selfDestruct are
+  the same; `VehicleAI::canBeTargeted` is fork-only (drop that line upstream).
+- **Depends on:** none.
+- **Status:** candidate, not opened.
+
+### pr/og-gate-placement: Dimension gates placed and moved as in the original
+
+- **Fork commits:** "City: Dimension gates placed and moved as in the original"
+- **Scope:** `City::canPlacePortal` (3 x 3 x 3 box, scenery only), the human city's initial gates
+  (uniform over the map, levels 3..8) and their move at each incursion (5 tries within
+  2 x week + 15, redrawn inside 10..130, levels 3..9); the unused `curPortalPosList` member goes.
+- **Spec file:** doc/dimension-gates-spec.md, from doc/city-rules-spec.md section 11
+- **Test:** tests/test_og_gate_rules.cpp, the placement part (upstream: add to TEST_LIST or a
+  test_serialize-style block until ci/auto-register-tests merges)
+- **Upstream code:** same as the fork's (city.cpp `generatePortals`, `canPlacePortal`, city.h).
+- **Depends on:** none.
+- **Status:** candidate, not opened.
+
+### pr/og-multi-bomb: The Multi-Bomb splits at up to six hostile craft
+
+- **Fork commits:** "City: The Multi-Bomb splits at up to six hostile craft"
+- **Scope:** the extractor reads the 25th weapon record (`VEHICLE_WEAPON_DATA_OFFSET_END`) and
+  builds the fragment type from the bomb's split record through a new `fillWeapon` helper, with
+  one `splitIntoTypes` entry; the hand-typed fragment leaves
+  `data/common_patch/gamestate/vehicle_equipment.xml`. `City::handleProjectileHit`: on expiry,
+  one fragment per hostile craft within the fragment's range, at most six, no sound.
+- **Spec file:** doc/multi-bomb-spec.md, from doc/city-rules-spec.md section 7
+- **Test:** tests/test_og_multi_bomb.cpp (upstream: add to TEST_LIST or a test_serialize-style
+  block until ci/auto-register-tests merges)
+- **Upstream code:** same as the fork's (extractor, common/vequipment.h, the patch file,
+  city.cpp's split).
+- **Depends on:** none.
+- **Status:** candidate, not opened.
+
+### pr/og-vehicle-acceleration: Acceleration and top speed from the first engine; a speed ramp
+
+- **Fork commits:** "City: Vehicles speed up and slow down by their acceleration"
+- **Scope:** `VehicleType::getAcceleration` / `getSpeed`: the type's values for types with a
+  speed of their own, else the first engine only (acceleration power / weight clamped 1..10, top
+  speed + 4 under 350 weight). Vehicles get a saved `currentSpeed` (and `speedTicks`) that
+  `Vehicle::updateSpeed` moves towards the wanted speed by the acceleration every 8 ticks; the
+  flying and ground movers rescale their velocity to it each update; launching sets min(4, top).
+- **Spec file:** doc/vehicle-acceleration-spec.md, from doc/city-rules-spec.md section 8
+- **Test:** tests/test_og_vehicle_acceleration.cpp (upstream: add to TEST_LIST or a
+  test_serialize-style block until ci/auto-register-tests merges)
+- **Upstream code:** the vehicletype.h part is the same (a clean PR on its own). The ramp differs:
+  `wantedSpeed`/`getMoveSpeed` are the fork's vehicle AI; upstream would ramp towards
+  `getSpeed()` in the same mover lines.
+- **Depends on:** the fork's vehicle AI for the wanted speed (ramp part only).
+- **Status:** candidate, not opened.
+
+### pr/og-people-travel: People walk first and call a Transtellar taxi only when no tube leads there
+
+- **Fork commits:** "City: People walk first and call a taxi only when no tube leads there"
+- **Scope:** `AgentMission::start` routes before leaving the building; with no route,
+  `requestTaxi` (refused when Transtellar is hostile either way, message for the player only) and
+  `callTaxi` (one Transtellar Autotaxi per agent, Airtaxi for rank 6, needs a road route or a
+  landing pad). Staff no longer forced into taxis; `Agent::hire`/`transfer` walk;
+  `Building::updateCargo` drops its agent ferries; the closest-building loop fix; no automatic
+  return while refused with no tube home; `AllowSoldierTaxiUse` default off.
+- **Spec file:** doc/people-travel-spec.md, from doc/city-rules-spec.md section 10
+- **Test:** tests/test_og_people_travel.cpp (upstream: add to TEST_LIST or a
+  test_serialize-style block until ci/auto-register-tests merges)
+- **Upstream code:** same in agentmission.cpp/.h, agent.cpp and building.cpp (upstream's ferry
+  code is the fork's); the option default differs (upstream on).
+- **Depends on:** pr/og-out-of-fuel-crew for "Unit killed" when a taxi is destroyed (optional).
+- **Status:** candidate, not opened.
+
 ## Bases
 
 <!-- lane: bases. Entries below this line. -->
@@ -439,6 +1051,212 @@ its own. Upstream's hostility bands are `x < -50` (the fork's organisations work
 ## Data and battle maps
 
 <!-- lane: data and maps. Entries below this line. -->
+
+### fix/power-station-map: Extractor: Power Station battles use the Power Station map
+
+- **Fork commits:** 4e6a847d Extractor: Power Station battles use the Power Station map
+- **Scope:** one index in `extract_buildings.cpp`: the Space Ship map substitution was on function 31
+  (Power Station) instead of 30.
+- **Spec file:** doc/power-station-map-spec.md, from doc/battle-maps-spec.md section 1
+- **Test:** tests/test_og_power_station_map.cpp (upstream: add to TEST_LIST or a test_serialize-style block
+  until ci/auto-register-tests merges)
+- **Upstream code:** same as the fork's (upstream has the same `case 31:` line).
+- **Depends on:** none
+- **Status:** candidate, not opened.
+
+### fix/recruit-stamina-strength: X-COM recruits get the original's stamina and strength
+
+- **Fork commits:** 1761bafc X-COM recruits get the original's stamina and strength
+- **Scope:** stamina and strength ranges of the human, hybrid and android agent types in
+  `data/common_patch/gamestate/agent_types.xml`.
+- **Spec file:** doc/recruit-stats-spec.md, from doc/extracted-data-spec.md section 1
+- **Test:** tests/test_og_recruit_stats.cpp (upstream: add to TEST_LIST or a test_serialize-style block
+  until ci/auto-register-tests merges)
+- **Upstream code:** same as the fork's (the patch file does not differ).
+- **Depends on:** none
+- **Status:** candidate, not opened.
+
+### fix/airguard-burst: Airguard Anti-Air Cannon fires one projectile per shot
+
+- **Fork commits:** b741c234 Airguard Anti-Air Cannon fires one projectile per shot
+- **Scope:** the cannon's burst in `data/common_patch/gamestate/vehicle_equipment.xml` from 2 to 1.
+- **Spec file:** doc/vehicle-weapon-burst-spec.md, from doc/extracted-data-spec.md section 2
+- **Test:** tests/test_og_vehicle_weapon_burst.cpp (upstream: add to TEST_LIST or a test_serialize-style block
+  until ci/auto-register-tests merges)
+- **Upstream code:** same as the fork's.
+- **Depends on:** none
+- **Status:** candidate, not opened.
+
+### fix/projectile-trail-rows: Extractor: projectile trail rows start with their length
+
+- **Fork commits:** ca9ed75c Extractor: projectile trail rows start with their length
+- **Scope:** the trail sprite row struct and its two readers: byte 0 is the length, not a sprite.
+- **Spec file:** doc/projectile-trails-spec.md, from doc/extracted-data-spec.md section 3
+- **Test:** tests/test_og_projectile_trails.cpp (upstream: add to TEST_LIST or a test_serialize-style block
+  until ci/auto-register-tests merges)
+- **Upstream code:** same reader code upstream; the fork's `extract_agent_equipment.cpp` differs elsewhere (other
+  lanes), so apply the hunk by hand.
+- **Depends on:** none
+- **Status:** candidate, not opened.
+
+### fix/equipment-set-empty-rows: Equipment sets keep their empty rows
+
+- **Fork commits:** d7a8a08a Equipment sets keep their empty rows
+- **Scope:** the extractor keeps the empty rows of the score-based equipment sets and
+  `EquipmentSet::generateEquipmentList` gives nothing for an empty row.
+- **Spec file:** doc/equipment-sets-spec.md, from doc/extracted-data-spec.md section 4
+- **Test:** tests/test_og_equipment_sets.cpp; the fork also adjusted tests/test_battle_ai.cpp, which
+  upstream does not have (drop that hunk) (upstream: add to TEST_LIST or a test_serialize-style block
+  until ci/auto-register-tests merges)
+- **Upstream code:** same `generateEquipmentList` upstream; `extract_agent_equipment.cpp` differs elsewhere.
+- **Depends on:** none
+- **Status:** candidate, not opened.
+
+### fix/android-damage-row: X-COM androids take damage by the human row
+
+- **Fork commits:** 0f7fc191 X-COM androids take damage by the human row
+- **Scope:** the android agent type's damage modifier in `data/common_patch/gamestate/agent_types.xml`.
+- **Spec file:** doc/android-damage-spec.md, from doc/extracted-data-spec.md section 5
+- **Test:** tests/test_og_android_damage.cpp (upstream: add to TEST_LIST or a test_serialize-style block
+  until ci/auto-register-tests merges)
+- **Upstream code:** same as the fork's.
+- **Depends on:** none
+- **Status:** candidate, not opened.
+
+### fix/takeover-equipment-tier: Taken-over organisations arm their people three tiers higher
+
+- **Fork commits:** 5365a984 Taken-over organisations arm their people three tiers higher
+- **Scope:** `Agent` creation adds 3 to the equipment tier of an organisation with `takenOver` set.
+- **Spec file:** doc/takeover-tier-spec.md, from doc/extracted-data-spec.md section 6
+- **Test:** tests/test_og_takeover_tier.cpp (upstream: add to TEST_LIST or a test_serialize-style block
+  until ci/auto-register-tests merges)
+- **Upstream code:** same code at upstream `agent.cpp:171`; the file differs elsewhere, apply by hand.
+- **Depends on:** none
+- **Status:** candidate, not opened.
+
+### fix/base-defence-defenders: Base defence takes the original's defenders
+
+- **Fork commits:** 3b00d624 Base defence takes the original's defenders
+- **Scope:** `BattleMap::getBaseDefenders`: agents in the base (and soldiers in vehicles parked there)
+  take part, each role cut in proportion when they exceed the places left by the turrets.
+- **Spec file:** doc/base-defenders-spec.md, from doc/battle-maps-spec.md section 2
+- **Test:** tests/test_og_base_defenders.cpp (upstream: add to TEST_LIST or a test_serialize-style block
+  until ci/auto-register-tests merges)
+- **Upstream code:** differs: the fork's `battlemap.cpp` has 300 other changed lines; rewrite the caller in
+  upstream's `createBattle` base-defence branch.
+- **Depends on:** none
+- **Status:** candidate, not opened.
+
+### fix/base-turrets: Base turrets carry the original's weapons and armour
+
+- **Fork commits:** 3e93a377 Base turrets carry the original's weapons and armour
+- **Scope:** the two turret agent types (plasma gun with a spare pod, disruptor gun; armour 35), the
+  removal of the made-up turret weapons, the map code to type mapping, and the spare pod in
+  the turret's left hand.
+- **Spec file:** doc/base-turrets-spec.md, from doc/battle-maps-spec.md section 3
+- **Test:** tests/test_og_base_turrets.cpp (upstream: add to TEST_LIST or a test_serialize-style block
+  until ci/auto-register-tests merges)
+- **Upstream code:** differs: `agent_equipment.xml` and `battlemap.cpp` differ upstream; redo the guardian loop
+  hunk by hand.
+- **Depends on:** fix/base-defence-defenders (shares the turret place count)
+- **Status:** candidate, not opened.
+
+### fix/alien-filler-sectors: Extractor: alien dimension maps take their filler sectors
+
+- **Fork commits:** 49e425dc Extractor: alien dimension maps take their filler sectors
+- **Scope:** `extract_battlescape_map.cpp` adds the 59alien1 or 60alien2 sectors to the nine alien
+  building maps, as the original does.
+- **Spec file:** doc/alien-filler-sectors-spec.md, from doc/battle-maps-spec.md section 4
+- **Test:** tests/test_og_alien_maps.cpp (upstream: add to TEST_LIST or a test_serialize-style block
+  until ci/auto-register-tests merges)
+- **Upstream code:** differs by 28 lines elsewhere in the file; the helpers are new and apply cleanly.
+- **Depends on:** none
+- **Status:** candidate, not opened.
+
+### fix/map-generator: Battle maps: place sectors by the original's rules
+
+- **Fork commits:** 56d3689d Battle maps: place sectors by the original's rules
+- **Scope:** new `BattleMap::generateOriginalMap`: mandatory sectors largest first, optional ones
+  by copies left, random origin then first fit; `createBattle` uses it.
+- **Spec file:** doc/battle-map-generator-spec.md, from doc/battle-maps-spec.md section 5
+- **Test:** tests/test_og_map_generator.cpp (upstream: add to TEST_LIST or a test_serialize-style block
+  until ci/auto-register-tests merges)
+- **Upstream code:** differs: `battlemap.cpp` and `generateMap`'s signature differ upstream; rewrite the call site.
+- **Depends on:** fix/alien-filler-sectors (the test uses an alien map)
+- **Status:** candidate, not opened.
+
+### fix/alien-big-room-entrances: Alien dimension: a big room closes the map edges it touches
+
+- **Fork commits:** 8a71b50f Alien dimension: a big room closes the map edges it touches
+- **Scope:** new saved `Battle::closedEntrances`, set by `fillMap` for 2x2 alien sectors and used by the
+  spawn and reinforcement checks.
+- **Spec file:** doc/alien-entrances-spec.md, from doc/battle-maps-spec.md section 6
+- **Test:** tests/test_og_alien_maps.cpp (the entrance part) (upstream: add to TEST_LIST or a test_serialize-style block
+  until ci/auto-register-tests merges)
+- **Upstream code:** differs: `battle.cpp` (1300 lines) and `gamestate_serialize.xml` differ; the reinforcement
+  code the mask feeds is fork-only, so upstream gets the spawn check only.
+- **Depends on:** fix/alien-filler-sectors, fix/map-generator
+- **Status:** candidate, not opened.
+
+### fix/vehicle-ammo-capacity: Ufopaedia: vehicle weapons show the original's ammo capacity
+
+- **Fork commits:** 149a90a7 Ufopaedia: vehicle weapons show the original's ammo capacity
+- **Scope:** extract the vehicle weapon record's divisor into saved `VEquipmentType::ammo_capacity_divisor`
+  and show `getShownAmmoCapacity()` on the Ufopaedia page; combat unchanged.
+- **Spec file:** doc/vehicle-ammo-capacity-spec.md, from doc/extracted-data-spec.md section 7
+- **Test:** tests/test_og_vehicle_ammo_capacity.cpp (upstream: add to TEST_LIST or a test_serialize-style block
+  until ci/auto-register-tests merges)
+- **Upstream code:** state code the same; `ufopaediacategoryview.cpp` differs by 145 lines, redo the page hunk.
+- **Depends on:** none
+- **Status:** candidate, not opened.
+
+### fix/base-defence-map: Base defence: the map is the used part of the base
+
+- **Fork commits:** 47292960 Base defence: the map is the used part of the base
+- **Scope:** `generateBase` uses the bounding box of the used cells cut to 36, construction sites for
+  facilities being built, and a zero-initialised corridor array.
+- **Spec file:** doc/base-defence-map-spec.md, from doc/battle-maps-spec.md section 7
+- **Test:** tests/test_og_base_defence_map.cpp (upstream: add to TEST_LIST or a test_serialize-style block
+  until ci/auto-register-tests merges)
+- **Upstream code:** differs: `battlemap.cpp` differs upstream; `generateBase` itself is close, apply by hand.
+- **Depends on:** none
+- **Status:** candidate, not opened.
+
+### fix/vehicle-armour-sides: Extractor: vehicle armour by the original's side order
+
+- **Fork commits:** 3b57ec07 Extractor: vehicle armour by the original's side order
+- **Scope:** the order of the six armour words in `tools/extractors/common/vehicle.h`.
+- **Spec file:** doc/vehicle-armour-spec.md, from doc/extracted-data-spec.md section 8
+- **Test:** tests/test_og_vehicle_armour.cpp (upstream: add to TEST_LIST or a test_serialize-style block
+  until ci/auto-register-tests merges)
+- **Upstream code:** differs by 4 lines elsewhere in the struct; the field order change applies by hand.
+- **Depends on:** none
+- **Status:** candidate, not opened.
+
+### fix/doodad-frames: Extractor: doodads take the original's frames and timing
+
+- **Fork commits:** 168d4d22 Extractor: doodads take the original's frames and timing
+- **Scope:** read the city and battle doodad frame tables from the executables and show each frame for 2
+  ticks.
+- **Spec file:** doc/doodad-animations-spec.md, from doc/extracted-data-spec.md section 9
+- **Test:** tests/test_og_doodads.cpp (upstream: add to TEST_LIST or a test_serialize-style block
+  until ci/auto-register-tests merges)
+- **Upstream code:** `extract_doodads.cpp` is the same; `ufo2p.*` and `tacp.*` differ elsewhere, add the two chunks
+  by hand.
+- **Depends on:** none
+- **Status:** candidate, not opened.
+
+### fix/base-minimap-cells: Base minimap: mark only the cells of a base's building
+
+- **Fork commits:** 4eda11ed Base minimap: mark only the cells of a base's building
+- **Scope:** `BaseGraphics::drawMinimap` marks the base buildings' basement cells only.
+- **Spec file:** doc/base-minimap-spec.md, from doc/extracted-data-spec.md section 10
+- **Test:** tests/test_og_base_minimap.cpp, which links `OpenApoc_GameUI` (one `if` in the test
+  CMake loop) (upstream: add to TEST_LIST or a test_serialize-style block
+  until ci/auto-register-tests merges)
+- **Upstream code:** differs by 18 lines elsewhere in the file; apply by hand.
+- **Depends on:** none
+- **Status:** candidate, not opened.
 
 ## Ufopaedia and agent screens
 
@@ -615,6 +1433,106 @@ its own. Upstream's hostility bands are `x < -50` (the fork's organisations work
 - **Upstream code:** the same; without the hazard candidate the landing smoke would use
   upstream's `placeHazard` instead of `BattleHazardMap::addSmoke`.
 - **Depends on:** pr/og-map-part-damage; pr/og-explosions-and-hazards for the smoke rule.
+- **Status:** candidate, not opened. Fork commit 64b80f91 adds the original's fall law and speed
+  unit to it (see pr/og-falling-law below; they can go up together).
+
+### pr/og-destroyed-items: Destroyed items go off as in the original
+
+- **Fork commits:** 94f27074
+- **Scope:** an item destroyed by a blast, fire, the entropy enzyme or a used-up shield follows the
+  original's item removal: grenades and mines go off one time in three at full and one time in
+  three with doubled falloff; each round of a gun or clip fires a stray shot (no firer) one time
+  in nine; six items have a blast of their own, extracted from item fields +0x0F / +0x10
+  (`destroyed_blast_power`, `destroyed_blast_depletion`). This is what `PayloadExplosion` turns
+  on. Projectiles with no firer are made safe (`Projectile` constructor, `handleProjectileHit`,
+  the interrupt chance).
+- **Spec file:** `doc/destroyed-items-spec.md`, from section 5.1 and bug 7.10 of
+  `doc/explosions-and-hazards-spec.md`; the PayloadExplosion entry of `doc/openapoc-extras.md`.
+- **Test:** `checkDestroyedItems` in `tests/test_og_hazards.cpp`, moved to
+  `test_og_destroyed_items.cpp`.
+- **Upstream code:** `AEquipment::explode` and `BattleItem::applyDamage` are the same as the fork's
+  before this change; the callers in `battleexplosion.cpp` and `battlehazard.cpp` only exist with
+  pr/og-explosions-and-hazards (upstream: the item loops of `BattleExplosion::damage` and
+  `BattleHazard::applyEffect`). The enzyme and shield hunks of `battleunit.cpp` apply by hand.
+- **Depends on:** pr/og-item-fire-resist (same extractor struct); none for the rule itself.
+- **Status:** candidate, not opened.
+
+### pr/og-instant-explosion-default: InstantExplosionDamage off by default
+
+- **Fork commits:** f0e86388
+- **Scope:** the option's default goes from on to off; with the original's blast model it only
+  skips the original's delay of (P / D) / 2 x 2 + 11 ticks.
+- **Spec file:** none; the InstantExplosionDamage entry of `doc/openapoc-extras.md`.
+- **Test:** the option line of `tests/test_og_option_defaults.cpp`.
+- **Upstream code:** one line in `framework/options.cpp`. Without
+  pr/og-explosions-and-hazards the option still chooses between OpenApoc's two growing blasts, so
+  upstream should only take it after that candidate.
+- **Depends on:** pr/og-explosions-and-hazards.
+- **Status:** candidate, not opened.
+
+### pr/og-hazard-flicker: Hazard pictures flicker in turn-based play
+
+- **Fork commits:** e6fbd140
+- **Scope:** in turn-based play a hazard frame above 0 is drawn one lower half of the time, a new
+  choice per tile every 72 original ticks (display only, no save change).
+- **Spec file:** section 3.7 and bug 7.11 of `doc/explosions-and-hazards-spec.md`.
+- **Test:** `checkFlicker` in `tests/test_og_hazards.cpp`.
+- **Upstream code:** upstream's `BattleHazard::getFrame` picks frames by lifetime; the flicker
+  would go into it the same way, keyed on `Battle::mode`.
+- **Depends on:** pr/og-explosions-and-hazards (the frame rule it modifies).
+- **Status:** candidate, not opened.
+
+### pr/og-popper-trail: The popper's smoke trail
+
+- **Fork commits:** adbd2c08
+- **Scope:** a popper leaves 3 x its speed (speed stat / 8 rounded, 5..14; a half walking, a
+  third prone) + random(10) smoke per tile, only while the player sees it; on the tile left in
+  real time and on the tile entered in turn-based play.
+- **Spec file:** section 3.8 and questions 8.7 / 8.8 of `doc/explosions-and-hazards-spec.md`.
+- **Test:** the trail checks at the end of `checkUnits` in `tests/test_og_hazards.cpp`.
+- **Upstream code:** `BattleUnit::setPosition`'s hazard spread is the same as the fork's before;
+  upstream places a `BattleHazard` with a TTL there instead of `BattleHazardMap::addSmoke`.
+- **Depends on:** pr/og-explosions-and-hazards (smoke rule).
+- **Status:** candidate, not opened.
+
+### pr/og-body-part-order: Body part numbers and natural armour order
+
+- **Fork commits:** 7404e4ea
+- **Scope:** the extractor reads agent type natural armour in the original's order (legs, body,
+  left arm, right arm, head, sixth), which swaps the head and legs values and the arms for aliens;
+  hazards and blasts pick random parts in that numbering; debris hits the body, or the head of a
+  prone unit.
+- **Spec file:** section 4.4 of `doc/explosions-and-hazards-spec.md`; also answers
+  `doc/damage-spec.md` question 2.
+- **Test:** `checkBodyParts` in `tests/test_og_hazards.cpp`, moved to `test_og_body_parts.cpp`.
+- **Upstream code:** the extractor lines are the same as the fork's before; the debris line is
+  upstream's flat-50 hit on the helmet (part of pr/og-falling-debris).
+- **Depends on:** none for the armour order; pr/og-falling-debris for the debris part.
+- **Status:** candidate, not opened.
+
+### pr/og-falling-law: Falling parts fall and hit as in the original
+
+- **Fork commits:** 64b80f91
+- **Scope:** falling map parts accelerate by the original's 248 / 2048 voxels per tick per tick
+  (OpenApoc's fell 22% faster); the debris damage speed is round(0.242 x the ticks fallen).
+- **Spec file:** section 6.3 of `doc/explosions-and-hazards-spec.md`.
+- **Test:** `checkDebris` in `tests/test_og_hazards.cpp`.
+- **Upstream code:** `BattleMapPart::updateFalling` is the same; the debris speed needs
+  pr/og-falling-debris.
+- **Depends on:** pr/og-falling-debris.
+- **Status:** candidate, not opened.
+
+### pr/og-burning-picture: The burning picture on units
+
+- **Fork commits:** 405ccea6
+- **Scope:** a burning unit shows frame 3 - burning / 25 (0..3) of the burning picture; OpenApoc
+  drew 4 x burning / 256.
+- **Spec file:** section 4.2 of `doc/explosions-and-hazards-spec.md`.
+- **Test:** the burning frame checks in `checkUnits` of `tests/test_og_hazards.cpp`.
+- **Upstream code:** `TileObjectBattleUnit::draw` is the same, but upstream draws by
+  `fireDebuffTicksRemaining`, a time counter, not the original's burning value, so this needs
+  pr/og-explosions-and-hazards.
+- **Depends on:** pr/og-explosions-and-hazards.
 - **Status:** candidate, not opened.
 
 ## Option defaults and extras

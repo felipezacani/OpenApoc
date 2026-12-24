@@ -166,12 +166,13 @@ StateRef<Agent> AgentGenerator::createAgent(GameState &state, StateRef<Organisat
 			                                            state.totalScore.tacticalMissions)
 			                       ->generateEquipmentList(state);
 		}
-		// Every human org but civilians and player gets equipment based on tech level
+		// Every human org but civilians and player gets equipment based on tech level, three
+		// tiers higher once the aliens have taken it over (doc/extracted-data-spec.md section 6)
 		else if (org != state.getCivilian())
 		{
-			initialEquipment =
-			    EquipmentSet::getForType(state, EquipmentSet::Type::Human, org->tech_level)
-			        ->generateEquipmentList(state);
+			const int techLevel = org->tech_level + (org->takenOver ? 3 : 0);
+			initialEquipment = EquipmentSet::getForType(state, EquipmentSet::Type::Human, techLevel)
+			                       ->generateEquipmentList(state);
 		}
 	}
 	else
@@ -404,7 +405,7 @@ void Agent::hire(GameState &state, StateRef<Building> newHome)
 	homeBuilding = newHome;
 	recentlyHired = true;
 	hiredOn = state.gameTime;
-	setMission(state, AgentMission::gotoBuilding(state, *this, newHome, false, true));
+	setMission(state, AgentMission::gotoBuilding(state, *this, newHome));
 }
 
 void Agent::transfer(GameState &state, StateRef<Building> newHome)
@@ -418,7 +419,7 @@ void Agent::transfer(GameState &state, StateRef<Building> newHome)
 		lab_assigned->assigned_agents.remove(thisRef);
 		lab_assigned = nullptr;
 	}
-	setMission(state, AgentMission::gotoBuilding(state, *this, newHome, false, true));
+	setMission(state, AgentMission::gotoBuilding(state, *this, newHome));
 }
 
 sp<AEquipment> Agent::getArmor(BodyPart bodyPart) const
@@ -829,10 +830,10 @@ void Agent::updateSpeed()
 	int strength = current_stats.strength;
 	strength *= strength * 16;
 
-	// Ensure actual speed is at least "1"
+	// The original's floor is 10 TU (doc/battle-rules-spec.md 3.6)
 	modified_stats.speed = std::max(
-	    8, ((strength + encumbrance) / 2 + current_stats.speed * (strength - encumbrance)) /
-	           (strength + encumbrance));
+	    10, ((strength + encumbrance) / 2 + current_stats.speed * (strength - encumbrance)) /
+	            (strength + encumbrance));
 }
 
 void Agent::updateModifiedStats()
@@ -1101,8 +1102,22 @@ void Agent::updateEachSecond(GameState &state)
 	if (type->role != AgentType::Role::Soldier && currentBuilding != homeBuilding &&
 	    missions.empty())
 	{
-		setMission(state, AgentMission::gotoBuilding(state, *this));
+		// The original's people stop trying after a refused taxi: no automatic return while
+		// Transtellar refuses and no tube leads home
+		bool stuck = false;
+		if (currentBuilding && homeBuilding && AgentMission::taxiRefused(state, *this))
+		{
+			auto probe = AgentMission::gotoBuilding(state, *this);
+			probe.setPathTo(state, *this, homeBuilding);
+			stuck = probe.cancelled;
+		}
+		if (!stuck)
+		{
+			setMission(state, AgentMission::gotoBuilding(state, *this));
+		}
 	}
+	// A taxi for each agent waiting in a building (doc/city-rules-spec.md 10)
+	AgentMission::callTaxi(state, *this);
 }
 
 void Agent::updateDaily(GameState &state)
