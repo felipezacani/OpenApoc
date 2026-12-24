@@ -1641,6 +1641,16 @@ sp<BattleExplosion> Battle::addExplosion(GameState &state, Vec3<int> position,
 		doodadType = {&state, "DOODAD_30_EXPLODING_PAYLOAD"};
 	}
 	placeDoodad(doodadType, position);
+	// An explosion lets every unit react to its owner, seen or not (doc/battle-behaviour-spec.md
+	// 1)
+	if (mode == Mode::TurnBased && ownerUnit)
+	{
+		for (auto &u : units)
+		{
+			giveInterruptChanceToUnit(state, ownerUnit, {&state, u.first},
+			                          ownerUnit->agent->getReactionValue());
+		}
+	}
 
 	// Sound
 	if (!damageType->explosionSounds.empty())
@@ -2852,13 +2862,35 @@ void Battle::giveInterruptChanceToUnits(GameState &state, StateRef<BattleUnit> g
 	{
 		return;
 	}
+	// Units whose side has seen the actor get a chance (doc/battle-behaviour-spec.md 1)
 	for (auto &u : units)
 	{
-		if (u.second->visibleEnemies.find(giver) != u.second->visibleEnemies.end())
+		if (visibleUnits[u.second->owner].find(giver) != visibleUnits[u.second->owner].end())
 		{
 			giveInterruptChanceToUnit(state, giver, {&state, u.second->id}, reactionValue);
 		}
 	}
+}
+
+bool Battle::canAffordReaction(BattleUnit &u)
+{
+	// Aggressive units need the TUs of a shot in their fire mode, the others 2 TUs
+	// (doc/battle-behaviour-spec.md 1)
+	int cost = 2;
+	if (u.behavior_mode == BattleUnit::BehaviorMode::Aggressive)
+	{
+		cost = 0;
+		for (auto &e : {u.agent->getFirstItemInSlot(EquipmentSlotType::RightHand),
+		                u.agent->getFirstItemInSlot(EquipmentSlotType::LeftHand)})
+		{
+			if (e && e->type->type == AEquipmentType::Type::Weapon && e->getPayloadType())
+			{
+				cost = e->getFireCost(u.fire_aiming_mode, u.agent->current_stats.time_units);
+				break;
+			}
+		}
+	}
+	return cost <= u.agent->modified_stats.time_units;
 }
 
 void Battle::giveInterruptChanceToUnit(GameState &state, StateRef<BattleUnit> giver,
@@ -2866,7 +2898,10 @@ void Battle::giveInterruptChanceToUnit(GameState &state, StateRef<BattleUnit> gi
 {
 	if (mode != Mode::TurnBased || receiver->owner == currentActiveOrganisation ||
 	    receiver->getAIType() == AIType::None || receiver->getAIType() == AIType::Civilian ||
-	    interruptQueue.find(receiver) != interruptQueue.end())
+	    interruptQueue.find(receiver) != interruptQueue.end() || !receiver->isConscious() ||
+	    (receiver->owner->isRelatedTo(giver->owner) != Organisation::Relation::Hostile &&
+	     giver->owner->isRelatedTo(receiver->owner) != Organisation::Relation::Hostile) ||
+	    !canAffordReaction(*receiver))
 	{
 		return;
 	}

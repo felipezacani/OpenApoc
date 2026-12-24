@@ -758,40 +758,13 @@ void BattleUnit::resetGoal()
 
 void BattleUnit::onReachGoal(GameState &state)
 {
-	// Remember who seen us before (for interrupt)
-	std::set<StateRef<BattleUnit>> enemiesThatSeenUsBefore;
-	if (state.current_battle->mode == Battle::Mode::TurnBased)
-	{
-		auto srthis = StateRef<BattleUnit>(&state, id);
-		for (auto &u : state.current_battle->units)
-		{
-			if (u.second->visibleEnemies.find(srthis) != u.second->visibleEnemies.end())
-			{
-				enemiesThatSeenUsBefore.insert(srthis);
-			}
-		}
-	}
 	refreshUnitVisibilityAndVision(state);
-	// Interrupt
+	// Entering a tile gives every unit whose side has seen us a chance to react, as in the
+	// original (doc/battle-behaviour-spec.md 1)
 	if (state.current_battle->mode == Battle::Mode::TurnBased)
 	{
-		auto srthis = StateRef<BattleUnit>(&state, id);
-		for (auto &u : state.current_battle->units)
-		{
-			if (u.second->visibleEnemies.find(srthis) != u.second->visibleEnemies.end())
-			{
-				// Mutual surprise rule: unit can interrupt us only if either is true:
-				// - he has seen us before
-				// - we don't see him now
-				if (enemiesThatSeenUsBefore.find({&state, u.first}) !=
-				        enemiesThatSeenUsBefore.end() ||
-				    visibleEnemies.find({&state, u.first}) == visibleEnemies.end())
-				{
-					state.current_battle->giveInterruptChanceToUnit(
-					    state, {&state, id}, {&state, u.first}, agent->getReactionValue());
-				}
-			}
-		}
+		state.current_battle->giveInterruptChanceToUnits(state, {&state, id},
+		                                                 agent->getReactionValue());
 	}
 }
 

@@ -232,6 +232,27 @@ void checkActions()
 	state->current_battle = nullptr;
 }
 
+// What a reaction needs (behaviour spec 1)
+void checkReactionCost()
+{
+	auto state = prepare();
+	auto s = withTU(*state, 60);
+	s.agent->current_stats.time_units = 60;
+	s.unit->behavior_mode = BattleUnit::BehaviorMode::Evasive;
+	s.agent->modified_stats.time_units = 2;
+	check(Battle::canAffordReaction(*s.unit), "a safe unit reacts with 2 TUs");
+	s.agent->modified_stats.time_units = 1;
+	check(!Battle::canAffordReaction(*s.unit), "but not with 1");
+	s.unit->behavior_mode = BattleUnit::BehaviorMode::Aggressive;
+	s.unit->fire_aiming_mode = WeaponAimingMode::Aimed;
+	const int shot = s.weapon->getFireCost(WeaponAimingMode::Aimed, 60);
+	s.agent->modified_stats.time_units = shot;
+	check(Battle::canAffordReaction(*s.unit), "an aggressive unit needs a shot's TUs");
+	s.agent->modified_stats.time_units = shot - 1;
+	check(!Battle::canAffordReaction(*s.unit), "and no less");
+	state->current_battle = nullptr;
+}
+
 } // namespace
 
 int main(int argc, char **argv)
@@ -259,6 +280,7 @@ int main(int argc, char **argv)
 	checkReserve();
 	checkLegWound();
 	checkActions();
+	checkReactionCost();
 
 	if (failed)
 	{
