@@ -235,6 +235,10 @@ void BuildingScreen::eventOccurred(Event *e)
 					{
 						building->owner->adjustRelationTo(*state, state->getPlayer(), -200.0f);
 					}
+					else
+					{
+						building->owner->raidedByPlayer(*state);
+					}
 					bool inBuilding = true;
 					bool raid = true;
 					bool hotseat = false;

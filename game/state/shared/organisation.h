@@ -191,6 +191,8 @@ class Organisation : public StateObject<Organisation>
 	                      bool applyReputationRipple = false);
 	// X-COM's attitudes copy the others' attitudes to X-COM; X-COM and the Aliens stay at -100
 	static void mirrorPlayerRelations(GameState &state);
+	// X-COM starts a raid on one of this organisation's buildings
+	void raidedByPlayer(GameState &state);
 	// Drops queued raid missions against the other organisation's buildings
 	void cancelRaidsAgainst(GameState &state, StateRef<Organisation> other);
 	std::map<StateRef<Organisation>, float> current_relations;

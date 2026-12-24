@@ -68,3 +68,51 @@ Our upstream PRs already open are #1790-#1811; they are not repeated here.
 ## Option defaults and extras
 
 <!-- lane: options. Entries below this line. -->
+
+### pr/og-raid-attitude: Raiding a building makes its owner hostile, as in the original
+
+- **Fork commits:** b266b9d2 Raids drop the owner's attitude to -60, as in the original
+- **Scope:** when X-COM starts a raid, the owner's attitude to X-COM drops to -60 if it was
+  higher, without ripple, and X-COM's own row follows; the `RaidHostileAction` mod (-100) is
+  unchanged.
+- **Spec file:** doc/raid-attitude-spec.md, from organisations-spec.md section 4, paragraph "X-COM's
+  raid (settled 2026-12-24)".
+- **Test:** tests/test_og_raid_attitude.cpp (upstream: a test_serialize-style block until
+  ci/auto-register-tests merges)
+- **Upstream code:** differs: upstream has no `Organisation::mirrorPlayerRelations`; it mirrors X-COM's
+  row inside `adjustRelationTo`. Write `raidedByPlayer` to set the owner's relation and copy it into
+  X-COM's row directly. `buildingscreen.cpp`'s raid block is the same.
+- **Depends on:** none.
+- **Status:** candidate, not opened.
+
+### pr/og-vanilla-defaults: Default the rule-changing options to the original's behaviour
+
+- **Fork commits:** b0a1cd0e Options: rule-changing options default to the original
+- **Scope:** `framework/options.cpp` only: 22 `OpenApoc.NewFeature` defaults from on to off
+  (everything the fork changed except the fork-only `ATVUFOMission`), and the comment above them.
+- **Spec file:** doc/openapoc-extras.md as is (one entry per option: what it does, what the
+  original does, the question to ask); drop the city-extras section, which is fork work.
+- **Test:** tests/test_og_option_defaults.cpp without the `ATVUFOMission` line and the reset part
+  (upstream: add to `TEST_LIST`; it needs no game state).
+- **Upstream code:** the same defaults as the fork had. Likely debated: upstream may prefer its
+  own defaults. Fallback: offer the same values as a "vanilla" preset button in More Options (where
+  upstream still has the "TODO: Implement vanilla mode" list), built on pr/options-reset-defaults.
+- **Depends on:** none.
+- **Status:** candidate, not opened.
+
+### pr/options-reset-defaults: More Options "Reset to defaults" button
+
+- **Fork commits:** 48d2c54a More Options: reset to defaults
+- **Scope:** `ConfigFile::resetToDefault(key)`; a "Reset to defaults" button in More Options that
+  resets every option on the screen except the mouse grab; removes the unused vanilla-mode list and
+  the commented-out toggle in `moreoptions.form`.
+- **Spec file:** none; the description explains that options shown in More Options are written to
+  the settings file when it closes, so default changes never reach existing players without it.
+- **Test:** the reset part of tests/test_og_option_defaults.cpp as its own test_config_reset.cpp
+  (add to `TEST_LIST`).
+- **Upstream code:** differs in `framework/configfile.cpp`: upstream still parses with
+  boost::program_options; `resetToDefault` must read the default from the option description
+  (`po::option_description::semantic()->apply_default`) or keep its own map of defaults filled in
+  `addOptionTyped`. `moreoptions.cpp` and the form are the same.
+- **Depends on:** none.
+- **Status:** candidate, not opened.

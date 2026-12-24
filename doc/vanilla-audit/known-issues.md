@@ -34,10 +34,10 @@ difference from the original.
 | 8 | Brainsucker pods dropped by a dead carrier never hatch: only launcher-fired pods are primed | Battle | #1746, #1328 (PR #1757 hatch tile); `game/state/shared/aequipment.cpp:761` | **yes** | M | high (code); issue cites a TACP per-tick scan without priming (medium) |
 | 9 | Alien-dimension reinforcements: 4 random units every interval, "proper algorithm" missing | Battle | `game/state/battle/battle.cpp:2642` FIXME; briefings-and-front-end-spec side finding (timer 0x24409C, per-function values) | **yes** | M | high (code), spawn rule of the original unknown |
 | 10 | No alien-containment overflow prompt; containment can exceed 100 % | Base | #369, #1203; `battle.cpp:3510` ("Implement feature: Enforce containment limits") | **yes** | M | medium (original per issue) |
-| 11 | Cargo limits after battle not enforced (EnforceCargoLimits defaults off, and its battle half is a stub) | Battle aftermath | #1461, #1785; `battle.cpp:3508-3516`; `framework/options.cpp` default false | **yes** | M | high (code), original not checked |
+| 11 | Cargo limits after battle not enforced (EnforceCargoLimits defaults off, and its battle half is a stub) | Battle aftermath | #1461, #1785; `battle.cpp:3508-3516`; `framework/options.cpp` default false | **yes** | M | **Audit wrong** (settled 2026-12-24): the original has no cargo-space limit for loot either; it needs a cargo or bio-transport module on a craft at the site (section 3, gaps found) |
 | 12 | Infiltration graph: straight lines, organisations appear only when their button is pressed and only with data; the original draws curves from game start with its own update interval | City screens | #1211, #1537, #263.2; `game/ui/city/infiltrationscreen.cpp:49` "TODO: Make curved lines" | **yes**; no fork spec covers this screen | M (main feedback on the alien threat) | high (code), medium (original per issue screenshots) |
 | 13 | X-COM base turrets: no plasma turret (laser stands in), disruptor uses Devastator damage | Base defence | #750; `data/common_patch/gamestate/agent_equipment.xml:83`, `:149` | **yes** | L-M | medium |
-| 14 | "Vanilla mode" option not implemented; many NewFeature options that change rules are on by default (see section 3) | Options | `game/ui/general/moreoptions.cpp:74`; `framework/options.cpp:338-420` | **yes** | M-H in sum | high (defaults), medium (each one's difference) |
+| 14 | "Vanilla mode" option not implemented; many NewFeature options that change rules are on by default (see section 3) | Options | `game/ui/general/moreoptions.cpp:74`; `framework/options.cpp:338-420` | **Fixed** (section 3) | M-H in sum | high (defaults), medium (each one's difference) |
 | 15 | Alien-dimension gates not linked to the human city's, re-placed at each load/switch | Alien dimension | `game/state/city/city.cpp:382` FIXME; #264.7 | **yes** | L-M | medium |
 | 16 | Hidden alien "mushrooms" outside alien buildings that preview next week's UFOs | Alien dimension | #264.13; no code found ("mushroom", growth visuals) | likely yes | L | low (feature claimed by the roadmap only) |
 | 17 | Large UFO bombing attack the day after X-COM first enters the alien dimension | Alien campaign | #263.27 | unknown (no fork spec mentions it) | H if real | low (roadmap claim; not in the fork's specs) |
@@ -158,7 +158,7 @@ building function is known (briefings spec, 0x24409C); its spawn count and choic
 **12. Infiltration graph.** No fork spec covers the infiltration screen (UFO2P); the TODO and the
 issues say curves, initial content and update interval differ.
 
-**14. Option defaults.** See section 3.
+**14. Option defaults.** See section 3. **Fixed** (see section 3).
 
 ## 3. NewFeature options on by default that change rules (framework/options.cpp)
 
@@ -181,6 +181,48 @@ install plays with these OpenApoc rules switched on (their own descriptions):
 Which of these differ from the original was not checked one by one. The ones most likely to change
 play: InstantExplosionDamage, PayloadExplosion, GravliftLineOfFire, the three Crashing options,
 ArmoredRoads, loot pick-up/deposit and EnforceCargoLimits off.
+
+**Fixed** (b0a1cd0e "Options: rule-changing options default to the original"; b266b9d2 "Raids
+drop the owner's attitude to -60, as in the original"; 48d2c54a "More Options: reset to defaults"). Every option was checked
+against the GOG programs one by one; the results, the new defaults and the questions to ask are in
+[../openapoc-extras.md](../openapoc-extras.md). 23 defaults changed (all from on to off); three stay
+on although the original differs from both settings, because "on" is closer
+(InstantExplosionDamage, PayloadExplosion, AllowNearbyVehicleLootPickup). RaidHostileAction
+matched neither setting: off now applies the original's -60. The unused "vanilla mode" list was
+replaced by a "Reset to defaults" button, since the defaults now are the original's.
+
+Corrections to the list above: EnforceCargoLimits off is right (the original has no cargo-space
+limit for loot; see item 11); DisplayUnitPaths, AdditionalUnitIcons and EnableAgentTemplates change
+no rule and stay on.
+
+Gaps found while checking the options (not options; left for the lanes named):
+
+- Loot needs a cargo module (items) or a bio-transport module (aliens) on a craft at the site, else
+  it is lost without a message; no space limit; only containment is checked at the base (UFO2P
+  `0xB2E80`-`0xB42FC`). OpenApoc never requires the modules. At a UFO crash only the landing craft
+  takes loot (`0x244088`). Battle end.
+- Purchases are carried by the seller's own Airtrans from its building nearest the base
+  (factories first), deleted on arrival; failures refund the money with "Industrial Action" or
+  "Vehicle Licensing Problem" (UFO2P `0x8FC30`, `0x911E0`, `0x915E0`, `0x91450`). OpenApoc uses
+  Transtellar and has neither refund. Transfers refused while Transtellar is hostile (25.27).
+  Bases.
+- Killing a unit changes relations in the battle program (TACP `0x60080`): the victim's
+  organisation's attitude to the killer's drops by 3 x V (V / 2 if already hostile), V = unit byte
+  +0x44; the victim's allies lose V / 2 towards the killer, its enemies gain V / 4. An organisation
+  not hostile to X-COM that hits an X-COM unit makes X-COM's attitude to it -50 (`0x5DBB0`). The
+  city program reads the battle's table back (UFO2P `0xB2AB9`), so the changes persist. OpenApoc
+  uses fixed -30 / -5 / -5 / +2 (`battleunit.cpp:4925-4952`); what V holds was not traced. Battle
+  units (or battle end).
+- Out of fuel: the original adds an explosion and "Unit killed" for each agent aboard; a road
+  vehicle also dies when its tile becomes a non-road tile; a craft that cannot pass a gate waits on
+  it (no 2-tile shift); defenders launch only with the "Building under attack" message and its
+  cooldown; an ordered attack on a non-hostile vehicle does nothing in Evasive or Defensive mode.
+  City.
+- Firing at a tile aims at the map part's aim offset (record +0x37..+0x39, the extractor's
+  `unused01`); a kneeling unit throws without standing up; destroyed ammunition and grenades on the
+  ground follow the rules in openapoc-extras.md (PayloadExplosion). Battle units, hazards.
+- Every projectile impact plays EXPLOSN1 in the city; OpenApoc plays EXPLOSN2 for guided weapons.
+  City (low).
 
 ## 4. Code comments, grouped (what matters for play)
 
