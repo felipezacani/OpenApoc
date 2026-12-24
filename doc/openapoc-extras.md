@@ -51,6 +51,7 @@ only in the fork-only `ATVUFOMission` and in options that are not about play).
 | UFODamageModel (X-COM 1 damage) | 0-200 % damage | 50-150 % | off | off |
 | StunHostileAction (mod) | stunning hurts relations | no | off | off |
 | GravliftSounds | lift sound | never played | off | on |
+| PanicDropsItems | a panicking or frozen unit drops what it holds half the time | keeps its items | off | always (no option) |
 | **City vehicles** | | | | |
 | CrashingGroundVehicles | car falls when its road goes | destroyed at once | off | on |
 | CrashingDimensionGate | craft that cannot pass a gate crashes | it waits on the gate | off | on |
@@ -210,6 +211,15 @@ Options kept on as help for the player, and options that are not about play, are
 - **Original:** GRAVLIFT has no play site ([music-spec.md](music-spec.md)).
 - **Fork default:** off. **Upstream default:** on.
 - **Question:** none; a sound only.
+
+### PanicDropsItems (`OpenApoc.NewFeature.PanicDropsItems`)
+- **What it does:** on: a unit that panics or freezes drops what it holds half of the time
+  (`BattleUnit` morale states, `battleunit.cpp`).
+- **Original:** the morale states change what a unit does, not what it holds
+  ([morale-spec.md](morale-spec.md)).
+- **Fork default:** off (new in the morale work). **Upstream default:** no option, always done.
+- **Question:** does any version of the original make panicking units drop their weapons? Players
+  often remember it from the first X-COM game.
 
 ## City vehicles
 
