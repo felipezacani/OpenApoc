@@ -129,6 +129,21 @@ Our upstream PRs already open are #1790-#1811; they are not repeated here.
 - **Depends on:** none.
 - **Status:** candidate, not opened.
 
+### pr/og-city-damage-score: Score "damage to city" per hit by X-COM or the aliens (#776)
+
+- **Fork commits:** "City: Score damage to the city per hit, as the original does"
+- **Scope:** `Scenery::scoreHit`, called from `handleCollision`: every projectile hit by an X-COM
+  or alien craft on a building's tile in the human city costs the tile's value; `Scenery::die` no
+  longer scores destroyed tiles (any cause, roads included).
+- **Spec file:** doc/city-damage-score-spec.md, from doc/city-rules-spec.md section 5
+- **Test:** tests/test_og_city_damage_score.cpp (upstream: add to TEST_LIST or a
+  test_serialize-style block until ci/auto-register-tests merges)
+- **Upstream code:** the score lines in `Scenery::die` are the same; upstream's
+  `handleCollision` differs only in its relation code (the fork's #1802), which the PR leaves
+  alone: add the `scoreHit` call before `applyDamage`.
+- **Depends on:** none.
+- **Status:** candidate, not opened.
+
 ## Bases
 
 <!-- lane: bases. Entries below this line. -->

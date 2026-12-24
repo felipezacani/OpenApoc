@@ -1179,6 +1179,18 @@ void Scenery::updateRelationWithAttacker(GameState &state, StateRef<Organisation
 	}
 }
 
+void Scenery::scoreHit(GameState &state, StateRef<Organisation> attackerOrg)
+{
+	// "Damage to city": every hit by X-COM or the aliens on a building's tile in the human city
+	// costs the tile's value, whether it is damaged or not (doc/city-rules-spec.md 5)
+	if (building && tileObject && city.id == "CITYMAP_HUMAN" &&
+	    (attackerOrg == state.getPlayer() || attackerOrg == state.getAliens()))
+	{
+		state.totalScore.cityDamage -= type->value;
+		state.weekScore.cityDamage -= type->value;
+	}
+}
+
 bool Scenery::handleCollision(GameState &state, Collision &c)
 {
 	StateRef<Organisation> attackerOrg;
@@ -1195,6 +1207,11 @@ bool Scenery::handleCollision(GameState &state, Collision &c)
 		{
 			building->underAttack(state, attackerOrg);
 		}
+	}
+
+	if (c.projectile->firerVehicle)
+	{
+		scoreHit(state, c.projectile->firerVehicle->owner);
 	}
 
 	return applyDamage(state, c.projectile->damage, attackerOrg, intentional);
@@ -1329,11 +1346,6 @@ void Scenery::die(GameState &state, bool forced)
 		this->tileObject->removeFromMap();
 		this->tileObject.reset();
 		this->destroyed = true;
-		if (city.id != "CITYMAP_ALIEN")
-		{
-			state.totalScore.cityDamage -= type->value;
-			state.weekScore.cityDamage -= type->value;
-		}
 		return;
 	}
 	if (!forced && type->damagedTile)
@@ -1409,11 +1421,6 @@ void Scenery::die(GameState &state, bool forced)
 		if (building)
 		{
 			building->buildingPartChange(state, initialPosition, false);
-		}
-		if (city.id != "CITYMAP_ALIEN")
-		{
-			state.totalScore.cityDamage -= type->value;
-			state.weekScore.cityDamage -= type->value;
 		}
 	}
 }

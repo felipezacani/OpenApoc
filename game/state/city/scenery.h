@@ -57,6 +57,8 @@ class Scenery : public SupportedMapPart, public std::enable_shared_from_this<Sce
 	                                bool killed, bool deliberate);
 
 	bool handleCollision(GameState &state, Collision &c);
+	// The "damage to city" score of a projectile hit by the given owner
+	void scoreHit(GameState &state, StateRef<Organisation> attackerOrg);
 	// Returns true if sound and doodad were handled by it
 	bool applyDamage(GameState &state, int power, StateRef<Organisation> attackerOrg = nullptr,
 	                 bool deliberate = false);

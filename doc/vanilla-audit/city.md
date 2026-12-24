@@ -355,6 +355,9 @@ outside the alien city; nothing for hits that only damage or do not damage.
 Confidence medium: the branch structure is read from the disassembly; the identity of the record
 in `[esp+0x58]` as the hit tile comes from `0x5C940` at `0x55D8F` (tile type lookup).
 
+**Fixed** on the fork: "City: Score damage to the city per hit, as the original does"
+(doc/city-rules-spec.md 5).
+
 #### B6. Crash-landing of non-UFO flyers
 
 Original: `0x57A80` (vehicle damage), when health drops below the type's crash threshold

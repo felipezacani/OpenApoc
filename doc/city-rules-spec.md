@@ -102,3 +102,15 @@ destroyed" (37.372), each in a box with an OK button. Buildings in the alien dim
 refused this way.
 
 OpenApoc: `Building::isDestroyed`; the building screen uses it for both buttons.
+
+## 5. Score: "Damage to city"
+
+When a projectile hits a tile (`0x54990`), in the human city, and the tile lies inside a
+building's footprint, and the shooter is an X-COM or an alien craft, score category 6 ("Damage to
+city") loses the hit tile's value (tile record +0xC, read before the damage is applied;
+`0x56293`-`0x562AE`). It happens on **every** such hit, whether or not the tile was damaged or
+destroyed. Hits by organisations, falling debris, tiles destroyed by collapse, and tiles outside
+buildings (roads between them) score nothing.
+
+OpenApoc: `Scenery::scoreHit`, from `Scenery::handleCollision`. Destroying a tile no longer
+scores by itself.
