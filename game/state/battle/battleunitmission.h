@@ -108,7 +108,8 @@ class BattleUnitMission
 	// Spend agent TUs or append AcquireTU mission
 	// Return whether successfully spent TU
 	bool spendAgentTUs(GameState &state, BattleUnit &u, int cost, bool cancel = false,
-	                   bool ignoreKneelReserve = false, bool allowInterrupt = false);
+	                   bool ignoreKneelReserve = false, bool allowInterrupt = false,
+	                   bool ignoreShootReserve = false);
 	// Get next facing step when turning towards target facing (data-only)
 	static Vec2<int> getFacingStep(Vec2<int> currentFacing, Vec2<int> targetFacing,
 	                               const std::set<Vec2<int>> *allowedFacings, int facingDelta = 0);

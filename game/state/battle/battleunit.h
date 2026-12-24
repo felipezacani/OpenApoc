@@ -283,6 +283,8 @@ class BattleUnit : public StateObject<BattleUnit>, public std::enable_shared_fro
 	KneelingMode kneeling_mode = KneelingMode::None;
 	ReserveShotMode reserve_shot_mode = ReserveShotMode::None;
 	KneelingMode reserve_kneel_mode = KneelingMode::None;
+	// The "TUs reserved for ..." message was shown this turn
+	bool reserveMessageShown = false;
 
 	// Body
 
@@ -492,6 +494,10 @@ class BattleUnit : public StateObject<BattleUnit>, public std::enable_shared_fro
 	void setBehaviorMode(BehaviorMode mode);
 	// Set unit's reserve TU for fire mode
 	void setReserveShotMode(GameState &state, ReserveShotMode mode);
+	// TUs the reserves hold back (doc/battle-rules-spec.md 3.4)
+	int getReserveCost(GameState &state, bool ignoreKneelReserve, bool ignoreShootReserve) const;
+	// After a charge failed: the reserve message and fire mode (doc/battle-rules-spec.md 3.5)
+	void notifyReserve(GameState &state, bool ignoreKneelReserve, bool ignoreShootReserve);
 	// Set unit's reserve TU for kneeling mode
 	void setReserveKneelMode(KneelingMode mode);
 
@@ -725,6 +731,8 @@ class BattleUnit : public StateObject<BattleUnit>, public std::enable_shared_fro
 	// Send AgentEvent of specified type
 	// checkOwnership means event not set unless agent owned by player
 	// checkVisibility means event not sent unless agent seen by player
+	// Show a message about one of the player's own units
+	void sendAgentMessage(GameState &state, const UString &text) const;
 	void sendAgentEvent(GameState &state, GameEventType type, bool checkOwnership = false,
 	                    bool checkVisibility = false) const;
 	// Trigger proximity mines around unit

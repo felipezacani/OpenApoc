@@ -1338,7 +1338,8 @@ BattleUnitMission *BattleUnitMission::jump(BattleUnit &u, Vec3<float> target, Bo
 }
 
 bool BattleUnitMission::spendAgentTUs(GameState &state, BattleUnit &u, int cost, bool cancel,
-                                      bool ignoreKneelReserve, bool allowInterrupt)
+                                      bool ignoreKneelReserve, bool allowInterrupt,
+                                      bool ignoreShootReserve)
 {
 	if (costPaidUpFront > 0)
 	{
@@ -1354,7 +1355,7 @@ bool BattleUnitMission::spendAgentTUs(GameState &state, BattleUnit &u, int cost,
 		}
 	}
 
-	if (u.spendTU(state, cost, ignoreKneelReserve, false, allowInterrupt))
+	if (u.spendTU(state, cost, ignoreKneelReserve, ignoreShootReserve, allowInterrupt))
 	{
 		return true;
 	}
@@ -2543,10 +2544,13 @@ bool BattleUnitMission::advanceBodyState(GameState &state, BattleUnit &u, BodySt
 	int cost =
 	    type == Type::ReachGoal ? 0 : u.getBodyStateChangeCost(u.target_body_state, targetState);
 	// If insufficient TUs - cancel missions other than GotoLocation
-	// Only kneeling down from standing is paid from the kneel reserve
-	if (!spendAgentTUs(state, u, cost, type != Type::GotoLocation,
-	                   targetState == BodyState::Kneeling &&
-	                       u.target_body_state == BodyState::Standing))
+	// Kneeling down from standing with the kneel reserve set ignores the reserves
+	// (doc/battle-rules-spec.md 3.3)
+	const bool kneelFromReserve = targetState == BodyState::Kneeling &&
+	                              u.target_body_state == BodyState::Standing &&
+	                              u.reserve_kneel_mode != KneelingMode::None;
+	if (!spendAgentTUs(state, u, cost, type != Type::GotoLocation, kneelFromReserve, false,
+	                   kneelFromReserve))
 	{
 		return false;
 	}

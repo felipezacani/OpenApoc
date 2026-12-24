@@ -44,6 +44,7 @@ sp<GameState> prepare()
 	state->current_battle = mksp<Battle>();
 	state->current_battle->mode = Battle::Mode::TurnBased;
 	state->current_battle->currentActiveOrganisation = state->getPlayer();
+	state->current_battle->currentPlayer = state->getPlayer();
 	return state;
 }
 
@@ -146,6 +147,45 @@ void checkStance()
 	state->current_battle = nullptr;
 }
 
+// Reserves: three auto shots, a snap or an aimed shot plus 4 TU, kneeling 10% (spec 3.4), and
+// the message that switches the fire mode (spec 3.5)
+void checkReserve()
+{
+	auto state = prepare();
+	auto s = withTU(*state, 60);
+	const int f = s.weapon->getPayloadType()->fire_delay / TICKS_MULTIPLIER;
+	auto &u = *s.unit;
+	u.reserve_shot_mode = ReserveShotMode::Auto;
+	check(u.getReserveCost(*state, false, false) == 60 * 3 * f / 400 + 4,
+	      "auto reserve holds three auto shots and 4 TU");
+	u.reserve_shot_mode = ReserveShotMode::Snap;
+	check(u.getReserveCost(*state, false, false) == 60 * 2 * f / 400 + 4,
+	      "snap reserve holds a snap shot and 4 TU");
+	u.reserve_shot_mode = ReserveShotMode::Aimed;
+	check(u.getReserveCost(*state, false, false) == 60 * 4 * f / 400 + 4,
+	      "aimed reserve holds an aimed shot and 4 TU");
+	u.reserve_kneel_mode = KneelingMode::Kneeling;
+	check(u.getReserveCost(*state, false, false) == 60 * (4 * f + 40) / 400 + 4,
+	      "the kneel reserve adds 10%, in the same quarter-percent sum");
+	u.reserve_shot_mode = ReserveShotMode::None;
+	check(u.getReserveCost(*state, false, false) == 6, "the kneel reserve alone is 10%");
+
+	// An action that only the reserve blocks fails, shows the message once and switches the fire
+	// mode to the reserved one
+	u.reserve_kneel_mode = KneelingMode::None;
+	u.reserve_shot_mode = ReserveShotMode::Aimed;
+	u.fire_aiming_mode = WeaponAimingMode::Auto;
+	const int reserve = u.getReserveCost(*state, false, false);
+	u.agent->modified_stats.time_units = reserve + 2;
+	check(!u.spendTU(*state, 3), "the reserve blocks a 3 TU action");
+	check(u.agent->modified_stats.time_units == reserve + 2, "nothing is spent");
+	check(u.reserveMessageShown, "the reserve message is shown");
+	check(u.fire_aiming_mode == WeaponAimingMode::Aimed,
+	      "the fire mode is set to the reserved one");
+	check(u.spendTU(*state, 2), "an action that leaves the reserve goes ahead");
+	state->current_battle = nullptr;
+}
+
 } // namespace
 
 int main(int argc, char **argv)
@@ -170,6 +210,7 @@ int main(int argc, char **argv)
 	checkPercentages();
 	checkThrow();
 	checkStance();
+	checkReserve();
 
 	if (failed)
 	{

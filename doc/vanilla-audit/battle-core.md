@@ -153,6 +153,10 @@ OpenApoc: stance costs are flat 8 TU per step, 16 prone to standing
 (`battleunit.cpp:1291`) and the kneel reserve is the 8-TU kneel cost (`battleunit.cpp:1318`);
 no reserve message.
 
+Reserve and reserve message **Fixed** on the fork ("Battle: TU reserves as in the original, with
+the reserve message"); rules in [battle-rules-spec.md](../battle-rules-spec.md) sections 3.4 and
+3.5. The original also counts the reserve when firing, which OpenApoc did not.
+
 Stance cost **Fixed** on the fork ("Battle: Each stance step costs 10% of the turn's TUs");
 rule in [battle-rules-spec.md](../battle-rules-spec.md) section 3.3.
 

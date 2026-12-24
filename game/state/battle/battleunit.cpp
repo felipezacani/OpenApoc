@@ -889,9 +889,15 @@ bool BattleUnit::startAttacking(GameState &state, WeaponStatus status)
 				auto weapon = (status == WeaponStatus::FiringRightHand)
 				                  ? agent->getFirstItemInSlot(EquipmentSlotType::RightHand)
 				                  : agent->getFirstItemInSlot(EquipmentSlotType::LeftHand);
-				if (!weapon || !weapon->canFire(state, targetTile) ||
-				    !canAfford(state, getAttackCost(state, *weapon, targetTile), true, true))
+				if (!weapon || !weapon->canFire(state, targetTile))
 				{
+					return false;
+				}
+				// A shot respects the reserves in the unit's own turn (doc/battle-rules-spec.md
+				// 3.4)
+				if (!canAfford(state, getAttackCost(state, *weapon, targetTile)))
+				{
+					notifyReserve(state, false, false);
 					return false;
 				}
 			}
@@ -1288,18 +1294,49 @@ void BattleUnit::setReserveKneelMode(KneelingMode mode)
 
 void BattleUnit::refreshReserveCost(GameState &state)
 {
-	reserveShotCost = 0;
-	if (reserve_shot_mode == ReserveShotMode::None)
+	reserveShotCost = getReserveCost(state, true, false);
+}
+
+int BattleUnit::getReserveCost(GameState &state, bool ignoreKneelReserve,
+                               bool ignoreShootReserve) const
+{
+	// The original's reserve in quarter percent: three auto shots, a snap or an aimed shot plus
+	// 4 TU, and 10% for kneeling, at least 1 (doc/battle-rules-spec.md 3.4)
+	int quarterPercent = 0;
+	int flat = 0;
+	if (!ignoreShootReserve && reserve_shot_mode != ReserveShotMode::None)
 	{
-		return;
+		auto e1 = agent->getFirstItemInSlot(EquipmentSlotType::RightHand);
+		auto e2 = agent->getFirstItemInSlot(EquipmentSlotType::LeftHand);
+		auto weapon = e1 && e1->canFire(state) ? e1 : (e2 && e2->canFire(state) ? e2 : nullptr);
+		if (weapon)
+		{
+			const int delay = weapon->getPayloadType()->fire_delay / TICKS_MULTIPLIER;
+			switch (reserve_shot_mode)
+			{
+				case ReserveShotMode::Auto:
+					quarterPercent = delay * 3;
+					break;
+				case ReserveShotMode::Snap:
+					quarterPercent = delay * 2;
+					break;
+				default:
+					quarterPercent = delay * 4;
+					break;
+			}
+			flat = 4;
+		}
 	}
-	auto e1 = agent->getFirstItemInSlot(EquipmentSlotType::RightHand);
-	auto e2 = agent->getFirstItemInSlot(EquipmentSlotType::LeftHand);
-	auto weapon = e1 && e1->canFire(state) ? e1 : (e2 && e2->canFire(state) ? e2 : nullptr);
-	if (weapon)
+	if (!ignoreKneelReserve && reserve_kneel_mode != KneelingMode::None)
 	{
-		reserveShotCost = weapon->getFireCost((WeaponAimingMode)reserve_shot_mode, initialTU);
+		quarterPercent += 40;
 	}
+	int cost = initialTU * quarterPercent / 400 + flat;
+	if (cost == 0 && quarterPercent > 0)
+	{
+		cost = 1;
+	}
+	return cost;
 }
 
 bool BattleUnit::canAfford(GameState &state, int cost, bool ignoreKneelReserve,
@@ -1314,15 +1351,56 @@ bool BattleUnit::canAfford(GameState &state, int cost, bool ignoreKneelReserve,
 	    ignoreKneelReserve || state.current_battle->currentActiveOrganisation != owner;
 	ignoreShootReserve =
 	    ignoreShootReserve || state.current_battle->currentActiveOrganisation != owner;
-	if (!ignoreKneelReserve && reserve_kneel_mode != KneelingMode::None)
+	cost += getReserveCost(state, ignoreKneelReserve, ignoreShootReserve);
+	return agent->modified_stats.time_units >= cost;
+}
+
+void BattleUnit::notifyReserve(GameState &state, bool ignoreKneelReserve, bool ignoreShootReserve)
+{
+	auto &battle = *state.current_battle;
+	if (battle.mode != Battle::Mode::TurnBased || reserveMessageShown ||
+	    owner != battle.currentPlayer || battle.currentActiveOrganisation != owner)
 	{
-		cost += getBodyStateChangeCost(BodyState::Standing, BodyState::Kneeling);
+		return;
 	}
+	const int reserve = getReserveCost(state, ignoreKneelReserve, ignoreShootReserve);
+	if (reserve == 0 || reserve > agent->modified_stats.time_units)
+	{
+		return;
+	}
+	const bool kneel = !ignoreKneelReserve && reserve_kneel_mode != KneelingMode::None;
+	const bool shot = !ignoreShootReserve && reserve_shot_mode != ReserveShotMode::None &&
+	                  reserve > (kneel ? getReserveCost(state, false, true) : 0);
+	UString text;
+	if (shot)
+	{
+		switch (reserve_shot_mode)
+		{
+			case ReserveShotMode::Aimed:
+				text = kneel ? tr(": TUs reserved for kneeling and aimed shot")
+				             : tr(": TUs reserved for aimed shot");
+				break;
+			case ReserveShotMode::Snap:
+				text = kneel ? tr(": TUs reserved for kneeling and snap shot")
+				             : tr(": TUs reserved for snap shot");
+				break;
+			default:
+				text = kneel ? tr(": TUs reserved for kneeling and auto fire")
+				             : tr(": TUs reserved for auto fire");
+				break;
+		}
+	}
+	else
+	{
+		text = tr(": TUs reserved for kneeling");
+	}
+	sendAgentMessage(state, agent->name + text);
+	reserveMessageShown = true;
+	// The fire mode switches to the reserved one
 	if (!ignoreShootReserve && reserve_shot_mode != ReserveShotMode::None)
 	{
-		cost += reserveShotCost;
+		fire_aiming_mode = (WeaponAimingMode)reserve_shot_mode;
 	}
-	return agent->modified_stats.time_units >= cost;
 }
 
 bool BattleUnit::spendTU(GameState &state, int cost, bool ignoreKneelReserve,
@@ -1334,6 +1412,7 @@ bool BattleUnit::spendTU(GameState &state, int cost, bool ignoreKneelReserve,
 	}
 	if (!canAfford(state, cost, ignoreKneelReserve, ignoreShootReserve))
 	{
+		notifyReserve(state, ignoreKneelReserve, ignoreShootReserve);
 		return false;
 	}
 	agent->modified_stats.time_units -= cost;
@@ -1424,10 +1503,11 @@ int BattleUnit::getBodyStateChangeCost(BodyState from, BodyState to) const
 
 void BattleUnit::beginTurn(GameState &state)
 {
-	std::ignore = state;
 	tilesMoved = 0;
 	agent->modified_stats.restoreTU();
 	initialTU = agent->modified_stats.time_units;
+	reserveMessageShown = false;
+	refreshReserveCost(state);
 	if (!missions.empty() && missions.front()->type == BattleUnitMission::Type::AcquireTU)
 	{
 		missions.front()->allowContinue = true;
@@ -3715,7 +3795,7 @@ void BattleUnit::updateFiring(GameState &state, sp<AEquipment> &weaponLeft,
 					}
 				}
 				else if (realTime || spendTU(state, getAttackCost(state, *firingWeapon, targetTile),
-				                             true, true, true))
+				                             false, false, true))
 				{
 					// Can fire and can afford firing, FIRE!
 					firingWeapon->fire(state, targetPosAdjusted,
@@ -4254,6 +4334,17 @@ void BattleUnit::spawnEnzymeSmoke(GameState &state)
 	state.current_battle->placeHazard(state, owner, {&state, id}, smokeDamageType, position,
 	                                  smokeDamageType->hazardType->getLifetime(state), 0, divisor,
 	                                  false);
+}
+
+void BattleUnit::sendAgentMessage(GameState &state, const UString &text) const
+{
+	if (owner != state.current_battle->currentPlayer || !agent->type->allowsDirectControl)
+	{
+		return;
+	}
+	auto event = new GameAgentEvent(GameEventType::AgentMessage, {&state, agent.id});
+	event->text = text;
+	fw().pushEvent(event);
 }
 
 void BattleUnit::sendAgentEvent(GameState &state, GameEventType type, bool checkOwnership,

@@ -112,3 +112,36 @@ change, the TUs are given back.
 `BattleUnitMission::advanceBodyState` already goes through kneeling, so the cost per call is one
 step; only standing to kneeling ignores the kneel reserve. The refund is not modelled (a stance
 change in OpenApoc does not fail once paid).
+
+### 3.4 Reserves
+
+The reserve (`0xBB000`) is the TUs a unit's own actions may not touch in its own turn. With F the
+fire delay of the unit's weapon (`0xBCBB0`; OpenApoc: the first hand whose weapon can fire), in
+quarter percent:
+
+- shot reserve auto (+0x5C = 1): 3F, three auto shots; snap (2): 2F; aimed (3): 4F;
+- kneel reserve (+0x5E set): 40 more (10%);
+- reserve = `max TU x (sum) / 400`, plus **4 TU** when a shot reserve is set (and the unit has a
+  weapon); at least 1 when the sum is above 0.
+
+Every action charged through `0xBADA0` counts the reserve, firing included, unless it ignores it:
+kneeling down from standing with the kneel reserve set ignores it, and so do the actions of a unit
+outside its own turn (reaction fire).
+
+**OpenApoc** reserved one shot of the chosen mode without the 4 TU and the kneel cost (8 TU), and
+fired its shots ignoring the reserve (`BattleUnit::startAttacking`,
+`updateAttackingRunCanFireChecks`). `BattleUnit::getReserveCost` now holds the original's sum;
+`reserveShotCost` keeps the shot part for the screens and the AI.
+
+### 3.5 The reserve message
+
+When a charge fails, the unit is the player's and it is its side's turn, the reserve is above 0
+and not more than the unit's TUs, and the message was not yet shown for this unit this turn
+(`0x27EE8C`, cleared at turn start), `0xBADA0` shows the unit's name followed by one of the strings
+35.72 to 35.78 (`0xBB0DE`): ": TUs reserved for kneeling", "... aimed shot", "... snap shot",
+"... auto fire", or "... kneeling and aimed shot" and so on when both reserves are set. If a shot
+reserve is set and the unit's fire mode differs, its fire mode is set to the reserved one
+(command 0x16).
+
+**OpenApoc:** `BattleUnit::notifyReserve`, shown in the battle's message ticker
+(`GameEventType::AgentMessage`); the flag is `BattleUnit::reserveMessageShown`.

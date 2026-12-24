@@ -909,6 +909,7 @@
     <member>kneeling_mode</member>
     <member>reserve_shot_mode</member>
     <member>reserve_kneel_mode</member>
+    <member>reserveMessageShown</member>
     <member>body_animation_ticks_remaining</member>
     <member>body_animation_ticks_total</member>
     <member>body_animation_ticks_static</member>
