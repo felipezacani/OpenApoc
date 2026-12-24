@@ -51,6 +51,7 @@ only in the fork-only `ATVUFOMission` and in options that are not about play).
 | UFODamageModel (X-COM 1 damage) | 0-200 % damage | 50-150 % | off | off |
 | StunHostileAction (mod) | stunning hurts relations | no | off | off |
 | GravliftSounds | lift sound | never played | off | on |
+| DebugHotkeys | F1 switches on OpenApoc's debug hotkeys (cheats) | no debug mode | off | (fork only; upstream always on) |
 | **City vehicles** | | | | |
 | CrashingGroundVehicles | car falls when its road goes | destroyed at once | off | on |
 | CrashingDimensionGate | craft that cannot pass a gate crashes | it waits on the gate | off | on |
@@ -210,6 +211,15 @@ Options kept on as help for the player, and options that are not about play, are
 - **Original:** GRAVLIFT has no play site ([music-spec.md](music-spec.md)).
 - **Fork default:** off. **Upstream default:** on.
 - **Question:** none; a sound only.
+
+### DebugHotkeys (`OpenApoc.NewFeature.DebugHotkeys`)
+- **What it does:** on: F1 in the battle and city views switches `debugHotkeyMode`, which turns
+  on OpenApoc's developer hotkeys (killing, stunning, moving and teleporting units, revealing the
+  map and others in `TileView`, `BattleTileView` and `BattleView`). Off: F1 does nothing there.
+- **Original:** no debug mode or cheat keys.
+- **Fork default:** off. **Upstream default:** none; F1 always switches the mode, so any player
+  can reach the cheats.
+- **Question:** none; a developer tool.
 
 ## City vehicles
 
