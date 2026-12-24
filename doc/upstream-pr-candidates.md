@@ -99,7 +99,7 @@ Our upstream PRs already open are #1790-#1811; they are not repeated here.
 - **Scope:** Base::getCapacityUsed(Stores) adds non-bio cargo bound for the base, in buildings and in vehicles.
 - **Spec file:** doc/bases-spec.md section 4 ("Stores")
 - **Test:** tests/test_og_stores_in_transit.cpp (upstream: add to TEST_LIST or a test_serialize-style block until ci/auto-register-tests merges)
-- **Upstream code:** differs: the fork walks state.buildings (a StateRefMap); upstream would walk each city's buildings map.
+- **Upstream code:** same as the fork's (upstream also keeps GameState::buildings, with per-city StateRef lists).
 - **Depends on:** none
 - **Status:** candidate, not opened.
 
@@ -179,7 +179,7 @@ Our upstream PRs already open are #1790-#1811; they are not repeated here.
 - **Scope:** fillPlayerStartingProperty draws as the original (random building, walk to the next site, retry unless 4x4 and 20 layout cells); Base::canBeFirstBase.
 - **Spec file:** doc/bases-spec.md section 8 ("The first base")
 - **Test:** tests/test_og_first_base.cpp (upstream: add to TEST_LIST or a test_serialize-style block until ci/auto-register-tests merges)
-- **Upstream code:** differs: upstream's gamestate.cpp is far apart from the fork's, but fillPlayerStartingProperty's site choice is the same block; city->buildings is a map upstream (order by id, not file order): build an index-ordered list first.
+- **Upstream code:** differs: upstream's gamestate.cpp is far apart from the fork's, but fillPlayerStartingProperty's site choice is the same block; city->buildings is the same file-ordered vector.
 - **Depends on:** none
 - **Status:** candidate, not opened.
 
