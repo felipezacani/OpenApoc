@@ -1269,12 +1269,14 @@ void BattleUnit::changeOwner(GameState &state, StateRef<Organisation> newOwner)
 	owner = newOwner;
 	assignToSquad(*state.current_battle);
 	refreshUnitVisibilityAndVision(state);
-	// Changing sides resets low morale and keeps morale at 40 or more (doc/morale-spec.md section 6)
+	// Changing sides resets low morale, keeps morale at 40 or more and halves the time units
+	// (doc/morale-spec.md section 6)
 	if (moraleState != MoraleState::Normal)
 	{
 		endLowMorale(state);
 	}
 	agent->modified_stats.morale = std::max(agent->modified_stats.morale, 40);
+	agent->modified_stats.time_units /= 2;
 }
 
 void BattleUnit::endLowMorale(GameState &state)

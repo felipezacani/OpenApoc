@@ -1,5 +1,5 @@
-// Changing sides (mind control taking hold or ending) resets low morale and keeps morale at 40 or
-// more, as in the original (doc/morale-spec.md section 6)
+// Changing sides (mind control taking hold or ending) resets low morale, keeps morale at 40 or
+// more and halves the time units, as in the original (doc/morale-spec.md section 6)
 #include "framework/configfile.h"
 #include "framework/framework.h"
 #include "framework/logger.h"
@@ -120,11 +120,14 @@ void checkControl()
 	// 10 + 20 for leaving the state, then raised to 40
 	check(target->agent->modified_stats.morale == 40,
 	      format("control keeps morale at 40 or more ({0})", target->agent->modified_stats.morale));
+	check(target->agent->modified_stats.time_units == 30,
+	      format("control halves the time units ({0})", target->agent->modified_stats.time_units));
 	// Control ending is a side change too
 	target->agent->modified_stats.morale = 70;
 	target->changeOwner(*state, target->agent->owner);
 	check(target->owner == state->getPlayer(), "the unit is back on its side");
 	check(target->agent->modified_stats.morale == 70, "morale above 40 is kept");
+	check(target->agent->modified_stats.time_units == 15, "the time units are halved again");
 }
 
 } // namespace

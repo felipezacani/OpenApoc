@@ -110,3 +110,15 @@ Our upstream PRs already open are #1790-#1811; they are not repeated here.
 - **Upstream code:** same as the fork's.
 - **Depends on:** none.
 - **Status:** candidate, not opened.
+
+### pr/og-side-change-tu: Changing sides halves the unit's time units
+
+- **Fork commits:** "Changing sides halves the time units"
+- **Scope:** one line in `BattleUnit::changeOwner`: the unit's current time units are halved when
+  it changes sides (mind control taking hold or ending, brainsucking).
+- **Spec file:** doc/morale-spec.md section 6 (last bullet).
+- **Test:** the time unit checks in tests/test_og_mind_control.cpp.
+- **Upstream code:** same as the fork's.
+- **Depends on:** fix/mind-control-morale (same function and test; can be cut alone by keeping only
+  the time unit lines).
+- **Status:** candidate, not opened.
