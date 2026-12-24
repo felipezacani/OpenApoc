@@ -115,11 +115,11 @@ class BattleMap : public StateObject<BattleMap>
 	// The original's defenders of a base: the people in it and the agents in its craft, cut in
 	// proportion by type to leave places for the turrets
 	static std::list<StateRef<Agent>> getBaseDefenders(GameState &state, StateRef<Base> base);
-
-  private:
+	// The base defence map: the base cells in use, at most 36 of them filled
 	bool generateBase(std::vector<sp<BattleMapSector>> &sec_map, Vec3<int> &size, GameState &state,
 	                  StateRef<Building> mission_location);
 
+  private:
 	sp<Battle> fillMap(std::vector<std::list<std::pair<Vec3<int>, sp<BattleMapPart>>>> &doors,
 	                   bool &spawnCivilians, std::vector<sp<BattleMapSector>> sec_map,
 	                   Vec3<int> size, GameState &state, StateRef<Organisation> propertyOwner,

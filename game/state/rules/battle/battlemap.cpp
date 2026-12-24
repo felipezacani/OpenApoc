@@ -50,13 +50,10 @@ int getCorridorSectorID(const Base &base, Vec2<int> pos)
 	{
 		// We need to cap any facilities
 		// For that we need to find where facilities are
-		std::array<std::array<bool, Base::SIZE>, Base::SIZE> facilities;
+		// Facilities still being built show their construction site, which is capped too
+		std::array<std::array<bool, Base::SIZE>, Base::SIZE> facilities = {};
 		for (auto &facility : base.facilities)
 		{
-			if (facility->buildTime > 0)
-			{
-				continue;
-			}
 			for (int x = 0; x < facility->type->size; x++)
 			{
 				for (int y = 0; y < facility->type->size; y++)
@@ -1163,36 +1160,88 @@ bool BattleMap::generateBase(std::vector<sp<BattleMapSector>> &sec_map, Vec3<int
 		secRefs.push_back(s.second);
 	}
 
-	size = {Base::SIZE, Base::SIZE, 1};
+	// The original's map is the bounding box of the base cells in use (corridors and facilities).
+	// While it is more than 36 chunks its longer side is cut from the far edge; the map keeps the
+	// box's size and the cut cells stay empty (doc/battle-maps-spec.md section 7).
+	std::array<std::array<bool, Base::SIZE>, Base::SIZE> used = {};
+	for (int x = 0; x < Base::SIZE; x++)
+	{
+		for (int y = 0; y < Base::SIZE; y++)
+		{
+			used[x][y] = base->corridors[x][y];
+		}
+	}
+	for (auto &facility : base->facilities)
+	{
+		for (int x = facility->pos.x; x < facility->pos.x + facility->type->size; x++)
+		{
+			for (int y = facility->pos.y; y < facility->pos.y + facility->type->size; y++)
+			{
+				used[x][y] = true;
+			}
+		}
+	}
+	Vec2<int> boxMin = {Base::SIZE, Base::SIZE};
+	Vec2<int> boxMax = {0, 0};
+	for (int x = 0; x < Base::SIZE; x++)
+	{
+		for (int y = 0; y < Base::SIZE; y++)
+		{
+			if (used[x][y])
+			{
+				boxMin = {std::min(boxMin.x, x), std::min(boxMin.y, y)};
+				boxMax = {std::max(boxMax.x, x), std::max(boxMax.y, y)};
+			}
+		}
+	}
+	if (boxMin.x > boxMax.x)
+	{
+		LogError("Base {0} has no cells in use", base.id);
+		return false;
+	}
+	size = {boxMax.x - boxMin.x + 1, boxMax.y - boxMin.y + 1, 1};
+	Vec2<int> kept = {size.x, size.y};
+	while (kept.x * kept.y > 36)
+	{
+		if (kept.x > kept.y)
+			kept.x--;
+		else
+			kept.y--;
+	}
 	sec_map = {(unsigned)size.x * size.y * size.z, nullptr};
 
 	// Fill corridors and earth
 	Vec2<int> i;
-	for (i.x = 0; i.x < Base::SIZE; i.x++)
+	for (i.x = boxMin.x; i.x < boxMin.x + kept.x; i.x++)
 	{
-		for (i.y = 0; i.y < Base::SIZE; i.y++)
+		for (i.y = boxMin.y; i.y < boxMin.y + kept.y; i.y++)
 		{
-			sec_map[i.x + i.y * size.x] = secRefs[getCorridorSectorID(*base, i)];
+			sec_map[i.x - boxMin.x + (i.y - boxMin.y) * size.x] =
+			    secRefs[getCorridorSectorID(*base, i)];
 		}
 	}
 
-	// Replace with facilities
+	// Replace with facilities; one still being built is its construction site (the original's
+	// sectors 34 and 35, OpenApoc's 49 and 50)
 	for (auto &facility : base->facilities)
 	{
-		if (facility->buildTime > 0)
+		const Vec2<int> at = facility->pos - boxMin;
+		if (at.x >= kept.x || at.y >= kept.y)
 		{
 			continue;
 		}
 		// Clean ground under facility (for 2x2's)
-		for (i.x = facility->pos.x; i.x < facility->pos.x + facility->type->size; i.x++)
+		for (i.x = at.x; i.x < at.x + facility->type->size; i.x++)
 		{
-			for (i.y = facility->pos.y; i.y < facility->pos.y + facility->type->size; i.y++)
+			for (i.y = at.y; i.y < at.y + facility->type->size; i.y++)
 			{
 				sec_map[i.x + i.y * size.x] = nullptr;
 			}
 		}
 		// Facility itself
-		sec_map[facility->pos.x + facility->pos.y * size.x] = secRefs[facility->type->sector];
+		const int sector = facility->buildTime > 0 ? (facility->type->size == 1 ? 49 : 50)
+		                                           : facility->type->sector;
+		sec_map[at.x + at.y * size.x] = secRefs[sector];
 	}
 
 	return true;

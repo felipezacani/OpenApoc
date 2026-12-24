@@ -168,3 +168,25 @@ a size table.
 **OpenApoc.** The entrance mask came only from the map's `allow_entrance`. Fixed: the battle
 keeps the closed edges in `Battle::closedEntrances` (saved with the battle), set when the map is
 filled; they are taken out of the edges used for the squad's spawn blocks and placement.
+
+## 7. Base defence map (confidence: high)
+
+The base map builder (UFO2P `0xB4590`, extent in `0xB48D0`) works on the base's 8x8 grid (base
+record `0xD942E` + base x 0x2BE): byte +0x16 + y x 8 + x is the cell's sector number in
+`37BASE` (0 = earth; corridors and facilities otherwise), and byte +0x56 + the same index is
+set while the cell's facility is being built.
+
+- The map is the **bounding box of the cells whose sector byte is not 0**, one level high.
+- While the box is more than 36 chunks, the longer side is shortened by one (the y side when
+  both are equal). Only the cells of this shortened box, counted from the box's top-left corner,
+  are filled; the map itself keeps the full box's size, so the cut cells on the far side stay
+  empty (a 2x2 facility starting inside the shortened box is still drawn whole).
+- Each filled cell gets its sector, earth cells included. A cell under construction gets a
+  construction site instead: sector 34 (1x1) when the facility's size in the facility table
+  (`0xDC010` + sector x 16, byte +5) is 1, else sector 35 (2x2).
+
+**OpenApoc.** `BattleMap::generateBase` always built the whole 8x8 grid and left facilities
+being built out, showing the corridor or earth under them. Fixed: it builds the original's box
+and cut, with the construction sites (OpenApoc's sectors 49 and 50, its base sector numbers being
+the original's + 15). The earth sectors next to a construction site are capped like those next
+to a finished facility (an OpenApoc touch: it has 16 earth variants where the original has one).

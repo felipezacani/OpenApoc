@@ -66,6 +66,8 @@ OpenApoc (`BattleMap::generateBase`, `battlemap.cpp:1035-1090`):
 
 Effect: in the original a base defence is fought only over the used part of the base, at most 36 chunks (e.g. 6x6), and a large base is cut on its far side. OpenApoc always plays the whole 8x8 grid. I did not check what sectors 0x22 / 0x23 look like.
 
+**Fixed** (commit "Base defence: the map is the used part of the base"): checked again 2026-12-24. Corrections: the in-use test and the sector are the same byte (base record +0x16 + cell); the map keeps the whole bounding box's size and only the filled cells are cut to 36, so the cut part stays empty; sectors 0x22 / 0x23 (34 / 35) are the 1x1 and 2x2 construction sites, chosen by the facility's size. Rule in [battle-maps-spec.md](../battle-maps-spec.md) section 7.
+
 ### A1. Hire stats (stamina medium; strength low)
 
 Original: each stat is base + random(range) from the agent type table at `0xF3ED0` (0x6A bytes per type; human = type 0, android = 14, hybrid = 15), applied in staff creation `0x79350`. Stamina is stored at twice the value shown.
@@ -186,7 +188,7 @@ OpenApoc goes through its sections in std::map key order, which is alphabetical 
 - **A6b.** OpenApoc forbids movement when weight > 4 x strength (`overEncumbred`, `battleunit.cpp:1548`). I did not find or rule out this rule in TACP.
 - **Base defence participants** (from the second audit, A1.3b): **Fixed** (commit "Base defence takes the original's defenders"); the person flag +0x21 marks records out of the game (dead, dismissed or unused). Rule in [battle-maps-spec.md](../battle-maps-spec.md) section 2.
 - The meaning of scenario flag `0x1ED32C` (lets unconscious units be promoted).
-- **M6** detail: what the grid +0x56 flag and sectors 0x22 / 0x23 are (presumably construction-site sectors).
+- **M6** detail: what the grid +0x56 flag and sectors 0x22 / 0x23 are (presumably construction-site sectors). **Settled 2026-12-24:** +0x56 marks cells under construction; 34 / 35 are the 1x1 / 2x2 construction sites (battle-maps-spec.md section 7).
 - Not checked at all:
   - map lighting and which terrain is destructible;
   - civilian and building staff placement;
