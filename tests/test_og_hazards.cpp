@@ -383,6 +383,37 @@ void checkDebris()
 	           "no smoke goes on a fire");
 }
 
+// Spec 3.6: on crash sites each rubble feature puffs smoke of 63 twice
+void checkCrashSite()
+{
+	auto state = prepare();
+	newBattle(*state, {3, 3, 1});
+	auto &b = *state->current_battle;
+	auto rubble = partType(*state, "RUBBLE", BattleMapPartType::Type::Feature, 255, 255);
+	auto map = mksp<BattleMap>();
+	map->rubble_feature.push_back(rubble);
+	UString mapId = format("{0}TEST", BattleMap::getPrefix());
+	state->battle_maps[mapId] = map;
+	b.battle_map = {state.get(), mapId};
+	addPart(*state, rubble, {1, 1, 0});
+	b.mission_type = Battle::MissionType::AlienExtermination;
+	BattleHazardMap::battleStart(*state);
+	check(b.hazards.empty(), "no smoke outside crash sites");
+	b.mission_type = Battle::MissionType::UfoRecovery;
+	BattleHazardMap::battleStart(*state);
+	std::set<int> values;
+	for (auto &h : b.hazards)
+	{
+		values.insert(h->power);
+	}
+	check(!values.empty() && BattleHazardMap::get(*state, {1, 1, 0}) == 0,
+	      "the smoke goes next to the rubble, not on it");
+	for (int v : values)
+	{
+		check(v == 31 || v == 47, format("63 spread into empty tiles gives 31, then 47: {0}", v));
+	}
+}
+
 // A real battle for the unit effects
 BattleState startBattle()
 {
@@ -590,6 +621,7 @@ int main(int argc, char **argv)
 	checkRates();
 	checkItemsInFire();
 	checkDebris();
+	checkCrashSite();
 	checkUnits();
 
 	if (failed)
