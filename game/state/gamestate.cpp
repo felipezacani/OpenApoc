@@ -2140,6 +2140,26 @@ void GameState::updateEndOfDay()
 // capped by UFO_GROWTH_LIMIT minus the alien fleet already present.
 void GameState::updateUfoGrowth()
 {
+	// The original makes no more UFOs once X-COM has won the Control Chamber (its "won" topic is
+	// open); no other alien building matters (doc/first-infestation-spec.md 2)
+	{
+		StateRef<City> alienCity = {this, "CITYMAP_ALIEN"};
+		for (auto &b : alienCity->buildings)
+		{
+			if (b->function.id != "BUILDINGFUNCTION_CONTROL_CHAMBER")
+			{
+				continue;
+			}
+			for (auto &topic : b->researchUnlock)
+			{
+				if (topic->isComplete())
+				{
+					return;
+				}
+			}
+		}
+	}
+
 	const int week = static_cast<int>(this->gameTime.getWeek());
 
 	// TODO: Make this query the UFOGrowth::week value?

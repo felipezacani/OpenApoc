@@ -112,6 +112,23 @@ Our upstream PRs already open are #1790-#1811; they are not repeated here.
   (or carry the one-line helper).
 - **Status:** candidate, not opened.
 
+### pr/og-ufo-production-stop: Stop UFO production once the Control Chamber is won
+
+- **Fork commits:** "City: Stop UFO production once the Control Chamber is won"
+- **Scope:** `GameState::updateUfoGrowth` returns at once when the Control Chamber's
+  `researchUnlock` topic is complete. No new state.
+- **Spec file:** doc/ufo-production-spec.md, from doc/first-infestation-spec.md section 2 (the
+  stop rule)
+- **Test:** tests/test_og_ufo_production.cpp (upstream: add to TEST_LIST or a
+  test_serialize-style block until ci/auto-register-tests merges)
+- **Upstream code:** differs: upstream has 48e25160 and 7dc7f36c (#1730, #1786), which stop
+  growth when every `spawnsUfos` building (the Organic Factory) is destroyed. The PR replaces that
+  check with the Control Chamber rule and explains why (the original never reads the buildings'
+  tiles; winning the Organic Factory changes nothing); it can drop or keep the unused
+  `spawnsUfos` field. The rest of upstream's `updateUfoGrowth` is the same.
+- **Depends on:** none.
+- **Status:** candidate, not opened.
+
 ## Bases
 
 <!-- lane: bases. Entries below this line. -->

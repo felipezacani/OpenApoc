@@ -137,6 +137,10 @@ only and leaves 0xF3C78 (set after winning a function-7 building) and the produc
 0x6EDD0 unread, so whether the original stops production is open. This is the most valuable item
 to settle in UFO2P.
 
+Settled 2026-12-24: the original stops production for good when X-COM wins the **Control
+Chamber**, not when the Organic Factory falls (doc/first-infestation-spec.md 2); upstream's rule
+is not taken. **Fixed** on the fork: "City: Stop UFO production once the Control Chamber is won".
+
 **4-5. Alien building objectives.** `Battle::checkMissionEnd` declares a win once no hostile
 organisation has a conscious unit able to move; `buildingDisabled` only changes the end message.
 PR #1756 gates the win on the objectives; PR #1781 corrects four objective lists from TACP
