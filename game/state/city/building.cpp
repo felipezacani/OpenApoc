@@ -13,6 +13,7 @@
 #include "game/state/rules/agenttype.h"
 #include "game/state/rules/city/scenerytiletype.h"
 #include "game/state/shared/organisation.h"
+#include "game/state/tilemap/tilemap.h"
 
 // Uncomment to make cargo system output warnings
 #define DEBUG_VERBOSE_CARGO_SYSTEM
@@ -158,6 +159,23 @@ Vec2<int> Building::getOriginalCentre() const
 bool Building::isAtLeastTenPercentIntact() const
 {
 	return currentStructure() * 10 >= originalStructure;
+}
+
+bool Building::hasIntactLandingPad() const
+{
+	if (!city || !city->map)
+	{
+		return !landingPadLocations.empty();
+	}
+	for (auto &p : landingPadLocations)
+	{
+		auto scenery = city->map->getTile(p)->presentScenery;
+		if (scenery && scenery->type->isLandingPad)
+		{
+			return true;
+		}
+	}
+	return false;
 }
 
 bool Building::isDestroyed() const

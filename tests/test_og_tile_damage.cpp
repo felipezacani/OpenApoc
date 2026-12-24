@@ -100,6 +100,32 @@ void checkUnbreakable()
 	}
 }
 
+// Landing pads break like any tile (the human city's have constitution 30)
+void checkLandingPads()
+{
+	auto state = prepare();
+	sp<Scenery> pad;
+	for (auto &s : state->current_city->scenery)
+	{
+		if (s->tileObject && s->type->isLandingPad && !s->damaged && s->building)
+		{
+			pad = s;
+			break;
+		}
+	}
+	check((bool)pad, "a landing pad");
+	if (!pad)
+	{
+		return;
+	}
+	check(pad->type->constitution == 30, "a pad's constitution is 30");
+	auto building = pad->building;
+	pad->applyDamage(*state, 1000, state->getAliens(), false);
+	check(!pad->tileObject || pad->damaged || pad->falling, "a landing pad can be destroyed");
+	check(!building->hasIntactLandingPad() || building->landingPadLocations.size() > 1,
+	      "a building whose only pad is gone has no landing pad");
+}
+
 // A road vehicle whose tile is not a road tile is destroyed (doc/city-rules-spec.md 14)
 void checkOffRoad()
 {
@@ -170,6 +196,7 @@ int main(int argc, char **argv)
 	checkThreshold();
 	checkUnbreakable();
 	checkOffRoad();
+	checkLandingPads();
 
 	if (failed)
 	{

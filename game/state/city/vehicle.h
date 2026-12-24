@@ -55,6 +55,9 @@ static const int FV_CHANCE_TO_RECOVER_VEHICLE = 100;
 static const int FV_CHANCE_TO_RECOVER_EQUIPMENT = 90;
 // How much percent is "scrapped" sold for
 static const int FV_SCRAPPED_COST_PERCENT = 25;
+// The original's progress through one tile step (384) in OpenApoc ticks x speed: a step takes
+// this / (3 x speed) ticks, or / (2 x speed) on a diagonal (city-rules-spec.md 8)
+static constexpr int VEHICLE_STEP_PROGRESS = 384 * TICKS_MULTIPLIER;
 // Fuel points in one unit of stores; an engine holds its capacity x this (city-rules-spec.md 1)
 static const int FUEL_POINTS_PER_UNIT = 1000;
 // Every 5 minutes out in the city an X-COM craft burns its weight / this (city-rules-spec.md 1)

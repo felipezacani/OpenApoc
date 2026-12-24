@@ -565,7 +565,8 @@ its own. Upstream's hostility bands are `x < -50` (the fork's organisations work
 
 ### pr/og-fuel-rate: Fuel burns and refuels as in the original
 
-- **Fork commits:** "City: Fuel burns and refuels as in the original"
+- **Fork commits:** "City: Fuel burns and refuels as in the original", "City: The starting craft
+  have a full tank" (fix of the first: the new-game craft got the tank size in stores)
 - **Scope:** every 5 minutes an X-COM craft out in the city burns its weight / 50 points from a
   tank of 1000 x the engine's capacity, moving or not; one step or less left sends it home and
   refuses a launch; refuelling adds one unit of stores (1000 points) per 5 minutes with the
@@ -912,6 +913,67 @@ its own. Upstream's hostility bands are `x < -50` (the fork's organisations work
 - **Upstream code:** same in agentmission.cpp/.h, agent.cpp and building.cpp (upstream's ferry
   code is the fork's); the option default differs (upstream on).
 - **Depends on:** pr/og-out-of-fuel-crew for "Unit killed" when a taxi is destroyed (optional).
+- **Status:** candidate, not opened.
+
+### fix/destroy-facility-lab: Destroying a lab removes its lab
+
+- **Fork commits:** "Bases: Destroying a lab removes its lab"
+- **Scope:** `Base::destroyFacility` erased `state.research.labs` by the id of a reference it had
+  just cleared, so the lab stayed; it now erases first and clears the staff list.
+- **Spec file:** none (an OpenApoc bug); doc/vanilla-audit/bases.md 2.10
+- **Test:** tests/test_og_destroy_lab.cpp (upstream: add to TEST_LIST or a test_serialize-style
+  block until ci/auto-register-tests merges)
+- **Upstream code:** same (upstream base.cpp has the identical two lines).
+- **Depends on:** none.
+- **Status:** candidate, not opened.
+
+### pr/og-landing-pads-destructible: Landing pads can be destroyed
+
+- **Fork commits:** "City: Landing pads can be destroyed"
+- **Scope:** `Scenery::applyDamage` no longer makes pads immune; new
+  `Building::hasIntactLandingPad` used where a flyer's building is chosen (fork vehicle AI) and
+  for the Airtaxi call.
+- **Spec file:** doc/city-rules-spec.md section 14 (tile damage)
+- **Test:** tests/test_og_tile_damage.cpp, checkLandingPads (upstream: add to TEST_LIST or a
+  test_serialize-style block until ci/auto-register-tests merges)
+- **Upstream code:** the scenery.cpp change and the helper are the same; the two callers are
+  fork-only (vehicle AI, people travel). Upstream's landing code already skips destroyed pads.
+- **Depends on:** pr/og-tile-damage-threshold (same test file).
+- **Status:** candidate, not opened.
+
+### pr/og-city-speed-scale: Craft and projectiles move at the original's speed
+
+- **Fork commits:** "City: Craft and projectiles move at the original's speed"
+- **Scope:** flying and ground movers: each tile step lasts 1536 / (3 x speed) ticks, 1536 /
+  (2 x speed) on a diagonal (`cityVelocity`, `VEHICLE_STEP_PROGRESS`, turbo tiles per tick).
+  City projectiles: `Projectile::cityVelocity` (S / 8 fine units a tick along the longest axis),
+  `Projectile::cityAge` (the original's step costs, expiry when age > lifetime), speed kept along
+  the longest axis after a guided turn; fire, Multi-Bomb fragments, aiming leads and point defence
+  use the helper; the weapon range test takes the longest axis.
+- **Spec file:** doc/city-speed-spec.md, from doc/city-rules-spec.md section 8
+- **Test:** tests/test_og_vehicle_speed.cpp (upstream: add to TEST_LIST or a test_serialize-style
+  block until ci/auto-register-tests merges)
+- **Upstream code:** the projectile parts are the same (projectile.cpp/.h, vequipment.cpp, the
+  lead in vehicle.cpp, city.cpp's split if pr/og-multi-bomb is in). The movers differ: upstream
+  uses `getSpeed()` where the fork has `getMoveSpeed()` and the ramp; the factor goes in the same
+  lines. The point-defence aim (vehicleai.cpp) is fork-only.
+- **Depends on:** pr/og-vehicle-acceleration (mover lines), pr/og-multi-bomb (city.cpp split).
+- **Status:** candidate, not opened.
+
+### pr/og-people-travel-leftovers: Top-speed arrival, tube dead ends and no route step limit
+
+- **Fork commits:** "City: People arrive at once at the top speed and stay stuck in the tubes as
+  in the original"
+- **Scope:** `GameState::updateTurbo` puts agents going to a building (or waiting for a taxi),
+  not aboard a vehicle, into their target in the human city. `AgentMission::start` in the field
+  with no route: the first building whose footprint holds the agent, else a new saved
+  `AgentMission::stuck` that stops it. `setPathTo` searches without the 2000-step limit.
+- **Spec file:** doc/people-travel-spec.md, from doc/city-rules-spec.md section 10
+- **Test:** tests/test_og_people_travel.cpp, checkLeftovers and checkLongRoute (upstream: add to
+  TEST_LIST or a test_serialize-style block until ci/auto-register-tests merges)
+- **Upstream code:** the turbo and limit parts are the same; the dead-end part replaces code that
+  pr/og-people-travel changes.
+- **Depends on:** pr/og-people-travel.
 - **Status:** candidate, not opened.
 
 ## Bases
