@@ -10,7 +10,6 @@
 
 #define TICKS_PER_FRAME_MAP_PART 8
 #define FALLING_ACCELERATION_MAP_PART 0.16666667f // 1/6th
-#define FALLING_MAP_PART_DAMAGE_TO_UNIT 50
 
 namespace OpenApoc
 {
@@ -52,11 +51,10 @@ class BattleMapPart : public SupportedMapPart, public std::enable_shared_from_th
 
 	// Returns true if sound and doodad were handled by it
 	bool applyDamage(GameState &state, int power, StateRef<DamageType> damageType);
-	// Called when map part is burnt by fire. Returns true if burn was successful (provided fuel for
-	// the fire)
-	bool applyBurning(GameState &state, int age);
-	// Whether this map part can burn (due to resist, timer and already burnt state)
-	bool canBurn(int age);
+	// Damage already scaled by the damage modifier; returns true when the part was destroyed
+	bool applyDamageDirect(GameState &state, int damage, bool explosive);
+	// Damage done by this part when it falls on something
+	int getDebrisDamage(GameState &state) const;
 	// Returns true if sound and doodad were handled by it
 	bool handleCollision(GameState &state, Collision &c);
 	// Handles mappart ceasing to exist (fatal damage or fell on something)

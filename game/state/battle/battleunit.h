@@ -254,10 +254,9 @@ class BattleUnit : public StateObject<BattleUnit>, public std::enable_shared_fro
 	unsigned int enzymeDebuffTicksAccumulated = 0;
 	// Enzyme debuff intensity remaining
 	int enzymeDebuffIntensity = 0;
-	// Ticks accumulated towards next fire hit
-	unsigned int fireDebuffTicksAccumulated = 0;
-	// Fire debuff intensity remaining
-	unsigned int fireDebuffTicksRemaining = 0;
+	// Burning counter and who set it (doc/explosions-and-hazards-spec.md 4.1)
+	int burning = 0;
+	StateRef<BattleUnit> burningAttacker;
 	// State of unit's morale
 	MoraleState moraleState = MoraleState::Normal;
 	// How much time unit has to spend in low morale state
@@ -720,6 +719,13 @@ class BattleUnit : public StateObject<BattleUnit>, public std::enable_shared_fro
 	void applyEnzymeEffect(GameState &state);
 	// Spawn enzyme smoke on this unit
 	void spawnEnzymeSmoke(GameState &state);
+	// The effect of the hazard on this unit's tile and of burning, once a second in real time
+	// (doc/explosions-and-hazards-spec.md 4.1)
+	void applyHazardEffect(GameState &state);
+	// Burn hit at a strength (spec 4.2)
+	void applyBurnHit(GameState &state, int strength);
+	// Turn-based play: hazard effects for spending time units (spec 4.3)
+	void applyHazardTurnBased(GameState &state, int timeUnits);
 	// Send AgentEvent of specified type
 	// checkOwnership means event not set unless agent owned by player
 	// checkVisibility means event not sent unless agent seen by player

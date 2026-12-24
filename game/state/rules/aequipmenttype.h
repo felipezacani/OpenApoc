@@ -81,6 +81,9 @@ class AEquipmentType : public StateObject<AEquipmentType>
 	StateRef<Organisation> manufacturer;
 	int store_space = 0;
 	int armor = 0;
+	// Percentage of fire damage resisted while lying in fire
+	// (doc/explosions-and-hazards-spec.md 5)
+	int fire_resist = 0;
 	int score = 0;
 	ResearchDependency research_dependency;
 	// Whether item is carried two-handed (for display purposes)

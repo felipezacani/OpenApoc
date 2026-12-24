@@ -759,6 +759,7 @@ void InitialGameStateExtractor::extractAgentEquipment(GameState &state) const
 		}
 
 		e->armor = edata.armor;
+		e->fire_resist = edata.fire_resist;
 		e->score = edata.score;
 
 		// Read payload information

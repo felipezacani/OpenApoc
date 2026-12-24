@@ -2,6 +2,7 @@
 #include "framework/configfile.h"
 #include "game/state/battle/battle.h"
 #include "game/state/battle/battledoor.h"
+#include "game/state/battle/battlehazard.h"
 #include "game/state/battle/battlemappart.h"
 #include "game/state/battle/battlescanner.h"
 #include "game/state/battle/battleunit.h"
@@ -1103,6 +1104,7 @@ BattleMap::fillMap(std::vector<std::list<std::pair<Vec3<int>, sp<BattleMapPart>>
 {
 
 	auto b = mksp<Battle>();
+	b->hazardModel = 1;
 
 	b->currentPlayer = state.getPlayer();
 	b->currentActiveOrganisation = state.getPlayer();
@@ -1229,18 +1231,20 @@ BattleMap::fillMap(std::vector<std::list<std::pair<Vec3<int>, sp<BattleMapPart>>
 					switch (pair.second->autoConvert)
 					{
 						case BattleMapPartType::AutoConvert::Fire:
-						{
-							StateRef<DamageType> dt = {&state, "DAMAGETYPE_INCENDIARY"};
-							b->placeHazard(state, propertyOwner, nullptr, dt, pair.first + shift,
-							               // Make it already hot
-							               dt->hazardType->getLifetime(state) * 2, 0, 1, false);
-							break;
-						}
 						case BattleMapPartType::AutoConvert::Smoke:
 						{
-							StateRef<DamageType> dt = {&state, "DAMAGETYPE_SMOKE"};
-							b->placeHazard(state, propertyOwner, nullptr, dt, pair.first + shift,
-							               dt->hazardType->getLifetime(state), 1, 2, false);
+							// Crash site fires start at age (x mod 4) + 1
+							// (doc/explosions-and-hazards-spec.md 3.6)
+							bool fire =
+							    pair.second->autoConvert == BattleMapPartType::AutoConvert::Fire;
+							auto h = mksp<BattleHazard>();
+							Vec3<int> pos = pair.first + shift;
+							h->position = Vec3<float>{pos.x + 0.5f, pos.y + 0.5f, pos.z + 0.5f};
+							h->damageType = {&state,
+							                 fire ? "DAMAGETYPE_INCENDIARY" : "DAMAGETYPE_SMOKE"};
+							h->hazardType = h->damageType->hazardType;
+							h->power = fire ? pos.x % 4 + 1 : 63;
+							b->hazards.insert(h);
 							break;
 						}
 						case BattleMapPartType::AutoConvert::None:

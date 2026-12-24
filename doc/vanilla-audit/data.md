@@ -168,7 +168,7 @@ routine is called again from somewhere else for this weapon).
 
 ### 2.7 Items lying in fire (low-medium)
 
-**Original.** Item type field +0x0E (TACP item table `0x2B2852`, stride 87; the extractor's
+**Original.** Item type field +0x0E (TACP item table `0x2B2852`, 87 records of 18 bytes; the extractor's
 `unknown01`: weapons 50, Megapol armour 0, Marsec 50, X-COM 100) is a fire resistance in percent.
 Every 36 fire ticks (`0x7AAD0` -> `0x7B4B0` -> `0x7B410`) items lying on burning tiles lose about
 (fire + 19) / 20 x (100 - resistance) / 100 points of their armour value and are destroyed at 0.
@@ -180,6 +180,14 @@ extracted value is dropped.
 **How I know.** Decompile of `0x7B410` and its callers. A related routine `0x222A0` (damage that
 spreads over worn armour, then carried items by size, alien built-ins excluded) was seen but not
 analysed.
+
+*Correction:* the loss is d - d x resistance / 100 with d = (fire intensity + 19) / 20, in whole
+numbers, and the check runs every 36 ticks of the hazard scan, in both modes. The Personal
+Disruptor Shield has 200, which would heal it; OpenApoc never adds points.
+
+**Fixed** (commits "Extract the item fire resistance" and "Battle: explosions, fire, smoke and gas
+follow the original's models"; rule in
+[explosions-and-hazards-spec.md](../explosions-and-hazards-spec.md) section 5).
 
 ### 2.8 Projectile trail sprite rows (low)
 

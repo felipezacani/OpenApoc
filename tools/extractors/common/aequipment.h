@@ -68,7 +68,7 @@ struct AgentEquipmentData
 	uint16_t manufacturer;
 	uint8_t store_space;
 	uint8_t armor;
-	uint8_t unknown01;
+	uint8_t fire_resist;
 	uint16_t unused01;
 	uint8_t artifact;
 };

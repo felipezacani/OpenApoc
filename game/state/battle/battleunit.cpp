@@ -9,6 +9,7 @@
 #include "game/state/battle/ai/battleaioriginal.h"
 #include "game/state/battle/ai/unitaihelper.h"
 #include "game/state/battle/battle.h"
+#include "game/state/battle/battlehazard.h"
 #include "game/state/battle/battleitem.h"
 #include "game/state/gameevent.h"
 #include "game/state/gamestate.h"
@@ -273,14 +274,15 @@ void BattleUnit::setPosition(GameState &state, const Vec3<float> &pos, bool goal
 			tilesMoved++;
 			// Spread hazards if this agent does so
 			// (this overrides enzyme hazards)
+			// (doc/explosions-and-hazards-spec.md 3.3; how much smoke the original's moving
+			// units leave was not mapped to OpenApoc's agent types)
 			if (agent->type->spreadHazardDamageType)
 			{
-				state.current_battle->placeHazard(
-				    state, owner, {&state, id}, agent->type->spreadHazardDamageType, oldPosition,
-				    agent->type->spreadHazardDamageType->hazardType->getLifetime(state),
-				    randBoundsInclusive(state.rng, agent->type->spreadHazardMinPower,
-				                        agent->type->spreadHazardMaxPower),
-				    agent->type->spreadHazardTTLDivizor, false);
+				BattleHazardMap::addSmoke(
+				    state, oldPosition,
+				    randBoundsInclusive(state.rng, 0, 10) +
+				        randBoundsInclusive(state.rng, agent->type->spreadHazardMinPower,
+				                            agent->type->spreadHazardMaxPower));
 			}
 			// Spawn enzyme hazards
 			else if (enzymeDebuffIntensity > 0)
@@ -1340,6 +1342,7 @@ bool BattleUnit::spendTU(GameState &state, int cost, bool ignoreKneelReserve,
 	}
 	agent->modified_stats.time_units -= cost;
 	state.current_battle->notifyAction(position, {&state, id});
+	applyHazardTurnBased(state, cost);
 	// If doing any action other than moving that triggers reaction, we give interrupt chance here
 	// If moving we do not give it here, and instead give interrupt chance when changing tiles
 	if (allowInterrupt)
@@ -1711,28 +1714,21 @@ bool BattleUnit::applyDamage(GameState &state, int power, StateRef<DamageType> d
 
 	// Calculate damage
 	int damage = 0;
-	if (damageType->effectType == DamageType::EffectType::Smoke) // smoke deals 1-3 stun damage
+	if (source == DamageSource::Hazard)
+	{
+		// Blasts, hazards, burning and debris deal exact damage
+		// (doc/explosions-and-hazards-spec.md 2.5)
+		damage = power;
+	}
+	else if (damageType->effectType == DamageType::EffectType::Smoke) // smoke deals 1-3 stun
 	{
 		power = 2;
 		damage = randDamage050150(state.rng, power);
 	}
 	else if (damageType->effectType == DamageType::EffectType::Fire)
 	{
-		switch (source)
-		{
-			case DamageSource::Impact:
-			{
-				static const std::list<int> damageDistribution = {0, 5, 6, 7, 8, 9, 10};
-				damage = pickRandom(state.rng, damageDistribution);
-				break;
-			}
-			case DamageSource::Hazard:
-				damage = randBoundsInclusive(state.rng, 1, 12);
-				break;
-			case DamageSource::Debuff:
-				damage = randBoundsInclusive(state.rng, 5, 10);
-				break;
-		}
+		static const std::list<int> damageDistribution = {0, 5, 6, 7, 8, 9, 10};
+		damage = pickRandom(state.rng, damageDistribution);
 	}
 	else if (damageType->explosive) // explosive deals 50-150% damage
 	{
@@ -1796,29 +1792,6 @@ bool BattleUnit::applyDamage(GameState &state, int power, StateRef<DamageType> d
 		damage = 0;
 	}
 
-	// Catch on fire
-	if (damageType->effectType == DamageType::EffectType::Fire)
-	{
-		bool catchOnFire = false;
-		switch (source)
-		{
-			case DamageSource::Impact:
-				catchOnFire = damage > 0;
-				break;
-			case DamageSource::Hazard:
-				catchOnFire = randBoundsExclusive(state.rng, 0, 100) <
-				              damageType->dealDamage(40, damageModifier);
-				break;
-			case DamageSource::Debuff:
-				break;
-		}
-		if (catchOnFire)
-		{
-			fireDebuffTicksRemaining =
-			    (unsigned int)damageType->dealDamage(5 * TICKS_PER_TURN, damageModifier);
-			fireDebuffTicksAccumulated = 0;
-		}
-	}
 	damage = damageType->dealDamage(damage, damageModifier);
 
 	// Smoke, fire and stun damage does not damage armor.
@@ -1865,9 +1838,10 @@ bool BattleUnit::applyDamage(GameState &state, int power, StateRef<DamageType> d
 	}
 
 	// Apply damage according to type
-	if (damageType->explosive && damageType->effectType == DamageType::EffectType::None)
+	if (damageType->explosive && damageType->effectType == DamageType::EffectType::None &&
+	    source != DamageSource::Hazard)
 	{
-		// Deal 1/8 of explosive damage as stun
+		// Deal 1/8 of explosive damage as stun (blasts deal their stun hit apart)
 		int stunDamage = damage / 8;
 		applyDamageDirect(state, stunDamage, false, bodyPart, power, attacker);
 		damage -= stunDamage;
@@ -2196,23 +2170,6 @@ void BattleUnit::updateStateAndStats(GameState &state, unsigned int ticks)
 			enzymeDebuffTicksAccumulated -= TICKS_PER_ENZYME_EFFECT;
 
 			applyEnzymeEffect(state);
-		}
-	}
-
-	// Process fire
-	if (fireDebuffTicksRemaining > 0)
-	{
-		fireDebuffTicksAccumulated += ticks;
-		while (fireDebuffTicksAccumulated >= TICKS_PER_FIRE_EFFECT && fireDebuffTicksRemaining > 0)
-		{
-			fireDebuffTicksAccumulated -= TICKS_PER_FIRE_EFFECT;
-
-			// Damage (power is irrelevant here)
-			applyDamage(state, 1, {&state, "DAMAGETYPE_INCENDIARY"}, BodyPart::Body,
-			            DamageSource::Debuff);
-
-			// Finally, reduce debuff
-			fireDebuffTicksRemaining -= TICKS_PER_FIRE_EFFECT;
 		}
 	}
 }
@@ -4268,14 +4225,134 @@ void BattleUnit::applyEnzymeEffect(GameState &state)
 
 void BattleUnit::spawnEnzymeSmoke(GameState &state)
 {
-	// FIXME: Ensure this is proper, for now just emulating vanilla crudely
-	// This makes smoke spawned by enzyme grow smaller when debuff runs out
-	int divisor = std::max(1, 36 / enzymeDebuffIntensity);
-	StateRef<DamageType> smokeDamageType = {&state, "DAMAGETYPE_SMOKE"};
-	// Power of 0 means no spread
-	state.current_battle->placeHazard(state, owner, {&state, id}, smokeDamageType, position,
-	                                  smokeDamageType->hazardType->getLifetime(state), 0, divisor,
-	                                  false);
+	// The original adds random(10) + 2 x the enzyme counter to the smoke here, at most 63
+	BattleHazardMap::addSmoke(state, position,
+	                          randBoundsInclusive(state.rng, 0, 10) + 2 * enzymeDebuffIntensity);
+}
+
+// doc/explosions-and-hazards-spec.md 4.2
+void BattleUnit::applyBurnHit(GameState &state, int strength)
+{
+	static const BodyPart PARTS[] = {BodyPart::Body, BodyPart::Legs, BodyPart::Helmet,
+	                                 BodyPart::LeftArm, BodyPart::RightArm};
+	applyDamage(state, (strength + 19) / 20, {&state, "DAMAGETYPE_INCENDIARY"},
+	            PARTS[randBoundsInclusive(state.rng, 0, 4)], DamageSource::Hazard, burningAttacker);
+}
+
+// doc/explosions-and-hazards-spec.md 4.1
+void BattleUnit::applyHazardEffect(GameState &state)
+{
+	if (isDead() || retreated || !tileObject)
+	{
+		return;
+	}
+	static const BodyPart PARTS[] = {BodyPart::Body, BodyPart::Legs, BodyPart::Helmet,
+	                                 BodyPart::LeftArm, BodyPart::RightArm};
+	auto &b = *state.current_battle;
+	Vec3<int> tile = position;
+	auto cool = [this](int amount)
+	{
+		if (burning == 0)
+		{
+			return;
+		}
+		if (burning <= amount)
+		{
+			burning = 0;
+			burningAttacker.clear();
+		}
+		else
+		{
+			burning -= amount;
+		}
+	};
+
+	if (burning > 0)
+	{
+		// The spread keeps the original's test for the map's edge and top level; the burn hit and
+		// the cooling happen everywhere (spec 7.6)
+		if (tile.x > 0 && tile.x < b.size.x - 1 && tile.y > 0 && tile.y < b.size.y - 1 &&
+		    tile.z < b.size.z - 1)
+		{
+			BattleHazardMap::spreadFire(state, tile, burning);
+		}
+		applyBurnHit(state, burning);
+		cool(4);
+		if (isDead())
+		{
+			return;
+		}
+	}
+
+	uint8_t hazard = BattleHazardMap::get(state, tile);
+	if (hazard == 0)
+	{
+		return;
+	}
+	int value = BattleHazardMap::strength(hazard);
+	auto part = PARTS[randBoundsInclusive(state.rng, 0, 4)];
+	switch (BattleHazardMap::kind(hazard))
+	{
+		case BattleHazard::KIND_SMOKE:
+		{
+			cool(8);
+			int amount = value / 16 + 1;
+			StateRef<DamageType> dtSmoke = {&state, "DAMAGETYPE_SMOKE"};
+			if (stunDamage + amount < 255)
+			{
+				applyDamage(state, amount, dtSmoke, BodyPart::Helmet, DamageSource::Hazard);
+			}
+			else
+			{
+				applyDamageDirect(state,
+				                  dtSmoke->dealDamage(amount / 2, agent->type->damage_modifier),
+				                  false, BodyPart::Helmet, 0, nullptr, false);
+			}
+			break;
+		}
+		case BattleHazard::KIND_ALIEN_GAS:
+			cool(4);
+			if (stunDamage + value + 16 < 255)
+			{
+				applyDamage(state, value + 16, {&state, "DAMAGETYPE_ANTI-ALIEN_GAS"}, part,
+				            DamageSource::Hazard);
+			}
+			break;
+		case BattleHazard::KIND_FIRE:
+		{
+			int intensity = BattleHazardMap::fireIntensity(value);
+			int health = agent->modified_stats.health;
+			applyBurnHit(state, intensity);
+			if (agent->modified_stats.health < health && !isDead() && burning < intensity)
+			{
+				burning = intensity;
+				burningAttacker.clear();
+			}
+			break;
+		}
+		case BattleHazard::KIND_STUN_GAS:
+			cool(4);
+			if (stunDamage + value + 32 < 255)
+			{
+				applyDamage(state, value + 32, {&state, "DAMAGETYPE_STUN_GAS"}, part,
+				            DamageSource::Hazard);
+			}
+			break;
+	}
+}
+
+// doc/explosions-and-hazards-spec.md 4.3
+void BattleUnit::applyHazardTurnBased(GameState &state, int timeUnits)
+{
+	if (state.current_battle->mode != Battle::Mode::TurnBased || initialTU <= 0)
+	{
+		return;
+	}
+	int count = timeUnits * 400 / initialTU / 16;
+	for (int i = 0; i < count && !isDead() && isConscious(); i++)
+	{
+		applyHazardEffect(state);
+	}
 }
 
 void BattleUnit::sendAgentEvent(GameState &state, GameEventType type, bool checkOwnership,
@@ -4675,7 +4752,8 @@ void BattleUnit::dropDown(GameState &state)
 	setBodyState(state, target_body_state);
 	startFalling(state);
 	brainSucker.clear();
-	fireDebuffTicksRemaining = 0;
+	burning = 0;
+	burningAttacker.clear();
 	enzymeDebuffIntensity = 0;
 	moraleState = MoraleState::Normal;
 	BodyState targetState = isDead() ? BodyState::Dead : BodyState::Downed;
