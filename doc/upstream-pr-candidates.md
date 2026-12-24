@@ -492,6 +492,33 @@ its own. Upstream's hostility bands are `x < -50` (the fork's organisations work
 - **Depends on:** none
 - **Status:** candidate, not opened.
 
+### pr/og-assign-colours: Assign screen: show selection by name colour, not boxes
+
+- **Fork commits:** 046d3d71
+- **Scope:** `AgentAssignment` draws agent and craft names in the original's selected / not
+  selected colours and base and building names in its header colour (copies of the font palette),
+  and no longer draws boxes; `Label::setPalette` added. Closes upstream issue #1201.
+- **Spec file:** doc/agent-screens-spec.md, section 5
+- **Test:** none: drawing only, checked with screenshots
+- **Upstream code:** same as the fork's
+- **Depends on:** none
+- **Status:** candidate, not opened.
+
+### pr/og-equipment-panel: Equipment screen: the original's item panel and armour slots
+
+- **Fork commits:** fb1e8e68
+- **Scope:** `AEquipmentSheet` shows the original's lines (no Storage, type armour, fire rate
+  1000 / reload, range / 16, rounds left, clip lines, researched clips, turn rate); the FULL
+  layout's armour slots take the original's rectangles. Could be split into the panel and the
+  slots.
+- **Spec file:** doc/agent-screens-spec.md, section 6
+- **Test:** tests/test_og_agent_slots.cpp (upstream: add to TEST_LIST or a test_serialize-style
+  block until ci/auto-register-tests merges); the panel is checked with screenshots
+- **Upstream code:** same for the sheet; upstream's `extract_agent_types.cpp` differs elsewhere
+  but has the same slot code
+- **Depends on:** none
+- **Status:** candidate, not opened.
+
 ## Explosions, fire, smoke and gas
 
 <!-- lane: hazards. Entries below this line. -->
