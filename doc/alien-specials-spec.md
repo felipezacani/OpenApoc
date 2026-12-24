@@ -41,6 +41,13 @@ of Poppers times the game speed, times 0.5), about 1 - (1 - v / (v + 1000)) ^ 0.
 tick; it then explodes and is removed without the death routine (`0x6CAE0`). In turn-based play it
 blows up as soon as v is above 0 (`0xBD3E0`, `0xC1470`, `0xBE931`).
 
+Only Poppers the computer controls take part: the routine skips a Popper whose controlling side
+(unit +0x24) is not the side the AI is working for (`0xE6D64`, set by the AI layers), unless the
+debug switch `0xE6D66` (a command-line option, `0x1046E`) is on. A Popper under the player's
+control, mind-controlled for instance, never blows itself up; the player sets its bomb off from
+the hand (`0x3C600` -> `0x58D60` -> `0x6CAE0`), the same explosion and removal without the death
+routine.
+
 ## 4. Proximity mines and Boomeroids (`0x58830`, `0x581C0`, `0x58CA0`)
 
 On every step of a moving unit (`0x58830`), each armed proximity item lying on the ground on the
@@ -71,8 +78,10 @@ Fixed in the fork (commit "Multiworms, Poppers and proximity items follow the or
   that was not flying and blew it up within about 2 tiles, always. Now
   `BattleAIOriginal::popperStep` weighs the blast (`blastValue`, the Popper left out) and rolls the
   chance per original tick; the blowing up does not count as a death for morale. It runs for
-  Poppers of the organisations the original's AI controls; a Popper under the player's control
-  does not blow itself up (the player sets its bomb off from the hand).
+  Poppers of the organisations the original's AI controls, as in the original (above).
+- **Popper set off by the player** (section 3): OpenApoc's use of the bomb killed the Popper
+  through the normal death, so the player's squad took the death's morale loss; now it is the
+  blast without the death's morale effects ("A Popper under the player's control", fork commit).
 - **Proximity items** (section 4): OpenApoc set them off at once, for a unit on any level. Now
   only for a unit on the item's level, and in real time after the fuse above (in turn-based play
   OpenApoc's item timers count whole turns, so the item still goes off at once there).

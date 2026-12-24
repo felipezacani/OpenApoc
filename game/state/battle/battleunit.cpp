@@ -5838,8 +5838,12 @@ bool BattleUnit::useItem(GameState &state, sp<AEquipment> item)
 			useBrainsucker(state);
 			break;
 		case AEquipmentType::Type::Popper:
+			// The bomb goes off and the Popper is gone, without the death's effects on morale
+			// (doc/alien-specials-spec.md section 3)
+			die(state, nullptr, true, false);
+			return true;
 		case AEquipmentType::Type::Spawner:
-			// Just suicide, explosion/spawn will happen automatically
+			// Just suicide, spawn will happen automatically
 			die(state);
 			return true;
 	}

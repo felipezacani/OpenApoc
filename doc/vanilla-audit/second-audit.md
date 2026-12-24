@@ -243,7 +243,7 @@ main loop, `0x109E6`, `0x109F5`), so +11 per round or per side. Either way far f
 
 #### I2 Popper's live explosion (medium)
 
-**Fixed** in the fork ("Multiworms, Poppers and proximity items follow the original"): `BattleAIOriginal::popperStep`; rule in [alien-specials-spec.md](../alien-specials-spec.md) section 3. **Correction:** the time step is the Popper count x game speed x 0.5 (`0xE29F5`), and the chance is applied as 1 - (1 - v / (v + 1000)) ^ step against `random(999)`. Not covered: a Popper under the player's control (OpenApoc's player side has no such step).
+**Fixed** in the fork ("Multiworms, Poppers and proximity items follow the original"): `BattleAIOriginal::popperStep`; rule in [alien-specials-spec.md](../alien-specials-spec.md) section 3. **Correction:** the time step is the Popper count x game speed x 0.5 (`0xE29F5`), and the chance is applied as 1 - (1 - v / (v + 1000)) ^ step against `random(999)`. A Popper under the player's control is left out by the original too (`0x6C750` takes only Poppers whose controlling side is the AI's); the player's use of the bomb is the blast without the death's morale effects (fork commit "A Popper under the player's control follows the original").
 
 **Original.** `0x6C750` (every tick, through `0x6AF70`) takes one popper per call, cycling: alive,
 conscious, and in turn-based play only on its side's turn. For every live, conscious unit that the

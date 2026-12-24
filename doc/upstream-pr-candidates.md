@@ -948,6 +948,18 @@ its own. Upstream's hostility bands are `x < -50` (the fork's organisations work
 - **Depends on:** pr/og-morale-check.
 - **Status:** candidate, not opened.
 
+### pr/og-player-popper: A Popper set off by the player has no death morale
+
+- **Fork commits:** "A Popper under the player's control follows the original"
+- **Scope:** `BattleUnit::useItem` for the Popper's bomb calls `die(state, nullptr, true, false)`.
+- **Spec file:** doc/alien-specials-spec.md section 3.
+- **Test:** `checkPlayerPopper` in tests/test_og_alien_specials.cpp (its first half needs the
+  fork's original battle AI; upstream keeps only the hand use).
+- **Upstream code:** `die` has no `deathMorale` parameter upstream; it comes with
+  pr/og-popper-blast.
+- **Depends on:** pr/og-popper-blast for the parameter.
+- **Status:** candidate, not opened.
+
 ### pr/og-psi-links-tb: Turn-based psionic links step between rounds
 
 - **Fork commits:** "Turn-based psionic links step between rounds"

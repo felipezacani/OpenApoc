@@ -180,6 +180,46 @@ void checkPopperBlast()
 	check(battle.explosions.size() > explosions, "with its bomb");
 }
 
+void checkPlayerPopper()
+{
+	auto state = startBattle();
+	auto &battle = *state->current_battle;
+	auto poppers = unitsOfType(*state, "AGENTTYPE_POPPER");
+	auto popper = poppers.front();
+	auto alien = poppers.back();
+	popper->changeOwner(*state, state->getPlayer());
+	popper->setPosition(*state, alien->position + Vec3<float>{1, 0, 0});
+	battle.visibleUnits[popper->owner].insert({state.get(), alien->id});
+	if (!battle.originalAI)
+	{
+		battle.originalAI = mksp<BattleAIOriginal>();
+	}
+	for (int i = 0; i < 50; i++)
+	{
+		battle.originalAI->update(*state, BattleAIOriginal::OG_TICK);
+	}
+	check(!popper->isDead(), "a Popper under the player's control does not blow itself up");
+	// Set off from the hand: the bomb goes off, without the death's morale effects
+	auto soldier = firstUnit(*state, state->getPlayer());
+	soldier->agent->modified_stats.morale = 50;
+	sp<AEquipment> bombItem;
+	for (auto &e : popper->agent->equipment)
+	{
+		if (e->type->type == AEquipmentType::Type::Popper)
+		{
+			bombItem = e;
+		}
+	}
+	check((bool)bombItem, "the Popper carries its bomb");
+	const auto explosions = battle.explosions.size();
+	if (bombItem)
+	{
+		popper->useItem(*state, bombItem);
+	}
+	check(popper->isDead() && battle.explosions.size() > explosions, "the player sets it off");
+	check(soldier->agent->modified_stats.morale == 50, "nobody's morale changes");
+}
+
 void checkProximity()
 {
 	auto state = startBattle();
@@ -232,6 +272,7 @@ int main(int argc, char **argv)
 	checkMultiworm();
 	checkPopperDeath();
 	checkPopperBlast();
+	checkPlayerPopper();
 	checkProximity();
 
 	if (failed)
