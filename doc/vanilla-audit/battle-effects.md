@@ -327,8 +327,9 @@ burst for launched pods (the Ufopaedia says so) was not checked.
 - `0x23150`: in battle kind 2, aliens standing in line-of-sight blocks with spawn type 1 do not
   count as enemies. Purpose not identified. **Partly settled**: battle kind 2 is base defence
   (UFO2P writes its scenario type 1 building, 2 base defence, 3 UFO, 4 raid into scenario +0x38);
-  the block byte is the raw spawn type, which OpenApoc's base maps do not keep, so the rule is not
-  followed (battle-end-spec.md section 4).
+  the block byte is the raw spawn type. **Settled**: in the base map, type 1 blocks are only in the
+  two alien containment facilities, so aliens inside the containment do not count; followed
+  (battle-end-spec.md section 4).
 - Turn-based state routines `0xBFD40`..`0xC1280` (copies of the real-time ones) not read.
 - Explosion kinds 0..4 (`0x3009A0`) not mapped to damage types; the depletion source of each item
   not traced.

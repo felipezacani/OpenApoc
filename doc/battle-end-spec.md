@@ -100,7 +100,10 @@ conscious (stun below health), unless it is a Multiworm Egg, a Chrysalis or the 
 (type ids 1, 5 and 21). The Queenspawn counts. A unit belongs to the enemy when its side and the
 player's are hostile in either direction. One more exclusion applies in base defence battles
 (battle kind 2): an alien standing in a line-of-sight block whose raw spawn type is 1 does not
-count (`0x23150`, block byte +0x84).
+count (`0x23150`, the unit's current block +0x2C0, block byte +0x84). In the base map those
+blocks are only in the two alien containment facilities (sector files `37SEC30`, Alien
+Containment, one block; `37SEC31`, Advanced Alien Containment, four cells), so an alien inside
+the containment does not keep the battle going.
 
 | Player's side fighting | Enemy fighting | Result |
 |---|---|---|
@@ -155,11 +158,14 @@ the results, so no alien is taken, alive or dead; the items are recovered as for
 
 **OpenApoc:**
 
-- `Battle::checkMissionEnd` follows the table, except that with nobody fighting on either side it
-  ends the battle as a loss (or a win at a disabled alien building), where the original waits. The
-  original's wait only ends when someone wakes up or the player aborts, so OpenApoc keeps its own
-  outcome here. The base defence exclusion is not followed: OpenApoc's base maps do not keep the
-  raw spawn type of their blocks. Civilians are left out of the check, as before.
+- `Battle::checkMissionEnd` follows the table and the base defence exclusion: the extractor marks
+  the base map's raw spawn type 1 blocks as `alien_containment`, and an alien whose tile is in
+  such a block does not count in a base defence. (Before: OpenApoc dropped those blocks' type,
+  and an alien in the containment kept the battle going.) Civilians are left out of the check, as
+  before.
+- With nobody fighting on either side OpenApoc ends the battle as a loss (or a win at a disabled
+  alien building), where the original waits. The original's wait only ends when someone wakes up
+  or the player aborts, so OpenApoc keeps its own outcome here.
 - `buildingCanBeDisabled` is set only at buildings owned by the aliens; `tryDisableBuilding` uses
   the Spawning Chamber's units (eggs are now mission objectives, as the Queenspawn was) or the
   features read from TACP's table by the extractor (`TACP::alien_building_objectives`); disabling
