@@ -24,7 +24,8 @@ namespace OpenApoc
 MainMenu::MainMenu() : Stage(), mainmenuform(ui().getForm("mainmenu"))
 {
 	auto versionLabel = mainmenuform->findControlTyped<Label>("VERSION_LABEL");
-	versionLabel->setText(OPENAPOC_VERSION);
+	// The original's picture is used, so the label names the program running it
+	versionLabel->setText(format("OpenApoc {0}", OPENAPOC_VERSION));
 	updateSoundButton();
 #ifndef NDEBUG
 	auto debugButton = mainmenuform->findControlTyped<Control>("BUTTON_DEBUG");

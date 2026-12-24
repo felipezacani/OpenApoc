@@ -215,7 +215,9 @@ not used by any code in the city program.
 
 **Fixed (6cde8c07):** both menus use the original's pictures, bar positions, labels and the main
 menu's Enter and L keys. OpenApoc's arenas and credits are smaller buttons below the bars; the Load
-entry is always there. Before: **OpenApoc** drew both menus on TITLES.PCX with its own buttons.
+entry is always there. Before: **OpenApoc** drew both menus on TITLES.PCX with its own buttons. The
+version line in the top left corner reads "OpenApoc" and the version, so the original's picture is
+never shown without the name of the program using it (asked on upstream #1807, 2026-12-24).
 
 **Confidence/open:** high (read from code and checked against the pictures; overlay renders were
 made in the scratchpad, not kept). Font colours (settled 2026-12-24): SMALFONT (`0x27B60`) maps
