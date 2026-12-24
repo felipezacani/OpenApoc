@@ -527,6 +527,11 @@ can be discussed):
 
 - Units of the original's body kind 2 have a sixth body part that OpenApoc does not model; only
   the Multiworm is affected, slightly ([explosions-and-hazards-spec.md](explosions-and-hazards-spec.md) 4.4).
-- Morale is capped at 100 ([morale-spec.md](morale-spec.md)).
+- A unit in a morale state takes no positioning moves of its own and shoots at the nearest enemy
+  its side sees: the original's engine positioning (`0x67110` / `0x673A0`) and target scoring
+  (`0x67B60`) are not ported yet ([morale-spec.md](morale-spec.md) section 8; the units lane's
+  flee tile work covers part of it).
+- Line-of-sight block links differ by unit type in OpenApoc; the original's are the same for
+  every unit ([morale-spec.md](morale-spec.md) section 8).
 - Two unused fields stay in saves: `BattleUnit::moraleStateTicksRemaining` and
   `AgentType::spreadHazardMinPower` / `spreadHazardMaxPower`.
