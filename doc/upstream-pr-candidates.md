@@ -689,12 +689,14 @@ its own. Upstream's hostility bands are `x < -50` (the fork's organisations work
 
 - **Fork commits:** "A kill adds the victim's value to the commendation points"
 - **Scope:** `Agent::incrementKillCount` takes the victim's value (agent type score + 2 per
-  rank) instead of adding 1; `BattleUnit::recordKill` passes it.
+  rank, `BattleUnit::getValue()`) instead of adding 1; `BattleUnit::recordKill` passes it.
 - **Spec file:** doc/commendations-spec.md, from doc/screens-and-periodic-steps-spec.md section 5
   (the +0x2C and victim's value bullets).
 - **Test:** tests/test_og_commendations.cpp (upstream: add to a test_serialize-style block until
   ci/auto-register-tests merges).
 - **Upstream code:** same as the fork's (`victoryPoints` and medals are upstream, 3177db69).
+  `getValue()` comes from the battle end lane's unit value candidate; without it, add the one-line
+  value function with this change.
 - **Depends on:** none.
 - **Status:** candidate, not opened.
 
