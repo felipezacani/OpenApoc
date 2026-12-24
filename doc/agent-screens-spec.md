@@ -86,7 +86,10 @@ the agent's position (`0x7AED0`). OpenApoc does the same (`gameevent.cpp`, "Unit
   From play (upstream issue #1201): names and vehicles are dim, and turn bright when selected, one
   by one or all of a vehicle's crew by selecting the vehicle; OpenApoc draws boxes instead. Which
   colour value means what was not traced.
-- **Agent equipment screen.** The item panel strings (29.11-29.13, 29.19-29.28: Weight,
-  Protection, Power, Accuracy, Fire rate, Range, Speed, Turn rate, Ammo Type) are drawn by
-  `0x86F00`-`0x873A0`; the slot layout and the weight display were not compared with OpenApoc's
-  `AEquipmentSheet`.
+- **Agent equipment screen.** The item panel (`0x86E00`-`0x873A0`) draws each stat as a label,
+  a value and a bar (`0x87450`): Weight (bar scale 500), then for a weapon with its clip Power,
+  Accuracy (100 - stored), Fire rate (1000 / reload) and Range (stored / 16), then "Ammo Type:"
+  or "Ammo types:", and for a clip Power and "Rounds" ("(Recharges)" when it recharges). It has
+  no storage-space line; OpenApoc's `AEquipmentSheet` adds "Storage" as its second line, and the
+  same sheet serves the buy and sell screen, so removing it there needs that screen checked
+  first. The armour lines, the slot layout and the total weight display were not compared.
