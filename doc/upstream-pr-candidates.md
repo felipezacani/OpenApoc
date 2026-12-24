@@ -350,6 +350,19 @@ Our upstream PRs already open are #1790-#1811; they are not repeated here.
 - **Depends on:** none.
 - **Status:** candidate, not opened.
 
+### pr/og-gate-placement: Dimension gates placed and moved as in the original
+
+- **Fork commits:** "City: Dimension gates placed and moved as in the original"
+- **Scope:** `City::canPlacePortal` (3 x 3 x 3 box, scenery only), the human city's initial gates
+  (uniform over the map, levels 3..8) and their move at each incursion (5 tries within
+  2 x week + 15, redrawn inside 10..130, levels 3..9); the unused `curPortalPosList` member goes.
+- **Spec file:** doc/dimension-gates-spec.md, from doc/city-rules-spec.md section 11
+- **Test:** tests/test_og_gate_rules.cpp, the placement part (upstream: add to TEST_LIST or a
+  test_serialize-style block until ci/auto-register-tests merges)
+- **Upstream code:** same as the fork's (city.cpp `generatePortals`, `canPlacePortal`, city.h).
+- **Depends on:** none.
+- **Status:** candidate, not opened.
+
 ## Bases
 
 <!-- lane: bases. Entries below this line. -->

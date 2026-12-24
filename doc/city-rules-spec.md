@@ -164,6 +164,19 @@ minute off wrecks, about twice the normal rate.
 
 ## 11. Dimension gates
 
+**Where the gates are** (UFO2P `0x6EB10` at the new game, `0x70790` at each incursion; the
+original's map is 100 x 100 x 10, OpenApoc's tiles are its + 20 in x and y and + 1 in z). A gate
+needs the 3 x 3 x 3 box around it free of scenery; cells outside the map count as free.
+- New game: each of the three human-city gates is drawn at x, y = random(99), level 2 +
+  random(6), and drawn again (no limit) until x and y are at most 97, the level at most 7 and the
+  box is free. So gates start anywhere on the map, evenly.
+- At each incursion every gate tries up to 5 times a spot within 2 x week + 15 tiles of where it
+  was (x and y each old - (2w + 15) + random(4w + 30), each drawn again until it is no more than
+  10 tiles outside the map) at level 2 + random(6); the first free spot is taken, else the gate
+  stays. The spread grows by 2 tiles a week.
+OpenApoc drew the first gates around the centre (a normal distribution), clamped moved gates to
+the map's edge, weighted the levels to the top and used a larger clearance test with 1000 tries.
+
 **A craft that cannot pass** (UFO2P `0x3AC90`, test at `0x3AD45`). A craft tries to pass when it
 stands on a gate cell of the shown city: an X-COM craft with a move order, or an alien craft that
 is giving up. Whether it may pass is the type's rule (section 12). If it may not, nothing happens:

@@ -590,6 +590,10 @@ uniform in OpenApoc terms), and the clearance test is a different shape (`canPla
 tries). Initial human gates come from a normal distribution around tile 70 (original 50), sd 25,
 so they start near the centre instead of anywhere. Impact low: it changes where UFOs come from.
 
+**Fixed**: "City: Dimension gates placed and moved as in the original" (doc/city-rules-spec.md
+11). Rechecked: the original's box test counts only map tiles (3 x 3 x 3 around the gate), and a
+new game's gates are drawn with no try limit.
+
 #### C12 Building workforce after damage
 
 Original new game (`0x14FC0`, per building): maximum workforce +0xC0 = function workers per tile

@@ -331,22 +331,23 @@ void City::weeklyLoop(GameState &state)
 
 bool City::canPlacePortal(Vec3<float> position)
 {
-	if (!(map->tileIsValid(position) && map->getTile(position)->ownedObjects.empty()))
+	// The 3 x 3 x 3 box around the gate holds no scenery; tiles outside the map count as empty
+	// (doc/city-rules-spec.md 11)
+	const Vec3<int> centre = position;
+	for (int z = -1; z <= 1; z++)
 	{
-		return false;
-	}
-
-	for (int i = 1; i < 5; i++)
-	{
-		for (int x = -1; x <= 1; x++)
+		for (int y = -1; y <= 1; y++)
 		{
-			for (int y = -1; y <= 1; y++)
+			for (int x = -1; x <= 1; x++)
 			{
-				for (int z = -2; z <= 2; z++)
+				const Vec3<int> tile = centre + Vec3<int>{x, y, z};
+				if (!map->tileIsValid(tile))
 				{
-					const auto newTile = position + Vec3<float>(x * i, y * i, z);
-
-					if (!(map->tileIsValid(newTile) && map->getTile(newTile)->ownedObjects.empty()))
+					continue;
+				}
+				for (auto &o : map->getTile(tile)->ownedObjects)
+				{
+					if (o->getType() == TileObject::Type::Scenery)
 					{
 						return false;
 					}
@@ -359,8 +360,14 @@ bool City::canPlacePortal(Vec3<float> position)
 
 void City::generatePortals(GameState &state)
 {
-	const static auto zWeight = {1, 1, 3, 4, 6};
-	const static double portalDev = 25.0;
+	auto placeGate = [&](Vec3<int> pos)
+	{
+		auto doodad = mksp<Doodad>(Vec3<float>{pos} + Vec3<float>{0.5f, 0.5f, 0.5f},
+		                           StateRef<DoodadType>{&state, "DOODAD_6_DIMENSION_GATE"});
+		doodad->voxelMap = state.city_common_image_list->portalVoxelMap;
+		map->addObjectToMap(doodad);
+		this->portals.push_back(doodad);
+	};
 
 	if (portals.empty())
 	{
@@ -368,11 +375,7 @@ void City::generatePortals(GameState &state)
 		{
 			for (auto &p : initial_portals)
 			{
-				auto doodad = mksp<Doodad>((Vec3<float>)p + Vec3<float>{0.5f, 0.5f, 0.5f},
-				                           StateRef<DoodadType>{&state, "DOODAD_6_DIMENSION_GATE"});
-				doodad->voxelMap = state.city_common_image_list->portalVoxelMap;
-				map->addObjectToMap(doodad);
-				this->portals.push_back(doodad);
+				placeGate(p);
 			}
 			auto pos = pickRandom(state.rng, initial_portals);
 			cityViewScreenCenter = pos;
@@ -382,31 +385,25 @@ void City::generatePortals(GameState &state)
 			// FIXME: Implement portals in alien city staying where they are
 			// and starting where they should (Need to be linked to portals in human city)
 
-			static const int iterLimit = 1000;
-			for (auto &p : portals)
-			{
-				p->remove(state);
-			}
-			this->portals.clear();
-
-			std::normal_distribution<double> xyPos(70.0, portalDev);
-			std::discrete_distribution<int> zPos(zWeight.begin(), zWeight.end());
-
+			// The original's new game (UFO2P 0x6EB10): anywhere on the 100 x 100 map, levels 2 to
+			// 8, drawn again until the box around it is free (OpenApoc adds 20 to x and y and 1
+			// to z)
+			static const int iterLimit = 100000;
 			for (int p = 0; p < 3; p++)
 			{
 				for (int i = 0; i < iterLimit; i++)
 				{
-					Vec3<float> pos(std::clamp(static_cast<int>(xyPos(state.rng)), 20, 120),
-					                std::clamp(static_cast<int>(xyPos(state.rng)), 20, 120),
-					                zPos(state.rng) + 4);
+					const int x = randBoundsInclusive(state.rng, 0, 99);
+					const int y = randBoundsInclusive(state.rng, 0, 99);
+					const int z = 2 + randBoundsInclusive(state.rng, 0, 6);
+					if (x + 2 >= 100 || y + 2 >= 100 || z + 2 >= 10)
+					{
+						continue;
+					}
+					const Vec3<int> pos = {x + 20, y + 20, z + 1};
 					if (canPlacePortal(pos))
 					{
-						auto doodad =
-						    mksp<Doodad>(pos + Vec3<float>{0.5f, 0.5f, 0.5f},
-						                 StateRef<DoodadType>{&state, "DOODAD_6_DIMENSION_GATE"});
-						doodad->voxelMap = state.city_common_image_list->portalVoxelMap;
-						map->addObjectToMap(doodad);
-						this->portals.push_back(doodad);
+						placeGate(pos);
 						break;
 					}
 				}
@@ -417,59 +414,43 @@ void City::generatePortals(GameState &state)
 	{
 		if (this->id == "CITYMAP_HUMAN")
 		{
-			curPortalPosList.clear();
-
-			static const int iterLimit = 1000;
+			// Each incursion moves every gate (UFO2P 0x70790): up to 5 tries at a spot within
+			// 2 x week + 15 tiles, redrawn until it is no more than 10 tiles outside the map;
+			// a gate that finds no free spot stays
+			std::list<Vec3<int>> oldPositions;
 			for (auto &p : portals)
 			{
-				curPortalPosList.push_back(p->position);
+				oldPositions.push_back(p->position);
 				p->remove(state);
 			}
 			this->portals.clear();
 
-			int week = state.gameTime.getWeek();
-			int offset = (2 * week) + 15;
-			std::uniform_int_distribution<int> newxyOffset(-offset, offset);
-			std::discrete_distribution<int> newzPos(zWeight.begin(), zWeight.end());
-
-			for (int p = 0; p < 3; p++)
+			const int week = state.gameTime.getWeek();
+			const int offset = 2 * week + 15;
+			const int span = 4 * week + 30;
+			auto draw = [&](int from)
 			{
-				bool portalPlaced = false;
-				for (int i = 0; i < iterLimit; i++)
+				int v;
+				do
 				{
-					Vec3<float> newPos(std::clamp(newxyOffset(state.rng) +
-					                                  static_cast<int>(curPortalPosList.back().x),
-					                              20, 120),
-					                   std::clamp(newxyOffset(state.rng) +
-					                                  static_cast<int>(curPortalPosList.back().y),
-					                              20, 120),
-					                   newzPos(state.rng) + 4);
-
+					v = from - offset + randBoundsInclusive(state.rng, 0, span);
+				} while (v < 10 || v > 130);
+				return v;
+			};
+			for (auto &old : oldPositions)
+			{
+				Vec3<int> pos = old;
+				for (int i = 0; i < 5; i++)
+				{
+					const Vec3<int> newPos = {draw(old.x), draw(old.y),
+					                          3 + randBoundsInclusive(state.rng, 0, 6)};
 					if (canPlacePortal(newPos))
 					{
-						auto doodad =
-						    mksp<Doodad>(newPos + Vec3<float>{0.5f, 0.5f, 0.5f},
-						                 StateRef<DoodadType>{&state, "DOODAD_6_DIMENSION_GATE"});
-						doodad->voxelMap = state.city_common_image_list->portalVoxelMap;
-						map->addObjectToMap(doodad);
-						this->portals.push_back(doodad);
-						curPortalPosList.pop_back();
-						portalPlaced = true;
+						pos = newPos;
 						break;
 					}
 				}
-				if (!portalPlaced)
-				{
-					auto currentPos = curPortalPosList.back();
-					auto doodad =
-					    mksp<Doodad>(currentPos + Vec3<float>{0.5f, 0.5f, 0.5f},
-					                 StateRef<DoodadType>{&state, "DOODAD_6_DIMENSION_GATE"});
-					doodad->voxelMap = state.city_common_image_list->portalVoxelMap;
-					map->addObjectToMap(doodad);
-					this->portals.push_back(doodad);
-					curPortalPosList.pop_back();
-					// break;
-				}
+				placeGate(pos);
 			}
 		}
 	}

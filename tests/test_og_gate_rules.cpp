@@ -129,6 +129,61 @@ void checkArrival()
 	check(goingTo(hawk, base->building), "home in the human city");
 }
 
+// Gates are placed anywhere on the map and moved within a spread that grows by the week
+void checkPlacement()
+{
+	auto state = prepare();
+	auto &city = state->current_city;
+	int lowZ = 0, westHalf = 0, eastHalf = 0;
+	for (int run = 0; run < 60; run++)
+	{
+		for (auto &p : city->portals)
+		{
+			p->remove(*state);
+		}
+		city->portals.clear();
+		city->generatePortals(*state);
+		check(city->portals.size() == 3, "three gates");
+		for (auto &p : city->portals)
+		{
+			const Vec3<int> pos = p->position;
+			check(pos.x >= 20 && pos.x <= 117 && pos.y >= 20 && pos.y <= 117, "inside the map");
+			check(pos.z >= 3 && pos.z <= 8, "levels 2 to 7 of the original");
+			check(city->canPlacePortal(pos), "a free box");
+			lowZ += pos.z == 3 ? 1 : 0;
+			westHalf += pos.x < 45 ? 1 : 0;
+			eastHalf += pos.x > 92 ? 1 : 0;
+		}
+	}
+	check(lowZ > 0, "the lowest level is used");
+	check(westHalf > 10 && eastHalf > 10, "spread evenly, not around the centre");
+
+	// A move at week w stays within 2w + 15 tiles and no more than 10 tiles outside the map
+	const int week = state->gameTime.getWeek();
+	for (int run = 0; run < 60; run++)
+	{
+		std::vector<Vec3<int>> before;
+		for (auto &p : city->portals)
+		{
+			before.push_back(p->position);
+		}
+		city->generatePortals(*state);
+		check(city->portals.size() == 3, "still three gates");
+		int i = 0;
+		for (auto &p : city->portals)
+		{
+			const Vec3<int> pos = p->position;
+			check(std::abs(pos.x - before[i].x) <= 2 * week + 15 &&
+			          std::abs(pos.y - before[i].y) <= 2 * week + 15,
+			      "within the week's spread");
+			check(pos.x >= 10 && pos.x <= 130 && pos.y >= 10 && pos.y <= 130,
+			      "at most 10 tiles outside the map");
+			check(pos == before[i] || (pos.z >= 3 && pos.z <= 9), "levels 2 to 8 of the original");
+			i++;
+		}
+	}
+}
+
 } // namespace
 
 int main(int argc, char **argv)
@@ -152,6 +207,7 @@ int main(int argc, char **argv)
 
 	checkWaitOnGate();
 	checkArrival();
+	checkPlacement();
 
 	if (failed)
 	{
