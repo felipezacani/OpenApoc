@@ -12,6 +12,7 @@
 #include "framework/keycodes.h"
 #include "game/state/city/building.h"
 #include "game/state/gamestate.h"
+#include "game/state/rules/aequipmenttype.h"
 #include "game/state/rules/battle/damage.h"
 #include "game/state/rules/city/facilitytype.h"
 #include "game/state/rules/city/ufopaedia.h"
@@ -450,13 +451,35 @@ void UfopaediaCategoryView::setFormStats()
 				case UfopaediaEntry::Data::Equipment:
 				{
 					StateRef<AEquipmentType> ref = {state.get(), data_id};
+					if (ref->type == AEquipmentType::Type::Armor)
+					{
+						// The whole set: its total weight, then each piece's protection
+						// (doc/ufopaedia-spec.md, section 3.3)
+						const auto pieces = UfopaediaEntry::getArmourSet(*state, *ref);
+						int weight = 0;
+						for (const auto &piece : pieces)
+						{
+							weight += piece->weight;
+						}
+						statsLabels[row]->setText(tr("Weight"));
+						statsValues[row++]->setText(Strings::fromInteger(weight));
+						statsLabels[row++]->setText(tr("Protection"));
+						for (const auto &piece : pieces)
+						{
+							if (row >= statsLabels.size())
+							{
+								break;
+							}
+							statsLabels[row]->setText(piece->name);
+							statsValues[row++]->setText(Strings::fromInteger(piece->armor));
+						}
+						break;
+					}
 					statsLabels[row]->setText(tr("Weight"));
 					statsValues[row++]->setText(Strings::fromInteger(ref->weight));
 					statsLabels[row]->setText(tr("Size"));
 					statsValues[row++]->setText(
 					    format("{0}x{1}", ref->equipscreen_size.x, ref->equipscreen_size.y));
-					statsLabels[row]->setText(tr("Storage"));
-					statsValues[row++]->setText(Strings::fromInteger(ref->store_space));
 					if (ref->type == AEquipmentType::Type::Ammo ||
 					    (ref->type == AEquipmentType::Type::Weapon && ref->ammo_types.empty()))
 					{
@@ -502,10 +525,6 @@ void UfopaediaCategoryView::setFormStats()
 						statsValues[row++]->setText(tr("Depends on clip"));
 						statsLabels[row]->setText(tr("Fire Rate"));
 						statsValues[row++]->setText(tr("Depends on clip"));
-					}
-					else if (ref->type == AEquipmentType::Type::Armor)
-					{
-						// FIXME: Not implemented
 					}
 					break;
 				}

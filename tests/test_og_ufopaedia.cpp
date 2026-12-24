@@ -5,6 +5,7 @@
 #include "framework/logger.h"
 #include "game/state/city/building.h"
 #include "game/state/gamestate.h"
+#include "game/state/rules/aequipmenttype.h"
 #include "game/state/rules/city/ufopaedia.h"
 #include "game/state/shared/organisation.h"
 #include <iostream>
@@ -138,6 +139,40 @@ void checkBuildings(GameState &state)
 	check(withoutFunction == 0, "every building page has its building function");
 }
 
+// Armour pages (spec section 3.3)
+void checkArmour(GameState &state)
+{
+	auto body = state.agent_equipment["AEQUIPMENTTYPE_MEGAPOL_BODY_ARMOR"];
+	const auto pieces = UfopaediaEntry::getArmourSet(state, *body);
+	const std::vector<UString> expected = {
+	    "AEQUIPMENTTYPE_MEGAPOL_LEG_ARMOR", "AEQUIPMENTTYPE_MEGAPOL_BODY_ARMOR",
+	    "AEQUIPMENTTYPE_MEGAPOL_RIGHT_ARM_ARMOR", "AEQUIPMENTTYPE_MEGAPOL_LEFT_ARM_ARMOR",
+	    "AEQUIPMENTTYPE_MEGAPOL_HELMET"};
+	check(pieces.size() == expected.size(), "the Megapol set has five pieces");
+	int weight = 0;
+	for (size_t i = 0; i < pieces.size() && i < expected.size(); i++)
+	{
+		check(pieces[i] == state.agent_equipment[expected[i]],
+		      format("Megapol piece {0} is {1}", i, expected[i]));
+		weight += pieces[i]->weight;
+	}
+	check(weight == 55, format("the Megapol set weighs 55 (got {0})", weight));
+	check(pieces.size() == 5 && pieces[0]->armor == 42 && pieces[1]->armor == 45 &&
+	          pieces[2]->armor == 38 && pieces[3]->armor == 38 && pieces[4]->armor == 44,
+	      "Megapol protection is 42, 45, 38, 38, 44");
+
+	auto xcom = state.agent_equipment["AEQUIPMENTTYPE_X-COM_BODY_SHIELD"];
+	int xcomWeight = 0;
+	for (const auto &p : UfopaediaEntry::getArmourSet(state, *xcom))
+	{
+		xcomWeight += p->weight;
+	}
+	check(xcomWeight == 7, format("the X-COM shield set weighs 7 (got {0})", xcomWeight));
+
+	auto pistol = state.agent_equipment["AEQUIPMENTTYPE_MEGAPOL_LAWPISTOL"];
+	check(UfopaediaEntry::getArmourSet(state, *pistol).empty(), "a weapon has no armour set");
+}
+
 } // namespace
 
 int main(int argc, char **argv)
@@ -164,6 +199,7 @@ int main(int argc, char **argv)
 	checkEntries(*state);
 	checkBioTransport(*state);
 	checkBuildings(*state);
+	checkArmour(*state);
 
 	if (failed)
 	{

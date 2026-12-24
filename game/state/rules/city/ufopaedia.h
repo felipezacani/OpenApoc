@@ -14,6 +14,7 @@ class ResearchTopic;
 class LazyImage;
 class GameState;
 class BuildingFunction;
+class AEquipmentType;
 
 class UfopaediaEntry : public StateObject<UfopaediaEntry>
 {
@@ -44,6 +45,11 @@ class UfopaediaEntry : public StateObject<UfopaediaEntry>
 	// The "Alien infiltration potential" word for an infiltration speed of 1 to 5, empty for
 	// any other speed (doc/ufopaedia-spec.md, section 3.5)
 	static UString getInfiltrationPotential(int infiltrationSpeed);
+	// Armour pages: the pieces of the set an armour piece belongs to (those with its damage
+	// modifier), as the original lists them: legs, body, right arm, left arm, helmet
+	// (doc/ufopaedia-spec.md, section 3.3)
+	static std::vector<sp<AEquipmentType>> getArmourSet(const GameState &state,
+	                                                    const AEquipmentType &armour);
 };
 
 class UfopaediaCategory : public StateObject<UfopaediaCategory>

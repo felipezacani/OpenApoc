@@ -2,6 +2,7 @@
 #include "game/state/city/building.h"
 #include "game/state/city/research.h"
 #include "game/state/gamestate.h"
+#include "game/state/rules/aequipmenttype.h"
 #include "library/strings_format.h"
 #include <algorithm>
 
@@ -42,6 +43,30 @@ UString UfopaediaEntry::getInfiltrationPotential(int infiltrationSpeed)
 		default:
 			return "";
 	}
+}
+
+std::vector<sp<AEquipmentType>> UfopaediaEntry::getArmourSet(const GameState &state,
+                                                             const AEquipmentType &armour)
+{
+	static const BodyPart originalOrder[] = {BodyPart::Legs, BodyPart::Body, BodyPart::RightArm,
+	                                         BodyPart::LeftArm, BodyPart::Helmet};
+	std::vector<sp<AEquipmentType>> pieces;
+	if (armour.type != AEquipmentType::Type::Armor)
+	{
+		return pieces;
+	}
+	for (const auto part : originalOrder)
+	{
+		for (const auto &e : state.agent_equipment)
+		{
+			if (e.second->type == AEquipmentType::Type::Armor && e.second->body_part == part &&
+			    e.second->damage_modifier == armour.damage_modifier)
+			{
+				pieces.push_back(e.second);
+			}
+		}
+	}
+	return pieces;
 }
 
 std::vector<sp<UfopaediaCategory>> UfopaediaCategory::getSectionOrder(const GameState &state)
