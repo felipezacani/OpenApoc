@@ -337,3 +337,20 @@ it; nothing to do. Field +0x0A (engines 160..100) is never read.
 - Organisations, research and the vehicle AI tables are covered by their specs and were not redone.
 - Per the brief's doc rule, the findings above should go into the fork's doc/ (not done here: read
   only).
+- Found in play checks, 2026-12-24:
+  - Skirmish: OK on the equip screen never started the battle. Stage commands queued while
+    another one ran (Skirmish::resume queues REPLACEALL to the briefing when the equip screen
+    pops) were dropped since upstream commit 240bb71f iterated a copy of the queue. **Fixed**
+    (commit "Framework: carry out stage commands queued while commands run",
+    [stage-commands-spec.md](../stage-commands-spec.md)); it predates the vanilla lanes and is
+    in upstream master too.
+  - Crash quitting the game during an alien-dimension battle (`Battle::exitBattle` →
+    `Building::collapse` → `Scenery::findSupport`, `map::at`): **not a game bug**. It came
+    only from a test hook that kept the GameState in a static, so it was destroyed after
+    scenery.cpp's static direction tables at exit. Quitting from the same battle without the
+    hook exits cleanly; no change.
+  - Battle AI item layer stalling on a full spare clip for a full gun: **Fixed** (commit "Battle
+    AI: a spare clip that adds nothing is no item option", [battle-ai-spec.md](../battle-ai-spec.md)
+    section 8); the original's value has the same blind spot, an original bug not copied.
+  - Human equipment cell with a clip count of 0: **Fixed** (commit "Extractor: an equipment cell
+    with no clips gives none"), above in 2.
