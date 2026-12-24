@@ -211,6 +211,8 @@ completely, but there is no stored pointer).
   in effect. Medium.
 - Weapon toggle: OpenApoc lets the player switch weapons off (game/ui/tileview/cityview.cpp:1170,
   `VEquipment::disabled`); the original's switch +0x126 is always on (vehicle-ai-spec.md 2). Extra.
+  **Fixed**: an option, off by default ("City: The vehicle weapon switches become an option, off
+  by default").
 - Jamming: `0x564E0` (from the projectile update at `0x54B31` / `0x551E4`, every other tick) skips a
   guided missile's homing step when a vehicle hostile to its firer, within 200 units, has a working
   jammer (best general +8: Missile Evasion Matrix 40, Cloaking Field 20) and random(100) < value. It

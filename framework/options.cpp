@@ -146,6 +146,7 @@ void dumpOptionsToLog()
 	dumpOption(optionCrewQuartersCollapseKills);
 	dumpOption(optionNightlySceneryRepair);
 	dumpOption(optionRescueWreckTowing);
+	dumpOption(optionVehicleWeaponToggle);
 
 	dumpOption(optionStunHostileAction);
 	dumpOption(optionRaidHostileAction);
@@ -470,6 +471,8 @@ ConfigOptionBool
                                false);
 ConfigOptionBool optionRescueWreckTowing("OpenApoc.NewFeature", "RescueWreckTowing",
                                          tr("Rescue craft tow crashed vehicles home"), false);
+ConfigOptionBool optionVehicleWeaponToggle("OpenApoc.NewFeature", "VehicleWeaponToggle",
+                                           tr("Vehicle weapons can be switched off"), false);
 ConfigOptionBool optionStunHostileAction("OpenApoc.Mod", "StunHostileAction",
                                          tr("Stunning hurts relationships"), false);
 ConfigOptionBool optionRaidHostileAction("OpenApoc.Mod", "RaidHostileAction",

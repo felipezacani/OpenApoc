@@ -186,6 +186,19 @@ Our upstream PRs already open are #1790-#1811; they are not repeated here.
 - **Depends on:** none.
 - **Status:** candidate, not opened.
 
+### opt/vehicle-weapon-toggle: Make the vehicle weapon switches an option
+
+- **Fork commits:** "City: The vehicle weapon switches become an option, off by default"
+- **Scope:** `VEquipment::canFire` ignores `disabled` and the city view hides the weapon switches
+  unless `OpenApoc.NewFeature.VehicleWeaponToggle` is on. Upstream would likely want it on by
+  default; the PR documents that the original has no such switch.
+- **Spec file:** doc/vehicle-weapon-toggle-spec.md, from doc/city-rules-spec.md section 13
+- **Test:** the weapon part of tests/test_og_city_extras.cpp (upstream: add to TEST_LIST or a
+  test_serialize-style block until ci/auto-register-tests merges)
+- **Upstream code:** same as the fork's (vequipment.cpp `canFire`, cityview.cpp).
+- **Depends on:** none.
+- **Status:** candidate, not opened.
+
 ## Bases
 
 <!-- lane: bases. Entries below this line. -->

@@ -9,9 +9,11 @@
 #include "game/state/city/scenery.h"
 #include "game/state/city/vehicle.h"
 #include "game/state/city/vehiclemission.h"
+#include "game/state/city/vequipment.h"
 #include "game/state/gamestate.h"
 #include "game/state/rules/city/scenerytiletype.h"
 #include "game/state/rules/city/vehicletype.h"
+#include "game/state/rules/city/vequipmenttype.h"
 #include "game/state/shared/agent.h"
 #include "game/state/shared/organisation.h"
 #include <iostream>
@@ -111,6 +113,35 @@ void checkTowing()
 	config().set("OpenApoc.NewFeature.RescueWreckTowing", false);
 }
 
+// Switching a vehicle weapon off is an OpenApoc extra
+void checkWeaponToggle()
+{
+	auto state = prepare();
+	check(!config().getBool("OpenApoc.NewFeature.VehicleWeaponToggle"),
+	      "the weapon toggle is off by default");
+	auto hawk = state->current_city->placeVehicle(
+	    *state, {state.get(), "VEHICLETYPE_HAWK_AIR_WARRIOR"}, state->getPlayer());
+	sp<VEquipment> weapon;
+	for (auto &e : hawk->equipment)
+	{
+		if (e->type->type == EquipmentSlotType::VehicleWeapon)
+		{
+			weapon = e;
+			break;
+		}
+	}
+	check((bool)weapon, "the Hawk has a weapon");
+	if (!weapon)
+	{
+		return;
+	}
+	weapon->disabled = true;
+	check(weapon->canFire(), "a weapon switched off still fires without the option");
+	config().set("OpenApoc.NewFeature.VehicleWeaponToggle", true);
+	check(!weapon->canFire(), "the option keeps it from firing");
+	config().set("OpenApoc.NewFeature.VehicleWeaponToggle", false);
+}
+
 } // namespace
 
 int main(int argc, char **argv)
@@ -134,6 +165,7 @@ int main(int argc, char **argv)
 
 	checkRepair();
 	checkTowing();
+	checkWeaponToggle();
 
 	if (failed)
 	{

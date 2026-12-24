@@ -2444,7 +2444,7 @@ void CityView::update()
 					    ->ToolTipText = weaponType[i]->name;
 					uiTabs[1]
 					    ->findControlTyped<CheckBox>(format("VEHICLE_WEAPON_{0}_DISABLED", i + 1))
-					    ->setVisible(true);
+					    ->setVisible(config().getBool("OpenApoc.NewFeature.VehicleWeaponToggle"));
 				}
 				else
 				{

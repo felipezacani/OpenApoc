@@ -370,7 +370,9 @@ bool VEquipment::canFire() const
 		LogError("canFire() called on non-Weapon");
 		return false;
 	}
-	return !disabled && this->weaponState == WeaponState::Ready;
+	// Switching a weapon off is an OpenApoc extra (doc/city-rules-spec.md 13)
+	return (!disabled || !config().getBool("OpenApoc.NewFeature.VehicleWeaponToggle")) &&
+	       this->weaponState == WeaponState::Ready;
 }
 
 sp<Image> VEquipment::getEquipmentArmorImage() const

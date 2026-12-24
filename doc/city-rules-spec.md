@@ -148,3 +148,7 @@ lists them with the questions to ask about them.
   non-alien vehicle and carry it to its home building. Nothing like it was found in the original
   (vanilla-audit/city.md B17); a crashed craft there stays a wreck until its timer ends
   (section 9). With the option off, only crashed UFOs can be recovered (by a battle).
+- **Weapon on/off switches** (`OpenApoc.NewFeature.VehicleWeaponToggle`). OpenApoc's vehicle panel
+  lets the player switch each weapon of a craft off. The original's per-weapon switch is always
+  on: nothing in the program turns it off (vehicle-ai-spec.md 2, vanilla-audit/city.md A2.8).
+  With the option off the switches are hidden and ignored.
