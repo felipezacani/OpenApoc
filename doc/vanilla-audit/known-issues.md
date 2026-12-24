@@ -182,8 +182,8 @@ Which of these differ from the original was not checked one by one. The ones mos
 play: InstantExplosionDamage, PayloadExplosion, GravliftLineOfFire, the three Crashing options,
 ArmoredRoads, loot pick-up/deposit and EnforceCargoLimits off.
 
-**Fixed** ("Options: rule-changing options default to the original"; "Raids drop the owner's
-attitude to -60, as in the original"; "More Options: reset to defaults"). Every option was checked
+**Fixed** (b0a1cd0e "Options: rule-changing options default to the original"; b266b9d2 "Raids
+drop the owner's attitude to -60, as in the original"; 48d2c54a "More Options: reset to defaults"). Every option was checked
 against the GOG programs one by one; the results, the new defaults and the questions to ask are in
 [../openapoc-extras.md](../openapoc-extras.md). 23 defaults changed (all from on to off); three stay
 on although the original differs from both settings, because "on" is closer
