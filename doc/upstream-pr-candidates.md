@@ -976,6 +976,45 @@ its own. Upstream's hostility bands are `x < -50` (the fork's organisations work
 - **Depends on:** pr/og-people-travel.
 - **Status:** candidate, not opened.
 
+### pr/og-guided-turn-rate: Guided city projectiles turn at the original's rate
+
+- **Fork commits:** "City: Guided projectiles turn at the original's rate"
+- **Scope:** `CITY_PROJECTILE_TURN_PER_TICK` (0.45 degrees a rate point every 8 ticks, 8.1 x
+  rate degrees a game second) for city projectiles in `Projectile::update`; battle projectiles
+  keep `PROJECTILE_TURN_PER_TICK`.
+- **Spec file:** doc/city-speed-spec.md, from doc/city-rules-spec.md section 8
+- **Test:** tests/test_og_vehicle_speed.cpp, checkTurn (upstream: add to TEST_LIST or a
+  test_serialize-style block until ci/auto-register-tests merges)
+- **Upstream code:** same (projectile.cpp/.h).
+- **Depends on:** pr/og-city-speed-scale (same test file and constants block).
+- **Status:** candidate, not opened.
+
+### pr/og-flyer-crash-glide: Human-built craft glide down when crashed
+
+- **Fork commits:** "City: Crashed craft glide down and stop giving up"
+- **Scope:** `FlyingVehicleMover::update` no longer sends crashed Flying craft to `updateCrashed`
+  (they follow their Crash mission like UFOs); `Vehicle::crash` clears `givingUp` for every owner.
+- **Spec file:** doc/city-rules-spec.md sections 8 (falling) and 9
+- **Test:** tests/test_og_crash.cpp, goDown (upstream: add to TEST_LIST or a test_serialize-style
+  block until ci/auto-register-tests merges)
+- **Upstream code:** differs: upstream's `crash()` makes Flying craft fall, the glide is
+  pr/og-crash-landing; `givingUp` is fork-only.
+- **Depends on:** pr/og-crash-landing.
+- **Status:** candidate, not opened.
+
+### pr/og-turbo-vehicle-arrival: Vehicles on their way to a building arrive at once at the top speed
+
+- **Fork commits:** "City: Vehicles arrive at once at the top speed"
+- **Scope:** `GameState::updateTurbo` (human city): every vehicle out whose next order (behind
+  GotoLocation, TakeOff, Land, Snooze, RestartNextMission) is GotoBuilding or InvestigateBuilding
+  enters its target at once; flyers only when `Building::hasIntactLandingPad`.
+- **Spec file:** doc/city-rules-spec.md section 10
+- **Test:** tests/test_og_turbo_vehicles.cpp (upstream: add to TEST_LIST or a
+  test_serialize-style block until ci/auto-register-tests merges)
+- **Upstream code:** same (`updateTurbo` is upstream's); needs the pad helper.
+- **Depends on:** pr/og-landing-pads-destructible (`hasIntactLandingPad`).
+- **Status:** candidate, not opened.
+
 ## Bases
 
 <!-- lane: bases. Entries below this line. -->
