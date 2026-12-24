@@ -1027,11 +1027,10 @@ bool BattleUnitTileHelper::canEnterTile(Tile *from, Tile *to, bool allowJumping,
 	}
 
 	// STEP 07: Calculate movement cost modifier
-	// If jumping then cost is preset (2x normal movement cost)
+	// A jump costs what the original's step of two tiles costs (doc/battle-rules-spec.md 10)
 	if (!allowJumping && jumped)
 	{
-		cost = 2.0f * (float)STANDARD_MOVE_TU_COST *
-		       ((toPos.x != fromPos.x && toPos.y != fromPos.y) ? 3.0f : 2.0f);
+		cost = BattleUnitMission::getJumpCost(toPos.x != fromPos.x && toPos.y != fromPos.y);
 	}
 	else
 	// It costs 1x to move to adjacent tile, 1.5x to move diagonally,
@@ -1056,6 +1055,56 @@ bool BattleUnitTileHelper::canEnterTile(Tile *from, Tile *to, bool allowJumping,
 	}
 
 	return true;
+}
+
+int BattleUnitMission::getStepCost(const BattleUnit &u, float cost, bool liftStep, bool mayRun)
+{
+	// A level change on a gravity lift costs half a walking step in every mode. Running pays half
+	// only with stamina 20 or more on the original's scale; crawling pays 1.5 times, or the
+	// movement speed / 2 times when exhausted (below 5) (doc/battle-rules-spec.md 6.3, 10)
+	if (liftStep)
+	{
+		return (int)(cost / 2);
+	}
+	if (mayRun && u.movement_mode == MovementMode::Running &&
+	    u.agent->modified_stats.stamina >= 200)
+	{
+		cost /= 2;
+	}
+	if (u.current_body_state == BodyState::Prone)
+	{
+		if (u.agent->modified_stats.stamina < 50)
+		{
+			cost = cost * u.getMovementSpeed() / 2;
+		}
+		else
+		{
+			cost *= 3;
+			cost /= 2;
+		}
+	}
+	return (int)cost;
+}
+
+float BattleUnitMission::getJumpCost(bool diagonal)
+{
+	// The original's step of two tiles: twice a straight step, three times diagonally
+	return (float)STANDARD_MOVE_TU_COST * (diagonal ? 3.0f : 2.0f);
+}
+
+bool BattleUnitMission::flyerAtEdgeExit(BattleUnit &u, Vec3<int> destination)
+{
+	// The original lets a flyer leave from within a tile of an exit on the map's far x or y edge,
+	// on its level, since it cannot always settle on the exit tile (doc/battle-rules-spec.md 10)
+	auto &map = u.tileObject->map;
+	auto pos = (Vec3<int>)u.position;
+	if (!u.canFly() || pos.z != destination.z || !map.tileIsValid(destination) ||
+	    (destination.x != map.size.x - 1 && destination.y != map.size.y - 1) ||
+	    std::abs(pos.x - destination.x) > 1 || std::abs(pos.y - destination.y) > 1)
+	{
+		return false;
+	}
+	return map.getTile(destination)->getHasExit(u.isLarge());
 }
 
 BattleUnitMission *BattleUnitMission::gotoLocation(BattleUnit &u, Vec3<int> target, int facingDelta,
@@ -1619,7 +1668,8 @@ void BattleUnitMission::update(GameState &state, BattleUnit &u, unsigned int tic
 			{
 				if (allowRunningAway)
 				{
-					if (u.tileObject->getOwningTile()->getHasExit(u.isLarge()))
+					if (u.tileObject->getOwningTile()->getHasExit(u.isLarge()) ||
+					    flyerAtEdgeExit(u, targetLocation))
 					{
 						u.retreat(state);
 					}
@@ -2354,27 +2404,9 @@ bool BattleUnitMission::advanceAlongPath(GameState &state, BattleUnit &u, Vec3<f
 		return false;
 	}
 
-	// Running and Proning adjusts cost. Running pays half only with stamina 20 or more on the
-	// original's scale; an exhausted crawl (below 5) costs by movement speed
-	// (doc/battle-rules-spec.md 6)
-	if (u.agent->canRun() && facingDelta == 0 && !jumped &&
-	    u.movement_mode == MovementMode::Running && u.agent->modified_stats.stamina >= 200)
-	{
-		cost /= 2;
-	}
-	if (u.current_body_state == BodyState::Prone)
-	{
-		if (u.agent->modified_stats.stamina < 50)
-		{
-			cost = cost * u.getMovementSpeed() / 2;
-		}
-		else
-		{
-			cost *= 3;
-			cost /= 2;
-		}
-	}
-	int intCost = (int)cost;
+	// A level change on a gravity lift has its own cost
+	const bool liftStep = pos.z != tFrom->position.z && tFrom->hasLift;
+	int intCost = getStepCost(u, cost, liftStep, u.agent->canRun() && facingDelta == 0 && !jumped);
 	// See if we can afford doing this move
 	if (!spendAgentTUs(state, u, intCost))
 	{

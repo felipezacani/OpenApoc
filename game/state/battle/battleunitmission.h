@@ -129,6 +129,12 @@ class BattleUnitMission
 
 	// Methods to create new missions
 
+	// The TU cost of a step from its base cost (doc/battle-rules-spec.md 6.3, 10)
+	static int getStepCost(const BattleUnit &u, float cost, bool liftStep, bool mayRun);
+	// The TU cost of a jump, walking
+	static float getJumpCost(bool diagonal);
+	// A flyer near an exit on the map's far edge may leave (doc/battle-rules-spec.md 10)
+	static bool flyerAtEdgeExit(BattleUnit &u, Vec3<int> destination);
 	static BattleUnitMission *gotoLocation(BattleUnit &u, Vec3<int> target, int facingDelta = 0,
 	                                       bool demandGiveWay = false, bool allowSkipNodes = true,
 	                                       int giveWayAttempts = 20, bool allowRunningAway = false);

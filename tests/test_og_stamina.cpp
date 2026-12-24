@@ -6,6 +6,7 @@
 #include "game/state/battle/battledoor.h"
 #include "game/state/battle/battlescanner.h"
 #include "game/state/battle/battleunit.h"
+#include "game/state/battle/battleunitmission.h"
 #include "game/state/gamestate.h"
 #include "game/state/rules/aequipmenttype.h"
 #include "game/state/shared/aequipment.h"
@@ -161,6 +162,36 @@ void checkSpeed()
 	check(s.unit->getMovementSpeed() == 7, "a leg wound slows by 1");
 	state->current_battle = nullptr;
 }
+// Step costs by mode and stamina, lifts and jumps (spec 6.3, 10)
+void checkSteps()
+{
+	auto state = prepare();
+	auto s = withTU(*state, 60);
+	s.agent->current_stats.speed = 60;
+	s.agent->modified_stats.stamina = 500;
+	s.unit->current_body_state = BodyState::Standing;
+	s.unit->movement_mode = MovementMode::Running;
+	check(BattleUnitMission::getStepCost(*s.unit, 4.0f, false, true) == 2, "running pays half");
+	s.agent->modified_stats.stamina = 199;
+	check(BattleUnitMission::getStepCost(*s.unit, 4.0f, false, true) == 4,
+	      "below stamina 20 running pays the walking cost");
+	s.unit->current_body_state = BodyState::Prone;
+	s.unit->movement_mode = MovementMode::Prone;
+	check(BattleUnitMission::getStepCost(*s.unit, 4.0f, false, true) == 6, "crawling pays 1.5x");
+	s.agent->modified_stats.stamina = 40;
+	check(BattleUnitMission::getStepCost(*s.unit, 4.0f, false, true) == 14,
+	      "an exhausted crawl pays speed / 2 times");
+	check(BattleUnitMission::getStepCost(*s.unit, 4.0f, true, true) == 2,
+	      "a gravity lift level costs 2 in every mode");
+	s.unit->current_body_state = BodyState::Standing;
+	s.unit->movement_mode = MovementMode::Walking;
+	check(BattleUnitMission::getStepCost(*s.unit, 4.0f, true, true) == 2,
+	      "a gravity lift level costs 2 walking too");
+	check(BattleUnitMission::getJumpCost(false) == 8.0f, "a jump costs 8 walking");
+	check(BattleUnitMission::getJumpCost(true) == 12.0f, "a diagonal jump costs 12 walking");
+	state->current_battle = nullptr;
+}
+
 } // namespace
 
 int main(int argc, char **argv)
@@ -185,6 +216,7 @@ int main(int argc, char **argv)
 	checkRecovery();
 	checkDrain();
 	checkSpeed();
+	checkSteps();
 
 	if (failed)
 	{

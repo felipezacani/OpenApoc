@@ -340,3 +340,24 @@ set to the rounds by the extractor), so a Disruptor Gun never ran dry. `AEquipme
 now adds the 400 counts at each turn-based update (one a round for every item) and recharges once
 per 144 ticks of them, carrying the remainder. The Disruptor Shield keeps OpenApoc's rule (morale
 and shields lane).
+
+## 10. Lifts, jumps and leaving the map
+
+**Gravity lift.** In the step charge of 6.3, when the step changes level and the unit's own tile
+has a gravity lift (`0x4C530`: ground or feature +0x48), the mode factor is skipped: tile cost x
+direction factor / 4, i.e. 4 x 2 / 4 = 2 TU a level in every mode. The direction factor
+(`0x49B00`) is 2a + b + c for the sorted distances a >= b >= c. **OpenApoc** charged a lift level as
+a normal vertical step (4 walking, 2 running, 6 prone). `BattleUnitMission::getStepCost`.
+
+**Jumps.** The original has no jump term: a jump over a one-tile gap costs what two tiles cost, 8
+TU walking straight and 12 diagonally, whether it is one step of two tiles (direction factor 4 or
+6) or two steps of one (2 + 2, or 3 + 3), so the question of how the original stores a jump does
+not change the cost. **OpenApoc** charged twice that (16 / 24). `BattleUnitMission::getJumpCost`;
+the mode factor still applies (half running).
+
+**Leaving the map** (`0x22670`). A unit leaves when its order's destination tile is an exit (one
+of the last four ground parts) and either it stands on it, or it can fly (agent type flag +0x42
+bit 2, kept at unit +0x2BC), it is on the destination's level, the destination is on the map's far
+x or far y edge, and it is within one tile of it in x and y. **OpenApoc** only let a unit leave on
+the exit tile itself, so a flyer that could not settle there stayed. `BattleUnitMission::
+flyerAtEdgeExit`, checked when a move order that allows leaving ends.
