@@ -81,6 +81,9 @@ enemy (an invented rule); unconscious agents nobody sees are evacuated by `abort
 
 ### 2.3 Morale loss when wounded (high)
 
+**Fixed** in the fork ("Wounds cost the original's morale"); rule in
+[morale-spec.md](../morale-spec.md) section 2.1.
+
 Original (`0xB1E50`, kind 0, called from the damage routine `0x5F240`): loss =
 `(15 - bravery/10) x (damage x 50 / max health) / 10`, morale floored at 0. Example: bravery 50,
 max health 50, a 20-point hit costs 20 morale.

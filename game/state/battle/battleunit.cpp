@@ -1654,8 +1654,9 @@ void BattleUnit::applyDamageDirect(GameState &state, int damage, bool generateFa
 			agent->recordHealthLost(std::min(damage, std::max(0, agent->modified_stats.health)));
 		}
 		agent->modified_stats.health -= damage;
-		agent->modified_stats.loseMorale(damage * 50 * (15 - agent->modified_stats.bravery / 10) /
-		                                 agent->current_stats.health / 100);
+		// doc/morale-spec.md section 2.1
+		agent->modified_stats.loseMorale((15 - agent->modified_stats.bravery / 10) *
+		                                 (damage * 50 / agent->current_stats.health) / 10);
 		eventType = (agent->modified_stats.health * 3 / agent->current_stats.health == 0) &&
 		                    !lessThanOneThird
 		                ? GameEventType::AgentBadlyInjured

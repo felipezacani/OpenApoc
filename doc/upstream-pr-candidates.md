@@ -122,3 +122,14 @@ Our upstream PRs already open are #1790-#1811; they are not repeated here.
 - **Depends on:** fix/mind-control-morale (same function and test; can be cut alone by keeping only
   the time unit lines).
 - **Status:** candidate, not opened.
+
+### pr/og-morale-wounds: Wounds cost the original's morale
+
+- **Fork commits:** "Wounds cost the original's morale"
+- **Scope:** one expression in `BattleUnit::applyDamageDirect`: the morale lost to a wound is
+  `(15 - bravery / 10) x (damage x 50 / max health) / 10`; OpenApoc divided by 100.
+- **Spec file:** doc/morale-spec.md sections 1 and 2.1.
+- **Test:** tests/test_og_morale_wounds.cpp.
+- **Upstream code:** same as the fork's.
+- **Depends on:** none.
+- **Status:** candidate, not opened.
