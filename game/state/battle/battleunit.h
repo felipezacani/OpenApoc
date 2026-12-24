@@ -603,6 +603,9 @@ class BattleUnit : public StateObject<BattleUnit>, public std::enable_shared_fro
 	int getThrowCost() const;
 	// Get cost to use medikit
 	int getMedikitCost() const;
+	// What a kill of this unit is worth: its type's value plus 2 per rank
+	// (doc/screens-and-periodic-steps-spec.md section 5)
+	int getUnitValue() const;
 	// Get cost to use motion scanner
 	int getMotionScannerCost() const;
 	// Get cost to use teleporter
@@ -857,7 +860,7 @@ class BattleUnit : public StateObject<BattleUnit>, public std::enable_shared_fro
 
 	// Increment mission count if agent survives battle
 	void completedMission();
-	// Increment agent kill count
-	void recordKill();
+	// Increment agent kill count, adding the victim's value to the commendation points
+	void recordKill(const BattleUnit &victim);
 };
 } // namespace OpenApoc

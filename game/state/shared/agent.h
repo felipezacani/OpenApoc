@@ -256,7 +256,8 @@ class Agent : public StateObject<Agent>,
 	unsigned int getMedalTier(const GameState &state) const;
 
 	void incrementMissionCount();
-	void incrementKillCount();
+	// A kill adds the victim's value to the commendation points
+	void incrementKillCount(unsigned int victimValue);
 	void recordHealthLost(int amount);
 
 	void destroy() override;

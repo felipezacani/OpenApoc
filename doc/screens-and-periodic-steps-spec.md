@@ -255,11 +255,18 @@ The record fields (settled 2026-12-24):
   hit (`0x5F240`) and by the victim's +0x44 for each hostile unit it kills (`0x6025D`). The service
   record shows one medal per threshold reached, 200, 400, 700, 1000 and 1500 (`0x86D02`; the
   battle screen the same, `0x55A15`). +0x28 is the kills and +0x2A the missions (+1 per battle
-  survived). OpenApoc has the same thresholds (`Agent::getMedalTier`), but a kill adds 1 point, not
-  the victim's value, which was not traced further.
+  survived). OpenApoc has the same thresholds (`Agent::getMedalTier`).
+- **The victim's value** (unit +0x44, settled 2026-12-24): a unit made in battle starts with its
+  agent type's value byte (type record +0, plus `random` of the +1 byte, which is 0 for every
+  type): 10 for every human and android, Multiworm egg 4, Brainsucker 4, Multiworm 8, Hyperworm 5,
+  Chrysalis 3, Anthropod 10, Skeletoid 14, Spitter 8, Popper 8, Megaspawn 30, Psimorph 30,
+  Queenspawn 50, Micronoid 15 (`0x1F2DD`, `0x1FA75`). An X-COM agent brings its own value from the
+  city (agent record +0x38, unit file +0x28, `0xAD77B`, `0x150D4`), and each promotion adds 2
+  (`0xB2809`). OpenApoc counts this as the type's `score` + 2 per rank. Before 2026-12-24 a kill
+  added 1 point in OpenApoc; it now adds the victim's value (`BattleUnit::recordKill`).
 
 Confidence: high for formulas, thresholds, rolls, caps and the fields. Open: the minute counter
-passed to `0x4A940` assumed to be the minute of the hour; the victim's value +0x44.
+passed to `0x4A940` assumed to be the minute of the hour.
 
 ## 6. Repair (`0x6CA40`, hourly, human city only)
 

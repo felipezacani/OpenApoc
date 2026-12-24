@@ -4849,7 +4849,7 @@ void BattleUnit::die(GameState &state, StateRef<BattleUnit> attacker, bool viole
 	if (attacker && attackerOrg == state.getPlayer() &&
 	    attackerOrg->isRelatedTo(ourOrg) == Organisation::Relation::Hostile)
 	{
-		attacker->recordKill();
+		attacker->recordKill(*this);
 	}
 	bool destroy = false;
 	// Violent deaths (spawn stuff, blow up)
@@ -6131,12 +6131,14 @@ void BattleUnit::completedMission()
 	}
 }
 
-void BattleUnit::recordKill()
+void BattleUnit::recordKill(const BattleUnit &victim)
 {
 	if (agent)
 	{
-		agent->incrementKillCount();
+		agent->incrementKillCount(std::max(0, victim.getUnitValue()));
 	}
 }
+
+int BattleUnit::getUnitValue() const { return agent->type->score + 2 * (int)agent->rank; }
 
 } // namespace OpenApoc

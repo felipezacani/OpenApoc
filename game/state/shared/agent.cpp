@@ -1523,10 +1523,10 @@ void Agent::incrementMissionCount()
 	victoryPoints += 10;
 }
 
-void Agent::incrementKillCount()
+void Agent::incrementKillCount(unsigned int victimValue)
 {
 	killCount++;
-	victoryPoints++;
+	victoryPoints += victimValue;
 }
 
 void Agent::recordHealthLost(int amount) { victoryPoints += std::max(0, amount); }
