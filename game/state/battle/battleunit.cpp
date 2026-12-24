@@ -1257,7 +1257,8 @@ void BattleUnit::applyPsiAttack(GameState &state, BattleUnit &attacker, PsiStatu
 			case PsiStatus::Stun:
 				if (!impact)
 				{
-					applyDamageDirect(state, realTime ? 7 : 4, false, BodyPart::Body, 9001);
+					// doc/morale-spec.md section 5
+					applyDamageDirect(state, realTime ? 8 : 4, false, BodyPart::Body, 9001);
 				}
 				break;
 			case PsiStatus::Control:

@@ -42,7 +42,8 @@ namespace OpenApoc
 {
 
 static const unsigned TICKS_REGEN_PER_TURN = TICKS_PER_TURN * 3;
-static const unsigned TICKS_PER_PSI_CHECK = TICKS_PER_SECOND / 2;
+// A psionic link acts every 19 original ticks (doc/morale-spec.md section 5)
+static const unsigned TICKS_PER_PSI_CHECK = 76;
 // FIXME: Seems to correspond to vanilla behavior, but ensure it's right
 // Bleeding: every 100 original ticks (doc/wounds-spec.md section 1)
 static const unsigned TICKS_PER_WOUND_EFFECT = 400;

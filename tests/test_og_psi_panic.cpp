@@ -121,7 +121,8 @@ void checkPanicStep()
 	             target->agent->modified_stats.morale));
 	// A stun step still stuns
 	target->applyPsiAttack(*state, *attacker, PsiStatus::Stun, nullptr, false);
-	check(target->stunDamage > 0, "a stun step stuns");
+	check(target->stunDamage == 8, format("a stun step stuns by 8 ({0})", target->stunDamage));
+	check(TICKS_PER_PSI_CHECK == 76, "a link acts every 19 original ticks");
 }
 
 } // namespace

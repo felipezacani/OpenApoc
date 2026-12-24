@@ -309,3 +309,13 @@ Our upstream PRs already open are #1790-#1811; they are not repeated here.
 - **Upstream code:** same as the fork's.
 - **Depends on:** none.
 - **Status:** candidate, not opened.
+
+### pr/og-psi-link-rate: Psionic links step at the original's rate
+
+- **Fork commits:** "Psionic links step at the original's rate"
+- **Scope:** `TICKS_PER_PSI_CHECK` 72 -> 76 (19 original ticks); a real-time stun step 7 -> 8.
+- **Spec file:** doc/morale-spec.md section 5.
+- **Test:** the stun step check in tests/test_og_psi_panic.cpp.
+- **Upstream code:** same as the fork's.
+- **Depends on:** fix/psi-panic-stun (same test).
+- **Status:** candidate, not opened.

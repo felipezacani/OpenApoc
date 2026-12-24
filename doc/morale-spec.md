@@ -106,7 +106,8 @@ None of the states drops the items in the unit's hands.
 
 ## 5. Psionic links (`0x874F0`, table `0x1C6F20`)
 
-A running link acts on its target once per link step. Per step, in real time (game speed 1):
+A running link acts on its target once per link step, every 19 original ticks (76 OpenApoc
+ticks). Per step, in real time (game speed 1):
 
 - **panic** (link kind 9) lowers the target's morale by 8 and does nothing else;
 - **stun** (kind 8) raises the target's stun by 8 and checks whether it falls unconscious;
@@ -165,9 +166,9 @@ Not followed on purpose:
 OpenApoc extra kept as an option (off by default): `OpenApoc.NewFeature.PanicDropsItems`, a unit
 that panics or freezes drops what it holds half of the time.
 
-Not changed here (small, recorded for later):
+- **Link rate** (section 5): OpenApoc stepped links every 72 ticks and stunned by 7 a step; now
+  every 76 ticks (19 original ticks) and by 8.
 
-- link steps come every 19 original ticks (76 OpenApoc ticks); OpenApoc uses 72;
-- OpenApoc's stun step is 7, the original's 8;
-- in turn-based play OpenApoc repeats a link's step until the attacker's energy runs out, the
-  original runs its link steps during the 400 ticks it simulates between rounds.
+Not changed: in turn-based play OpenApoc repeats a link's step until the attacker's energy runs
+out (the fork's turn-based psionics, [battle-ai-spec.md](battle-ai-spec.md)); the original runs its
+link steps during the 400 ticks it simulates between rounds.
