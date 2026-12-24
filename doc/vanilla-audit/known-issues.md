@@ -221,6 +221,9 @@ Gaps found while checking the options (not options; left for the lanes named):
 - Firing at a tile aims at the map part's aim offset (record +0x37..+0x39, the extractor's
   `unused01`); a kneeling unit throws without standing up; destroyed ammunition and grenades on the
   ground follow the rules in openapoc-extras.md (PayloadExplosion). Battle units, hazards.
+  The aim offset and the kneeling throw are **Fixed** on the fork (units lane: "Battle: A shot at a
+  tile aims at the map part's aim offset", "Battle: Throw range, accuracy and stance as in the
+  original").
 - Every projectile impact plays EXPLOSN1 in the city; OpenApoc plays EXPLOSN2 for guided weapons.
   City (low).
 
