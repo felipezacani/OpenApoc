@@ -69,6 +69,9 @@ inverted, bravery x10 as the extractor does). The extracted, unpatched `AGENTTYP
 type +0x0A/+0x0B for stamina in `0x79350` and the extractor mapping in
 `tools/extractors/extract_agent_types.cpp:1031-1056`.
 
+**Fixed** (commit "X-COM recruits get the original's stamina and strength"); rule in
+[extracted-data-spec.md](../extracted-data-spec.md) section 1.
+
 ### 2.2 Score-based equipment sets: empty rows dropped (medium)
 
 **Original.** Armed units with an inventory get their loadout from the score-based sets: aliens

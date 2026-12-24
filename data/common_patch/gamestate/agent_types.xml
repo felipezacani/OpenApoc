@@ -459,7 +459,7 @@
         <accuracy>15</accuracy>
         <reactions>10</reactions>
         <speed>70</speed>
-        <stamina>40</stamina>
+        <stamina>80</stamina>
         <bravery>20</bravery>
         <strength>40</strength>
         <psi_energy>5</psi_energy>
@@ -471,9 +471,9 @@
         <accuracy>35</accuracy>
         <reactions>40</reactions>
         <speed>85</speed>
-        <stamina>60</stamina>
+        <stamina>120</stamina>
         <bravery>70</bravery>
-        <strength>60</strength>
+        <strength>55</strength>
         <psi_energy>20</psi_energy>
         <psi_attack>20</psi_attack>
         <psi_defence>30</psi_defence>
@@ -704,7 +704,7 @@
         <accuracy>20</accuracy>
         <reactions>15</reactions>
         <speed>60</speed>
-        <stamina>50</stamina>
+        <stamina>100</stamina>
         <bravery>20</bravery>
         <strength>30</strength>
         <psi_energy>30</psi_energy>
@@ -716,7 +716,7 @@
         <accuracy>40</accuracy>
         <reactions>45</reactions>
         <speed>75</speed>
-        <stamina>70</stamina>
+        <stamina>140</stamina>
         <bravery>50</bravery>
         <strength>40</strength>
         <psi_energy>45</psi_energy>
@@ -904,7 +904,7 @@
         <accuracy>30</accuracy>
         <reactions>15</reactions>
         <speed>60</speed>
-        <stamina>60</stamina>
+        <stamina>120</stamina>
         <bravery>60</bravery>
         <strength>55</strength>
         <psi_defence>100</psi_defence>
@@ -914,7 +914,7 @@
         <accuracy>50</accuracy>
         <reactions>40</reactions>
         <speed>80</speed>
-        <stamina>85</stamina>
+        <stamina>170</stamina>
         <bravery>100</bravery>
         <strength>85</strength>
         <psi_defence>100</psi_defence>

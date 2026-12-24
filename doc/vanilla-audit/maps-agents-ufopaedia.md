@@ -83,6 +83,8 @@ Result: X-COM agents have half the original's stamina, and the stamina training 
 
 Human strength: original 40..55, OpenApoc 40..60 (`agent_types.xml:464/476`). All other ranges for the three types match, including bravery generated in steps of 10.
 
+**Fixed** (commit "X-COM recruits get the original's stamina and strength"): checked again 2026-12-24 in `0xF3ED0` and `0x79350`; every screen already shows stamina halved through `getDisplayStaminaValue`, as the original's agent screen does, so only the patch changed. Rule in [extracted-data-spec.md](../extracted-data-spec.md) section 1.
+
 ### A2. Promotions (medium)
 
 Original (TACP `0xB26F0`, run at battle end):
