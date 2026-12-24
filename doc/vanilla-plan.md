@@ -594,3 +594,13 @@ battle end lane.
   downed craft glide to their landing spot as an ordinary flight (the original has no falling
   vehicles; two fork bugs that left crashed craft hanging fixed), and at the top time speed
   vehicles bound for a building go straight in.
+- 2026-12-24: units lane, second part: the behaviour routines are ported (cover tile, the
+  real-time step every 18 original ticks, reactions running at stamina 21 or more, cautious units
+  moving instead of firing, line-of-fire thresholds by behaviour), panicked units take cover and
+  units in a morale state use the original's target score, the 16-sector view cone and eye height
+  apply to every unit, a medikit or scanner switched on in turn-based play stops the other hand's
+  firing, the AI item layer acts while firing, and the F1 debug mode needs the new option
+  DebugHotkeys (off). Player units set to safe or cautious now take cover by themselves in real
+  time, as in the original.
+- 2026-12-24: every lane is merged; 115 tests pass on master. What still differs on purpose is
+  listed in [README.md](README.md), "Vanilla plan".
