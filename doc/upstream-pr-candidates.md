@@ -53,6 +53,136 @@ Our upstream PRs already open are #1790-#1811; they are not repeated here.
 
 <!-- lane: bases. Entries below this line. -->
 
+### fix/alien-containment-sizes: Extractor: Read alien containment sizes from the original's table
+
+- **Fork commits:** 39d0d417 Extractor: Read alien containment sizes from the original's table
+- **Scope:** Reads the 15-entry containment size table from UFO2P.EXE instead of hard-coded live/dead sizes; only a dead Multiworm takes 1.
+- **Spec file:** doc/bases-spec.md section 1 ("Alien containment"), sizes table only
+- **Test:** tests/test_og_containment_sizes.cpp (upstream: add to TEST_LIST or a test_serialize-style block until ci/auto-register-tests merges)
+- **Upstream code:** same as the fork's (the extractor block and DataChunk code are unchanged upstream).
+- **Depends on:** none
+- **Status:** candidate, not opened.
+
+### fix/lab-workshop-cap: Bases: Cap labs and workshops at 6 small and 4 large
+
+- **Fork commits:** 26c423c1 Bases: Cap labs and workshops at 6 small and 4 large
+- **Scope:** New BuildError TooManyLabs in Base::canBuildFacility and the "Building Regulations" refusal in the base screen.
+- **Spec file:** doc/bases-spec.md section 2 ("Facilities"), lab cap paragraph
+- **Test:** tests/test_og_lab_cap.cpp (upstream: add to TEST_LIST or a test_serialize-style block until ci/auto-register-tests merges)
+- **Upstream code:** differs: upstream's base.cpp has makeCorridors/fitsInCorridors around canBuildFacility; re-apply the cap check in upstream's non-free branch.
+- **Depends on:** none
+- **Status:** candidate, not opened.
+
+### fix/facility-funds-strict: Bases: A facility costs less than the balance, not as much
+
+- **Fork commits:** b04cde26 Bases: A facility costs less than the balance, not as much
+- **Scope:** Base::canBuildFacility refuses when the balance equals the cost.
+- **Spec file:** doc/bases-spec.md section 2, "Funds"
+- **Test:** tests/test_og_facility_funds.cpp (upstream: add to TEST_LIST or a test_serialize-style block until ci/auto-register-tests merges)
+- **Upstream code:** differs only in surrounding lines (makeCorridors refactor); one-line change.
+- **Depends on:** none
+- **Status:** candidate, not opened.
+
+### fix/workshop-storage-halt: Workshops: Stop manufacturing when the stores are full
+
+- **Fork commits:** 21fe13f8 Workshops: Stop manufacturing when the stores are full
+- **Scope:** Lab::update halts before a unit that would not fit (ResearchTopic::fitsInStores) with the original's storage text; the order screen refuses a first unit that does not fit.
+- **Spec file:** doc/bases-spec.md section 3 ("Manufacturing")
+- **Test:** tests/test_og_workshop_storage.cpp (upstream: add to TEST_LIST or a test_serialize-style block until ci/auto-register-tests merges)
+- **Upstream code:** differs: upstream's Lab::update differs from the fork's (funds check); rewrite the hunk against upstream; GameManufactureEvent::storageFull and the cityview text switch apply as is.
+- **Depends on:** none
+- **Status:** candidate, not opened.
+
+### fix/stores-in-transit: Bases: Count goods in transit against the stores
+
+- **Fork commits:** e7d3dcac Bases: Count goods in transit against the stores
+- **Scope:** Base::getCapacityUsed(Stores) adds non-bio cargo bound for the base, in buildings and in vehicles.
+- **Spec file:** doc/bases-spec.md section 4 ("Stores")
+- **Test:** tests/test_og_stores_in_transit.cpp (upstream: add to TEST_LIST or a test_serialize-style block until ci/auto-register-tests merges)
+- **Upstream code:** differs: the fork walks state.buildings (a StateRefMap); upstream would walk each city's buildings map.
+- **Depends on:** none
+- **Status:** candidate, not opened.
+
+### fix/part-clip-storage: Bases: A part clip takes no stores space
+
+- **Fork commits:** 254ede5c Bases: A part clip takes no stores space
+- **Scope:** Clips count store_space x (rounds / max_ammo), rounded down.
+- **Spec file:** doc/bases-spec.md section 4, clips paragraph
+- **Test:** tests/test_og_stores_clips.cpp (upstream: add to TEST_LIST or a test_serialize-style block until ci/auto-register-tests merges)
+- **Upstream code:** same as the fork's apart from context lines.
+- **Depends on:** none
+- **Status:** candidate, not opened.
+
+### feat/containment-overflow: Bases: Ask what to do with specimens that overfill the containment
+
+- **Fork commits:** 8f22d8ad Bases: Ask what to do with specimens that overfill the containment
+- **Scope:** Base::checkAlienArrival raises a new AlienContainmentExceeded event on arrival by craft, transfer or base defence; the city view offers Destroy or the containment screen (forced).
+- **Spec file:** doc/bases-spec.md section 1, "Arrival"
+- **Test:** tests/test_og_containment_overflow.cpp (upstream: add to TEST_LIST or a test_serialize-style block until ci/auto-register-tests merges)
+- **Upstream code:** differs: touches shared lists (gameeventtypes.h enum and gamestate_serialize.xml values; append at the end upstream), vehicle.cpp getServiceDestination, building.cpp updateCargo and battle.cpp base-defence loot, all different upstream; re-apply each hook by hand.
+- **Depends on:** none
+- **Status:** candidate, not opened.
+
+### fix/destroy-facility-texts: Bases: Use the original's destroy refusal and containment texts
+
+- **Fork commits:** 3739965f Bases: Use the original's destroy refusal and containment texts
+- **Scope:** Per-facility "Can't destroy" texts, and "Alien Containment is not in use at this base." whenever no specimens are held.
+- **Spec file:** doc/bases-spec.md sections 1 (containment button) and 2 (destroying)
+- **Test:** tests/test_og_containment_empty.cpp (upstream: add to TEST_LIST or a test_serialize-style block until ci/auto-register-tests merges)
+- **Upstream code:** same as the fork's (basescreen.cpp is unchanged upstream; alienContainmentIsEmpty is a few lines in base.cpp).
+- **Depends on:** none
+- **Status:** candidate, not opened.
+
+### fix/base-purchase-price: City: Buy a base at the original's price and with its refusals
+
+- **Fork commits:** dba0bba0 City: Buy a base at the original's price and with its refusals
+- **Scope:** Base::getPurchasePrice (2000 per basement column under the 8x8 window) and Base::canPurchase (destroyed, not for sale, 16 bases, price not below balance) used by the buy-base screen.
+- **Spec file:** doc/bases-spec.md section 5 ("Buying a base"); also the game-sequence-spec note on group 24
+- **Test:** tests/test_og_base_purchase.cpp (upstream: add to TEST_LIST or a test_serialize-style block until ci/auto-register-tests merges)
+- **Upstream code:** differs: needs Building::isAtLeastTenPercentIntact and originalStructure, which upstream lacks (fork's first-infestation work); bring them or use upstream's isAlive as a stand-in. basebuyscreen.cpp is the same.
+- **Depends on:** the PR that brings isAtLeastTenPercentIntact, if any; otherwise none
+- **Status:** candidate, not opened.
+
+### fix/purchase-delivery: Purchases: Deliver from the seller's nearest factory in its own Airtrans
+
+- **Fork commits:** e43821aa Purchases: Deliver from the seller's nearest factory in its own Airtrans
+- **Scope:** Organisation::getPurchaseBuilding picks the nearest factory, else the nearest building; the spawned carrier for a purchase is the seller's own; a seller with no building takes no order and the buy screen shows "Industrial Action" or "Vehicle Licensing Problem".
+- **Spec file:** doc/bases-spec.md section 6, "Purchases"
+- **Test:** tests/test_og_purchase_delivery.cpp (upstream: add to TEST_LIST or a test_serialize-style block until ci/auto-register-tests merges)
+- **Upstream code:** differs: uses Building::getOriginalCentre (fork-only; inline it), upstream's organisation.cpp and building.cpp differ around the changed blocks; transactioncontrol/buyandsellscreen/transactionscreen are the same. Only meaningful with CallExistingFerry off.
+- **Depends on:** none (behaviour assumes CallExistingFerry off, the options lane's default candidate)
+- **Status:** candidate, not opened.
+
+### fix/transfer-hostile-row: Transfers: Refuse goods as the row is raised and recall transferred craft
+
+- **Fork commits:** f32bcba8 Transfers: Refuse goods as the row is raised and recall transferred craft
+- **Scope:** Transfer screen refuses goods/specimen rows while every transport company is hostile (Base::getHostileTransportCompany); people and craft are not checked; Base::transferVehicle sends a transferred craft home whatever it does. Could be split in two PRs (refusal, recall).
+- **Spec file:** doc/bases-spec.md section 6, "Transfers"
+- **Test:** tests/test_og_transfers.cpp (upstream: add to TEST_LIST or a test_serialize-style block until ci/auto-register-tests merges)
+- **Upstream code:** same as the fork's in transferscreen.cpp and transactioncontrol; base.cpp additions are new functions.
+- **Depends on:** none
+- **Status:** candidate, not opened.
+
+### fix/vehicle-equipment-slots: Vehicle equipment: Whole engine and weapon slots, no pick-up of alien items
+
+- **Fork commits:** 3182ce4b Vehicle equipment: Whole engine and weapon slots, no pick-up of alien items
+- **Scope:** Vehicle::canAddEquipment accepts an engine/weapon no larger than its slot wherever dropped; VEquipment::equipFromBase loads without the out-of-ammo event; unresearched alien items cannot be picked up. Could be split in three PRs.
+- **Spec file:** doc/bases-spec.md section 7 ("Vehicle equipment")
+- **Test:** tests/test_og_vehicle_slots.cpp (upstream: add to TEST_LIST or a test_serialize-style block until ci/auto-register-tests merges)
+- **Upstream code:** differs: vehicle.cpp and vequipment.cpp differ upstream elsewhere; the changed functions are the same, so the hunks should apply; vequipscreen.cpp is the same.
+- **Depends on:** none
+- **Status:** candidate, not opened.
+
+### fix/first-base-site: New game: Start in a site as large as the original requires
+
+- **Fork commits:** 26d62796 New game: Start in a site as large as the original requires
+- **Scope:** fillPlayerStartingProperty draws as the original (random building, walk to the next site, retry unless 4x4 and 20 layout cells); Base::canBeFirstBase.
+- **Spec file:** doc/bases-spec.md section 8 ("The first base")
+- **Test:** tests/test_og_first_base.cpp (upstream: add to TEST_LIST or a test_serialize-style block until ci/auto-register-tests merges)
+- **Upstream code:** differs: upstream's gamestate.cpp is far apart from the fork's, but fillPlayerStartingProperty's site choice is the same block; city->buildings is a map upstream (order by id, not file order): build an index-ordered list first.
+- **Depends on:** none
+- **Status:** candidate, not opened.
+
 ## Data and battle maps
 
 <!-- lane: data and maps. Entries below this line. -->
