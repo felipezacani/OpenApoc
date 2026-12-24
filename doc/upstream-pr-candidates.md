@@ -97,3 +97,16 @@ Our upstream PRs already open are #1790-#1811; they are not repeated here.
 - **Upstream code:** same as the fork's (`victoryPoints` and medals are upstream, 3177db69).
 - **Depends on:** none.
 - **Status:** candidate, not opened.
+
+### fix/mind-control-morale: Mind control no longer drops morale to 0
+
+- **Fork commits:** "Mind control no longer drops morale to 0"
+- **Scope:** `BattleUnit::changeOwner` (used when control takes hold, ends, and on brainsucking)
+  ends a low-morale state (+20 morale, new helper `endLowMorale`) and raises morale to 40;
+  `applyPsiAttack` no longer calls `loseMorale(100)`.
+- **Spec file:** doc/morale-spec.md sections 4.5 and 6.
+- **Test:** tests/test_og_mind_control.cpp (upstream: add to a test_serialize-style block until
+  ci/auto-register-tests merges).
+- **Upstream code:** same as the fork's.
+- **Depends on:** none.
+- **Status:** candidate, not opened.

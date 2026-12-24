@@ -1209,7 +1209,6 @@ void BattleUnit::applyPsiAttack(GameState &state, BattleUnit &attacker, PsiStatu
 				if (impact)
 				{
 					changeOwner(state, attacker.owner);
-					agent->modified_stats.loseMorale(100);
 				}
 				break;
 			case PsiStatus::Probe:
@@ -1270,6 +1269,23 @@ void BattleUnit::changeOwner(GameState &state, StateRef<Organisation> newOwner)
 	owner = newOwner;
 	assignToSquad(*state.current_battle);
 	refreshUnitVisibilityAndVision(state);
+	// Changing sides resets low morale and keeps morale at 40 or more (doc/morale-spec.md section 6)
+	if (moraleState != MoraleState::Normal)
+	{
+		endLowMorale(state);
+	}
+	agent->modified_stats.morale = std::max(agent->modified_stats.morale, 40);
+}
+
+void BattleUnit::endLowMorale(GameState &state)
+{
+	moraleStateTicksRemaining = 0;
+	moraleState = MoraleState::Normal;
+	agent->modified_stats.gainMorale(20);
+	sendAgentEvent(state, GameEventType::AgentPanicOver, true);
+	stopAttacking();
+	cancelMissions(state, true);
+	aiList.reset(state, *this);
 }
 
 void BattleUnit::setReserveShotMode(GameState &state, ReserveShotMode mode)

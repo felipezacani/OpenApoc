@@ -757,6 +757,9 @@ class BattleUnit : public StateObject<BattleUnit>, public std::enable_shared_fro
 	void updateStateAndStats(GameState &state, unsigned int ticks);
 	// Updates unit's morale
 	void updateMorale(GameState &state, unsigned int ticks);
+	// A unit in a low morale state returns to normal, with 20 more morale
+	// (doc/morale-spec.md section 4.5)
+	void endLowMorale(GameState &state);
 	// Updates unit's wounds and healing
 	void updateWoundsAndHealing(GameState &state, unsigned int ticks);
 	// Updates unit's regeneration

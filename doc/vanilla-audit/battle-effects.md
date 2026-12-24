@@ -129,6 +129,10 @@ original's state routines). Panic/berserk behaviour itself is a documented diffe
 
 ### 2.6 Mind control and morale (medium)
 
+**Fixed** in the fork ("Mind control no longer drops morale to 0"); rule in
+[morale-spec.md](../morale-spec.md) section 6. The same routine also halves the unit's current time
+units, which OpenApoc did not do (fixed in "Changing sides halves the time units").
+
 Original (`0x6C2C0`, the side change, used when control starts and when it ends, `0x88040`): the
 unit's morale state is reset to normal (`0xB1C70`, +20) and morale is raised to at least 40.
 
