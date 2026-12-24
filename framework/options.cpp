@@ -129,6 +129,7 @@ void dumpOptionsToLog()
 	dumpOption(optionDGCrashingVehicles);
 	dumpOption(optionFuelCrashingVehicles);
 	dumpOption(optionSkipTurbo);
+	dumpOption(optionDebugHotkeys);
 	dumpOption(optionRunAndKneel);
 	dumpOption(optionSeedRng);
 	dumpOption(optionAutoReload);
@@ -429,6 +430,9 @@ ConfigOptionBool optionFuelCrashingVehicles(
     tr("Vehicles crash when out of fuel (Weapons and Modules may be lost in crash)"), false);
 ConfigOptionBool optionSkipTurbo("OpenApoc.NewFeature", "SkipTurboMovement",
                                  tr("Skip turbo movement calculations"), false);
+// The original has no debug hotkeys; F1 switches OpenApoc's on only with this option
+ConfigOptionBool optionDebugHotkeys("OpenApoc.NewFeature", "DebugHotkeys",
+                                    tr("F1 switches the debug hotkeys (cheats) on"), false);
 ConfigOptionBool optionRunAndKneel("OpenApoc.NewFeature", "RunAndKneel",
                                    tr("All units run and kneel by default"), false);
 ConfigOptionBool optionSeedRng("OpenApoc.NewFeature", "SeedRng", tr("Seed RNG on game start"),

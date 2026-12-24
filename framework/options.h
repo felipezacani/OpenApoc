@@ -109,6 +109,7 @@ extern ConfigOptionBool optionMarketRight;
 extern ConfigOptionBool optionDGCrashingVehicles;
 extern ConfigOptionBool optionFuelCrashingVehicles;
 extern ConfigOptionBool optionSkipTurbo;
+extern ConfigOptionBool optionDebugHotkeys;
 extern ConfigOptionBool optionRunAndKneel;
 extern ConfigOptionBool optionSeedRng;
 extern ConfigOptionBool optionAutoReload;
