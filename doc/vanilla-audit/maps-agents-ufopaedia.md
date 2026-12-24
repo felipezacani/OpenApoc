@@ -25,7 +25,7 @@ Training, healing and the training texts are in screens-and-periodic-steps-spec 
 | U1 | Ufopaedia entry set | correct (only never-unlocked entries absent) | - | - | high |
 | U1b | Bio-Transport Module (V32) visible from the start | **Fixed** (ufopaedia-spec section 4) | low | S | high |
 | U2 | Section order and entry order | **Fixed** (ufopaedia-spec sections 1-2) | low | S | high |
-| U3a | Vehicle, facility, organisation stat pages | correct | - | - | high |
+| U3a | Vehicle, facility, organisation stat pages | **Fixed** (line heights; ufopaedia-spec section 3) | - | - | high |
 | U3b | Vehicle equipment pages: Teleports / Dimension shifts lines | **Fixed** (ufopaedia-spec section 3.2) | low | S | high |
 | U3c | Armour pages: Weight and Protection | **Fixed** (ufopaedia-spec section 3.3) | low-medium | S | high |
 | U3d | Building pages: "Alien infiltration potential" | **Fixed** (ufopaedia-spec section 3.5) | low-medium | S | high |
@@ -162,7 +162,22 @@ Original section order (`0xF6114`): Organisations, Vehicles, Vehicle equipment, 
 
 OpenApoc goes through its sections in std::map key order, which is alphabetical (`game/ui/ufopaedia/ufopaediacategoryview.cpp`, next/previous section). Its entries in `ufopaedia.xml` are listed alphabetically.
 
-### U3b/c/d. Stat page lines (low)
+### U3b/c/d. Stat page lines (low) - Fixed
+
+**Fixed** 2026-12-24: see [ufopaedia-spec.md](../ufopaedia-spec.md), section 3. Corrections to
+the lines below and to U3a, found when re-reading the pages:
+
+- U3a is not quite correct: the original starts the lines at y 72 (vehicles) or 80 (facilities,
+  vehicle equipment, equipment) and at y 66 only on building pages; OpenApoc started every page
+  at y 66, and its values ended at x 610 instead of 600.
+- Vehicle and agent equipment pages: OpenApoc had a "Storage" line the original does not have.
+- Vehicle equipment: the original's label is "Aliens Held" (OpenApoc: "Max Samples"); "Cloaks
+  Craft" is a centred line without a value, like the two others. "Ammo capacity" is the maximum
+  ammunition divided by a per-shot field that OpenApoc does not extract (2 for the Rendor Plasma
+  Gun, 3 for the Plasma Multi-System, 1 for the rest); not fixed, see the spec, section 5.
+- The Dimension Shifter page (text "NOT USED!") had no item linked, so it showed no lines.
+- Armour: the original shows the set (total weight, then each piece's armour value), not one
+  piece.
 
 - Vehicle equipment (`0x8AAF0`): the original adds "Teleports" (37.190) and "Dimension shifts" (37.191) when the item has those abilities. OpenApoc has the flags (`vequipmenttype.h:92-93`) but does not show these lines.
 - Armour (`0x8B750`): the original shows Weight and Protection for each armour piece. OpenApoc's equipment page has a not-implemented FIXME for armour (`ufopaediacategoryview.cpp:504`).

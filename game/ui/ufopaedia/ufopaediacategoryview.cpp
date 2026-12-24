@@ -98,6 +98,7 @@ void UfopaediaCategoryView::begin()
 		}
 		value->setText("");
 		statsValues.push_back(value);
+		statsRowY.push_back(label->Location.y);
 	}
 	for (int i = 0; i < 4; i++)
 	{
@@ -263,6 +264,27 @@ void UfopaediaCategoryView::setFormStats()
 	{
 		UString data_id = (*this->position_iterator)->data_id;
 		UfopaediaEntry::Data data_type = (*this->position_iterator)->data_type;
+		// The first line's height on the page depends on the kind of page; lines are 16
+		// pixels apart (doc/ufopaedia-spec.md, section 3)
+		int firstRowY = statsRowY[0];
+		switch (data_type)
+		{
+			case UfopaediaEntry::Data::Vehicle:
+				firstRowY = 72;
+				break;
+			case UfopaediaEntry::Data::VehicleEquipment:
+			case UfopaediaEntry::Data::Equipment:
+			case UfopaediaEntry::Data::Facility:
+				firstRowY = 80;
+				break;
+			default:
+				break;
+		}
+		for (unsigned int i = 0; i < statsLabels.size(); i++)
+		{
+			statsLabels[i]->Location.y = statsRowY[i] - statsRowY[0] + firstRowY;
+			statsValues[i]->Location.y = statsLabels[i]->Location.y;
+		}
 		if (data_id.length() > 0)
 		{
 			switch (data_type)
@@ -581,8 +603,9 @@ void UfopaediaCategoryView::setFormStats()
 	if (row > 0)
 	{
 		row--;
+		// The text starts after one empty line
 		int y = statsLabels[row]->Location.y;
-		y += statsLabels[row]->Size.y * 2;
+		y += (statsRowY[1] - statsRowY[0]) * 2;
 		menuform->findControlTyped<Label>("TEXT_INFO")->Location.y = y;
 		menuform->findControlTyped<Label>("TEXT_INFO")->Size.y = baseH - (y - baseY);
 	}
