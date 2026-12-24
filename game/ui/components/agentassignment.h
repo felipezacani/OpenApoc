@@ -13,6 +13,7 @@ class GameState;
 class BitmapFont;
 class Image;
 class MultilistBox;
+class Palette;
 
 class AgentAssignment : public Form
 {
@@ -22,8 +23,8 @@ class AgentAssignment : public Form
 	sp<Building> building;
 	sp<GameState> state;
 
-	Colour HoverColour, SelectedColour;
-	Vec2<int> renderOffset{32, 0};
+	// Name colours: selected, not selected, building or base (agent-screens-spec 5)
+	sp<Palette> selectedPalette, unselectedPalette, buildingPalette;
 
 	// List of dragged agents.
 	sp<MultilistBox> draggedList;

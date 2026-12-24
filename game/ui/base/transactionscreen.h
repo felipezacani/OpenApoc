@@ -113,6 +113,10 @@ class TransactionScreen : public BaseStage
 	virtual void closeScreen() = 0;
 	// Execute orders given in the screen.
 	virtual void executeOrders() = 0;
+	// Messages (title, text) that executeOrders() left for after the screen closes
+	std::list<std::pair<UString, UString>> orderMessages;
+	// Queue them; call after queueing the screen's POP
+	void showOrderMessages();
 	// Initialisation the mini view for the second base.
 	virtual void initViewSecondBase();
 

@@ -27,8 +27,7 @@ namespace OpenApoc
 BaseBuyScreen::BaseBuyScreen(sp<GameState> state, sp<Building> building)
     : Stage(), form(ui().getForm("city/basebuy")), state(state), building(building)
 {
-	Vec2<int> size = building->bounds.size();
-	price = std::min(size.x, 8) * std::min(size.y, 8) * COST_PER_TILE;
+	price = Base::getPurchasePrice(*building);
 }
 
 BaseBuyScreen::~BaseBuyScreen() = default;
@@ -74,7 +73,9 @@ void BaseBuyScreen::eventOccurred(Event *e)
 		}
 		else if (e->forms().RaisedBy->Name == "BUTTON_BUY_BASE")
 		{
-			if (state->getPlayer()->balance >= price)
+			// The original's checks, in its order (doc/bases-spec.md, "Buying a base")
+			const auto error = Base::canPurchase(*state, *building);
+			if (error == Base::PurchaseError::NoError)
 			{
 				state->getPlayer()->balance -= price;
 				StateRef<Building> newBuilding;
@@ -154,9 +155,24 @@ void BaseBuyScreen::eventOccurred(Event *e)
 			}
 			else
 			{
+				UString text;
+				switch (error)
+				{
+					case Base::PurchaseError::Destroyed:
+						text = tr("Unable to buy base as building destroyed.");
+						break;
+					case Base::PurchaseError::NotForSale:
+						text = tr("The owner does not wish to sell this building.");
+						break;
+					case Base::PurchaseError::TooManyBases:
+						text = tr("Planning permission refused for this building.");
+						break;
+					default:
+						text = tr("Not enough money to buy this building.");
+						break;
+				}
 				auto messagebox =
-				    mksp<MessageBox>(tr("No Sale"), tr("Not enough money to buy this building."),
-				                     MessageBox::ButtonOptions::Ok);
+				    mksp<MessageBox>(tr("No Sale"), text, MessageBox::ButtonOptions::Ok);
 				fw().stageQueueCommand({StageCmd::Command::PUSH, messagebox});
 			}
 		}

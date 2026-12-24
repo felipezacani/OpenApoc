@@ -5,7 +5,7 @@
 #include "framework/framework.h"
 #include "framework/renderer.h"
 #include "game/state/gamestate.h"
-#include <sstream>
+#include "library/strings_format.h"
 
 namespace OpenApoc
 {
@@ -56,28 +56,32 @@ void AgentSheet::displayProfile(const Agent &item, std::vector<sp<Image>> &ranks
 
 void AgentSheet::displayHistory(const Agent &item)
 {
-
-	historyForm->findControlTyped<Label>("LABEL_DAYS_IN_SERVICE")->setText(tr("Days In Service"));
-	std::stringstream daysInService;
-	daysInService << item.getDaysInService(*state);
-	historyForm->findControlTyped<Label>("VALUE_DAYS_IN_SERVICE")->setText(daysInService.str());
+	// The original's service record (doc/agent-screens-spec.md, section 1)
+	historyForm->findControlTyped<Label>("LABEL_DAYS_IN_SERVICE")->setText(tr("Days service"));
+	historyForm->findControlTyped<Label>("VALUE_DAYS_IN_SERVICE")
+	    ->setText(Strings::fromInteger(item.getDaysInService(*state)));
 
 	historyForm->findControlTyped<Label>("LABEL_MISSION_COUNT")->setText(tr("Missions"));
-	std::stringstream missionsCount;
-	missionsCount << item.getMissions();
-	historyForm->findControlTyped<Label>("VALUE_MISSION_COUNT")->setText(missionsCount.str());
+	historyForm->findControlTyped<Label>("VALUE_MISSION_COUNT")
+	    ->setText(Strings::fromInteger(item.getMissions()));
 
 	historyForm->findControlTyped<Label>("LABEL_KILL_COUNT")->setText(tr("Kills"));
-	std::stringstream killCount;
-	killCount << item.getKills();
-	historyForm->findControlTyped<Label>("VALUE_KILL_COUNT")->setText(killCount.str());
+	historyForm->findControlTyped<Label>("VALUE_KILL_COUNT")
+	    ->setText(Strings::fromInteger(item.getKills()));
 
-	const auto medalTier = item.getMedalTier(*state);
-	for (unsigned int i = 1; i <= 5; i++)
+	historyForm->findControlTyped<Label>("LABEL_IMPROVEMENT")->setText(tr("Improvement"));
+	historyForm->findControlTyped<Label>("VALUE_IMPROVEMENT")
+	    ->setText(format("{0}%", item.getImprovement()));
+
+	// The medals earned are centred under the record, 24 pixels apart
+	const int medalTier = item.getMedalTier(*state);
+	const int medalsCentre = 87;
+	for (int i = 1; i <= 5; i++)
 	{
 		auto formLabel = format("MEDAL_{0}", i);
 		auto medalFormElement = historyForm->findControlTyped<Graphic>(formLabel);
 		medalFormElement->setVisible(i <= medalTier);
+		medalFormElement->Location.x = medalsCentre - (24 * medalTier + 8) / 2 + 24 * (i - 1);
 	}
 }
 

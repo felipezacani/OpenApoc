@@ -1778,8 +1778,7 @@ void BattleUnitMission::update(GameState &state, BattleUnit &u, unsigned int tic
 					// Extra score penalty for being brainsucked
 					if (targetUnit->agent->owner == state.getPlayer())
 					{
-						state.current_battle->score.casualtyPenalty -=
-						    targetUnit->agent->type->score;
+						state.current_battle->score.casualtyPenalty -= targetUnit->getValue();
 					}
 					targetUnit->changeOwner(state, state.getAliens());
 					targetUnit->agent->modified_stats.psi_defence = 100;

@@ -40,6 +40,7 @@ enum class GameEventType
 	CargoExpired,
 	CargoSeized,
 	MissionCompletedBase,
+	AlienContainmentExceeded,
 
 	// Something died events
 	BaseDestroyed,

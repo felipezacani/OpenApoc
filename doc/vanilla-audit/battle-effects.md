@@ -67,6 +67,9 @@ OpenApoc: `Battle::finishBattle` (`game/state/battle/battle.cpp:3288-3300`) remo
 player agents, enemies and `destroyAfterBattle` agents; an unconscious agent comes home alive after
 a defeat.
 
+**Fixed** (commit "Battle: Unconscious agents are lost unless X-COM wins"; rule in
+[battle-end-spec.md](../battle-end-spec.md) section 1).
+
 ### 2.2 Abort mission (high)
 
 Original (`0x127F0`, the abort routine): counts and, on confirmation, kills every X-COM unit that
@@ -78,6 +81,9 @@ OpenApoc: `Battle::killStrandedUnits` (`battle.cpp:2373`) kills a unit only if a
 organisation sees it and its nearest exit is farther than a third of the distance to the nearest
 enemy (an invented rule); unconscious agents nobody sees are evacuated by `abortMission`
 (`battle.cpp:2439`), so aborting rescues knocked-out agents.
+
+**Fixed** (commit "Battle: Abort loses the agents the original loses"; rule in
+[battle-end-spec.md](../battle-end-spec.md) section 2).
 
 ### 2.3 Morale loss when wounded (high)
 
@@ -200,6 +206,13 @@ OpenApoc: `Battle::checkMissionEnd` (`battle.cpp:2453`) ends the battle on unit 
 So killing the aliens wins without destroying the objective, and disabling the building does not
 save a battle where X-COM is down.
 
+**Fixed** (commit "Battle: End battles and disable alien buildings as the original does"; rules in
+[battle-end-spec.md](../battle-end-spec.md) sections 4 and 7). Additions found while fixing: the
+end check leaves eggs, chrysalises and the Corporate Boss out of both sides but counts the
+Queenspawn, which OpenApoc's movement test left out; with nobody fighting on either side the
+original stays undecided (OpenApoc keeps its loss); a win by the disabled building alone, with no
+X-COM unit left fighting, recovers no aliens.
+
 ### 2.14 Promotions (medium)
 
 Original (`0xB26F0`, only when scenario flag `0x1ED2C8` is 1): from the highest combat rating down
@@ -207,12 +220,18 @@ to 5, X-COM human units that are alive and conscious (or any alive if X-COM won)
 rookie -> squaddie if rating > 8; squaddie -> squad leader if squaddies / (leaders + 1) + `[0x1ED310]`
 > 4; leader -> sergeant if leaders / (sergeants + 1) > 3; sergeant -> captain and captain ->
 colonel if the ratio > 2; colonel -> commander if there is none and colonels > 1. At most 7
-promotions (corrected: the counter starts at -1 and stops at 6, `0xB29DC`). Each promotion adds 2 to field +0x44 (not identified). Counts come from the scenario
+promotions (corrected: the counter starts at -1 and stops at 6, `0xB29DC`). Each promotion adds 2 to field +0x44 (**settled**: the unit's value, battle-end-spec.md section 9; followed). Counts come from the scenario
 block and rise as promotions are made.
 
 OpenApoc (`battle.cpp:3305-3390`): rookie needs 9 (same); squaddie uses
 `(rookies + squaddies) / (leaders + 1) > 4`; leader -> sergeant uses `> 2`; no rating minimum for
 the others; unconscious agents qualify after a loss; at most 5.
+
+**Fixed** (commit "Battle: Promote agents by the original's rules"; rule in
+[battle-end-spec.md](../battle-end-spec.md) section 9). Settled against
+maps-agents-ufopaedia.md A2: candidates are all X-COM agent kinds (type id 0), not humans only;
+`0x1ED2C8` is the campaign flag; field +0x44 is the unit's value. OpenApoc also counted the
+soldiers of every organisation, not the player's only.
 
 ### 2.15 End-of-mission screen (low)
 
@@ -226,6 +245,11 @@ OpenApoc: `BattleScore::getText` (`battle.cpp:4396`) uses fixed thresholds 500/2
 label "OK" (the original's string is "Average", TACP 35.91); `getLeadershipBonus` goes negative
 instead of 0. The screen layout itself was not compared.
 
+**Fixed** (commit "Battle: Rate the battle against what was at stake"; rule in
+[battle-end-spec.md](../battle-end-spec.md) section 5). Correction: "half the best other side's
+score" is half the highest worst-case (least negative) stake of all sides in the battle, the
+player's included.
+
 ### 2.16 Item recovery (low)
 
 Original (`0x156A0`): built-in alien weapons (items 75-83, 86) are always destroyed; items carried
@@ -236,6 +260,11 @@ carried by X-COM units are kept. Units of other sides that left the map take the
 OpenApoc (`battle.cpp:3189-3285`): on a win, ground items plus what agents carry; items carried by
 surviving non-hostile units are not taken. Downed units drop their gear to the ground during the
 battle (`battleunit.cpp:4708`), which gives the same result for enemies.
+
+**Fixed** (commit "Battle: Recover what the other sides' units carry after a win"; rule in
+[battle-end-spec.md](../battle-end-spec.md) section 3). Once downed units keep their items
+(spec section 7, #739) the drop during the battle no longer covers enemies, so the recovery takes
+what every unit still on the map carries.
 
 ### 2.17 Explosions (medium)
 
@@ -249,10 +278,20 @@ power from each side). A cell reached earlier keeps its value. Only cells above 
 map parts damaged, units hit (`0x7AFB0` health, `0x5FEA0` stun), hazards placed, by explosion kind
 (`0x3009A0`, five kinds).
 
+*Correction:* "a cell reached earlier keeps its value" holds for the loss per step, but every ray
+through a cell takes its walls and floors off again and stores the result. The 24 threshold
+applies only to the gases, smoke and incendiary; high explosive and stun blasts act on every cell
+above 0, and the psionic blast does nothing. There are seven kinds, numbered as the damage types
+0..6 (smoke, anti-alien gas, incendiary, stun gas, high explosive, stun, psionic). Full rules in
+[explosions-and-hazards-spec.md](../explosions-and-hazards-spec.md) section 2.
+
 OpenApoc (`battleexplosion.cpp`): a flood fill from tile to tile that stops at power below
 2 x depletion, applies damage at any power above 0, weights straight 1x, diagonal 1.5x, vertical
 1.5x, and blocks with 2 x the map part's block value. Shapes and reach differ, and weak blasts that
 do nothing in the original do damage in OpenApoc.
+
+**Fixed** (commit "Battle: explosions, fire, smoke and gas follow the original's models"; rules in
+[explosions-and-hazards-spec.md](../explosions-and-hazards-spec.md) sections 2 and 6).
 
 ### 2.18 Fire, smoke and gas (medium)
 
@@ -267,6 +306,15 @@ OpenApoc (`battlehazard.cpp`, `battleunit.cpp:2189`): hazards as objects with ag
 spread chance HAZARD_SPREAD_CHANCE, fire ageing by +10/-6, smoke stun 1..3, fire 1..12 on hazards
 and 5..10 per second when burning for 20 s x modifier; OpenApoc's own code says several of these
 are made up. Not compared number by number.
+
+*Rates, now known:* the scan covers (rows x levels) / 72 rows a tick, so the whole map every 72
+ticks (2 seconds); unit effects and items in fire come every 36 ticks in real time. In turn-based
+play the map runs 400 ticks at the end of each full round, and a unit takes its tile's effect
+(time units spent x 400 / full time units) / 16 times as it spends time units and at the end of
+its side's turn, about 25 times a turn, not once.
+
+**Fixed** (commit "Battle: explosions, fire, smoke and gas follow the original's models"; rules in
+[explosions-and-hazards-spec.md](../explosions-and-hazards-spec.md) sections 3 and 4).
 
 ### 2.19 Entropy enzyme (medium)
 
@@ -292,15 +340,24 @@ burst for launched pods (the Ufopaedia says so) was not checked.
 
 - Morale state 1 (`0xB1B70`): what +0x21E = 2 means (movement pace?) and how the unit moves.
 - Agent type numbers 1, 5, 12, 21 used by the morale, result and stun rules (likely egg,
-  chrysalis, queenspawn-like immobile kinds; not mapped to OpenApoc types).
+  chrysalis, queenspawn-like immobile kinds; not mapped to OpenApoc types). **Settled**: they are
+  the agent type table's +0x68 ids: 1 Multiworm Egg, 5 Chrysalis, 12 Queenspawn, 21 Corporate
+  Boss (battle-end-spec.md, header).
 - `0x23150`: in battle kind 2, aliens standing in line-of-sight blocks with spawn type 1 do not
-  count as enemies. Purpose not identified.
+  count as enemies. Purpose not identified. **Partly settled**: battle kind 2 is base defence
+  (UFO2P writes its scenario type 1 building, 2 base defence, 3 UFO, 4 raid into scenario +0x38);
+  the block byte is the raw spawn type. **Settled**: in the base map, type 1 blocks are only in the
+  two alien containment facilities, so aliens inside the containment do not count; followed
+  (battle-end-spec.md section 4).
 - Turn-based state routines `0xBFD40`..`0xC1280` (copies of the real-time ones) not read.
 - Explosion kinds 0..4 (`0x3009A0`) not mapped to damage types; the depletion source of each item
-  not traced.
+  not traced. *Settled:* the kind is the damage type number 0..6 (2.17), and the power and
+  depletion are the item's damage and explosion depletion rate, as OpenApoc passes them.
 - Burning damage amount (`0x7AFB0` arguments) and the hazard spread rule (`0x7A8E0`) not read.
 - Collapse support test (`0x87100`) and falling debris (`0x84400`, `0x84C30`) not compared.
 - Scenario flag `0x1ED2C8` (gates promotions and row 4 of the debrief) not identified.
+  **Settled**: scenario +0x34, the campaign flag, always 1 in the campaign
+  (briefings-and-front-end-spec.md).
 - Not checked at all: motion scanner, multi-tracker, cloaking field, Stun Grapple range,
   Toxigun ammo, Dimension Destabiliser, Vortex Mine, Boomeroid, Megaspawn's weapons, popper trigger,
   flyers leaving at the map edge.

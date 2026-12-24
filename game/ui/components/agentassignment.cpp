@@ -6,11 +6,13 @@
 #include "forms/label.h"
 #include "forms/listbox.h"
 #include "forms/multilistbox.h"
+#include "forms/ui.h"
 #include "framework/configfile.h"
 #include "framework/data.h"
 #include "framework/event.h"
 #include "framework/font.h"
 #include "framework/framework.h"
+#include "framework/palette.h"
 #include "framework/renderer.h"
 #include "game/state/city/building.h"
 #include "game/state/city/city.h"
@@ -30,6 +32,37 @@ const UString AgentAssignment::VEHICLE_LIST_NAME("VEHICLE_LIST");
 
 AgentAssignment::AgentAssignment(sp<GameState> state) : Form(), state(state) {}
 
+namespace
+{
+// A copy of the font's palette with the two text colours replaced: the original changes the
+// colour of the names instead of drawing boxes (doc/agent-screens-spec.md, section 5)
+sp<Palette> textPalette(const Palette &fontPalette, Colour main, Colour edge)
+{
+	auto palette = mksp<Palette>(fontPalette);
+	palette->setColour(1, main);
+	palette->setColour(2, edge);
+	return palette;
+}
+
+void setNameColour(sp<Control> c, sp<Palette> palette)
+{
+	for (auto &child : c->Controls)
+	{
+		if (auto label = std::dynamic_pointer_cast<Label>(child))
+		{
+			label->setPalette(palette);
+			return;
+		}
+	}
+}
+
+bool isSelected(sp<Control> c)
+{
+	auto list = std::dynamic_pointer_cast<MultilistBox>(c->getParent());
+	return list && list->getSelectedSet().count(c) > 0;
+}
+} // namespace
+
 void AgentAssignment::init(sp<Form> form, Vec2<int> location, Vec2<int> size)
 {
 	form->copyControlData(shared_from_this());
@@ -39,9 +72,15 @@ void AgentAssignment::init(sp<Form> form, Vec2<int> location, Vec2<int> size)
 	draggedList = findControlTyped<MultilistBox>("DRAGGED_AGENT_BOX");
 	draggedList->setVisible(false);
 
+	const auto fontPalette = ui().getFont("smalfont")->getPalette();
+	selectedPalette = textPalette(*fontPalette, {112, 217, 255}, {68, 141, 117});
+	unselectedPalette = textPalette(*fontPalette, {2, 130, 165}, {7, 74, 130});
+	buildingPalette = textPalette(*fontPalette, {76, 162, 134}, {43, 80, 74});
+
 	// update the vehicle's icon
 	funcVehicleUpdate = [this](sp<Control> c)
 	{
+		setNameColour(c, isSelected(c) ? selectedPalette : unselectedPalette);
 		if (auto vehicle = c->getData<Vehicle>())
 		{
 			auto icon = c->findControl(ControlGenerator::VEHICLE_ICON_NAME);
@@ -60,6 +99,7 @@ void AgentAssignment::init(sp<Form> form, Vec2<int> location, Vec2<int> size)
 		{
 			return;
 		}
+		setNameColour(c, isSelected(c) ? selectedPalette : unselectedPalette);
 		if (auto agent = c->getData<Agent>())
 		{
 			auto icon = c->findControl(ControlGenerator::AGENT_ICON_NAME);
@@ -159,19 +199,9 @@ void AgentAssignment::init(sp<Form> form, Vec2<int> location, Vec2<int> size)
 		return select;
 	};
 
-	// Selection render
-	funcSelectionItemRender = [this](sp<Control> c)
-	{
-		fw().renderer->drawRect(c->Location + renderOffset, c->SelectionSize - renderOffset,
-		                        SelectedColour);
-	};
-
-	// Hover render
-	funcHoverItemRender = [this](sp<Control> c)
-	{
-		fw().renderer->drawRect(c->Location + renderOffset, c->SelectionSize - renderOffset,
-		                        HoverColour);
-	};
+	// No boxes: selection shows in the name colours, and hovering shows nothing
+	funcSelectionItemRender = [](sp<Control>) {};
+	funcHoverItemRender = [](sp<Control>) {};
 }
 
 void AgentAssignment::setLocation(sp<Agent> agent)
@@ -344,8 +374,6 @@ void AgentAssignment::updateLocation()
 	auto agentSelectBox = findControlTyped<MultilistBox>(AGENT_SELECT_BOX);
 	agentSelectBox->clear();
 
-	SelectedColour = agentSelectBox->SelectedColour;
-	HoverColour = agentSelectBox->HoverColour;
 	agentSelectBox->HoverColour = agentSelectBox->SelectedColour = {0, 0, 0, 0};
 
 	const int offset = 20;
@@ -362,6 +390,7 @@ void AgentAssignment::updateLocation()
 
 		// create left list
 		auto buildingLeftControl = ControlGenerator::createBuildingAssignmentControl(*state, b);
+		setNameColour(buildingLeftControl, buildingPalette);
 		// MouseUp - drop dragged list
 		buildingLeftControl->addCallback(
 		    FormEventType::MouseUp,
@@ -587,6 +616,7 @@ void AgentAssignment::addBuildingToRightList(sp<Building> building, sp<Multilist
 	const int offset = 20;
 
 	auto buildingControl = ControlGenerator::createBuildingAssignmentControl(*state, building);
+	setNameColour(buildingControl, buildingPalette);
 	buildingControl->Size.x -= listOffset;
 	buildingControl->SelectionSize.x -= listOffset;
 	list->addItem(buildingControl);

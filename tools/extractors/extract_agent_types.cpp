@@ -410,6 +410,9 @@ void InitialGameStateExtractor::extractAgentTypes(GameState &state) const
 				a->growthOptions.emplace_back(
 				    100, std::pair<StateRef<AgentType>, int>({&state, "AGENTTYPE_MULTIWORM"}, 1));
 				a->detectionWeight = 1;
+				// With the Queenspawn, the Spawning Chamber's objective
+				// (doc/battle-end-spec.md section 4)
+				a->missionObjective = true;
 				a->movementPercent = 40;
 				break;
 			case UNIT_TYPE_CHRYSALIS:
@@ -1124,89 +1127,70 @@ void InitialGameStateExtractor::extractAgentTypes(GameState &state) const
 		// Bodies
 		int liveIdx = 0;
 		int deadIdx = 0;
-		int liveSpace = 0;
-		int deadSpace = 0;
 		switch (i)
 		{
 			case UNIT_TYPE_ANTHROPOD:
 				liveIdx = 0;
 				deadIdx = 14;
-				liveSpace = 1;
-				deadSpace = 1;
 				break;
 			case UNIT_TYPE_BRAINSUCKER:
 				liveIdx = 1;
 				deadIdx = 15;
-				liveSpace = 1;
-				deadSpace = 1;
 				break;
 			case UNIT_TYPE_CHRYSALIS:
 				liveIdx = 2;
 				deadIdx = 16;
-				liveSpace = 2;
-				deadSpace = 2;
 				break;
 			case UNIT_TYPE_MEGASPAWN:
 				liveIdx = 3;
 				deadIdx = 17;
-				liveSpace = 12;
-				deadSpace = 12;
 				break;
 			case UNIT_TYPE_MULTIWORM_EGG:
 				liveIdx = 4;
 				deadIdx = 18;
-				liveSpace = 2;
-				deadSpace = 2;
 				break;
 			case UNIT_TYPE_HYPERWORM:
 				liveIdx = 5;
 				deadIdx = 19;
-				liveSpace = 1;
-				deadSpace = 1;
 				break;
 			case UNIT_TYPE_MULTIWORM:
 				liveIdx = 6;
 				deadIdx = 20;
-				liveSpace = 5;
-				deadSpace = 5;
 				break;
 			// OVerspawn 7 / ?
 			case UNIT_TYPE_POPPER:
 				liveIdx = 8;
 				deadIdx = 21;
-				liveSpace = 1;
-				deadSpace = 1;
 				break;
 			case UNIT_TYPE_PSIMORPH:
 				liveIdx = 9;
 				deadIdx = 22;
-				liveSpace = 5;
-				deadSpace = 12;
 				break;
 			case UNIT_TYPE_QUEENSPAWN:
 				liveIdx = 10;
 				deadIdx = 23;
-				liveSpace = 20;
-				deadSpace = 20;
 				break;
 			case UNIT_TYPE_SKELETOID:
 				liveIdx = 11;
 				deadIdx = 24;
-				liveSpace = 1;
-				deadSpace = 1;
 				break;
 			case UNIT_TYPE_SPITTER:
 				liveIdx = 12;
 				deadIdx = 25;
-				liveSpace = 1;
-				deadSpace = 1;
 				break;
 			case UNIT_TYPE_MICRONOID:
 				liveIdx = 13;
 				deadIdx = 26;
-				liveSpace = 1;
-				deadSpace = 1;
 				break;
+		}
+		// Containment space comes from the original's table, live and dead alike, except that the
+		// original gives the dead Multiworm 1 (doc/bases-spec.md, "Alien containment")
+		int liveSpace = 0;
+		int deadSpace = 0;
+		if (i >= UNIT_TYPE_MULTIWORM_EGG && i <= UNIT_TYPE_MICRONOID)
+		{
+			liveSpace = data_u.alien_containment_size->get(i - UNIT_TYPE_MULTIWORM_EGG).size;
+			deadSpace = i == UNIT_TYPE_MULTIWORM ? 1 : liveSpace;
 		}
 		switch (i)
 		{
@@ -1306,16 +1290,16 @@ void InitialGameStateExtractor::extractAgentTypes(GameState &state) const
 		// Can humanoids with inventory other than X-Com wear armor in vanilla? Probably not?
 		// But why not let them for fun? :)))) Armored flying anthropod FTW!
 
-		// Armor
+		// Armor, in the original's slots (doc/agent-screens-spec.md, section 6)
 		pushEquipmentSlot(a, 7, 3, 2, 2, EquipmentSlotType::ArmorHelmet, AlignmentX::Centre,
 		                  AlignmentY::Centre);
-		pushEquipmentSlot(a, 4, 5, 2, 6, EquipmentSlotType::ArmorRightHand, AlignmentX::Right,
+		pushEquipmentSlot(a, 5, 5, 2, 5, EquipmentSlotType::ArmorRightHand, AlignmentX::Right,
 		                  AlignmentY::Centre);
-		pushEquipmentSlot(a, 6, 5, 4, 4, EquipmentSlotType::ArmorBody, AlignmentX::Centre,
+		pushEquipmentSlot(a, 7, 5, 2, 5, EquipmentSlotType::ArmorBody, AlignmentX::Centre,
 		                  AlignmentY::Centre);
-		pushEquipmentSlot(a, 10, 5, 2, 6, EquipmentSlotType::ArmorLeftHand, AlignmentX::Left,
+		pushEquipmentSlot(a, 9, 5, 2, 5, EquipmentSlotType::ArmorLeftHand, AlignmentX::Left,
 		                  AlignmentY::Centre);
-		pushEquipmentSlot(a, 6, 9, 4, 7, EquipmentSlotType::ArmorLegs, AlignmentX::Centre,
+		pushEquipmentSlot(a, 5, 10, 6, 6, EquipmentSlotType::ArmorLegs, AlignmentX::Centre,
 		                  AlignmentY::Top);
 
 		// Belt #1

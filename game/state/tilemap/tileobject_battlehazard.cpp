@@ -21,17 +21,12 @@ void TileObjectBattleHazard::draw(Renderer &r, TileTransform &, Vec2<float> scre
 
 	auto h = hazard.lock();
 
-	if (h->ticksUntilVisible > 0)
-	{
-		return;
-	}
-
 	Vec2<float> transformedScreenPos = screenPosition;
 	sp<Image> sprite;
 	switch (mode)
 	{
 		case TileViewMode::Isometric:
-			sprite = h->hazardType->getFrame(h->age, h->frame);
+			sprite = h->getFrame();
 			transformedScreenPos -= h->hazardType->doodadType->imageOffset;
 			break;
 		case TileViewMode::Strategy:

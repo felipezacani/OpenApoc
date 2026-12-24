@@ -1739,6 +1739,8 @@ StateRef<Building> Vehicle::getServiceDestination(GameState &state)
 	bool transferArrived = false;
 	std::set<StateRef<Organisation>> suppliers;
 	StateRef<Building> destination;
+	// Specimens unloaded at a base, checked against its containment below
+	std::map<UString, unsigned> arrivedAliens;
 
 	// Step 01: Find first cargo destination and remove arrived cargo
 	for (auto it = cargo.begin(); it != cargo.end();)
@@ -1769,6 +1771,10 @@ StateRef<Building> Vehicle::getServiceDestination(GameState &state)
 				continue;
 			}
 
+			if (it->type == Cargo::Type::Bio && currentBuilding->base)
+			{
+				arrivedAliens[it->id] += it->count;
+			}
 			it->arrive(state, cargoArrived, bioArrived, recoveryArrived, transferArrived,
 			           suppliers);
 			it = cargo.erase(it);
@@ -1782,6 +1788,10 @@ StateRef<Building> Vehicle::getServiceDestination(GameState &state)
 			}
 			it++;
 		}
+	}
+	if (!arrivedAliens.empty())
+	{
+		currentBuilding->base->checkAlienArrival(state, arrivedAliens);
 	}
 	// Step 02: Find first agent destination and remove arrived agents
 	std::list<StateRef<Agent>> agentsToRemove;
@@ -3493,6 +3503,26 @@ bool Vehicle::canAddEquipment(Vec2<int> pos, StateRef<VEquipmentType> type) cons
 		{
 			slotOrigin = slot.bounds.p0;
 			slotFound = true;
+			// Engine and weapon slots are whole: an item of the slot's type that is no larger
+			// fits wherever it is dropped on the slot and goes to its origin, as in the original
+			// (doc/bases-spec.md, "Vehicle equipment")
+			if (slot.type == EquipmentSlotType::VehicleEngine ||
+			    slot.type == EquipmentSlotType::VehicleWeapon)
+			{
+				if (slot.type != type->type || type->equipscreen_size.x > slot.bounds.size().x ||
+				    type->equipscreen_size.y > slot.bounds.size().y)
+				{
+					return false;
+				}
+				for (auto &otherEquipment : this->equipment)
+				{
+					if (otherEquipment->equippedPosition == slotOrigin)
+					{
+						return false;
+					}
+				}
+				return true;
+			}
 			break;
 		}
 	}

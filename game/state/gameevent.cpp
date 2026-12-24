@@ -301,6 +301,9 @@ UString GameBaseEvent::message()
 			return format(tr("Items from tactical combat zone have arrived: {0}"), base->name);
 		case GameEventType::MissionCompletedBase:
 			return format(tr("Base mission completed at: {0}"), base->name);
+		case GameEventType::AlienContainmentExceeded:
+			// Shown as a choice, not in the log
+			return "";
 
 		default:
 			LogError("Invalid event type");
@@ -326,6 +329,12 @@ UString GameBattleEvent::message()
 GameBaseEvent::GameBaseEvent(GameEventType type, StateRef<Base> base, StateRef<Organisation> actor,
                              bool flag)
     : GameEvent(type), base(base), actor(actor), flag(flag)
+{
+}
+
+GameAlienArrivalEvent::GameAlienArrivalEvent(StateRef<Base> base,
+                                             std::map<UString, unsigned> aliens)
+    : GameBaseEvent(GameEventType::AlienContainmentExceeded, base), aliens(std::move(aliens))
 {
 }
 

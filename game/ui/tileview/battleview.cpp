@@ -1805,36 +1805,37 @@ void BattleView::update()
 
 	if (battle.missionEndTimer > TICKS_END_MISSION)
 	{
+		// The message tells what ended the battle (doc/battle-end-spec.md section 4)
 		UString message;
-		if (battle.playerWon || battle.buildingDisabled)
+		if (battle.loserHasRetreated)
 		{
-			if ((battle.loserHasRetreated && battle.playerWon) ||
-			    (battle.winnerHasRetreated && !battle.playerWon))
+			// A unit left the map: the player's if the player has nobody left fighting
+			bool playerFled = true;
+			for (auto &u : battle.units)
 			{
-				message = tr("All hostile units have fled the combat zone. You win.");
+				if (u.second->owner == battle.currentPlayer && u.second->isConscious())
+				{
+					playerFled = false;
+					break;
+				}
 			}
-			else if ((battle.loserHasRetreated && !battle.playerWon) ||
-			         (battle.winnerHasRetreated && battle.playerWon) ||
-			         (!battle.playerWon && !battle.loserHasRetreated && !battle.winnerHasRetreated))
+			if (playerFled)
 			{
-				message = tr("All your units have fled the combat zone. You win.");
+				message = battle.playerWon
+				              ? tr("All your units have fled the combat zone. You win.")
+				              : tr("All your units have fled the combat zone. You lose.");
 			}
 			else
 			{
-				message = tr("All hostile units are dead or unconscious. You win.");
+				message = battle.playerWon
+				              ? tr("All hostile units have fled the combat zone. You win.")
+				              : tr("All hostile units have fled the combat zone. You lose.");
 			}
-		}
-		else if (battle.loserHasRetreated)
-		{
-			message = tr("All your units have fled the combat zone. You lose.");
-		}
-		else if (battle.winnerHasRetreated)
-		{
-			message = tr("All hostile units have fled the combat zone. You lose.");
 		}
 		else
 		{
-			message = tr("All your units are unconscious or dead. You lose.");
+			message = battle.playerWon ? tr("All hostile units are dead or unconscious. You win.")
+			                           : tr("All your units are unconscious or dead. You lose.");
 		}
 		fw().stageQueueCommand(
 		    {StageCmd::Command::PUSH, mksp<MessageBox>("", message, MessageBox::ButtonOptions::Ok,
@@ -4008,9 +4009,8 @@ bool BattleView::handleMouseDown(Event *e)
 						{
 							auto h =
 							    std::static_pointer_cast<TileObjectBattleHazard>(o)->getHazard();
-							debug += format("\nHazard {0} {1} Pow={2} Age={3} LT={4}  ",
-							                h->damageType.id, h->damageType->hazardType.id,
-							                h->power, h->age, h->lifetime);
+							debug += format("\nHazard {0} {1} Value={2}  ", h->damageType.id,
+							                h->damageType->hazardType.id, h->power);
 						}
 					}
 

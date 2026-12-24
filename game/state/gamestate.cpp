@@ -1014,25 +1014,43 @@ void GameState::startGame()
 void GameState::fillPlayerStartingProperty()
 {
 	// Create the initial starting base
-	// Randomly shuffle buildings until we find one with a base layout
 	sp<City> humanCity = this->cities["CITYMAP_HUMAN"];
 	setCurrentCity({this, humanCity});
 
-	std::vector<sp<Building>> buildingsWithBases;
+	// As the original: pick a random building, take the first site for sale from there on
+	// (wrapping round), and try again until that site is large enough (doc/bases-spec.md,
+	// "The first base")
+	sp<Building> bld;
+	bool anySite = false;
+	bool anySuitable = false;
 	for (auto &b : humanCity->buildings)
 	{
-		if (b->base_layout)
-			buildingsWithBases.push_back(b.getSp());
+		anySite = anySite || b->base_layout;
+		anySuitable = anySuitable || Base::canBeFirstBase(*b);
 	}
-
-	if (buildingsWithBases.empty())
+	if (!anySite)
 	{
 		LogError("City map has no buildings with valid base layouts");
+		return;
 	}
-
-	std::uniform_int_distribution<int> bldDist(0, buildingsWithBases.size() - 1);
-
-	auto bld = buildingsWithBases[bldDist(this->rng)];
+	if (!anySuitable)
+	{
+		LogError("City map has no building large enough for the first base");
+	}
+	const int buildingCount = (int)humanCity->buildings.size();
+	while (!bld)
+	{
+		int i = randBoundsExclusive(this->rng, 0, buildingCount);
+		while (!humanCity->buildings[i]->base_layout)
+		{
+			i = (i + 1) % buildingCount;
+		}
+		auto candidate = humanCity->buildings[i].getSp();
+		if (!anySuitable || Base::canBeFirstBase(*candidate))
+		{
+			bld = candidate;
+		}
+	}
 
 	auto base = mksp<Base>(*this, StateRef<Building>{this, bld});
 	base->startingBase(*this);

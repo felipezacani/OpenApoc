@@ -168,7 +168,7 @@ routine is called again from somewhere else for this weapon).
 
 ### 2.7 Items lying in fire (low-medium)
 
-**Original.** Item type field +0x0E (TACP item table `0x2B2852`, stride 87; the extractor's
+**Original.** Item type field +0x0E (TACP item table `0x2B2852`, 87 records of 18 bytes; the extractor's
 `unknown01`: weapons 50, Megapol armour 0, Marsec 50, X-COM 100) is a fire resistance in percent.
 Every 36 fire ticks (`0x7AAD0` -> `0x7B4B0` -> `0x7B410`) items lying on burning tiles lose about
 (fire + 19) / 20 x (100 - resistance) / 100 points of their armour value and are destroyed at 0.
@@ -180,6 +180,14 @@ extracted value is dropped.
 **How I know.** Decompile of `0x7B410` and its callers. A related routine `0x222A0` (damage that
 spreads over worn armour, then carried items by size, alien built-ins excluded) was seen but not
 analysed.
+
+*Correction:* the loss is d - d x resistance / 100 with d = (fire intensity + 19) / 20, in whole
+numbers, and the check runs every 36 ticks of the hazard scan, in both modes. The Personal
+Disruptor Shield has 200, which would heal it; OpenApoc never adds points.
+
+**Fixed** (commits "Extract the item fire resistance" and "Battle: explosions, fire, smoke and gas
+follow the original's models"; rule in
+[explosions-and-hazards-spec.md](../explosions-and-hazards-spec.md) section 5).
 
 ### 2.8 Projectile trail sprite rows (low)
 
@@ -197,25 +205,33 @@ its last sprite. Cosmetic.
 
 **Original.** The buy-base screen (`0x66780`; the counting loop at `0x66D46`..`0x66E6C`) fills the
 building's price byte (+0xBA, x 2000 credits) by counting, within an 8 x 8 window over the
-building, the map columns that hold at least one tile of a building-part type (scenery type byte at
-`0x153088` = 1) inside the building's bounds. The `.BLD` files store 0.
+building, the map columns that hold at least one tile with the basement flag (`0x153088` is +0x20 of the
+0x34-byte scenery record at `0x153068`, the basement byte; first read here as a building-part
+type) inside the building's bounds. The `.BLD` files store 0.
 
 **OpenApoc.** `game/ui/city/basebuyscreen.cpp:31` charges min(w, 8) x min(h, 8) x 2000 from the
 bounding box, so non-rectangular buildings cost more than in the original. The extractor's
 `purchasePrice` (0 from the file) is unused.
 
+**Fixed** with bases 2.7 (commit "City: Buy a base at the original's price and with its
+refusals"); see [bases-spec.md](../bases-spec.md) section 5.
+
 ### 2.10 First base: building size rule (low)
 
 **Original.** The new-game base placement (`0x15620`) picks a random purchasable building
 (government-owned, function 28 or 30, flag set at `0x14D86`..`0x14DDB`) and retries while its
-layout (`0xE0EE8`, layout = building index mod 16) has fewer than 20 cells or the building is less
-than 3 tiles wide in either direction (x1 - x0 < 3 or y1 - y0 < 3).
+layout (`0xE0EE8`, layout = building index mod 16) has fewer than 20 cells or x1 - x0 < 3 or
+y1 - y0 < 3. The bounds are inclusive, so that is a building less than 4 tiles wide in either
+direction.
 
 **OpenApoc.** `game/state/gamestate.cpp:1018-1035` picks uniformly among all buildings with a base
 layout. The difficulty patches assign layouts exactly as the original (checked all five maps), but
 this lets the first base start in buildings the original excludes: Warehouse Three on map 1;
 Warehouses Two, Six and Nine on map 2; Warehouses Eight and Ten on map 5. Not covered by the
 first-infestation or game-sequence specs.
+
+**Fixed** with bases 2.8 (commit "New game: Start in a site as large as the original requires");
+see [bases-spec.md](../bases-spec.md) section 8.
 
 ### 2.11 Human equipment tier for taken-over organisations (low)
 

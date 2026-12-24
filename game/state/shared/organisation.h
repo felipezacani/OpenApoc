@@ -165,14 +165,17 @@ class Organisation : public StateObject<Organisation>
 
 	PurchaseResult canPurchaseFrom(GameState &state, const StateRef<Building> &buyer,
 	                               bool vehicle) const;
+	// The building purchases leave from: the seller's nearest factory, else its nearest building
+	// (doc/bases-spec.md, "Deliveries")
 	StateRef<Building> getPurchaseBuilding(GameState &state, const StateRef<Building> &buyer) const;
-	void purchase(GameState &state, const StateRef<Building> &buyer,
+	// False when the seller has no building to deliver from: nothing is bought or paid
+	bool purchase(GameState &state, const StateRef<Building> &buyer,
 	              StateRef<VEquipmentType> vehicleEquipment, int count);
-	void purchase(GameState &state, const StateRef<Building> &buyer,
+	bool purchase(GameState &state, const StateRef<Building> &buyer,
 	              StateRef<VAmmoType> vehicleAmmo, int count);
-	void purchase(GameState &state, const StateRef<Building> &buyer,
+	bool purchase(GameState &state, const StateRef<Building> &buyer,
 	              StateRef<AEquipmentType> agentEquipment, int count);
-	void purchase(GameState &state, const StateRef<Building> &buyer,
+	bool purchase(GameState &state, const StateRef<Building> &buyer,
 	              StateRef<VehicleType> vehicleType, int count);
 
 	Relation isRelatedTo(const StateRef<Organisation> &other) const;
@@ -191,6 +194,8 @@ class Organisation : public StateObject<Organisation>
 	                      bool applyReputationRipple = false);
 	// X-COM's attitudes copy the others' attitudes to X-COM; X-COM and the Aliens stay at -100
 	static void mirrorPlayerRelations(GameState &state);
+	// X-COM starts a raid on one of this organisation's buildings
+	void raidedByPlayer(GameState &state);
 	// Drops queued raid missions against the other organisation's buildings
 	void cancelRaidsAgainst(GameState &state, StateRef<Organisation> other);
 	std::map<StateRef<Organisation>, float> current_relations;

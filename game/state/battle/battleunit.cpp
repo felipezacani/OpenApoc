@@ -9,6 +9,7 @@
 #include "game/state/battle/ai/battleaioriginal.h"
 #include "game/state/battle/ai/unitaihelper.h"
 #include "game/state/battle/battle.h"
+#include "game/state/battle/battlehazard.h"
 #include "game/state/battle/battleitem.h"
 #include "game/state/battle/battlemappart.h"
 #include "game/state/gameevent.h"
@@ -274,14 +275,15 @@ void BattleUnit::setPosition(GameState &state, const Vec3<float> &pos, bool goal
 			tilesMoved++;
 			// Spread hazards if this agent does so
 			// (this overrides enzyme hazards)
+			// (doc/explosions-and-hazards-spec.md 3.3; how much smoke the original's moving
+			// units leave was not mapped to OpenApoc's agent types)
 			if (agent->type->spreadHazardDamageType)
 			{
-				state.current_battle->placeHazard(
-				    state, owner, {&state, id}, agent->type->spreadHazardDamageType, oldPosition,
-				    agent->type->spreadHazardDamageType->hazardType->getLifetime(state),
-				    randBoundsInclusive(state.rng, agent->type->spreadHazardMinPower,
-				                        agent->type->spreadHazardMaxPower),
-				    agent->type->spreadHazardTTLDivizor, false);
+				BattleHazardMap::addSmoke(
+				    state, oldPosition,
+				    randBoundsInclusive(state.rng, 0, 10) +
+				        randBoundsInclusive(state.rng, agent->type->spreadHazardMinPower,
+				                            agent->type->spreadHazardMaxPower));
 			}
 			// Spawn enzyme hazards
 			else if (enzymeDebuffIntensity > 0)
@@ -1249,6 +1251,8 @@ void BattleUnit::changeOwner(GameState &state, StateRef<Organisation> newOwner)
 	owner = newOwner;
 	assignToSquad(*state.current_battle);
 	refreshUnitVisibilityAndVision(state);
+	// Taking or losing control of a unit can end the battle (doc/battle-end-spec.md section 7)
+	state.current_battle->checkMissionEnd(state, false, true);
 }
 
 void BattleUnit::setReserveShotMode(GameState &state, ReserveShotMode mode)
@@ -1391,6 +1395,7 @@ bool BattleUnit::spendTU(GameState &state, int cost, bool ignoreKneelReserve,
 	}
 	agent->modified_stats.time_units -= cost;
 	state.current_battle->notifyAction(position, {&state, id});
+	applyHazardTurnBased(state, cost);
 	// If doing any action other than moving that triggers reaction, we give interrupt chance here
 	// If moving we do not give it here, and instead give interrupt chance when changing tiles
 	if (allowInterrupt)
@@ -1525,6 +1530,8 @@ void BattleUnit::beginTurn(GameState &state)
 
 bool BattleUnit::isDead() const { return agent->isDead() || destroyed; }
 
+int BattleUnit::getValue() const { return agent->type->score + 2 * (int)agent->rank; }
+
 bool BattleUnit::isUnconscious() const { return !isDead() && stunDamage >= agent->getHealth(); }
 
 bool BattleUnit::isConscious() const
@@ -1627,7 +1634,8 @@ bool BattleUnit::canFly() const
 
 bool BattleUnit::canMove() const
 {
-	if (!isConscious() || agent->overEncumbred)
+	// An overloaded unit still moves, only slowly (doc/agent-screens-spec.md, section 2)
+	if (!isConscious())
 	{
 		return false;
 	}
@@ -1790,28 +1798,21 @@ bool BattleUnit::applyDamage(GameState &state, int power, StateRef<DamageType> d
 
 	// Calculate damage
 	int damage = 0;
-	if (damageType->effectType == DamageType::EffectType::Smoke) // smoke deals 1-3 stun damage
+	if (source == DamageSource::Hazard)
+	{
+		// Blasts, hazards, burning and debris deal exact damage
+		// (doc/explosions-and-hazards-spec.md 2.5)
+		damage = power;
+	}
+	else if (damageType->effectType == DamageType::EffectType::Smoke) // smoke deals 1-3 stun
 	{
 		power = 2;
 		damage = randDamage050150(state.rng, power);
 	}
 	else if (damageType->effectType == DamageType::EffectType::Fire)
 	{
-		switch (source)
-		{
-			case DamageSource::Impact:
-			{
-				static const std::list<int> damageDistribution = {0, 5, 6, 7, 8, 9, 10};
-				damage = pickRandom(state.rng, damageDistribution);
-				break;
-			}
-			case DamageSource::Hazard:
-				damage = randBoundsInclusive(state.rng, 1, 12);
-				break;
-			case DamageSource::Debuff:
-				damage = randBoundsInclusive(state.rng, 5, 10);
-				break;
-		}
+		static const std::list<int> damageDistribution = {0, 5, 6, 7, 8, 9, 10};
+		damage = pickRandom(state.rng, damageDistribution);
 	}
 	else if (damageType->explosive) // explosive deals 50-150% damage
 	{
@@ -1875,29 +1876,6 @@ bool BattleUnit::applyDamage(GameState &state, int power, StateRef<DamageType> d
 		damage = 0;
 	}
 
-	// Catch on fire
-	if (damageType->effectType == DamageType::EffectType::Fire)
-	{
-		bool catchOnFire = false;
-		switch (source)
-		{
-			case DamageSource::Impact:
-				catchOnFire = damage > 0;
-				break;
-			case DamageSource::Hazard:
-				catchOnFire = randBoundsExclusive(state.rng, 0, 100) <
-				              damageType->dealDamage(40, damageModifier);
-				break;
-			case DamageSource::Debuff:
-				break;
-		}
-		if (catchOnFire)
-		{
-			fireDebuffTicksRemaining =
-			    (unsigned int)damageType->dealDamage(5 * TICKS_PER_TURN, damageModifier);
-			fireDebuffTicksAccumulated = 0;
-		}
-	}
 	damage = damageType->dealDamage(damage, damageModifier);
 
 	// Smoke, fire and stun damage does not damage armor.
@@ -1944,9 +1922,10 @@ bool BattleUnit::applyDamage(GameState &state, int power, StateRef<DamageType> d
 	}
 
 	// Apply damage according to type
-	if (damageType->explosive && damageType->effectType == DamageType::EffectType::None)
+	if (damageType->explosive && damageType->effectType == DamageType::EffectType::None &&
+	    source != DamageSource::Hazard)
 	{
-		// Deal 1/8 of explosive damage as stun
+		// Deal 1/8 of explosive damage as stun (blasts deal their stun hit apart)
 		int stunDamage = damage / 8;
 		applyDamageDirect(state, stunDamage, false, bodyPart, power, attacker);
 		damage -= stunDamage;
@@ -2017,8 +1996,6 @@ BodyPart BattleUnit::determineBodyPartHit(StateRef<DamageType> damageType, Vec3<
 
 bool BattleUnit::handleCollision(GameState &state, Collision &c)
 {
-	std::ignore = state;
-
 	// Corpses do not handle collision
 	if (isDead())
 		return false;
@@ -2058,6 +2035,16 @@ bool BattleUnit::handleCollision(GameState &state, Collision &c)
 				{
 					projectile->firerUnit->experience.reactionHits++;
 				}
+			}
+			// Shooting at X-COM makes a side X-COM's enemy for the battle; only a shot aimed at
+			// this unit counts (doc/battle-end-spec.md section 10)
+			auto player = state.getPlayer();
+			if (projectile->firerUnit && owner == player && projectile->trackedUnit &&
+			    projectile->trackedUnit.id == id && projectile->firerUnit->owner != player &&
+			    player->isRelatedTo(projectile->firerUnit->owner) !=
+			        Organisation::Relation::Hostile)
+			{
+				player->current_relations[projectile->firerUnit->owner] = -50;
 			}
 			return applyDamage(state, projectile->damage, projectile->damageType, partHit,
 			                   DamageSource::Impact, projectile->firerUnit);
@@ -2267,23 +2254,6 @@ void BattleUnit::updateStateAndStats(GameState &state, unsigned int ticks)
 			applyEnzymeEffect(state);
 		}
 	}
-
-	// Process fire
-	if (fireDebuffTicksRemaining > 0)
-	{
-		fireDebuffTicksAccumulated += ticks;
-		while (fireDebuffTicksAccumulated >= TICKS_PER_FIRE_EFFECT && fireDebuffTicksRemaining > 0)
-		{
-			fireDebuffTicksAccumulated -= TICKS_PER_FIRE_EFFECT;
-
-			// Damage (power is irrelevant here)
-			applyDamage(state, 1, {&state, "DAMAGETYPE_INCENDIARY"}, BodyPart::Body,
-			            DamageSource::Debuff);
-
-			// Finally, reduce debuff
-			fireDebuffTicksRemaining -= TICKS_PER_FIRE_EFFECT;
-		}
-	}
 }
 
 void BattleUnit::updateMorale(GameState &state, unsigned int ticks)
@@ -2437,12 +2407,16 @@ void BattleUnit::updateRegen(GameState &state, unsigned int ticks)
 	while (regenTicksAccumulated >= TICKS_PER_SECOND)
 	{
 		regenTicksAccumulated -= TICKS_PER_SECOND;
-		// Stun removal
-		if (stunDamage > 0)
+		// Stun removal: none once the battle's outcome is decided, and the Spawning Chamber's
+		// objectives stay down once it is disabled (doc/battle-end-spec.md sections 4 and 7)
+		const bool outcomeDecided = state.current_battle->missionEndTimer > 0;
+		const bool objectiveDown =
+		    state.current_battle->buildingDisabled && agent->type->missionObjective;
+		if (stunDamage > 0 && !outcomeDecided && !objectiveDown)
 		{
 			stunDamage--;
 		}
-		if (!isConscious() && !isUnconscious() && !isDead())
+		if (!isConscious() && !isUnconscious() && !isDead() && !outcomeDecided)
 		{
 			tryToRiseUp(state);
 		}
@@ -4398,14 +4372,134 @@ void BattleUnit::applyEnzymeEffect(GameState &state)
 
 void BattleUnit::spawnEnzymeSmoke(GameState &state)
 {
-	// FIXME: Ensure this is proper, for now just emulating vanilla crudely
-	// This makes smoke spawned by enzyme grow smaller when debuff runs out
-	int divisor = std::max(1, 36 / enzymeDebuffIntensity);
-	StateRef<DamageType> smokeDamageType = {&state, "DAMAGETYPE_SMOKE"};
-	// Power of 0 means no spread
-	state.current_battle->placeHazard(state, owner, {&state, id}, smokeDamageType, position,
-	                                  smokeDamageType->hazardType->getLifetime(state), 0, divisor,
-	                                  false);
+	// The original adds random(10) + 2 x the enzyme counter to the smoke here, at most 63
+	BattleHazardMap::addSmoke(state, position,
+	                          randBoundsInclusive(state.rng, 0, 10) + 2 * enzymeDebuffIntensity);
+}
+
+// doc/explosions-and-hazards-spec.md 4.2
+void BattleUnit::applyBurnHit(GameState &state, int strength)
+{
+	static const BodyPart PARTS[] = {BodyPart::Body, BodyPart::Legs, BodyPart::Helmet,
+	                                 BodyPart::LeftArm, BodyPart::RightArm};
+	applyDamage(state, (strength + 19) / 20, {&state, "DAMAGETYPE_INCENDIARY"},
+	            PARTS[randBoundsInclusive(state.rng, 0, 4)], DamageSource::Hazard, burningAttacker);
+}
+
+// doc/explosions-and-hazards-spec.md 4.1
+void BattleUnit::applyHazardEffect(GameState &state)
+{
+	if (isDead() || retreated || !tileObject)
+	{
+		return;
+	}
+	static const BodyPart PARTS[] = {BodyPart::Body, BodyPart::Legs, BodyPart::Helmet,
+	                                 BodyPart::LeftArm, BodyPart::RightArm};
+	auto &b = *state.current_battle;
+	Vec3<int> tile = position;
+	auto cool = [this](int amount)
+	{
+		if (burning == 0)
+		{
+			return;
+		}
+		if (burning <= amount)
+		{
+			burning = 0;
+			burningAttacker.clear();
+		}
+		else
+		{
+			burning -= amount;
+		}
+	};
+
+	if (burning > 0)
+	{
+		// The spread keeps the original's test for the map's edge and top level; the burn hit and
+		// the cooling happen everywhere (spec 7.6)
+		if (tile.x > 0 && tile.x < b.size.x - 1 && tile.y > 0 && tile.y < b.size.y - 1 &&
+		    tile.z < b.size.z - 1)
+		{
+			BattleHazardMap::spreadFire(state, tile, burning);
+		}
+		applyBurnHit(state, burning);
+		cool(4);
+		if (isDead())
+		{
+			return;
+		}
+	}
+
+	uint8_t hazard = BattleHazardMap::get(state, tile);
+	if (hazard == 0)
+	{
+		return;
+	}
+	int value = BattleHazardMap::strength(hazard);
+	auto part = PARTS[randBoundsInclusive(state.rng, 0, 4)];
+	switch (BattleHazardMap::kind(hazard))
+	{
+		case BattleHazard::KIND_SMOKE:
+		{
+			cool(8);
+			int amount = value / 16 + 1;
+			StateRef<DamageType> dtSmoke = {&state, "DAMAGETYPE_SMOKE"};
+			if (stunDamage + amount < 255)
+			{
+				applyDamage(state, amount, dtSmoke, BodyPart::Helmet, DamageSource::Hazard);
+			}
+			else
+			{
+				applyDamageDirect(state,
+				                  dtSmoke->dealDamage(amount / 2, agent->type->damage_modifier),
+				                  false, BodyPart::Helmet, 0, nullptr, false);
+			}
+			break;
+		}
+		case BattleHazard::KIND_ALIEN_GAS:
+			cool(4);
+			if (stunDamage + value + 16 < 255)
+			{
+				applyDamage(state, value + 16, {&state, "DAMAGETYPE_ANTI-ALIEN_GAS"}, part,
+				            DamageSource::Hazard);
+			}
+			break;
+		case BattleHazard::KIND_FIRE:
+		{
+			int intensity = BattleHazardMap::fireIntensity(value);
+			int health = agent->modified_stats.health;
+			applyBurnHit(state, intensity);
+			if (agent->modified_stats.health < health && !isDead() && burning < intensity)
+			{
+				burning = intensity;
+				burningAttacker.clear();
+			}
+			break;
+		}
+		case BattleHazard::KIND_STUN_GAS:
+			cool(4);
+			if (stunDamage + value + 32 < 255)
+			{
+				applyDamage(state, value + 32, {&state, "DAMAGETYPE_STUN_GAS"}, part,
+				            DamageSource::Hazard);
+			}
+			break;
+	}
+}
+
+// doc/explosions-and-hazards-spec.md 4.3
+void BattleUnit::applyHazardTurnBased(GameState &state, int timeUnits)
+{
+	if (state.current_battle->mode != Battle::Mode::TurnBased || initialTU <= 0)
+	{
+		return;
+	}
+	int count = timeUnits * 400 / initialTU / 16;
+	for (int i = 0; i < count && !isDead() && isConscious(); i++)
+	{
+		applyHazardEffect(state);
+	}
 }
 
 void BattleUnit::sendAgentMessage(GameState &state, const UString &text) const
@@ -4816,7 +4910,8 @@ void BattleUnit::dropDown(GameState &state)
 	setBodyState(state, target_body_state);
 	startFalling(state);
 	brainSucker.clear();
-	fireDebuffTicksRemaining = 0;
+	burning = 0;
+	burningAttacker.clear();
 	enzymeDebuffIntensity = 0;
 	moraleState = MoraleState::Normal;
 	BodyState targetState = isDead() ? BodyState::Dead : BodyState::Downed;
@@ -4861,14 +4956,17 @@ void BattleUnit::dropDown(GameState &state)
 	}
 	setBodyState(state, proposedBodyState);
 	cancelMissions(state, true);
-	// Drop all gear
+	// A dead unit drops everything but its armour; a stunned one only a primed item in a hand
+	// (doc/battle-end-spec.md section 7)
 	if (agent->type->inventory)
 	{
 		auto it = agent->equipment.begin();
 		while (it != agent->equipment.end())
 		{
 			auto e = *it++;
-			if (e->type->type != AEquipmentType::Type::Armor)
+			const bool inHand = e->equippedSlotType == EquipmentSlotType::RightHand ||
+			                    e->equippedSlotType == EquipmentSlotType::LeftHand;
+			if (isDead() ? e->type->type != AEquipmentType::Type::Armor : inHand && e->primed)
 			{
 				addMission(state, BattleUnitMission::dropItem(*this, e));
 			}
@@ -4876,17 +4974,6 @@ void BattleUnit::dropDown(GameState &state)
 	}
 	// Drop down
 	addMission(state, BattleUnitMission::changeStance(*this, targetState));
-	// Drop all armor after going down
-	if (agent->type->inventory)
-	{
-		for (auto e : agent->equipment)
-		{
-			if (e->type->type == AEquipmentType::Type::Armor)
-			{
-				addMission(state, BattleUnitMission::dropItem(*this, e), true);
-			}
-		}
-	}
 
 	this->markUnVisible(state);
 }
@@ -5054,7 +5141,7 @@ void BattleUnit::die(GameState &state, StateRef<BattleUnit> attacker, bool viole
 	{
 		// Teamkill penalty morale
 		attacker->agent->modified_stats.loseMorale(20);
-		attacker->combatRating -= agent->type->score;
+		attacker->combatRating -= getValue();
 		// Teamkill penalty score
 		if (ourOrg == player)
 		{
@@ -5078,46 +5165,50 @@ void BattleUnit::die(GameState &state, StateRef<BattleUnit> attacker, bool viole
 			    10 * state.current_battle->leadershipBonus[attackerOrg]);
 		}
 	}
-	// Adjust relationships
-	if (attacker)
+	// Adjust relationships by the victim's value: its organisation turns against the killer's,
+	// its allies too, its enemies warm to the killer (doc/battle-end-spec.md section 10)
+	// The sides are the ones in control of the units
+	if (attacker && attacker->owner != owner)
 	{
-		// If we're hostile to attacker - lose 5 points
-		if (ourOrg->isRelatedTo(attackerOrg) == Organisation::Relation::Hostile)
+		auto killerOrg = attacker->owner;
+		auto victimOrg = owner;
+		const int value = getValue();
+		auto civilian = state.getCivilian();
+		if (victimOrg != civilian)
 		{
-			ourOrg->adjustRelationTo(state, attackerOrg, -5.0f);
+			victimOrg->adjustRelationTo(
+			    state, killerOrg,
+			    victimOrg->isRelatedTo(killerOrg) == Organisation::Relation::Hostile ? -(value / 2)
+			                                                                         : -3 * value);
 		}
-		// If we're not hostile to attacker - lose 30 points
-		else
-		{
-			ourOrg->adjustRelationTo(state, attackerOrg, -30.0f);
-		}
-		// Our allies lose 5 points, enemies gain 2 points
 		for (auto &org : state.organisations)
 		{
-			if (org.first != attackerOrg.id && org.first != state.getCivilian().id)
+			if (org.first == victimOrg.id || org.first == civilian.id)
 			{
-				if (org.second->isRelatedTo(ourOrg) == Organisation::Relation::Hostile)
-				{
-					org.second->adjustRelationTo(state, attackerOrg, 2.0f);
-				}
-				else if (org.second->isRelatedTo(ourOrg) == Organisation::Relation::Allied)
-				{
-					org.second->adjustRelationTo(state, attackerOrg, -5.0f);
-				}
+				continue;
+			}
+			const auto relation = org.second->isRelatedTo(victimOrg);
+			if (relation == Organisation::Relation::Allied)
+			{
+				org.second->adjustRelationTo(state, killerOrg, -(value / 2));
+			}
+			else if (relation == Organisation::Relation::Hostile)
+			{
+				org.second->adjustRelationTo(state, killerOrg, value / 4);
 			}
 		}
 	}
 	// Score for death/kill
 	if (ourOrg == player)
 	{
-		state.current_battle->score.casualtyPenalty -= agent->type->score;
+		state.current_battle->score.casualtyPenalty -= getValue();
 	}
 	else if (attacker && attackerOrg == player &&
 	         player->isRelatedTo(ourOrg) == Organisation::Relation::Hostile)
 	{
-		attacker->combatRating += agent->type->score;
-		attacker->experience.killScore += agent->type->score;
-		state.current_battle->score.combatRating += agent->type->score;
+		attacker->combatRating += getValue();
+		attacker->experience.killScore += getValue();
+		state.current_battle->score.combatRating += getValue();
 	}
 	// Penalty for unit in squad dying
 	int moraleLossPenalty = 0;

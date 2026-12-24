@@ -381,6 +381,7 @@
     <value>CargoExpired</value>
     <value>CargoSeized</value>
     <value>MissionCompletedBase</value>
+    <value>AlienContainmentExceeded</value>
     <value>BaseDestroyed</value>
     <value>AgentDiedCity</value>
     <value>VehicleDestroyed</value>
@@ -666,6 +667,8 @@
     <member>liveAlienCaptured</member>
     <member>equipmentCaptured</member>
     <member>equipmentLost</member>
+    <member>ratingBest</member>
+    <member>ratingWorst</member>
   </object>
   <object>
     <name>Battle</name>
@@ -705,6 +708,10 @@
     <member>doors</member>
     <member>explosions</member>
     <member>hazards</member>
+    <member>hazardRowCursor</member>
+    <member>hazardTickCounter</member>
+    <member>hazardTicksAccumulated</member>
+    <member>hazardModel</member>
     <member>participants</member>
     <member>leadershipBonus</member>
     <member>aiBlock</member>
@@ -785,6 +792,7 @@
     <member>low_priority</member>
     <member>spawn_large_units</member>
     <member>spawn_walking_units</member>
+    <member>alien_containment</member>
   </object>
   <object external="true">
     <name>BattleUnitImagePack</name>
@@ -897,9 +905,9 @@
     <member>exertion</member>
     <member>stunDamage</member>
     <member>enzymeDebuffTicksAccumulated</member>
-    <member>fireDebuffTicksAccumulated</member>
     <member>enzymeDebuffIntensity</member>
-    <member>fireDebuffTicksRemaining</member>
+    <member>burning</member>
+    <member>burningAttacker</member>
     <member>moraleState</member>
     <member>moraleStateTicksRemaining</member>
     <member>moraleTicksAccumulated</member>
@@ -971,29 +979,16 @@
     <member>damageType</member>
     <member>hazardType</member>
     <member>power</member>
-    <member>lifetime</member>
-    <member>age</member>
-    <member>frame</member>
-    <member>ticksUntilVisible</member>
-    <member>frameChangeTicksAccumulated</member>
-    <member>nextUpdateTicksAccumulated</member>
-    <member>ownerOrganisation</member>
-    <member>ownerUnit</member>
   </object>
   <object>
     <name>BattleExplosion</name>
     <member>position</member>
     <member>power</member>
-    <member>ticksUntilExpansion</member>
-    <member>locationsToExpand</member>
-    <member>locationsVisited</member>
-    <member>damageInTheEnd</member>
-    <member>locationsToDamage</member>
+    <member>ticksUntilEffect</member>
     <member>damageType</member>
     <member>depletionRate</member>
     <member>ownerUnit</member>
     <member>ownerOrganisation</member>
-    <member>affectedUnits</member>
   </object>
   <object>
     <name>BattleMapPart</name>
@@ -1293,6 +1288,7 @@
     <member>manufacturer</member>
     <member>store_space</member>
     <member>armor</member>
+    <member>fire_resist</member>
     <member>score</member>
     <member>research_dependency</member>
     <member>two_handed</member>

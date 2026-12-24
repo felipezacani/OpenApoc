@@ -142,6 +142,8 @@ UFO2P::UFO2P(std::string file_name)
 
 	this->infiltration_speed_agent.reset(new DataChunk<AgentInfiltrationSpeed>(
 	    file, AGENT_INFILTRATION_SPEED_OFFSET_START, AGENT_INFILTRATION_SPEED_OFFSET_END));
+	this->alien_containment_size.reset(new DataChunk<AlienContainmentSize>(
+	    file, ALIEN_CONTAINMENT_SIZE_OFFSET_START, ALIEN_CONTAINMENT_SIZE_OFFSET_END));
 	this->infiltration_speed_building.reset(new DataChunk<BuildingInfiltrationSpeed>(
 	    file, BUILDING_INFILTRATION_SPEED_OFFSET_START, BUILDING_INFILTRATION_SPEED_OFFSET_END));
 	this->alien_building_score.reset(new DataChunk<AlienBuildingScore>(
