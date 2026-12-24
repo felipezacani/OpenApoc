@@ -577,3 +577,8 @@ battle end lane.
     battle-behaviour-spec.md and battle-vision-spec.md.
   Every rule has a `test_og_*` test; 107 tests pass on master 0ba69ed0. Each change is mapped to
   an isolated upstream PR in [upstream-pr-candidates.md](upstream-pr-candidates.md).
+- 2026-12-24: city lane, second part (merge after 597e231b): craft and city projectiles move at
+  the original's speed (OpenApoc's craft were 2.25 times too slow and its shots flew twice as
+  far), landing pads can be destroyed, people travel leftovers (top-speed arrival, no closest
+  building fallback, no route search limit), and destroying a lab removes it (a bug upstream has
+  too).

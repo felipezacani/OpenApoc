@@ -516,6 +516,10 @@ can be discussed):
   game's random numbers while drawing.
 - Battle maps: the map generator's double weight on the first candidate sector.
   [battle-maps-spec.md](battle-maps-spec.md).
+- City: an agent whose destination is cut off from a large part of the tube network calls a taxi
+  (the original can wander for ever); an agent that enters its destination by the footprint rule
+  finishes its mission normally (the original skips the investigation arrival check on that
+  path). [city-rules-spec.md](city-rules-spec.md).
 - Battle: the turn-based motion scanner's centre, one tile off in the original.
   [battle-rules-spec.md](battle-rules-spec.md).
 
