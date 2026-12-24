@@ -199,6 +199,18 @@ Our upstream PRs already open are #1790-#1811; they are not repeated here.
 - **Depends on:** none.
 - **Status:** candidate, not opened.
 
+### pr/og-tile-damage-threshold: A city tile breaks when the damage reaches its constitution
+
+- **Fork commits:** "City: A tile breaks when the damage reaches its constitution"
+- **Scope:** `Scenery::applyDamage`: destroy at damage >= constitution (was >), never for
+  constitution 255.
+- **Spec file:** doc/city-tile-damage-spec.md, from doc/city-rules-spec.md section 14
+- **Test:** tests/test_og_tile_damage.cpp (upstream: add to TEST_LIST or a test_serialize-style
+  block until ci/auto-register-tests merges)
+- **Upstream code:** same as the fork's (scenery.cpp `applyDamage`).
+- **Depends on:** none.
+- **Status:** candidate, not opened.
+
 ## Bases
 
 <!-- lane: bases. Entries below this line. -->

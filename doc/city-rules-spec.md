@@ -152,3 +152,13 @@ lists them with the questions to ask about them.
   lets the player switch each weapon of a craft off. The original's per-weapon switch is always
   on: nothing in the program turns it off (vehicle-ai-spec.md 2, vanilla-audit/city.md A2.8).
   With the option off the switches are hidden and ignored.
+
+## 14. Small rules
+
+- **Tile damage** (UFO2P `0x5B840`, called once per projectile that hits a tile). The damage is
+  half the weapon's damage plus a random 0 to the full damage (OpenApoc's 50-150%). The tile is
+  destroyed when that reaches its constitution; a constitution of 255 never breaks. OpenApoc
+  destroyed it only above the constitution and did not know 255. The routine has no landing-pad
+  test: the human city's pad tiles have constitution 30 and can be destroyed in the original,
+  while OpenApoc keeps pads immune (a remaining difference; destroying a base's pads would need
+  OpenApoc's landing code to cope with it).

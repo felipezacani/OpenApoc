@@ -433,6 +433,11 @@ constitution (+0xB) and constitution != 255. OpenApoc `Scenery::applyDamage`
 (`scenery.cpp:1224-1243`): 50-150% of the projectile's damage, destroy when damage > constitution,
 one damaged step, landing pads immune (original: not checked; likely constitution 255).
 
+**Fixed** (the threshold and 255): "City: A tile breaks when the damage reaches its constitution"
+(doc/city-rules-spec.md 14). Correction: landing pads are not 255; the human city's two pad tile
+types have constitution 30, and `0x5B840` and its caller (`0x55E59`) have no pad test, so pads can
+be destroyed in the original. OpenApoc keeps them immune (left as a difference).
+
 #### Correct items, evidence
 
 - B10: `0x57A80` = weapon damage / 2 + random(weapon damage) (`0x57AB8`-`0x57ADF`); shield +0x17A

@@ -1252,7 +1252,9 @@ bool Scenery::applyDamage(GameState &state, int power, StateRef<Organisation> at
 		}
 	}
 
-	if (damage <= type->constitution)
+	// A tile is destroyed when the damage reaches its constitution; 255 never breaks
+	// (doc/city-rules-spec.md 14)
+	if (damage < type->constitution || type->constitution == 255)
 	{
 		updateRelationWithAttacker(state, attackerOrg, false, deliberate);
 		return false;
