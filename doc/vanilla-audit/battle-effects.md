@@ -249,10 +249,20 @@ power from each side). A cell reached earlier keeps its value. Only cells above 
 map parts damaged, units hit (`0x7AFB0` health, `0x5FEA0` stun), hazards placed, by explosion kind
 (`0x3009A0`, five kinds).
 
+*Correction:* "a cell reached earlier keeps its value" holds for the loss per step, but every ray
+through a cell takes its walls and floors off again and stores the result. The 24 threshold
+applies only to the gases, smoke and incendiary; high explosive and stun blasts act on every cell
+above 0, and the psionic blast does nothing. There are seven kinds, numbered as the damage types
+0..6 (smoke, anti-alien gas, incendiary, stun gas, high explosive, stun, psionic). Full rules in
+[explosions-and-hazards-spec.md](../explosions-and-hazards-spec.md) section 2.
+
 OpenApoc (`battleexplosion.cpp`): a flood fill from tile to tile that stops at power below
 2 x depletion, applies damage at any power above 0, weights straight 1x, diagonal 1.5x, vertical
 1.5x, and blocks with 2 x the map part's block value. Shapes and reach differ, and weak blasts that
 do nothing in the original do damage in OpenApoc.
+
+**Fixed** (commit "Battle: explosions, fire, smoke and gas follow the original's models"; rules in
+[explosions-and-hazards-spec.md](../explosions-and-hazards-spec.md) sections 2 and 6).
 
 ### 2.18 Fire, smoke and gas (medium)
 
@@ -267,6 +277,15 @@ OpenApoc (`battlehazard.cpp`, `battleunit.cpp:2189`): hazards as objects with ag
 spread chance HAZARD_SPREAD_CHANCE, fire ageing by +10/-6, smoke stun 1..3, fire 1..12 on hazards
 and 5..10 per second when burning for 20 s x modifier; OpenApoc's own code says several of these
 are made up. Not compared number by number.
+
+*Rates, now known:* the scan covers (rows x levels) / 72 rows a tick, so the whole map every 72
+ticks (2 seconds); unit effects and items in fire come every 36 ticks in real time. In turn-based
+play the map runs 400 ticks at the end of each full round, and a unit takes its tile's effect
+(time units spent x 400 / full time units) / 16 times as it spends time units and at the end of
+its side's turn, about 25 times a turn, not once.
+
+**Fixed** (commit "Battle: explosions, fire, smoke and gas follow the original's models"; rules in
+[explosions-and-hazards-spec.md](../explosions-and-hazards-spec.md) sections 3 and 4).
 
 ### 2.19 Entropy enzyme (medium)
 
@@ -297,7 +316,8 @@ burst for launched pods (the Ufopaedia says so) was not checked.
   count as enemies. Purpose not identified.
 - Turn-based state routines `0xBFD40`..`0xC1280` (copies of the real-time ones) not read.
 - Explosion kinds 0..4 (`0x3009A0`) not mapped to damage types; the depletion source of each item
-  not traced.
+  not traced. *Settled:* the kind is the damage type number 0..6 (2.17), and the power and
+  depletion are the item's damage and explosion depletion rate, as OpenApoc passes them.
 - Burning damage amount (`0x7AFB0` arguments) and the hazard spread rule (`0x7A8E0`) not read.
 - Collapse support test (`0x87100`) and falling debris (`0x84400`, `0x84C30`) not compared.
 - Scenario flag `0x1ED2C8` (gates promotions and row 4 of the debrief) not identified.

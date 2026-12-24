@@ -100,6 +100,19 @@ void BattleMapPart::die(GameState &state, bool explosive, bool violently)
 			}
 		}
 
+		// A tile left with no ground and no feature loses its hazard
+		// (doc/explosions-and-hazards-spec.md 6.2)
+		if (!isAlive() && (type->type == BattleMapPartType::Type::Ground ||
+		                   type->type == BattleMapPartType::Type::Feature))
+		{
+			Vec3<int> tile = position;
+			if (!BattleHazardMap::getPart(state, tile, 0) &&
+			    !BattleHazardMap::getPart(state, tile, 3))
+			{
+				BattleHazardMap::set(state, tile, 0);
+			}
+		}
+
 		// Queue updates
 		state.current_battle->queueVisionRefresh(position);
 		state.current_battle->queuePathfindingRefresh(position);
@@ -131,6 +144,14 @@ void BattleMapPart::die(GameState &state, bool explosive, bool violently)
 	}
 }
 
+// doc/explosions-and-hazards-spec.md 6.3: max(1, speed) x weight x 4 x (80 + random(40)) / 100.
+// The speed is OpenApoc's fall speed in z units (40 a level) per original tick.
+int BattleMapPart::getDebrisDamage(GameState &state) const
+{
+	int speed = std::max(1, (int)std::lround(fallingSpeed * 2.0f / 9.0f));
+	return speed * type->size * 4 * (80 + randBoundsInclusive(state.rng, 0, 40)) / 100;
+}
+
 int BattleMapPart::getMaxFrames()
 {
 	return alternative_type ? (int)alternative_type->animation_frames.size()
@@ -148,36 +169,6 @@ int BattleMapPart::getAnimationFrame()
 		return type->animation_frames.empty() ? -1
 		                                      : animation_frame_ticks / TICKS_PER_FRAME_MAP_PART;
 	}
-}
-
-bool BattleMapPart::applyBurning(GameState &state, int age)
-{
-	if (this->falling)
-	{
-		// Already falling, just continue
-		return false;
-	}
-	if (!canBurn(age))
-	{
-		// Cannot burn, ignore
-		return false;
-	}
-
-	burnTicksAccumulated += TICKS_PER_HAZARD_UPDATE * 2;
-	if (!canBurn(age))
-	{
-		die(state);
-	}
-	return true;
-}
-
-bool BattleMapPart::canBurn(int age)
-{
-	// Explanation for how fire works is at the end of battlehazard.h
-	int penetrativePower = std::min(255.0f, 3.0f * std::pow(2.0f, 9.0f - age / 10.0f));
-
-	return penetrativePower > type->fire_resist && type->fire_burn_time < 255 &&
-	       burnTicksAccumulated < type->fire_burn_time * (int)TICKS_PER_SECOND;
 }
 
 bool BattleMapPart::applyDamage(GameState &state, int power, StateRef<DamageType> damageType)
@@ -207,14 +198,31 @@ bool BattleMapPart::applyDamage(GameState &state, int power, StateRef<DamageType
 		// unlike UFO1&2, which used 25-75
 		damage = randDamage050150(state.rng, damageType->dealDamage(power, type->damageModifier));
 	}
-	if (damage <= type->constitution)
+	applyDamageDirect(state, damage, damageType->explosive);
+	return false;
+}
+
+// doc/explosions-and-hazards-spec.md 6.1: constitution 255 is never damaged, damage at or above
+// the constitution destroys the part, and what is left over can destroy its damaged part too
+bool BattleMapPart::applyDamageDirect(GameState &state, int damage, bool explosive)
+{
+	if (!this->tileObject || this->falling || !isAlive())
 	{
 		return false;
 	}
-
-	// If we came this far, map part has been damaged and must cease to be
-	die(state, damageType->explosive);
-	return false;
+	if (type->constitution == 255 || damage < type->constitution)
+	{
+		return false;
+	}
+	int leftOver = damage - type->constitution;
+	auto damagedType = type->damaged_map_part;
+	die(state, explosive);
+	if (damagedType && type == damagedType && isAlive() && !falling && type->constitution != 255 &&
+	    leftOver >= type->constitution)
+	{
+		die(state, explosive);
+	}
+	return true;
 }
 
 bool BattleMapPart::handleCollision(GameState &state, Collision &c)
@@ -1230,10 +1238,10 @@ void BattleMapPart::updateFalling(GameState &state, unsigned int ticks)
 				case TileObject::Type::Unit:
 				{
 					auto u = std::static_pointer_cast<TileObjectBattleUnit>(obj)->getUnit();
-					// FIXME: Ensure falling damage is correct
-					u->applyDamage(state, FALLING_MAP_PART_DAMAGE_TO_UNIT,
+					// Which body part the original hits is not mapped (damage-spec question 2)
+					u->applyDamage(state, getDebrisDamage(state),
 					               {&state, "DAMAGETYPE_FALLING_OBJECT"}, BodyPart::Helmet,
-					               DamageSource::Impact);
+					               DamageSource::Hazard);
 					break;
 				}
 				default:
@@ -1252,20 +1260,29 @@ void BattleMapPart::updateFalling(GameState &state, unsigned int ticks)
 			destroyed = true;
 		}
 
-		// Spawn smoke, more intense if we land here
-		{
-			StateRef<DamageType> dtSmoke = {&state, "DAMAGETYPE_SMOKE"};
-			auto hazard = state.current_battle->placeHazard(
-			    state, owner, nullptr, dtSmoke, position, dtSmoke->hazardType->getLifetime(state),
-			    2, destroyed ? 6 : 12);
-			if (hazard)
-			{
-				hazard->ticksUntilVisible = 0;
-			}
-		}
 		// Cease to exist if destroyed
 		if (destroyed)
 		{
+			// Landing (doc/explosions-and-hazards-spec.md 6.3): the ground and feature here take
+			// the debris damage as explosive damage; debris with an explosion of its own goes off
+			// when it dies below, other debris leaves smoke
+			Vec3<int> tile = position;
+			int damage = StateRef<DamageType>(&state, "DAMAGETYPE_EXPLOSIVE")
+			                 ->dealDamage(getDebrisDamage(state), type->damageModifier);
+			for (int part : {0, 3})
+			{
+				auto mp = BattleHazardMap::getPart(state, tile, part);
+				if (mp && mp.get() != this)
+				{
+					mp->applyDamageDirect(state, damage, true);
+				}
+			}
+			if (type->explosion_power <= 0)
+			{
+				BattleHazardMap::addSmoke(state, tile,
+				                          5 * type->size + randBoundsInclusive(state.rng, 0, 10));
+			}
+
 			if (!type->rubble.empty())
 			{
 				if (!rubble)

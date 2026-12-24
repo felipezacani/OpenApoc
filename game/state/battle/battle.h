@@ -158,6 +158,15 @@ class Battle : public std::enable_shared_from_this<Battle>
 	StateRefMap<BattleDoor> doors;
 	std::set<sp<BattleExplosion>> explosions;
 	std::set<sp<BattleHazard>> hazards;
+	// Hazard map state (doc/explosions-and-hazards-spec.md 3.2): the next row to update, the
+	// original ticks since the last once-a-second effect, OpenApoc ticks not yet run, and 1 once
+	// the hazards follow the original's model (0 in older saves)
+	int hazardRowCursor = 0;
+	int hazardTickCounter = 0;
+	unsigned int hazardTicksAccumulated = 0;
+	int hazardModel = 0;
+	// Not serialized: the hazard of each tile, built by BattleHazardMap::init
+	std::vector<sp<BattleHazard>> hazardGrid;
 
 	up<TileMap> map;
 
@@ -296,10 +305,6 @@ class Battle : public std::enable_shared_from_this<Battle>
 	sp<BattleUnit> placeUnit(GameState &state, StateRef<Agent> agent);
 	sp<BattleUnit> placeUnit(GameState &state, StateRef<Agent> agent, Vec3<float> position);
 	sp<BattleItem> placeItem(GameState &state, sp<AEquipment> item, Vec3<float> position);
-	sp<BattleHazard> placeHazard(GameState &state, StateRef<Organisation> owner,
-	                             StateRef<BattleUnit> unit, StateRef<DamageType> type,
-	                             Vec3<int> position, int ttl, int power,
-	                             int initialAgeTTLDivizor = 1, bool delayVisibility = true);
 	sp<BattleScanner> addScanner(GameState &state, AEquipment &item);
 	void removeScanner(GameState &state, AEquipment &item);
 

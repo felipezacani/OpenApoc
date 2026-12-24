@@ -3978,9 +3978,8 @@ bool BattleView::handleMouseDown(Event *e)
 						{
 							auto h =
 							    std::static_pointer_cast<TileObjectBattleHazard>(o)->getHazard();
-							debug += format("\nHazard {0} {1} Pow={2} Age={3} LT={4}  ",
-							                h->damageType.id, h->damageType->hazardType.id,
-							                h->power, h->age, h->lifetime);
+							debug += format("\nHazard {0} {1} Value={2}  ", h->damageType.id,
+							                h->damageType->hazardType.id, h->power);
 						}
 					}
 

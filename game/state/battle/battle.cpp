@@ -203,10 +203,7 @@ void Battle::initBattle(GameState &state, bool first)
 		}
 	}
 	// Hazards
-	for (auto &h : hazards)
-	{
-		h->updateTileVisionBlock(state);
-	}
+	BattleHazardMap::init(state);
 
 	// On first run, init support links and items, do visibility and pathfinding, reset AI
 	if (!first)
@@ -237,22 +234,8 @@ void Battle::initBattle(GameState &state, bool first)
 	{
 		refreshLeadershipBonus(o);
 	}
-	// Let pre-placed fires spawn smokes
-	StateRef<DamageType> dt = {&state, "DAMAGETYPE_INCENDIARY"};
-	std::list<sp<BattleHazard>> fires;
-	for (auto &h : hazards)
-	{
-		if (h->damageType == dt)
-		{
-			fires.push_back(h);
-		}
-	}
-	for (auto &f : fires)
-	{
-		f->grow(state);
-		f->grow(state);
-		f->grow(state);
-	}
+	// Smoke from rubble on crash sites (doc/explosions-and-hazards-spec.md 3.6)
+	BattleHazardMap::battleStart(state);
 	// Update units (uses TB function as that's the only thing that needs update)
 	for (auto &u : units)
 	{
@@ -1648,10 +1631,11 @@ sp<BattleExplosion> Battle::addExplosion(GameState &state, Vec3<int> position,
 		fw().soundBackend->playSample(pickRandom(state.rng, damageType->explosionSounds), position);
 	}
 
-	// Explosion
+	// Explosion (doc/explosions-and-hazards-spec.md 2.1)
 	auto explosion = mksp<BattleExplosion>(
 	    position, damageType, power, depletionRate,
-	    !config().getBool("OpenApoc.NewFeature.InstantExplosionDamage"), ownerOrg, ownerUnit);
+	    config().getBool("OpenApoc.NewFeature.InstantExplosionDamage"), ownerOrg, ownerUnit);
+	explosion->placeDoodads(state);
 	explosions.insert(explosion);
 	return explosion;
 }
@@ -1725,81 +1709,6 @@ sp<BattleItem> Battle::placeItem(GameState &state, sp<AEquipment> item, Vec3<flo
 	}
 	items.push_back(bitem);
 	return bitem;
-}
-
-sp<BattleHazard> Battle::placeHazard(GameState &state, StateRef<Organisation> owner,
-                                     StateRef<BattleUnit> unit, StateRef<DamageType> type,
-                                     Vec3<int> position, int ttl, int power,
-                                     int initialAgeTTLDivizor, bool delayVisibility)
-{
-	bool fire = type->hazardType->fire;
-	auto hazard = mksp<BattleHazard>(state, type, delayVisibility);
-	hazard->ownerOrganisation = owner;
-	hazard->ownerUnit = unit;
-	hazard->position = position;
-	hazard->position += Vec3<float>{0.5f, 0.5f, 0.5f};
-	if (fire)
-	{
-		// lifetime means nothing for fire
-		hazard->lifetime = 0;
-		// age means how "powerful" the fire is, where 10 is most powerful and 110 is almost dead
-		hazard->age = 100 - ttl * 6;
-		// Fire is growing, when fading this will be negative
-		hazard->power = randBoundsInclusive(state.rng, 1, 2);
-	}
-	else
-	{
-		hazard->lifetime = ttl;
-		hazard->age = hazard->lifetime * (initialAgeTTLDivizor - 1) / initialAgeTTLDivizor;
-		hazard->power = power;
-	}
-	// Remove existing hazard, ensure possible to do this, place this
-	if (map)
-	{
-		auto tile = map->getTile(position);
-		if (!tile)
-		{
-			return nullptr;
-		}
-		// Cannot add non-fire hazard if tile is blocked or fire hazard if nothing is there to burn
-		// at
-		if ((!fire && tile->height * 40.0f > 38.0f) || (fire && tile->height * 40.0f < 1.0f))
-		{
-			return nullptr;
-		}
-		// Clear existing hazards
-		sp<BattleHazard> existingHazard;
-		for (auto &obj : tile->ownedObjects)
-		{
-			if (obj->getType() == TileObject::Type::Hazard)
-			{
-				existingHazard = std::static_pointer_cast<TileObjectBattleHazard>(obj)->getHazard();
-			}
-		}
-		if (existingHazard)
-		{
-			// Fire cannot spread into another fire
-			if (fire && existingHazard->hazardType->fire)
-			{
-				return nullptr;
-			}
-			else
-			{
-				// Nothing can spread into a fire that's eating up a feature
-				if (existingHazard->hazardType->fire)
-				{
-					LogWarning(
-					    "Ensure we are not putting out a fire that is attached to a feature!");
-				}
-				existingHazard->dieAndRemove(state, false);
-			}
-		}
-		map->addObjectToMap(hazard);
-		hazard->updateTileVisionBlock(state);
-	}
-	// Insert new hazard
-	hazards.insert(hazard);
-	return hazard;
 }
 
 sp<BattleScanner> Battle::addScanner(GameState &state, AEquipment &item)
@@ -2122,12 +2031,9 @@ void Battle::update(GameState &state, unsigned int ticks)
 		auto d = *it++;
 		d->update(state, ticks);
 	}
-	for (auto it = this->hazards.begin(); it != this->hazards.end();)
+	if (mode == Mode::RealTime)
 	{
-		if ((*it)->update(state, ticks))
-			it = hazards.erase(it);
-		else
-			++it;
+		BattleHazardMap::update(state, ticks);
 	}
 	for (auto it = this->explosions.begin(); it != this->explosions.end();)
 	{
@@ -2282,12 +2188,18 @@ void Battle::updateTBBegin(GameState &state)
 
 void Battle::updateTBEnd(GameState &state)
 {
-	for (auto it = this->hazards.begin(); it != this->hazards.end();)
+	// Hazard effects for the time units left (doc/explosions-and-hazards-spec.md 4.3)
+	std::list<sp<BattleUnit>> endingUnits;
+	for (auto &u : units)
 	{
-		if ((*it)->ownerOrganisation == currentActiveOrganisation && (*it)->updateTB(state))
-			it = hazards.erase(it);
-		else
-			++it;
+		if (u.second->owner == currentActiveOrganisation)
+		{
+			endingUnits.push_back(u.second);
+		}
+	}
+	for (auto &u : endingUnits)
+	{
+		u->applyHazardTurnBased(state, u->agent->modified_stats.time_units);
 	}
 	for (auto it = this->items.begin(); it != this->items.end();)
 	{
@@ -2844,6 +2756,9 @@ void Battle::endTurn(GameState &state)
 	{
 		currentTurn++;
 		it = participants.begin();
+		// The hazard map runs 400 ticks after each full round, without the unit effects
+		// (doc/explosions-and-hazards-spec.md 3.2)
+		BattleHazardMap::runTicks(state, 400, false);
 	}
 	currentActiveOrganisation = *it;
 
