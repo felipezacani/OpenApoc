@@ -257,13 +257,45 @@ its own. Upstream's hostility bands are `x < -50` (the fork's organisations work
 
 ### fix/shooting-xcom-hostile: Battle: Shooting X-COM makes the shooter's side an enemy
 
-- **Fork commits:** 60a4683a Battle: Shooting X-COM makes the shooter's side an enemy
+- **Fork commits:** 60a4683a Battle: Shooting X-COM makes the shooter's side an enemy; abe3a05d
+  Battle: Only a shot aimed at an X-COM unit turns its side hostile
 - **Scope:** `BattleUnit::handleCollision` sets X-COM's attitude to a non-hostile shooter's side
-  to -50.
+  to -50 when the projectile hits the X-COM unit it was aimed at (`trackedUnit`); stray shots and
+  blasts change nothing.
 - **Spec file:** the "Shooting X-COM" part of doc/battle-kill-relations-spec.md
-- **Test:** the last block of `checkKillRelations` (split it out)
+- **Test:** the last block of `checkKillRelations` (split it out), with the stray shot check
 - **Upstream code:** same.
 - **Depends on:** none.
+- **Status:** candidate, not opened.
+
+### fix/unit-value-by-rank: Battle: Each rank adds 2 to a unit's value
+
+- **Fork commits:** 3ee72bd6 Battle: Each rank adds 2 to a unit's value
+- **Scope:** new `BattleUnit::getValue()` (type's value + 2 x rank), used for casualties, the kill
+  score, kill relations, the rating stakes and the brainsucker penalty in place of
+  `agent->type->score`.
+- **Spec file:** the "Unit value by rank" part of doc/battle-promotions-spec.md, from
+  battle-end-spec.md section 9
+- **Test:** `checkRankValue` (a sergeant's death costs its value + 6)
+- **Upstream code:** same for `die`, `finishBattle` and `battleunitmission.cpp`; the
+  `addRatingPotential` and kill-relations uses only exist with fix/battle-rating-thresholds and
+  fix/battle-kill-relations, so leave those lines to whichever lands second.
+- **Depends on:** none.
+- **Status:** candidate, not opened.
+
+### fix/base-defence-containment-aliens: Battle: Aliens in the alien containment do not hold off a base defence win
+
+- **Fork commits:** 6d409896 Battle: Aliens in the alien containment do not hold off a base
+  defence win
+- **Scope:** the extractor marks the base map's raw enemy spawn blocks (only in the two alien
+  containment facilities) as `LineOfSightBlock::alien_containment` (saved member); in a base
+  defence `Battle::checkMissionEnd` does not count an alien whose tile is in such a block.
+- **Spec file:** doc/battle-end-check-spec.md, from battle-end-spec.md section 4 (the base defence
+  exclusion)
+- **Test:** `checkContainmentAliens`
+- **Upstream code:** upstream's `checkMissionEnd` counts differently (movement test, no
+  `keepsSideInBattle`); add the same `continue` to its unit loop.
+- **Depends on:** none (re-extract the data).
 - **Status:** candidate, not opened.
 
 ## City

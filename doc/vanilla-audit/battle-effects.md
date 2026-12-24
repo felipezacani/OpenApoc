@@ -220,7 +220,7 @@ to 5, X-COM human units that are alive and conscious (or any alive if X-COM won)
 rookie -> squaddie if rating > 8; squaddie -> squad leader if squaddies / (leaders + 1) + `[0x1ED310]`
 > 4; leader -> sergeant if leaders / (sergeants + 1) > 3; sergeant -> captain and captain ->
 colonel if the ratio > 2; colonel -> commander if there is none and colonels > 1. At most 7
-promotions (corrected: the counter starts at -1 and stops at 6, `0xB29DC`). Each promotion adds 2 to field +0x44 (not identified). Counts come from the scenario
+promotions (corrected: the counter starts at -1 and stops at 6, `0xB29DC`). Each promotion adds 2 to field +0x44 (**settled**: the unit's value, battle-end-spec.md section 9; followed). Counts come from the scenario
 block and rise as promotions are made.
 
 OpenApoc (`battle.cpp:3305-3390`): rookie needs 9 (same); squaddie uses
@@ -346,8 +346,9 @@ burst for launched pods (the Ufopaedia says so) was not checked.
 - `0x23150`: in battle kind 2, aliens standing in line-of-sight blocks with spawn type 1 do not
   count as enemies. Purpose not identified. **Partly settled**: battle kind 2 is base defence
   (UFO2P writes its scenario type 1 building, 2 base defence, 3 UFO, 4 raid into scenario +0x38);
-  the block byte is the raw spawn type, which OpenApoc's base maps do not keep, so the rule is not
-  followed (battle-end-spec.md section 4).
+  the block byte is the raw spawn type. **Settled**: in the base map, type 1 blocks are only in the
+  two alien containment facilities, so aliens inside the containment do not count; followed
+  (battle-end-spec.md section 4).
 - Turn-based state routines `0xBFD40`..`0xC1280` (copies of the real-time ones) not read.
 - Explosion kinds 0..4 (`0x3009A0`) not mapped to damage types; the depletion source of each item
   not traced. *Settled:* the kind is the damage type number 0..6 (2.17), and the power and

@@ -2389,10 +2389,23 @@ void Battle::checkMissionEnd(GameState &state, bool retreated, bool forceReCheck
 	auto player = state.getPlayer();
 	bool playerAlive = false;
 	bool enemyAlive = false;
+	// In a base defence, aliens in the alien containment do not count
+	// (doc/battle-end-spec.md section 4)
+	auto inAlienContainment = [this](const BattleUnit &u)
+	{
+		const Vec3<int> tile = u.position;
+		const auto &block = losBlocks[getLosBlockID(tile.x, tile.y, tile.z)];
+		return block->alien_containment && block->contains(tile);
+	};
 	for (auto &u : units)
 	{
 		auto org = u.second->owner;
 		if (org == civ || !keepsSideInBattle(*u.second))
+		{
+			continue;
+		}
+		if (mission_type == MissionType::BaseDefense && org == state.getAliens() &&
+		    inAlienContainment(*u.second))
 		{
 			continue;
 		}
@@ -3072,7 +3085,7 @@ void Battle::finishBattle(GameState &state)
 				u.second->agent->modified_stats.health = -1;
 				if (u.second->agent->owner == player)
 				{
-					state.current_battle->score.casualtyPenalty -= u.second->agent->type->score;
+					state.current_battle->score.casualtyPenalty -= u.second->getValue();
 				}
 			}
 			u.second->owner = u.second->agent->owner;
@@ -3216,7 +3229,7 @@ void Battle::finishBattle(GameState &state)
 			    u.second->isUnconscious() && !u.second->retreated &&
 			    player->isRelatedTo(u.second->owner) == Organisation::Relation::Hostile)
 			{
-				state.current_battle->score.combatRating += u.second->agent->type->score;
+				state.current_battle->score.combatRating += u.second->getValue();
 			}
 		}
 		// Live alien loot
@@ -4484,7 +4497,7 @@ UString BattleScore::getText()
 void BattleScore::addRatingPotential(GameState &state, BattleUnit &unit, bool reinforcement)
 {
 	auto player = state.getPlayer();
-	int value = unit.agent->type->score;
+	int value = unit.getValue();
 	// A Multiworm is worth the Hyperworms it would release too
 	if (unit.agent->type.id == "AGENTTYPE_MULTIWORM")
 	{

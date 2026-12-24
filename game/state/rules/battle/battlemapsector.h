@@ -44,6 +44,8 @@ class BattleMapSector : public StateObject<BattleMapSector>
 		bool also_allow_civilians = false;
 		bool spawn_large_units = false;
 		bool spawn_walking_units = false;
+		// Base maps: an alien containment cell (the original's enemy spawn blocks there)
+		bool alien_containment = false;
 
 		bool contains(Vec3<int> tile);
 		bool contains(Vec3<float> position);

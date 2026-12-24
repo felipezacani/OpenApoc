@@ -5,8 +5,10 @@
 #include "game/state/battle/battle.h"
 #include "game/state/battle/battlemappart.h"
 #include "game/state/battle/battleunit.h"
+#include "game/state/city/base.h"
 #include "game/state/city/building.h"
 #include "game/state/city/city.h"
+#include "game/state/city/facility.h"
 #include "game/state/city/vehicle.h"
 #include "game/state/gamestate.h"
 #include "game/state/rules/agenttype.h"
@@ -514,6 +516,18 @@ void checkKillRelations()
 	player->current_relations[guardOrg] = 0;
 	auto projectile = mksp<Projectile>();
 	projectile->firerUnit = {state.get(), shooter->id};
+	// A stray shot aimed elsewhere changes nothing
+	projectile->trackedUnit = {state.get(), unitsOf(*battle, player).back()->id};
+	projectile->damageType = {state.get(), "DAMAGETYPE_STUN"};
+	projectile->velocity = {1.0f, 0.0f, 0.0f};
+	{
+		Collision stray;
+		stray.projectile = projectile;
+		stray.position = killer->position;
+		killer->handleCollision(*state, stray);
+	}
+	check(player->getRelationTo(guardOrg) == 0, "a stray shot does not make the side hostile");
+	projectile->trackedUnit = {state.get(), killer->id};
 	projectile->damageType = {state.get(), "DAMAGETYPE_STUN"};
 	projectile->velocity = {1.0f, 0.0f, 0.0f};
 	projectile->damage = 1;
@@ -552,6 +566,88 @@ void checkLootCraft()
 	state->current_battle.reset();
 }
 
+// Section 4: in a base defence, aliens in the alien containment do not keep the battle going
+void checkContainmentAliens()
+{
+	auto state = prepare();
+	auto base = state->player_bases.begin()->second;
+	StateRef<FacilityType> containment = {state.get(), "FACILITYTYPE_ALIEN_CONTAINMENT"};
+	bool built = false;
+	for (int x = 0; x < Base::SIZE && !built; x++)
+	{
+		for (int y = 0; y < Base::SIZE && !built; y++)
+		{
+			if (base->canBuildFacility(containment, {x, y}, true) == Base::BuildError::NoError)
+			{
+				base->buildFacility(*state, containment, {x, y}, true);
+				built = true;
+			}
+		}
+	}
+	check(built, "an alien containment can be built");
+	for (auto &f : base->facilities)
+	{
+		f->buildTime = 0;
+	}
+	StateRef<Building> building = base->building;
+	building->current_crew.clear();
+	building->current_crew[{state.get(), "AGENTTYPE_ANTHROPOD"}] = 2;
+	std::list<StateRef<Agent>> agents;
+	StateRef<Vehicle> noCraft;
+	Battle::beginBattle(*state, false, state->getAliens(), agents, nullptr, nullptr, nullptr,
+	                    noCraft, building);
+	auto battle = state->current_battle;
+	check(battle && battle->mission_type == Battle::MissionType::BaseDefense,
+	      "a base defence starts");
+	Battle::enterBattle(*state);
+	sp<BattleMapSector::LineOfSightBlock> cell;
+	for (auto &b : battle->losBlocks)
+	{
+		if (b->alien_containment)
+		{
+			cell = b;
+		}
+	}
+	check((bool)cell, "the base map has an alien containment block");
+	auto aliens = unitsOf(*battle, state->getAliens());
+	check(aliens.size() >= 2, "the aliens are there");
+	for (size_t i = 1; i < aliens.size(); i++)
+	{
+		knockOut(*aliens[i]);
+	}
+	auto last = aliens.front();
+	const Vec3<int> outside = last->position;
+	if (cell->contains(outside))
+	{
+		LogError("The alien starts in the containment");
+		exit(EXIT_FAILURE);
+	}
+	battle->checkMissionEnd(*state, false, true);
+	check(battle->missionEndTimer == 0, "an alien outside the containment keeps the battle going");
+	last->position = Vec3<float>{cell->start} + Vec3<float>{0.5f, 0.5f, 0.0f};
+	battle->checkMissionEnd(*state, false, true);
+	check(battle->missionEndTimer > 0 && battle->playerWon,
+	      "an alien in the containment does not keep the battle going");
+	last->position = Vec3<float>{outside} + Vec3<float>{0.5f, 0.5f, 0.0f};
+	state->current_battle.reset();
+}
+
+// Section 9: each rank adds 2 to what a unit is worth as a loss
+void checkRankValue()
+{
+	auto state = prepare();
+	auto battle = startBattle(*state);
+	auto agent = unitsOf(*battle, state->getPlayer()).front();
+	agent->agent->rank = Rank::Sergeant;
+	const int before = battle->score.casualtyPenalty;
+	agent->agent->modified_stats.health = 0;
+	agent->die(*state);
+	check(battle->score.casualtyPenalty == before - (agent->agent->type->score + 6),
+	      format("a sergeant's loss counts its value + 6 ({0})",
+	             before - battle->score.casualtyPenalty));
+	state->current_battle.reset();
+}
+
 } // namespace
 
 int main(int argc, char **argv)
@@ -587,6 +683,8 @@ int main(int argc, char **argv)
 	checkReinforcements();
 	checkKillRelations();
 	checkLootCraft();
+	checkRankValue();
+	checkContainmentAliens();
 
 	if (failed)
 	{

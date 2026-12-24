@@ -100,7 +100,10 @@ conscious (stun below health), unless it is a Multiworm Egg, a Chrysalis or the 
 (type ids 1, 5 and 21). The Queenspawn counts. A unit belongs to the enemy when its side and the
 player's are hostile in either direction. One more exclusion applies in base defence battles
 (battle kind 2): an alien standing in a line-of-sight block whose raw spawn type is 1 does not
-count (`0x23150`, block byte +0x84).
+count (`0x23150`, the unit's current block +0x2C0, block byte +0x84). In the base map those
+blocks are only in the two alien containment facilities (sector files `37SEC30`, Alien
+Containment, one block; `37SEC31`, Advanced Alien Containment, four cells), so an alien inside
+the containment does not keep the battle going.
 
 | Player's side fighting | Enemy fighting | Result |
 |---|---|---|
@@ -155,11 +158,16 @@ the results, so no alien is taken, alive or dead; the items are recovered as for
 
 **OpenApoc:**
 
-- `Battle::checkMissionEnd` follows the table, except that with nobody fighting on either side it
-  ends the battle as a loss (or a win at a disabled alien building), where the original waits. The
-  original's wait only ends when someone wakes up or the player aborts, so OpenApoc keeps its own
-  outcome here. The base defence exclusion is not followed: OpenApoc's base maps do not keep the
-  raw spawn type of their blocks. Civilians are left out of the check, as before.
+- `Battle::checkMissionEnd` follows the table and the base defence exclusion: the extractor marks
+  the base map's raw spawn type 1 blocks as `alien_containment`, and an alien whose tile is in
+  such a block does not count in a base defence. (Before: OpenApoc dropped those blocks' type,
+  and an alien in the containment kept the battle going.) Civilians are left out of the check, as
+  before.
+- Deliberate difference, kept: with nobody fighting on either side OpenApoc ends the battle as a
+  loss (or a win at a disabled alien building), where the original stays undecided. That state is
+  a bug in the original: it only ends when someone wakes up or the player aborts, and with every
+  unit down nobody may ever wake up, so the battle can hang. OpenApoc's ending is the one the
+  original reaches when the player then aborts.
 - `buildingCanBeDisabled` is set only at buildings owned by the aliens; `tryDisableBuilding` uses
   the Spawning Chamber's units (eggs are now mission objectives, as the Queenspawn was) or the
   features read from TACP's table by the extractor (`TACP::alien_building_objectives`); disabling
@@ -219,8 +227,7 @@ values of hostile humans left unconscious added to the combat rating on a win. (
 thresholds 500/200/0/-200, the label "OK", and a leadership bonus that went negative.)
 
 Differences kept: OpenApoc's kill score only counts kills by the player's own units, keeps its own
--10 friendly fire row, scores captured live aliens by their species item, and gives every rank of
-an agent the same value (the original's unit value rises by 2 a promotion, section 9). A battle
+-10 friendly fire row and scores captured live aliens by their species item. A battle
 saved before this change has no stakes and rates every positive total Very Good.
 
 ## 6. Worn armour after the battle
@@ -287,8 +294,10 @@ at a time, of a kind found as above, on the first pad from a random tile in the 
 the extractor reads the pad table from TACP (`TACP::alien_building_pads`) and marks only the
 first part of the pattern, so each pad counts once. A body is cleared when 60 units are in the
 battle. A turn-based round takes 400 x 4 OpenApoc ticks off the countdown, once a round at the
-aliens' turn. Kept from OpenApoc: a pad with a unit standing on it is passed over (two units on one
-tile are not supported); the interval table stays typed in the extractor (it comes from the city
+aliens' turn. Deliberate difference, kept from OpenApoc: a pad with a unit standing on it is
+passed over, where the original places the new alien there anyway. OpenApoc does not support two
+units on one tile (movement, line of fire and the map's unit lists assume one), so the next free
+pad in the same scan order is used instead. The interval table stays typed in the extractor (it comes from the city
 program's scenario block, not from a TACP table). (Before: four units at once from the aliens'
 fixed list Anthropod, Spitter, Skeletoid on any of the pads' eight ground parts, at most 36 live
 aliens, and 4 seconds a turn.)
@@ -332,8 +341,13 @@ updated as promotions are made, at most 7, and none in a skirmish (the original'
 battles have none). The debriefing has room for 7 names. (Before: no minimum score above Rookie,
 (rookies + squaddies) / (leaders + 1) for squaddies, > 2 for squad leaders, counts over every
 organisation's soldiers and never updated, unconscious agents promoted after a loss, at most 5.)
-Not done here: the +2 value per rank, which belongs with the units' values (commendations,
-maps-agents-ufopaedia.md A3).
+
+**Unit value by rank.** An agent starts at its type's value (10 for a human) and gains 2 a
+promotion, kept in the agent record, so the value is the type's value + 2 x rank. OpenApoc
+(`BattleUnit::getValue`) computes it from the rank and uses it wherever the battle counts a unit's
+value: casualties, the kill score, the relation changes of section 10, the stakes of section 5 and
+the brainsucker penalty. (Before: the type's value whatever the rank.) The commendation points
+that should add the victim's value (maps-agents-ufopaedia.md A3) are the units lane's.
 
 ## 10. Relations after a kill
 
@@ -347,20 +361,22 @@ being the ones in control of the two units, and nothing done when both are on th
   V / 4 (never above 100), otherwise nothing. Fractions are dropped.
 
 The battle program writes the relation table back for the city program (UFO2P `0xB2AB9`), so the
-changes last. The victim's value is 10 for a human, more with rank (section 9), and the alien
+changes last. The victim's value is 10 for a human plus 2 a rank (section 9), and the alien
 values of the header.
 
-**OpenApoc** (`BattleUnit::die`): the rule above with the agent type's value. X-COM's own row is
+**OpenApoc** (`BattleUnit::die`): the rule above with the unit's value (`BattleUnit::getValue`). X-COM's own row is
 left to OpenApoc's mirror of the others' attitudes, as everywhere. (Before: fixed -30 or -5 for the
 victim's organisation, -5 for its allies and +2 for its enemies, whatever was killed; a civilian's
 death changed the civilians' attitude; the sides were the agents' owners, not the units' current
 controllers.)
 
-**Shooting X-COM.** When a projectile from a unit of another side hits an X-COM unit and X-COM is
-not already hostile to that side, X-COM's attitude to it is set to -50 (`0x5DBB0`), so that side
-counts as an enemy for the rest of the battle (end check, section 4). The city program mirrors
-X-COM's row from the others' attitudes afterwards, so it does not last. OpenApoc
-(`BattleUnit::handleCollision`) does the same; OpenApoc's mirror runs again whenever another
-organisation's attitude to X-COM changes, which can undo it earlier in the battle. One condition of
-the original's test (projectile field +0x13A against `0x2D181C`) was not identified; OpenApoc
-applies the rule to every hit.
+**Shooting X-COM.** When a projectile from a unit of another side hits the X-COM unit it was
+aimed at (the projectile's target unit, +0x13A, set when the shot is fired at a unit, `0x5C640`
+from `0x61C74`; the hit loop at `0x5D6D1` walks the units with index `0x2D181C`) and X-COM is not
+already hostile to that side, X-COM's attitude to it is set to -50 (`0x5DBB0`). A stray shot or a
+blast that hits an X-COM unit it was not aimed at changes nothing. That side then counts as an
+enemy for the rest of the battle (end check, section 4). The city program mirrors X-COM's row from
+the others' attitudes afterwards, so it does not last. OpenApoc (`BattleUnit::handleCollision`)
+does the same, with the projectile's `trackedUnit` as the target; OpenApoc's mirror runs again
+whenever another organisation's attitude to X-COM changes, which can undo it earlier in the
+battle.

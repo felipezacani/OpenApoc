@@ -1448,6 +1448,8 @@ void BattleUnit::beginTurn(GameState &state)
 
 bool BattleUnit::isDead() const { return agent->isDead() || destroyed; }
 
+int BattleUnit::getValue() const { return agent->type->score + 2 * (int)agent->rank; }
+
 bool BattleUnit::isUnconscious() const { return !isDead() && stunDamage >= agent->getHealth(); }
 
 bool BattleUnit::isConscious() const
@@ -1952,11 +1954,11 @@ bool BattleUnit::handleCollision(GameState &state, Collision &c)
 					projectile->firerUnit->experience.reactionHits++;
 				}
 			}
-			// Shooting X-COM makes a side X-COM's enemy for the battle
-			// (doc/battle-end-spec.md section 10)
+			// Shooting at X-COM makes a side X-COM's enemy for the battle; only a shot aimed at
+			// this unit counts (doc/battle-end-spec.md section 10)
 			auto player = state.getPlayer();
-			if (projectile->firerUnit && owner == player &&
-			    projectile->firerUnit->owner != player &&
+			if (projectile->firerUnit && owner == player && projectile->trackedUnit &&
+			    projectile->trackedUnit.id == id && projectile->firerUnit->owner != player &&
 			    player->isRelatedTo(projectile->firerUnit->owner) !=
 			        Organisation::Relation::Hostile)
 			{
@@ -4983,7 +4985,7 @@ void BattleUnit::die(GameState &state, StateRef<BattleUnit> attacker, bool viole
 	{
 		// Teamkill penalty morale
 		attacker->agent->modified_stats.loseMorale(20);
-		attacker->combatRating -= agent->type->score;
+		attacker->combatRating -= getValue();
 		// Teamkill penalty score
 		if (ourOrg == player)
 		{
@@ -5014,7 +5016,7 @@ void BattleUnit::die(GameState &state, StateRef<BattleUnit> attacker, bool viole
 	{
 		auto killerOrg = attacker->owner;
 		auto victimOrg = owner;
-		const int value = agent->type->score;
+		const int value = getValue();
 		auto civilian = state.getCivilian();
 		if (victimOrg != civilian)
 		{
@@ -5043,14 +5045,14 @@ void BattleUnit::die(GameState &state, StateRef<BattleUnit> attacker, bool viole
 	// Score for death/kill
 	if (ourOrg == player)
 	{
-		state.current_battle->score.casualtyPenalty -= agent->type->score;
+		state.current_battle->score.casualtyPenalty -= getValue();
 	}
 	else if (attacker && attackerOrg == player &&
 	         player->isRelatedTo(ourOrg) == Organisation::Relation::Hostile)
 	{
-		attacker->combatRating += agent->type->score;
-		attacker->experience.killScore += agent->type->score;
-		state.current_battle->score.combatRating += agent->type->score;
+		attacker->combatRating += getValue();
+		attacker->experience.killScore += getValue();
+		state.current_battle->score.combatRating += getValue();
 	}
 	// Penalty for unit in squad dying
 	int moraleLossPenalty = 0;

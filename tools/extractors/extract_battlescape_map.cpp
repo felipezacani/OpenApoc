@@ -449,7 +449,9 @@ InitialGameStateExtractor::extractMapSectors(GameState &state, const UString &ma
 									}
 									break;
 								case SPAWN_TYPE_ENEMY:
+									// Only in the alien containment facilities
 									los_block->spawn_priority = 0;
+									los_block->alien_containment = true;
 									break;
 								default:
 									// Disable spawning and leave the type to its default value
