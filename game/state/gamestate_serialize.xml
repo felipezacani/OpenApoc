@@ -911,6 +911,13 @@
     <member>moraleState</member>
     <member>moraleStateTicksRemaining</member>
     <member>moraleTicksAccumulated</member>
+    <member>moraleSavedBehavior</member>
+    <member>moraleSavedAimingMode</member>
+    <member>moraleSavedFirePermission</member>
+    <member>moraleSavedMovementMode</member>
+    <member>moraleActionPending</member>
+    <member>moraleHasGoal</member>
+    <member>moraleGoal</member>
     <member>initialTU</member>
     <member>reserveShotCost</member>
     <member>cloakTicksAccumulated</member>

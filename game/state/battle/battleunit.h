@@ -279,6 +279,17 @@ class BattleUnit : public StateObject<BattleUnit>, public std::enable_shared_fro
 	unsigned int moraleStateTicksRemaining = 0;
 	// Ticks accumulated towards next morale check
 	unsigned int moraleTicksAccumulated = 0;
+	// Settings saved on entering a low morale state, given back when it ends
+	// (doc/morale-spec.md section 4)
+	BehaviorMode moraleSavedBehavior = BehaviorMode::Normal;
+	WeaponAimingMode moraleSavedAimingMode = WeaponAimingMode::Snap;
+	FirePermissionMode moraleSavedFirePermission = FirePermissionMode::AtWill;
+	MovementMode moraleSavedMovementMode = MovementMode::Walking;
+	// Turn-based: the state's action for this turn is still to come (doc/morale-spec.md 4.2)
+	bool moraleActionPending = false;
+	// Where a frozen unit was going; it goes on there when it recovers
+	bool moraleHasGoal = false;
+	Vec3<int> moraleGoal = {0, 0, 0};
 	// TU at turn start (used to calculate percentage of TU)
 	int initialTU = 0;
 	// TU to reserve for shot
@@ -800,6 +811,20 @@ class BattleUnit : public StateObject<BattleUnit>, public std::enable_shared_fro
 	void checkMorale(GameState &state, bool turnBased);
 	// Breaks the unit's morale, choosing the low morale state
 	void startLowMorale(GameState &state);
+	// Puts the unit in a low morale state, or runs the state again at a later check
+	// (doc/morale-spec.md section 4)
+	void setMoraleState(GameState &state, MoraleState newState);
+	// What a unit in a low morale state does at each morale check (doc/morale-spec.md 4.1)
+	void applyMoraleState(GameState &state);
+	// The block a unit that panics and runs heads for, if it is not its own
+	// (doc/morale-spec.md section 4.1)
+	std::optional<Vec3<int>> getPanicRunDestination(GameState &state);
+	// A random spot a berserk unit fires at when it has no target
+	Vec3<int> getBerserkTarget(GameState &state, bool sameLevel);
+	// The nearest enemy a unit in a low morale state shoots at, if any
+	sp<BattleUnit> getLowMoraleTarget(GameState &state);
+	// Turn-based: carries out the state's action for this turn, then spends the time units
+	void actLowMoraleTurnBased(GameState &state);
 	// Updates unit's wounds (bleeding)
 	void updateWoundsAndHealing(GameState &state, unsigned int ticks);
 	// Real-time medikit healing (doc/wounds-spec.md section 2)

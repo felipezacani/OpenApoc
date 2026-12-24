@@ -932,3 +932,18 @@ its own. Upstream's hostility bands are `x < -50` (the fork's organisations work
 - **Upstream code:** same as the fork's.
 - **Depends on:** pr/og-entropy (same test file).
 - **Status:** candidate, not opened.
+
+### pr/og-morale-states: Low morale states act as in the original
+
+- **Fork commits:** "Low morale states act as in the original"
+- **Scope:** `BattleUnit::setMoraleState` (substitutions, saved settings, messages),
+  `applyMoraleState` (settings and real-time actions at each check), `getPanicRunDestination`,
+  `getBerserkTarget`, `getLowMoraleTarget`, `actLowMoraleTurnBased`; `endLowMorale` restores the
+  settings and resumes a frozen unit's move; `UnitAILowMorale` rewritten (shooting between checks,
+  the turn-based action); new saved members in `gamestate_serialize.xml`.
+- **Spec file:** doc/morale-spec.md section 4.
+- **Test:** tests/test_og_morale_states.cpp.
+- **Upstream code:** differs: upstream's `checkMorale`/`startLowMorale` are the old ones; this
+  needs pr/og-morale-check first.
+- **Depends on:** pr/og-morale-check.
+- **Status:** candidate, not opened.

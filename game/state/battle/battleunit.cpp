@@ -1379,11 +1379,26 @@ void BattleUnit::applyDeathMorale(GameState &state)
 
 void BattleUnit::endLowMorale(GameState &state)
 {
+	// doc/morale-spec.md section 4.5: the saved settings come back; a berserk unit stops firing at
+	// its random spot, a frozen one goes on to where it was heading
+	const auto oldState = moraleState;
 	moraleState = MoraleState::Normal;
 	agent->modified_stats.gainMorale(20);
 	sendAgentEvent(state, GameEventType::AgentPanicOver, true);
-	stopAttacking();
-	cancelMissions(state, true);
+	behavior_mode = moraleSavedBehavior;
+	fire_aiming_mode = moraleSavedAimingMode;
+	fire_permission_mode = moraleSavedFirePermission;
+	movement_mode = moraleSavedMovementMode;
+	if (oldState == MoraleState::Berserk && isAttacking() && targetingMode != TargetingMode::Unit)
+	{
+		stopAttacking();
+	}
+	if (oldState == MoraleState::PanicFreeze && moraleHasGoal && (Vec3<int>)position != moraleGoal)
+	{
+		setMission(state, BattleUnitMission::gotoLocation(*this, moraleGoal));
+	}
+	moraleHasGoal = false;
+	moraleActionPending = false;
 	aiList.reset(state, *this);
 }
 
@@ -2355,6 +2370,11 @@ void BattleUnit::checkMorale(GameState &state, bool turnBased)
 		{
 			endLowMorale(state);
 		}
+		else
+		{
+			// The state runs again at every check it lasts (doc/morale-spec.md section 4)
+			setMoraleState(state, moraleState);
+		}
 		return;
 	}
 	const bool breaks = randBoundsInclusive(state.rng, 0, turnBased ? 40 : 30) >= morale;
@@ -2370,12 +2390,17 @@ void BattleUnit::checkMorale(GameState &state, bool turnBased)
 
 void BattleUnit::startLowMorale(GameState &state)
 {
-	// doc/morale-spec.md section 3.1, steps 2 and 4
+	// doc/morale-spec.md section 3.1, step 2
 	const int roll = randBoundsInclusive(state.rng, 0, 9) - agent->modified_stats.morale;
-	auto newState = roll >= 6   ? MoraleState::PanicFreeze
-	                : roll >= 3 ? MoraleState::Berserk
-	                : roll >= 1 ? MoraleState::PanicRun
-	                            : MoraleState::Panic;
+	setMoraleState(state, roll >= 6   ? MoraleState::PanicFreeze
+	                      : roll >= 3 ? MoraleState::Berserk
+	                      : roll >= 1 ? MoraleState::PanicRun
+	                                  : MoraleState::Panic);
+}
+
+void BattleUnit::setMoraleState(GameState &state, MoraleState newState)
+{
+	// doc/morale-spec.md section 3.1, step 4: no weapon to fire, or no legs to run, means frozen
 	auto e1 = agent->getFirstItemInSlot(EquipmentSlotType::LeftHand);
 	auto e2 = agent->getFirstItemInSlot(EquipmentSlotType::RightHand);
 	if (newState == MoraleState::Berserk && !(e1 && e1->canFire(state)) &&
@@ -2389,38 +2414,288 @@ void BattleUnit::startLowMorale(GameState &state)
 	{
 		newState = MoraleState::PanicFreeze;
 	}
+	if (newState == MoraleState::Normal)
+	{
+		return;
+	}
+	const bool realTime = state.current_battle->mode == Battle::Mode::RealTime;
+	const bool changed = newState != moraleState;
+	if (moraleState == MoraleState::Normal)
+	{
+		moraleSavedBehavior = behavior_mode;
+		moraleSavedAimingMode = fire_aiming_mode;
+		moraleSavedFirePermission = fire_permission_mode;
+		moraleSavedMovementMode = movement_mode;
+		state.current_battle->battleViewSelectedUnits.remove({&state, id});
+		aiList.reset(state, *this);
+		// OpenApoc extra: a unit that panics or freezes may drop what it holds
+		if (config().getBool("OpenApoc.NewFeature.PanicDropsItems") &&
+		    newState != MoraleState::Berserk && randBool(state.rng))
+		{
+			if (e1)
+			{
+				addMission(state, BattleUnitMission::dropItem(*this, e1));
+			}
+			if (e2)
+			{
+				addMission(state, BattleUnitMission::dropItem(*this, e2));
+			}
+		}
+	}
 	moraleState = newState;
-	state.current_battle->battleViewSelectedUnits.remove({&state, id});
-	stopAttacking();
-	cancelMissions(state);
-	aiList.reset(state, *this);
+	// The message comes when the state changes, and in turn-based play at every turn it lasts
+	if (changed || !realTime)
+	{
+		switch (moraleState)
+		{
+			case MoraleState::PanicFreeze:
+				sendAgentEvent(state, GameEventType::AgentFrozen, true);
+				break;
+			case MoraleState::Panic:
+			case MoraleState::PanicRun:
+				sendAgentEvent(state, GameEventType::AgentPanicked, true);
+				break;
+			case MoraleState::Berserk:
+				sendAgentEvent(state, GameEventType::AgentBerserk, true);
+				break;
+			default:
+				break;
+		}
+	}
+	applyMoraleState(state);
+}
+
+void BattleUnit::applyMoraleState(GameState &state)
+{
+	// doc/morale-spec.md section 4.1
+	const bool realTime = state.current_battle->mode == Battle::Mode::RealTime;
 	switch (moraleState)
 	{
-		case MoraleState::PanicFreeze:
-			sendAgentEvent(state, GameEventType::AgentFrozen, true);
-			break;
 		case MoraleState::Panic:
+			// Runs if it moves, behaviour safe; the fire mode is kept
+			setMovementMode(MovementMode::Running);
+			behavior_mode = BehaviorMode::Evasive;
+			break;
 		case MoraleState::PanicRun:
-			sendAgentEvent(state, GameEventType::AgentPanicked, true);
+			setMovementMode(MovementMode::Running);
+			behavior_mode = BehaviorMode::Evasive;
+			fire_permission_mode = FirePermissionMode::CeaseFire;
+			stopAttacking();
+			if (realTime)
+			{
+				if (auto destination = getPanicRunDestination(state))
+				{
+					setMission(state, BattleUnitMission::gotoLocation(*this, *destination));
+				}
+			}
 			break;
 		case MoraleState::Berserk:
-			sendAgentEvent(state, GameEventType::AgentBerserk, true);
+			behavior_mode = BehaviorMode::Aggressive;
+			fire_permission_mode = FirePermissionMode::AtWill;
+			fire_aiming_mode = WeaponAimingMode::Auto;
+			// With no target it fires at a random spot
+			if (realTime && !(isAttacking() && targetingMode == TargetingMode::Unit))
+			{
+				startAttacking(state, getBerserkTarget(state, false),
+				               WeaponStatus::FiringBothHands);
+			}
+			break;
+		case MoraleState::PanicFreeze:
+			// Stops at the next tile and stays, keeping where it was going
+			behavior_mode = BehaviorMode::Evasive;
+			fire_permission_mode = FirePermissionMode::CeaseFire;
+			stopAttacking();
+			for (auto &m : missions)
+			{
+				if (m->type == BattleUnitMission::Type::GotoLocation)
+				{
+					if (!moraleHasGoal)
+					{
+						moraleHasGoal = true;
+						moraleGoal = m->targetLocation;
+					}
+					m->targetLocation = goalPosition;
+					m->currentPlannedPath.clear();
+				}
+			}
 			break;
 		default:
 			break;
 	}
-	// OpenApoc extra: a unit that panics or freezes may drop what it holds
-	if (config().getBool("OpenApoc.NewFeature.PanicDropsItems") &&
-	    moraleState != MoraleState::Berserk && randBool(state.rng))
+	if (!realTime)
 	{
-		if (e1)
+		moraleActionPending = true;
+	}
+}
+
+namespace
+{
+// The original's map distance (doc/morale-spec.md section 4.1)
+int originalDistance(Vec3<int> a, Vec3<int> b)
+{
+	const int dx = std::abs(a.x - b.x);
+	const int dy = std::abs(a.y - b.y);
+	const int across = 2 * std::max(dx, dy) + std::min(dx, dy);
+	const int up = 2 * std::abs(a.z - b.z);
+	return (2 * std::max(across, up) + std::min(across, up)) / 2;
+}
+} // namespace
+
+std::optional<Vec3<int>> BattleUnit::getPanicRunDestination(GameState &state)
+{
+	// doc/morale-spec.md section 4.1: up to 10 enemies the side sees; from the unit's block, step
+	// 9 times to the linked block farthest from them in sum
+	auto &battle = *state.current_battle;
+	std::vector<Vec3<int>> enemies;
+	for (auto &u : battle.units)
+	{
+		auto &e = *u.second;
+		if (enemies.size() >= 10)
 		{
-			addMission(state, BattleUnitMission::dropItem(*this, e1));
+			break;
 		}
-		if (e2)
+		if (e.isDead() || e.retreated || !e.tileObject ||
+		    battle.visibleUnits[owner].find({&state, e.id}) == battle.visibleUnits[owner].end() ||
+		    (owner->isRelatedTo(e.owner) != Organisation::Relation::Hostile &&
+		     e.owner->isRelatedTo(owner) != Organisation::Relation::Hostile))
 		{
-			addMission(state, BattleUnitMission::dropItem(*this, e2));
+			continue;
 		}
+		enemies.push_back((Vec3<int>)e.position);
+	}
+	const auto type = getType();
+	const int count = (int)battle.losBlocks.size();
+	const int start = battle.getLosBlockID(position.x, position.y, position.z);
+	auto &links = battle.linkCost[type];
+	auto &centres = battle.blockCenterPos[type];
+	int current = -1;
+	int next = start;
+	for (int step = 0; step < 10 && next != current; step++)
+	{
+		current = next;
+		int best = -1;
+		int bestSum = 0;
+		for (int i = 0; i < count; i++)
+		{
+			if (i == current || links[current + i * count] == -1)
+			{
+				continue;
+			}
+			int sum = 0;
+			for (auto &e : enemies)
+			{
+				sum += originalDistance(centres[i], e);
+			}
+			if (best == -1 || sum > bestSum)
+			{
+				best = i;
+				bestSum = sum;
+			}
+		}
+		if (best == -1)
+		{
+			break;
+		}
+		next = best;
+	}
+	if (current == -1 || current == start)
+	{
+		return std::nullopt;
+	}
+	return centres[current];
+}
+
+Vec3<int> BattleUnit::getBerserkTarget(GameState &state, bool sameLevel)
+{
+	// doc/morale-spec.md section 4.1: up to 10 tiles away across, one level up or down in real
+	// time, the unit's level in turn-based play
+	auto &size = state.current_battle->size;
+	Vec3<int> pos = position;
+	Vec3<int> target = {pos.x + randBoundsInclusive(state.rng, 0, 20) - 10,
+	                    pos.y + randBoundsInclusive(state.rng, 0, 20) - 10,
+	                    sameLevel ? pos.z : pos.z + randBoundsInclusive(state.rng, 0, 2) - 1};
+	target.x = std::clamp(target.x, 0, size.x - 1);
+	target.y = std::clamp(target.y, 0, size.y - 1);
+	target.z = std::clamp(target.z, 0, size.z - 1);
+	return target;
+}
+
+sp<BattleUnit> BattleUnit::getLowMoraleTarget(GameState &state)
+{
+	sp<BattleUnit> target;
+	float best = 0.0f;
+	for (auto &e : state.current_battle->visibleEnemies[owner])
+	{
+		if (!e->isConscious())
+		{
+			continue;
+		}
+		const float d = glm::distance(e->position, position);
+		if (!target || d < best)
+		{
+			target = e.getSp();
+			best = d;
+		}
+	}
+	return target;
+}
+
+void BattleUnit::actLowMoraleTurnBased(GameState &state)
+{
+	// doc/morale-spec.md section 4.2: the state acts once at the start of the unit's turn, then
+	// the unit has no time units left
+	if (isMoving() || isAttacking() || isThrowing() || !missions.empty())
+	{
+		return;
+	}
+	if (moraleActionPending)
+	{
+		switch (moraleState)
+		{
+			case MoraleState::PanicRun:
+				moraleActionPending = false;
+				if (auto destination = getPanicRunDestination(state))
+				{
+					if (setMission(state, BattleUnitMission::gotoLocation(*this, *destination)))
+					{
+						return;
+					}
+				}
+				break;
+			case MoraleState::Berserk:
+			{
+				// Fires at its target, or a random spot on its level, while it can afford a shot
+				auto target = getLowMoraleTarget(state);
+				Vec3<int> tile =
+				    target ? (Vec3<int>)target->position : getBerserkTarget(state, true);
+				bool affordable = false;
+				for (auto slot : {EquipmentSlotType::RightHand, EquipmentSlotType::LeftHand})
+				{
+					auto weapon = agent->getFirstItemInSlot(slot);
+					if (weapon && weapon->canFire(state, tile) &&
+					    canAfford(state, getAttackCost(state, *weapon, tile), true, true))
+					{
+						affordable = true;
+					}
+				}
+				if (affordable &&
+				    (target ? startAttacking(state, {&state, target->id},
+				                             WeaponStatus::FiringBothHands)
+				            : startAttacking(state, tile, WeaponStatus::FiringBothHands)))
+				{
+					return;
+				}
+				moraleActionPending = false;
+				break;
+			}
+			default:
+				moraleActionPending = false;
+				break;
+		}
+	}
+	if (agent->modified_stats.time_units > 0)
+	{
+		spendRemainingTU(state);
 	}
 }
 
