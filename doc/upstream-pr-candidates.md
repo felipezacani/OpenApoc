@@ -317,7 +317,8 @@ its own. Upstream's hostility bands are `x < -50` (the fork's organisations work
 
 ### pr/og-fuel-rate: Fuel burns and refuels as in the original
 
-- **Fork commits:** "City: Fuel burns and refuels as in the original"
+- **Fork commits:** "City: Fuel burns and refuels as in the original", "City: The starting craft
+  have a full tank" (fix of the first: the new-game craft got the tank size in stores)
 - **Scope:** every 5 minutes an X-COM craft out in the city burns its weight / 50 points from a
   tank of 1000 x the engine's capacity, moving or not; one step or less left sends it home and
   refuses a launch; refuelling adds one unit of stores (1000 points) per 5 minutes with the

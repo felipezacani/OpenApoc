@@ -1166,7 +1166,7 @@ void GameState::fillPlayerStartingProperty()
 		for (auto &eq : pair.second)
 		{
 			auto device = v->addEquipment(*this, eq);
-			device->ammo = eq->max_ammo;
+			device->ammo = device->getMaxAmmo();
 		}
 	}
 	// Give the player initial vehicle equipment

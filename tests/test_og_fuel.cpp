@@ -13,6 +13,7 @@
 #include "game/state/rules/city/vequipmenttype.h"
 #include "game/state/shared/agent.h"
 #include "game/state/shared/organisation.h"
+#include "library/strings_format.h"
 #include <cstdio>
 #include <iostream>
 
@@ -214,6 +215,25 @@ void checkOldSave()
 	check(loadedEngine->ammo == 7000, "old units become points");
 }
 
+// The starting craft leave the base with a full tank
+void checkStartingFuel()
+{
+	auto state = prepare();
+	int craft = 0;
+	for (auto &v : state->vehicles)
+	{
+		auto engine = v.second->getEngine();
+		if (v.second->owner != state->getPlayer() || !engine)
+		{
+			continue;
+		}
+		craft++;
+		check(engine->ammo == engine->getMaxAmmo() && engine->ammo > 1000,
+		      format("{0} starts with a full tank", v.first));
+	}
+	check(craft > 0, "the player has starting craft");
+}
+
 } // namespace
 
 int main(int argc, char **argv)
@@ -239,6 +259,7 @@ int main(int argc, char **argv)
 	checkOutOfFuel();
 	checkRefuel();
 	checkOldSave();
+	checkStartingFuel();
 
 	if (failed)
 	{
