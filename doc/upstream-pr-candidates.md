@@ -68,3 +68,19 @@ Our upstream PRs already open are #1790-#1811; they are not repeated here.
 ## Option defaults and extras
 
 <!-- lane: options. Entries below this line. -->
+
+## Morale, psionics and wounds
+
+<!-- lane: morale. Entries below this line. -->
+
+### fix/psi-panic-stun: Psi panic link no longer stuns its target
+
+- **Fork commits:** "Psi panic link no longer stuns" (branch `feat/og-vanilla-morale`)
+- **Scope:** add the missing `break` after `case PsiStatus::Panic` in
+  `BattleUnit::applyPsiAttack`, so a panic step only lowers morale.
+- **Spec file:** doc/morale-spec.md section 5 only (cut the rest of the file).
+- **Test:** tests/test_og_psi_panic.cpp (upstream: add to a test_serialize-style block until
+  ci/auto-register-tests merges).
+- **Upstream code:** same as the fork's.
+- **Depends on:** none.
+- **Status:** candidate, not opened.

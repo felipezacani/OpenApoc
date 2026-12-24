@@ -137,6 +137,9 @@ OpenApoc: `applyPsiAttack` (`battleunit.cpp:1211`) sets morale to 0 on control
 
 ### 2.7 Psi panic also stuns (medium)
 
+**Fixed** in the fork ("Psi panic link no longer stuns"); rule in
+[morale-spec.md](../morale-spec.md) section 5.
+
 OpenApoc `applyPsiAttack` (`battleunit.cpp:1181-1200`): `case PsiStatus::Panic` has no `break`
 and falls into `case PsiStatus::Stun`, so a running panic link also deals 7 (RT) / 4 (TB) stun per
 step. Original (`0x874F0`, table `0x1C6F20`): panic (kind 9) only lowers the target's morale by 8 x

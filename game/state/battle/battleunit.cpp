@@ -1198,6 +1198,7 @@ void BattleUnit::applyPsiAttack(GameState &state, BattleUnit &attacker, PsiStatu
 						}
 					}
 				}
+				break;
 			case PsiStatus::Stun:
 				if (!impact)
 				{
