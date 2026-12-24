@@ -127,6 +127,8 @@ Original: table at `0xDF8A2` (one u16 per function) gives the map number. OpenAp
 - Functions 13, 17 and 29 get 11PARK / 20WATER / 11PARK where the original gives 12SHOPS / 18HYDRO / 28SLUMS. No city building has these functions (counted from the BLD files), so there is no effect in play.
 - All functions that exist in the cities (1-12, 14, 15, 18-28, 30, 32, 33, 36) otherwise match, including Sensodrome = 50SENSO and Car Factory = 25FLYER. Alien buildings (39 + function) match. No data patch overrides battle_map (grepped data/ for BATTLEMAP_).
 
+**Fixed** (commit "Extractor: Power Station battles use the Power Station map"): the substitution is on index 30. Checked again 2026-12-24 against `0xDF8A2`: the claims above hold, and no building of the five cities has function 13, 16, 17, 29, 31 or 34, so the other substitutions are left. Rule in [battle-maps-spec.md](../battle-maps-spec.md) section 1.
+
 ### M1. Sector placement (low-medium)
 
 Original (`0xB0F70` driving `0xB1820`, `0xB1A00`, `0xB1AE0`, `0xB1C60`):
