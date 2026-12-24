@@ -133,3 +133,17 @@ Our upstream PRs already open are #1790-#1811; they are not repeated here.
 - **Upstream code:** same as the fork's.
 - **Depends on:** none.
 - **Status:** candidate, not opened.
+
+### pr/og-morale-deaths: Deaths change morale as in the original
+
+- **Fork commits:** "Deaths change morale as in the original"
+- **Scope:** `BattleUnit::die` calls a new `applyDeathMorale`: the dead unit's organisation loses
+  morale by the dead unit's rank share and each member's squad leader rank, every hostile unit
+  gains; the killer's +20 / -20 and the leadership-scaled gains go. This also removes the
+  integer division that made the old squad loss always 0.
+- **Spec file:** doc/morale-spec.md sections 1 and 2.2.
+- **Test:** tests/test_og_morale_deaths.cpp.
+- **Upstream code:** same as the fork's in `die` (the fork's extra lines there are the battle AI
+  hook `originalAI->unitDown`, which the PR leaves out).
+- **Depends on:** none.
+- **Status:** candidate, not opened.

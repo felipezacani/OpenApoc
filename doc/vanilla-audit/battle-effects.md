@@ -93,6 +93,9 @@ OpenApoc: `BattleUnit::applyDamageDirect` (`battleunit.cpp:1638`) divides by 100
 
 ### 2.4 Morale on a death (high)
 
+**Fixed** in the fork ("Deaths change morale as in the original"); rule in
+[morale-spec.md](../morale-spec.md) section 2.2.
+
 Original (`0xB1E50`, kind 1, from death `0x60080` and brainsucking `0x6C090`). Let r be the dead
 unit's rank and S the sum of (rank + 4) over its side's living units plus (r + 4):
 

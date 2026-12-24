@@ -757,6 +757,8 @@ class BattleUnit : public StateObject<BattleUnit>, public std::enable_shared_fro
 	void updateStateAndStats(GameState &state, unsigned int ticks);
 	// Updates unit's morale
 	void updateMorale(GameState &state, unsigned int ticks);
+	// Morale lost by the dead unit's side and gained by its enemies (doc/morale-spec.md 2.2)
+	void applyDeathMorale(GameState &state);
 	// A unit in a low morale state returns to normal, with 20 more morale
 	// (doc/morale-spec.md section 4.5)
 	void endLowMorale(GameState &state);

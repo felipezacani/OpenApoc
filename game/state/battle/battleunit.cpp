@@ -1279,6 +1279,49 @@ void BattleUnit::changeOwner(GameState &state, StateRef<Organisation> newOwner)
 	agent->modified_stats.time_units /= 2;
 }
 
+void BattleUnit::applyDeathMorale(GameState &state)
+{
+	// doc/morale-spec.md section 2.2
+	auto isAlive = [this](const BattleUnit &u)
+	{ return &u != this && !u.isDead() && !u.retreated && !u.destroyed; };
+	const int share = (int)agent->rank + 4;
+	int sum = share;
+	for (auto &u : state.current_battle->units)
+	{
+		if (isAlive(*u.second) && u.second->owner == owner)
+		{
+			sum += (int)u.second->agent->rank + 4;
+		}
+	}
+	for (auto &u : state.current_battle->units)
+	{
+		auto &unit = *u.second;
+		const int bravery = unit.agent->modified_stats.bravery / 10;
+		if (!isAlive(unit) || bravery <= 0)
+		{
+			continue;
+		}
+		if (unit.owner == owner)
+		{
+			int highestRank = (int)unit.agent->rank;
+			for (auto &w : state.current_battle->units)
+			{
+				if (isAlive(*w.second) && w.second->owner == unit.owner &&
+				    w.second->squadNumber == unit.squadNumber)
+				{
+					highestRank = std::max(highestRank, (int)w.second->agent->rank);
+				}
+			}
+			unit.agent->modified_stats.loseMorale(
+			    (12 - highestRank) * ((15 - bravery) * (share * 100 / sum) / 10) / 10);
+		}
+		else if (unit.owner->isRelatedTo(owner) == Organisation::Relation::Hostile)
+		{
+			unit.agent->modified_stats.gainMorale(std::min(share, share * 15 / sum));
+		}
+	}
+}
+
 void BattleUnit::endLowMorale(GameState &state)
 {
 	moraleStateTicksRemaining = 0;
@@ -4913,33 +4956,14 @@ void BattleUnit::die(GameState &state, StateRef<BattleUnit> attacker, bool viole
 	auto player = state.getPlayer();
 	// Find next highest ranking officer
 	state.current_battle->refreshLeadershipBonus(ourOrg);
-	// Penalty for teamkills or bonus for eliminating a hostile
+	// Penalty for teamkills
 	if (attacker && attackerOrg == ourOrg)
 	{
-		// Teamkill penalty morale
-		attacker->agent->modified_stats.loseMorale(20);
 		attacker->combatRating -= agent->type->score;
 		// Teamkill penalty score
 		if (ourOrg == player)
 		{
 			state.current_battle->score.friendlyFire -= 10;
-		}
-	}
-	else if (attacker && attackerOrg->isRelatedTo(ourOrg) == Organisation::Relation::Hostile)
-	{
-		// Bonus for killing a hostile
-		attacker->agent->modified_stats.gainMorale(
-		    20 * state.current_battle->leadershipBonus[attackerOrg]);
-		for (auto &u : state.current_battle->units)
-		{
-			if (u.first != attacker.id || !u.second->isConscious() ||
-			    u.second->agent->owner != attackerOrg)
-			{
-				continue;
-			}
-			// Agents from attacker team gain morale
-			u.second->agent->modified_stats.gainMorale(
-			    10 * state.current_battle->leadershipBonus[attackerOrg]);
 		}
 	}
 	// Adjust relationships
@@ -4983,41 +5007,8 @@ void BattleUnit::die(GameState &state, StateRef<BattleUnit> attacker, bool viole
 		attacker->experience.killScore += agent->type->score;
 		state.current_battle->score.combatRating += agent->type->score;
 	}
-	// Penalty for unit in squad dying
-	int moraleLossPenalty = 0;
-	switch (agent->rank)
-	{
-		case Rank::Rookie:
-		case Rank::Squaddie:
-			moraleLossPenalty = 100;
-			break;
-		case Rank::SquadLeader:
-			moraleLossPenalty = 110;
-			break;
-		case Rank::Sergeant:
-			moraleLossPenalty = 120;
-			break;
-		case Rank::Captain:
-			moraleLossPenalty = 130;
-			break;
-		case Rank::Colonel:
-			moraleLossPenalty = 150;
-			break;
-		case Rank::Commander:
-			moraleLossPenalty = 175;
-			break;
-	}
-	// Surviving units lose morale
-	for (auto &u : state.current_battle->units)
-	{
-		if (u.second->agent->owner != ourOrg)
-		{
-			continue;
-		}
-		u.second->agent->modified_stats.loseMorale(
-		    (110 - u.second->agent->modified_stats.bravery) /
-		    (100 + state.current_battle->leadershipBonus[ourOrg]) * moraleLossPenalty / 500);
-	}
+	// The dead unit's side loses morale, its enemies gain
+	applyDeathMorale(state);
 	// Events
 	if (owner == state.current_battle->currentPlayer)
 	{
