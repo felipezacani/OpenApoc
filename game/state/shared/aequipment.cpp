@@ -164,17 +164,16 @@ int AEquipment::getAccuracy(BodyState bodyState, MovementState movementState,
 	// Firing mode: Auto increases dispersion and Aimed decreases by factors of 2
 	agentDispersion *= 0.5f * (float)fireMode;
 
-	// Moving affects dispersion
+	// Moving affects dispersion: at full pace walking and running are alike, crawling is slower
+	// (doc/battle-rules-spec.md 1)
 	switch (movementState)
 	{
 		case MovementState::None:
+		case MovementState::Brainsuck:
 			agentDispersion *= 0.8f;
 			break;
-		case MovementState::Running:
-			agentDispersion *= 1.25f;
-			break;
 		default:
-			agentDispersion *= 0.95f;
+			agentDispersion *= bodyState == BodyState::Prone ? 1.0f : 1.25f;
 			break;
 	}
 
@@ -199,6 +198,7 @@ int AEquipment::getAccuracy(BodyState bodyState, MovementState movementState,
 	float healthDispersion = 0.0f;
 	float woundDispersion = 0.0f;
 	float berserkDispersion = 0.0f;
+	float brainsuckerDispersion = 0.0f;
 	if (ownerAgent)
 	{
 		auto unit = ownerAgent->unit;
@@ -207,10 +207,12 @@ int AEquipment::getAccuracy(BodyState bodyState, MovementState movementState,
 		if (equippedSlotType == EquipmentSlotType::LeftHand ||
 		    equippedSlotType == EquipmentSlotType::RightHand)
 		{
-			// Big guns have a penalty if other hand is occupied : 1.4x dispersion
-			if (type->equipscreen_size.x * type->equipscreen_size.y > 4 &&
-			    ownerAgent->getFirstItemInSlot(EquipmentSlotType::LeftHand) &&
-			    ownerAgent->getFirstItemInSlot(EquipmentSlotType::RightHand))
+			// Both hands full and either item big: 1.4x dispersion (doc/battle-rules-spec.md 1)
+			auto left = ownerAgent->getFirstItemInSlot(EquipmentSlotType::LeftHand);
+			auto right = ownerAgent->getFirstItemInSlot(EquipmentSlotType::RightHand);
+			auto big = [](const sp<AEquipment> &item)
+			{ return item->type->equipscreen_size.x * item->type->equipscreen_size.y > 4; };
+			if (left && right && (big(left) || big(right)))
 			{
 				agentDispersion *= 1.4f;
 			}
@@ -242,12 +244,15 @@ int AEquipment::getAccuracy(BodyState bodyState, MovementState movementState,
 
 		// Berserk penalty
 		berserkDispersion = unit->moraleState == MoraleState::Berserk ? 2.0f : 0.0f;
+
+		// A brainsucker on the firer (doc/battle-rules-spec.md 1)
+		brainsuckerDispersion = unit->brainSucker ? 10.0f : 0.0f;
 	}
 
-	float totalDispersion =
-	    sqrtf(agentDispersion * agentDispersion + weaponDispersion * weaponDispersion +
-	          healthDispersion * healthDispersion + woundDispersion * woundDispersion +
-	          berserkDispersion * berserkDispersion);
+	float totalDispersion = sqrtf(
+	    agentDispersion * agentDispersion + weaponDispersion * weaponDispersion +
+	    healthDispersion * healthDispersion + woundDispersion * woundDispersion +
+	    berserkDispersion * berserkDispersion + brainsuckerDispersion * brainsuckerDispersion);
 	return std::max(0, (int)(100.0f - totalDispersion * 100.0f));
 }
 

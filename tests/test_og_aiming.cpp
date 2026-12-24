@@ -116,6 +116,66 @@ void checkInjury()
 	state->current_battle = nullptr;
 }
 
+// The original's accuracy for a unit at full health, with the skill term multiplied by factor
+int expected(const Soldier &s, float factor, float extra = 0.0f)
+{
+	const float skill = (100.0f - s.agent->modified_stats.accuracy) * factor;
+	const float weapon = (100.0f - s.weapon->getPayloadType()->accuracy) / 2.0f;
+	return std::max(0, (int)(100.0f - sqrtf(skill * skill + weapon * weapon + extra * extra)));
+}
+
+// Walking at full pace counts like running; crawling is x1.0 (spec 1)
+void checkMoving()
+{
+	auto state = prepare();
+	auto s = makeSoldier(*state, "AEQUIPMENTTYPE_MARSEC_M4000_MACHINE_GUN",
+	                     "AEQUIPMENTTYPE_MARSEC_M4000_GUN_CLIP");
+	auto acc = [&](BodyState b, MovementState m)
+	{ return s.weapon->getAccuracy(b, m, WeaponAimingMode::Snap); };
+	check(std::abs(acc(BodyState::Standing, MovementState::Normal) - expected(s, 1.25f)) <= 1,
+	      "walking is x1.25");
+	check(std::abs(acc(BodyState::Standing, MovementState::Running) - expected(s, 1.25f)) <= 1,
+	      "running is x1.25");
+	check(std::abs(acc(BodyState::Prone, MovementState::Normal) - expected(s, 1.0f * 0.6f)) <= 1,
+	      "crawling is x1.0 (and x0.6 prone)");
+	check(std::abs(acc(BodyState::Standing, MovementState::None) - expected(s, 0.8f)) <= 1,
+	      "standing still is x0.8");
+	state->current_battle = nullptr;
+}
+
+// Both hands full and either item big: x1.4 (spec 1)
+void checkBigItem()
+{
+	auto state = prepare();
+	auto s = makeSoldier(*state, "AEQUIPMENTTYPE_MEGAPOL_LAWPISTOL",
+	                     "AEQUIPMENTTYPE_MEGAPOL_LAWPISTOL_CLIP");
+	const int alone =
+	    s.weapon->getAccuracy(BodyState::Standing, MovementState::None, WeaponAimingMode::Snap);
+	s.agent->addEquipmentByType(*state, {state.get(), "AEQUIPMENTTYPE_MARSEC_M4000_MACHINE_GUN"},
+	                            EquipmentSlotType::LeftHand, false);
+	const int withBig =
+	    s.weapon->getAccuracy(BodyState::Standing, MovementState::None, WeaponAimingMode::Snap);
+	check(std::abs(alone - expected(s, 0.8f)) <= 1, "a pistol alone has no big-item penalty");
+	check(std::abs(withBig - expected(s, 0.8f * 1.4f)) <= 1,
+	      "a big gun in the other hand makes the pistol x1.4");
+	state->current_battle = nullptr;
+}
+
+// A brainsucker on the firer adds 1000 (spec 1)
+void checkBrainsucker()
+{
+	auto state = prepare();
+	auto s = makeSoldier(*state, "AEQUIPMENTTYPE_MARSEC_M4000_MACHINE_GUN",
+	                     "AEQUIPMENTTYPE_MARSEC_M4000_GUN_CLIP");
+	auto other = makeSoldier(*state, "AEQUIPMENTTYPE_MARSEC_M4000_MACHINE_GUN",
+	                         "AEQUIPMENTTYPE_MARSEC_M4000_GUN_CLIP");
+	s.unit->brainSucker = {state.get(), other.unit->id};
+	check(s.weapon->getAccuracy(BodyState::Standing, MovementState::None, WeaponAimingMode::Snap) ==
+	          expected(s, 0.8f, 1000.0f),
+	      "a brainsucker on the head ruins the aim");
+	state->current_battle = nullptr;
+}
+
 } // namespace
 
 int main(int argc, char **argv)
@@ -138,6 +198,9 @@ int main(int argc, char **argv)
 	Framework fw("OpenApoc", false);
 
 	checkInjury();
+	checkMoving();
+	checkBigItem();
+	checkBrainsucker();
 
 	if (failed)
 	{

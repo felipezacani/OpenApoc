@@ -190,6 +190,9 @@ is above 2/5 and gets x1.25 like a running one; a crawling one gets x1.0.
 
 OpenApoc (`aequipment.cpp:165`..`179`): walking x0.95, running x1.25, prone movement x0.95.
 
+**Fixed** on the fork ("Battle: Aiming while moving, with a big item and under a brainsucker");
+rule in [battle-rules-spec.md](../battle-rules-spec.md) section 1.
+
 ### 2.8 Two other aiming terms (low)
 
 - Big item (`0x63FB0`): the x1.4 applies when both hands hold something and either item is
@@ -197,6 +200,9 @@ OpenApoc (`aequipment.cpp:165`..`179`): walking x0.95, running x1.25, prone move
 - A term of 1000 while the firer's byte +0x2E is set (`0x63F4A`). It is cleared in the
   brainsucker routine (`0x6BEC5`, `0x6C2B6`), so it is most likely "a brainsucker is on this
   unit". Not in OpenApoc. Confidence low.
+
+Settled 2026-12-24: +0x2E holds the brainsucker sitting on the unit; a brainsucker looking for a
+victim skips units with it set (`0x6BA0D`). Both terms **Fixed** on the fork (same commit as 2.7).
 
 ### 2.9 Throw range (medium, confidence medium)
 
