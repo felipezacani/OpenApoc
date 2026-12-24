@@ -30,8 +30,12 @@
 #define FALLING_ACCELERATION_UNIT 0.16666667f // 1/6th
 // How far should unit spread information about seeing an enemy
 #define DISTANCE_TO_RELAY_VISIBLE_ENEMY_INFORMATION 5
-// How far does unit see
-#define VIEW_DISTANCE 20
+// How far does unit see, in tiles along an axis: the original's sight budget of 1200 at 48 a tile
+// (doc/battle-vision-spec.md)
+#define VIEW_DISTANCE 25
+#define SIGHT_BUDGET 1200
+#define SIGHT_BUDGET_PSIMORPH 1800
+#define SIGHT_COST_CLOAKED 600
 // Base movement ticks consumption rate, this allows us to divide by 2,3,4,5,6,8,9,10,12,15,18,20..
 #define BASE_MOVETICKS_CONSUMPTION_RATE 360
 // Movement cost in TUs for walking movement to adjacent (non-diagonal) tile
@@ -560,6 +564,11 @@ class BattleUnit : public StateObject<BattleUnit>, public std::enable_shared_fro
 	void startFalling(GameState &state);
 	// The original's fall damage for a drop of the given number of levels, 0 if none
 	static int getFallDamage(float levels);
+	// The original's sight distance for a difference in tiles: 24 units a tile across, 40 a level
+	// up, an octagonal measure with diagonals and levels costing more (doc/battle-vision-spec.md)
+	static int getSightDistance(Vec3<int> diff);
+	// The sight budget left to see a unit once its distance is spent, below 0 if it is too far
+	static int getSightBudgetLeft(const BattleUnit &target, Vec3<int> diff);
 	// Make unit move
 	void startMoving(GameState &state);
 	// Set unit's position

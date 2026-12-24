@@ -340,11 +340,33 @@ void BattleUnit::refreshUnitVisibility(GameState &state)
 	}
 }
 
+int BattleUnit::getSightDistance(Vec3<int> diff)
+{
+	const int dx = std::abs(diff.x) * 24;
+	const int dy = std::abs(diff.y) * 24;
+	const int dz = std::abs(diff.z) * 40;
+	const int across = 2 * std::max(dx, dy) + std::min(dx, dy);
+	const int up = 2 * dz;
+	return std::max(across, up) + std::min(across, up) / 2;
+}
+
+int BattleUnit::getSightBudgetLeft(const BattleUnit &target, Vec3<int> diff)
+{
+	// A psimorph is seen with a larger budget, a cloaked unit with half of it spent at once
+	int budget =
+	    target.agent->type.id == "AGENTTYPE_PSIMORPH" ? SIGHT_BUDGET_PSIMORPH : SIGHT_BUDGET;
+	if (target.isCloaked())
+	{
+		budget -= SIGHT_COST_CLOAKED;
+	}
+	return budget - getSightDistance(diff);
+}
+
 bool BattleUnit::isWithinVision(Vec3<int> pos)
 {
 	auto diff = pos - (Vec3<int>)position;
-	// Distance quick check
-	if (diff.x * diff.x + diff.y * diff.y > VIEW_DISTANCE * VIEW_DISTANCE)
+	// Distance quick check (the original's 1200, whatever the target)
+	if (getSightDistance(diff) >= SIGHT_BUDGET)
 	{
 		return false;
 	}
@@ -625,8 +647,15 @@ bool BattleUnit::calculateVisionToUnit(GameState &state, BattleUnit &u)
 		auto targetvVectorDelta = glm::normalize(target - eyesPos) * 0.75f;
 		target -= targetvVectorDelta;
 	}
-	auto c = map.findCollision(eyesPos, target, mapPartSet, tileObject, true, false,
-	                           VIEW_DISTANCE / (u.isCloaked() ? 2 : 1));
+	// The budget left after the distance must pay for the smoke on the way; OpenApoc's ray counts
+	// it in tiles of 48 on top of the straight distance
+	const int budgetLeft = getSightBudgetLeft(u, (Vec3<int>)u.position - (Vec3<int>)position);
+	if (budgetLeft <= 0)
+	{
+		return false;
+	}
+	const unsigned range = (unsigned)glm::length(target - eyesPos) + (unsigned)budgetLeft / 48 + 1;
+	auto c = map.findCollision(eyesPos, target, mapPartSet, tileObject, true, false, range);
 	if (c || c.outOfRange)
 	{
 		return false;

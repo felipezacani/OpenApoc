@@ -327,7 +327,8 @@ bool Battle::initialMapCheck(GameState &state, std::list<StateRef<Agent>> agents
 			auto ePos = Vec3<float>((enemySpawn->start.x + enemySpawn->end.x) / 2.0f + 0.5f,
 			                        (enemySpawn->start.y + enemySpawn->end.y) / 2.0f + 0.5f,
 			                        enemySpawn->start.z + 0.5f);
-			if (glm::length(ePos - sPos) > VIEW_DISTANCE ||
+			// OpenApoc's own spawn rule, kept at its 20 tiles (not the sight range)
+			if (glm::length(ePos - sPos) > 20.0f ||
 			    map->findCollision(sPos, ePos, {}, nullptr, true))
 			{
 				continue;

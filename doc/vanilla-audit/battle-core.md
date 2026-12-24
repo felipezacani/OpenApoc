@@ -282,6 +282,12 @@ settled (between about 25 and 50 tiles).
 OpenApoc: fixed 20 tiles (`battleunit.h:34`), halved for cloaked targets, smoke handled by a
 budget in `TileMap::findCollision`. Same idea; the numbers are not confirmed.
 
+Settled 2026-12-24: the ray pays 2 a fine step along an axis, 3 diagonally and 2 more for a step
+in height, the same measure as `0x1F1F0`, so the range is 24 tiles along an axis, 16 diagonally
+and 14 levels up. Kind 11 (psimorph) is the target, not the viewer; the spitter's 33-unit rule
+skips the ray but not the view cone. **Fixed** on the fork ("Battle: Sight range as in the
+original"); rule in [battle-vision-spec.md](../battle-vision-spec.md).
+
 ### 2.13 Pausing hidden movement (medium, confidence medium)
 
 Original: in turn-based play the not-my-turn screen has a button (`0xBA36E`, handler `0xBA640`)
