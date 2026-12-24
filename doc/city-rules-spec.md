@@ -135,6 +135,15 @@ OpenApoc: `infiltrationscreen.cpp` draws the same, in a graphic placed at the cl
 `Organisation::updateDailyInfiltrationHistory` keeps the 55 past days (it kept every day, so
 saves grew).
 
+## 11. Dimension gates
+
+**A craft that cannot pass** (UFO2P `0x3AC90`, test at `0x3AD45`). A craft tries to pass when it
+stands on a gate cell of the shown city: an X-COM craft with a move order, or an alien craft that
+is giving up. Whether it may pass is the type's rule (section 12). If it may not, nothing happens:
+no crash, no damage, no message and no move; its order is done and it waits on the gate. OpenApoc
+moved it to a random point within 2 tiles; now it stays. Crashing on the gate stays an OpenApoc
+option (`OpenApoc.NewFeature.CrashingDimensionGate`).
+
 ## 12. Deliberate differences: the shield and the Dimension Shifter
 
 Decided (vanilla-plan.md decision 1): the fork does not copy these two original bugs. They are

@@ -251,6 +251,18 @@ Our upstream PRs already open are #1790-#1811; they are not repeated here.
 - **Depends on:** pr/og-fuel-rate for the test (or rewrite the test on upstream's fuel ticks).
 - **Status:** candidate, not opened.
 
+### pr/og-gate-refused-wait: A craft that cannot pass a gate waits on it
+
+- **Fork commits:** "City: A craft that cannot pass a gate waits on it"
+- **Scope:** `VehicleMission::update`, GotoPortal finished, without a way through and with
+  `CrashingDimensionGate` off: no `takePositionNearPortal`; the mission ends and the craft stays.
+- **Spec file:** doc/dimension-gates-spec.md, from doc/city-rules-spec.md section 11
+- **Test:** tests/test_og_gate_rules.cpp, the waiting part (upstream: add to TEST_LIST or a
+  test_serialize-style block until ci/auto-register-tests merges)
+- **Upstream code:** same as the fork's (vehiclemission.cpp GotoPortal).
+- **Depends on:** none.
+- **Status:** candidate, not opened.
+
 ## Bases
 
 <!-- lane: bases. Entries below this line. -->

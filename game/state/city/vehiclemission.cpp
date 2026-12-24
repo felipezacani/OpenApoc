@@ -1231,17 +1231,14 @@ void VehicleMission::update(GameState &state, Vehicle &v, unsigned int ticks, bo
 			}
 			if (finished)
 			{
-				// Cannot port out?
+				// Cannot port out? The original leaves the craft waiting on the gate
+				// (doc/city-rules-spec.md 11); crashing is an OpenApoc extra
 				if (!v.hasDimensionShifter())
 				{
 					if (config().getBool("OpenApoc.NewFeature.CrashingDimensionGate"))
 					{
 						v.velocity = v.type->directionToVector(v.direction) * v.getSpeed();
 						v.crash(state, nullptr);
-					}
-					else
-					{
-						takePositionNearPortal(state, v);
 					}
 				}
 				else // Port out
