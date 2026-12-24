@@ -102,15 +102,18 @@ the weekly UFO preview "mushrooms".
 instant explosion damage, payload explosions, three crashing options, armoured roads, loot pick-up).
 A vanilla default set is a TODO in `moreoptions.cpp`.
 
-## Decisions needed
+## Decisions (agreed 2026-12-24)
 
-1. **Original bugs:** copy them or not? The audit found a broken city shield that lets a whole hit
-   through, and the Dimension Shifter, which does nothing. Earlier decisions copied some bugs and
-   left others (vehicle-ai-plan.md).
-2. **OpenApoc's extras that change play:** nightly building repair, rescue craft towing wrecks, the
-   weapon on/off toggle, and the ~25 NewFeature options. Remove them, or turn them off by default?
-3. **Fire, smoke and gas:** OpenApoc's hazard model is its own. Replacing it with the original's
-   one-byte-per-tile model is the largest single job here (L).
+1. **Original bugs are not copied:** a broken city shield lets only the excess through; the
+   Dimension Shifter grants passage (gates otherwise follow the original's craft-type rule).
+2. **OpenApoc's extras** (nightly building repair, wreck towing, the weapon toggle, the ~25
+   rule-changing NewFeature options) are off by default in the fork and documented in
+   [openapoc-extras.md](openapoc-extras.md), with the questions to ask others about them.
+3. **Fire, smoke, gas and explosions** move to the original's models.
+4. **Upstream PRs are held back;** candidates are recorded in
+   [upstream-pr-candidates.md](upstream-pr-candidates.md).
+
+The implementation plan is [vanilla-plan.md](vanilla-plan.md).
 
 ## Not covered yet
 

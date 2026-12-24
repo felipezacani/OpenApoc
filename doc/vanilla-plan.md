@@ -45,21 +45,26 @@ need their own port for each upstream PR (see "Fork and upstream" in each milest
 - Original tables are extracted from the executables, never typed in.
 - Short texts are written in code with `tr()`; long ones are extracted.
 
-### Pending: ask the user before the milestone that needs it
+### Agreed 2026-12-24
 
-1. **Original bugs** (milestone 2). The audit found two in the city:
-   - A shield that breaks lets the whole hit through instead of the excess (city A2.6).
-   - The Dimension Shifter does nothing; gate passage depends only on the craft type (city A2.7).
-   Recommended: follow the original's craft-type rule for gates, but do not copy either bug: the
-   excess goes through a broken shield, and the Shifter also grants passage. Both are listed as
-   deliberate differences in [README.md](README.md).
-2. **OpenApoc's extras that change play** (milestones 2 and 11): nightly building repair at the
-   owners' cost (city B1), rescue craft towing wrecks, the weapon on/off toggle, and about 25
-   rule-changing NewFeature options that are on by default (issues 3). Recommended, as with the
-   message toggles before: keep them as options, off by default, so a new install plays like the
-   original. Building repair becomes an option too.
-3. **Fire, smoke and gas** (milestone 10). Recommended: replace OpenApoc's hazard model with the
-   original's, after a spec is written. This is the largest job in the plan (L).
+1. **Original bugs are not copied.**
+   - A city shield that breaks lets only the excess through, not the whole hit (city A2.6).
+   - Gate passage follows the original's craft-type rule, and the Dimension Shifter also grants
+     passage, as its Ufopaedia text promises (city A2.7).
+   - Each is listed in [README.md](README.md) as a deliberate difference.
+2. **OpenApoc's extras: the fork follows the original, and every extra is documented.**
+   - [openapoc-extras.md](openapoc-extras.md) lists each extra that changes play: what it does, what
+     the original does, the fork's default, and the question to ask other players and
+     developers about it.
+   - In the fork every such extra is off by default (nightly building repair, wreck towing, the
+     weapon toggle, the rule-changing NewFeature options). Extras stay in the code as options, so
+     nothing is lost while the questions are open.
+3. **Fire, smoke, gas and explosions use the original's models** (milestone 10).
+4. **No upstream PRs for now.** All work happens on the fork. Every change that could go
+   upstream is recorded in [upstream-pr-candidates.md](upstream-pr-candidates.md): the fork
+   commits, the proposed PR (branch name, title, scope), the spec and test it would carry, what
+   differs in upstream's code, and what it depends on. The isolation rules below still decide how
+   changes are cut, so that each candidate can become one clean PR later.
 
 ## Ground rules
 
@@ -90,11 +95,14 @@ need their own port for each upstream PR (see "Fork and upstream" in each milest
   - Battle and city runs where a rule can only be seen in play; say in the commit when an item
     was not seen in play.
 
-## Upstream PRs: keep them isolated
+## Upstream PR candidates: keep them isolated
 
-Upstream merges small, focused PRs within days, while large ones wait. Every item below that also
-applies upstream gets **its own PR**, built so that it can merge in any order with every other PR
-in this plan and with our open PRs (#1790-#1811).
+Held back for now (decision 4): nothing below is opened upstream. Each "Upstream:" line in the
+milestones is a **candidate**, recorded in [upstream-pr-candidates.md](upstream-pr-candidates.md)
+when its fork commit lands. The rules below say how fork commits are cut so each candidate becomes
+one clean PR later: upstream merges small, focused PRs within days, while large ones wait. Each
+candidate must be able to merge in any order with every other candidate and with our open PRs
+(#1790-#1811).
 
 1. **One rule or one bug per PR.** No PR fixes two unrelated things, even in the same file.
    When two items change the same lines, they share a PR, and the plan says so.
@@ -125,7 +133,7 @@ in this plan and with our open PRs (#1790-#1811).
    (battle.cpp, vehicle.cpp, gamestate.cpp, city.cpp, agent.cpp, research.cpp, the AI files),
    write the fix again on upstream's code rather than porting the fork's diff.
 
-**PR 0, `ci/auto-register-tests`** (first, alone): in `tests/CMakeLists.txt`, add every
+**Candidate 0, `ci/auto-register-tests`** (done on the fork in milestone 0): in `tests/CMakeLists.txt`, add every
 `tests/test_*.cpp` that needs no special arguments to the test list with `file(GLOB ...)`, keeping
 the special cases (`test_serialize`, `test_lab_assignment`, `test_starting_base`) as they are.
 Nothing else. Its description explains that it lets independent PRs add tests without conflicts.
@@ -137,11 +145,12 @@ Nothing else. Its description explains that it lets independent PRs add tests wi
    - 795eb522, only the player's vehicles use fuel [2];
    - the Organic Factory fixes #1730/#1786 (UFO production after the factory is gone).
    Check each against the fork's specs before taking it.
-2. **Open PR 0** (see above).
+2. **Auto-register tests on the fork** (candidate 0 above), so parallel lanes never edit
+   `tests/CMakeLists.txt`.
 3. **A status column.** Add a "Status" column to vanilla-gaps.md's main table (open / fixed with
    commit / deliberate difference), so progress is visible.
 
-**Upstream:** PR 0 only.
+**Upstream candidates:** 0 only.
 
 ## Milestone 1: plain bugs and data fixes
 
@@ -536,4 +545,5 @@ battle end lane.
 
 ## Log
 
-- 2026-12-24: plan written. Decisions 1-3 pending.
+- 2026-12-24: plan written. Decisions 1-4 agreed the same day: no copied bugs, extras off and
+  documented, original models for hazards, upstream PRs held back as candidates.

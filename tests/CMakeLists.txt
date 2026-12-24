@@ -225,3 +225,18 @@ add_test(NAME ${TEST} COMMAND ${TEST}
 		${CMAKE_SOURCE_DIR}/data/mods/base/data/submods/org.openapoc.base/difficulty0
 		${CMAKE_SOURCE_DIR}/data/mods/base/base_gamestate
 		--Framework.CD=${CD_PATH} --Framework.Data=${CMAKE_SOURCE_DIR}/data)
+
+# Tests named test_og_*.cpp load the base game state like test_serialize. They are found by name,
+# so adding one needs no change here (and independent changes never touch this file).
+file(GLOB OG_TESTS CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/test_og_*.cpp)
+foreach(SRC ${OG_TESTS})
+	get_filename_component(TEST ${SRC} NAME_WE)
+	add_executable(${TEST} ${SRC})
+	target_link_libraries(${TEST} OpenApoc_Library OpenApoc_Framework
+			OpenApoc_GameState)
+	target_compile_definitions(${TEST} PRIVATE -DUNIT_TEST)
+	add_test(NAME ${TEST} COMMAND ${TEST}
+			${CMAKE_SOURCE_DIR}/data/mods/base/data/submods/org.openapoc.base/difficulty0
+			${CMAKE_SOURCE_DIR}/data/mods/base/base_gamestate
+			--Framework.CD=${CD_PATH} --Framework.Data=${CMAKE_SOURCE_DIR}/data)
+endforeach()
