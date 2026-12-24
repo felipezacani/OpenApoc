@@ -46,6 +46,9 @@ class BattleItem : public std::enable_shared_from_this<BattleItem>
 
 	unsigned int ticksUntilCollapse = 0;
 
+	// Ticks towards the next hatching roll of a Brainsucker pod
+	unsigned int hatchTicksAccumulated = 0;
+
 	StateRef<Organisation> owner;
 
 	// Check if we are still supported, and collapse if not
@@ -61,6 +64,8 @@ class BattleItem : public std::enable_shared_from_this<BattleItem>
 
 	void update(GameState &state, unsigned int ticks);
 	void updateTB(GameState &state);
+	// A Brainsucker pod lying on the ground may hatch (doc/brainsucker-pod-spec.md)
+	void updateHatching(GameState &state, unsigned int ticks);
 
 	BattleItem() = default;
 	~BattleItem() = default;

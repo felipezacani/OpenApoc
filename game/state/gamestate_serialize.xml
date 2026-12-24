@@ -961,6 +961,7 @@
     <member>ownerInvulnerableTicks</member>
     <member>collisionIgnoredTicks</member>
     <member>ticksUntilCollapse</member>
+    <member>hatchTicksAccumulated</member>
     <member>owner</member>
   </object>
   <object>

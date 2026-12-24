@@ -319,6 +319,10 @@ units without an inventory (aliens, civilians) are not affected, and nothing rea
 
 ### 2.20 Brainsucker pods (medium)
 
+**Fixed** in the fork ("Brainsucker pods hatch as in the original"); rule in
+[brainsucker-pod-spec.md](../brainsucker-pod-spec.md). Settled: the original has no proximity
+burst; any pod on the ground hatches by the timed chance, about 51 in 1000 per tick.
+
 Original (`0x6AFB0`, from the tick routine `0x6AF70`): each brainsucker pod item (57) lying on the
 ground hatches into a brainsucker (`0x6B130`) by a chance that grows with elapsed time (out of
 1000); in turn-based only on the aliens' turn; a pod with no room is not tried again.
@@ -329,9 +333,10 @@ burst for launched pods (the Ufopaedia says so) was not checked.
 
 ## 3. Open questions and things not done
 
-- Morale state 1 (`0xB1B70`): what +0x21E = 2 means (movement pace?) and how the unit moves.
-- Agent type numbers 1, 5, 12, 21 used by the morale, result and stun rules (likely egg,
-  chrysalis, queenspawn-like immobile kinds; not mapped to OpenApoc types).
+- Morale state 1 (`0xB1B70`): settled 2026-12-24, +0x21E = 2 sets the movement pace to running
+  and the unit stays (morale-spec.md section 4).
+- Agent type numbers 1, 5, 12, 21: settled 2026-12-24, the battle kinds Multiworm egg, Chrysalis,
+  Queenspawn and Corporate Boss (morale-spec.md section 3.1).
 - `0x23150`: in battle kind 2, aliens standing in line-of-sight blocks with spawn type 1 do not
   count as enemies. Purpose not identified.
 - Turn-based state routines `0xBFD40`..`0xC1280` (copies of the real-time ones) not read.

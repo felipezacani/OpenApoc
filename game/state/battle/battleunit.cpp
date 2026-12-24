@@ -2253,8 +2253,6 @@ void BattleUnit::update(GameState &state, unsigned int ticks)
 	updatePsi(state, ticks);
 	// AI
 	updateAI(state, ticks);
-	// Who else? :)
-	triggerBrainsuckers(state);
 }
 
 void BattleUnit::updateTB(GameState &state)
@@ -4063,49 +4061,6 @@ void BattleUnit::triggerProximity(GameState &state)
 		         BattleUnitTileHelper::getDistanceStatic(position, i->position) <= BOOMEROID_RANGE)
 		{
 			i->hopTo(state, position);
-		}
-	}
-}
-
-void BattleUnit::triggerBrainsuckers(GameState &state)
-{
-	// Androids do not trigger brainsuckers
-	if (this->agent->type->immuneToBrainsuckers)
-	{
-		return;
-	}
-
-	StateRef<DamageType> brainsucker = {&state, "DAMAGETYPE_BRAINSUCKER"};
-	if (brainsucker->dealDamage(100, agent->type->damage_modifier) == 0)
-		return;
-
-	auto it = state.current_battle->items.begin();
-	while (it != state.current_battle->items.end())
-	{
-		auto i = *it++;
-		if (!i->item->primed || i->item->triggerDelay > 0)
-		{
-			continue;
-		}
-		if (i->item->triggerType == TriggerType::Proximity &&
-		    i->item->getPayloadType()->damage_type->effectType ==
-		        DamageType::EffectType::Brainsucker &&
-		    BattleUnitTileHelper::getDistanceStatic(position, i->position) <= i->item->triggerRange)
-		{
-			auto aliens = state.getAliens();
-			if (aliens->isRelatedTo(owner) == Organisation::Relation::Hostile)
-			{
-				// Sound for hatching
-				if (state.battle_common_sample_list->brainsuckerHatch)
-				{
-					fw().soundBackend->playSample(state.battle_common_sample_list->brainsuckerHatch,
-					                              position);
-				}
-				state.current_battle->spawnUnit(state, aliens, {&state, "AGENTTYPE_BRAINSUCKER"},
-				                                i->position, {0, 1}, BodyState::Throwing);
-				i->die(state, false);
-				state.current_battle->checkMissionEnd(state, false, true);
-			}
 		}
 	}
 }

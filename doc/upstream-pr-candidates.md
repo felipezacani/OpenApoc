@@ -248,3 +248,16 @@ Our upstream PRs already open are #1790-#1811; they are not repeated here.
   pr/og-disruptor-shield and `TICKS_SIMULATED_PER_TB_ROUND` from pr/og-bleeding.
 - **Depends on:** pr/og-disruptor-shield, pr/og-bleeding.
 - **Status:** candidate, not opened.
+
+### pr/og-brainsucker-pods: Brainsucker pods hatch as in the original
+
+- **Fork commits:** "Brainsucker pods hatch as in the original"
+- **Scope:** a Brainsucker pod on the ground hatches by chance, 51 in 1000 per 4 ticks
+  (`BattleItem::updateHatching`, new saved member `hatchTicksAccumulated`), in real time and in
+  the aliens' turn-based turns, not while a conscious unit stands on it or the alien squads are
+  full; `BattleUnit::triggerBrainsuckers` and the launcher's proximity priming of pods go.
+- **Spec file:** doc/brainsucker-pod-spec.md.
+- **Test:** tests/test_og_brainsucker_pods.cpp.
+- **Upstream code:** same as the fork's.
+- **Depends on:** none.
+- **Status:** candidate, not opened.

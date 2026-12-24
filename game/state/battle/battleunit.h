@@ -756,8 +756,6 @@ class BattleUnit : public StateObject<BattleUnit>, public std::enable_shared_fro
 	                    bool checkVisibility = false) const;
 	// Trigger proximity mines around unit
 	void triggerProximity(GameState &state);
-	// Trigger brainsucker pods around unit
-	void triggerBrainsuckers(GameState &state);
 	// Retreat unit
 	void retreat(GameState &state);
 	// Drop unit to the ground
