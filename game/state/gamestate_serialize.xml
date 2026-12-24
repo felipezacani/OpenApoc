@@ -149,6 +149,7 @@
     <member>armor</member>
     <member>damage_modifier</member>
     <member>inventory</member>
+    <member>bodyKind</member>
     <member>built_in_weapon_left</member>
     <member>built_in_weapon_right</member>
     <member>equipment_layout</member>

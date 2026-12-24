@@ -1505,6 +1505,12 @@ void BattleUnit::beginTurn(GameState &state)
 {
 	tilesMoved = 0;
 	agent->modified_stats.restoreTU();
+	// A humanoid with a fatal wound in the legs loses 10 TU, keeping at least 10
+	// (doc/battle-rules-spec.md 3.6)
+	if (agent->type->bodyKind < 2 && fatalWounds[BodyPart::Legs] > 0)
+	{
+		agent->modified_stats.time_units = std::max(10, agent->modified_stats.time_units - 10);
+	}
 	initialTU = agent->modified_stats.time_units;
 	reserveMessageShown = false;
 	refreshReserveCost(state);

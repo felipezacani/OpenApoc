@@ -145,3 +145,17 @@ reserve is set and the unit's fire mode differs, its fire mode is set to the res
 
 **OpenApoc:** `BattleUnit::notifyReserve`, shown in the battle's message ticker
 (`GameEventType::AgentMessage`); the flag is `BattleUnit::reserveMessageShown`.
+
+### 3.6 TUs for the turn
+
+At turn start (`0xB9920`) a unit's TUs for the turn (+0x59) are its base TUs (+0x58) scaled by
+strength s (+0x71) against the weight w it carries: `base x (16s² - w²) / (16s² + w²)`, rounded,
+at least 0. Then a unit of a humanoid body kind (agent type +0x45 below 2: humans, androids,
+hybrids, the humanoid aliens, also Spitter, Megaspawn and Psimorph) with a fatal wound in the legs
+(+0x52) loses **10 TU**, and the result is **at least 10**.
+
+Original bug, not copied: the floor is tested on an unsigned byte, so a wounded unit with fewer
+than 10 TU wraps round to about 250 TU. OpenApoc keeps the floor of 10.
+
+**OpenApoc** used the same formula with a floor of 8 and no leg wound effect. The body kind is
+extracted as `AgentType::bodyKind` (X-COM's own agent types, filled in by hand, are kind 0).

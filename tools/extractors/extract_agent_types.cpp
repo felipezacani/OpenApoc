@@ -1064,6 +1064,7 @@ void InitialGameStateExtractor::extractAgentTypes(GameState &state) const
 		    &state, format("{0}{1}", DamageModifier::getPrefix(),
 		                   canon_string(data_t.damage_modifier_names->get(data.damage_modifier)))};
 		a->inventory = data.inventory == 1;
+		a->bodyKind = data.unknown8;
 
 		UString name = "";
 

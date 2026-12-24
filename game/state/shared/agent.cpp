@@ -832,10 +832,10 @@ void Agent::updateSpeed()
 	int strength = current_stats.strength;
 	strength *= strength * 16;
 
-	// Ensure actual speed is at least "1"
+	// The original's floor is 10 TU (doc/battle-rules-spec.md 3.6)
 	modified_stats.speed = std::max(
-	    8, ((strength + encumbrance) / 2 + current_stats.speed * (strength - encumbrance)) /
-	           (strength + encumbrance));
+	    10, ((strength + encumbrance) / 2 + current_stats.speed * (strength - encumbrance)) /
+	            (strength + encumbrance));
 }
 
 void Agent::updateModifiedStats()

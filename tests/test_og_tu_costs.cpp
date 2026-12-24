@@ -186,6 +186,30 @@ void checkReserve()
 	state->current_battle = nullptr;
 }
 
+// A leg wound costs a humanoid 10 TU a turn; at least 10 (spec 3.6)
+void checkLegWound()
+{
+	auto state = prepare();
+	auto s = withTU(*state, 60);
+	auto &u = *s.unit;
+	u.agent->updateModifiedStats();
+	const int full = u.agent->modified_stats.speed;
+	u.beginTurn(*state);
+	check(u.initialTU == full, "an unwounded soldier gets its full TUs");
+	u.fatalWounds[BodyPart::Legs] = 1;
+	u.beginTurn(*state);
+	check(u.initialTU == std::max(10, full - 10), "a leg wound costs 10 TU");
+	u.agent->current_stats.speed = 5;
+	u.agent->updateModifiedStats();
+	u.beginTurn(*state);
+	check(u.initialTU == 10, "a unit never has fewer than 10 TU");
+	check(StateRef<AgentType>(state.get(), "AGENTTYPE_MULTIWORM")->bodyKind == 2,
+	      "a Multiworm is not humanoid");
+	check(StateRef<AgentType>(state.get(), "AGENTTYPE_ANTHROPOD")->bodyKind == 1,
+	      "an Anthropod is humanoid");
+	state->current_battle = nullptr;
+}
+
 } // namespace
 
 int main(int argc, char **argv)
@@ -211,6 +235,7 @@ int main(int argc, char **argv)
 	checkThrow();
 	checkStance();
 	checkReserve();
+	checkLegWound();
 
 	if (failed)
 	{

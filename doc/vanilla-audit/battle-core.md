@@ -177,6 +177,10 @@ Original (`0xB9920`, turn start): max TU = base x (16s^2 - w^2) / (16s^2 + w^2) 
 OpenApoc (`game/state/shared/agent.cpp:836`): same formula, floor 8, no leg wound penalty
 (`fatalWounds[BodyPart::Legs]` is never read).
 
+**Fixed** on the fork ("Battle: A leg wound costs humanoids 10 TU, floor 10 TU"); rule in
+[battle-rules-spec.md](../battle-rules-spec.md) section 3.6. The original's floor wraps for a unit
+below 10 TU (unsigned byte); that bug is not copied.
+
 ### 2.7 Aiming error while moving (medium, confidence medium)
 
 Original (`0x63CE9`..`0x63D74`): not moving x0.8; current speed below speed / 5 x0.95; above
