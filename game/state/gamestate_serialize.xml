@@ -927,6 +927,12 @@
     <member>moraleSavedFirePermission</member>
     <member>moraleSavedMovementMode</member>
     <member>moraleActionPending</member>
+    <member>coverTarget</member>
+    <member>coverTimer</member>
+    <member>coverResume</member>
+    <member>coverStepTicks</member>
+    <member>reactionPaceSaved</member>
+    <member>reactionSavedPace</member>
     <member>moraleHasGoal</member>
     <member>moraleGoal</member>
     <member>initialTU</member>

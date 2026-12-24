@@ -253,6 +253,26 @@ void checkReactionCost()
 	state->current_battle = nullptr;
 }
 
+// Turn-based: switching a medikit on stops the gun firing from the other hand (rules spec 11)
+void checkOtherHand()
+{
+	auto state = prepare();
+	auto s = withTU(*state, 60);
+	auto kit = s.agent->addEquipmentByType(*state, {state.get(), "AEQUIPMENTTYPE_MEDI-KIT"},
+	                                       EquipmentSlotType::LeftHand, false);
+	check(kit != nullptr, "the medikit is in the left hand");
+	s.unit->weaponStatus = WeaponStatus::FiringRightHand;
+	s.unit->useItem(*state, kit);
+	check(s.unit->weaponStatus == WeaponStatus::NotFiring,
+	      "turn-based: the gun in the other hand stops");
+	kit->inUse = false;
+	state->current_battle->mode = Battle::Mode::RealTime;
+	s.unit->weaponStatus = WeaponStatus::FiringRightHand;
+	s.unit->useItem(*state, kit);
+	check(s.unit->weaponStatus == WeaponStatus::FiringRightHand, "real time: it keeps firing");
+	state->current_battle = nullptr;
+}
+
 } // namespace
 
 int main(int argc, char **argv)
@@ -281,6 +301,7 @@ int main(int argc, char **argv)
 	checkLegWound();
 	checkActions();
 	checkReactionCost();
+	checkOtherHand();
 
 	if (failed)
 	{

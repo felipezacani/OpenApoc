@@ -322,13 +322,12 @@ static bool runBattle(sp<GameState> state, bool turnBased)
 	       turnBased ? "turn-based" : "real time", ai.squadDecisions, ai.unitDecisions,
 	       ai.experiencesGraded, ai.itemActions, ai.psiAttacks, moved, aiUnits, playerTurns);
 	// Spec 8: the item layer acts in the real-time raid (a short turn-based one may see no
-	// contact). Whether the cloaking field reaches a hand depends on the raid's course: with the
-	// original's 24-tile sight the aliens see the squad early and keep attacking, and an attacking
-	// unit takes no item action, so it is reported but not required.
+	// contact), and a cloaking field carried in the backpack is moved into a hand, also by a unit
+	// that is firing (as in the original)
 	bool ok = ai.squadDecisions > 0 && moved > 0 && ai.experiencesGraded > 0 &&
 	          (turnBased || ai.itemActions > 0) &&
 	          state->battleAIExperience.size() > experienceBefore &&
-	          (turnBased || !fields.empty());
+	          (turnBased || (!fields.empty() && fieldInHand));
 	ai.battleEnded(*state);
 	ok = ok && state->battleAIModelRebuilt;
 	// What was learned is kept in the battle AI directory, not in the game: loading it gives

@@ -584,8 +584,11 @@ Candidates, depending on the payload:
   restored afterwards (`0x8E420`).
 - In an enemy's hand: attack that enemy (command 6) if it is hostile.
 - Carried by a squad member: walk to it and take it (commands 1 and 0x14).
-- A unit already busy with an order state above 3, or carrying out a command it cannot interrupt
-  (throwing, firing), is skipped.
+- A unit already busy with an order state above 3, or with a command of its own still in the
+  command queue (`0x11F118`: 1 move, 6 attack, 7 and 8 hand moves, 0x14 throw), is skipped. A
+  unit that is only firing at what it sees is not: the fork skipped it until 2026-12-24
+  (`isAttacking`), which kept firing aliens from ever taking a cloaking field in hand; it now
+  skips only a throw under way, OpenApoc carrying out the other commands at once.
 
 ### Psionic layer (TACP `0x91C90`, `0x91ED0`)
 

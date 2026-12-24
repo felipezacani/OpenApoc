@@ -1,6 +1,7 @@
 #include "game/state/battle/ai/unitailowmorale.h"
 #include "game/state/battle/ai/aidecision.h"
 #include "game/state/battle/ai/aitype.h"
+#include "game/state/battle/ai/unitaibehavior.h"
 #include "game/state/battle/battle.h"
 #include "game/state/battle/battleunit.h"
 #include "game/state/gamestate.h"
@@ -49,7 +50,13 @@ std::tuple<AIDecision, bool> UnitAILowMorale::think(GameState &state, BattleUnit
 		return std::make_tuple(AIDecision(), true);
 	}
 
-	// Real time: a unit allowed to fire shoots at an enemy it sees; a berserk unit firing at a
+	// Real time: a panicked unit (state 1, behaviour safe) takes the engine's positioning like
+	// any other unit (doc/battle-behaviour-spec.md 4)
+	if (u.moraleState == MoraleState::Panic)
+	{
+		UnitAIBehavior::positioningDue(state, u);
+	}
+	// A unit allowed to fire shoots at the engine's target choice; a berserk unit firing at a
 	// random spot turns to an enemy as soon as there is one
 	if (u.fire_permission_mode == BattleUnit::FirePermissionMode::CeaseFire ||
 	    (u.isAttacking() && u.targetingMode == BattleUnit::TargetingMode::Unit))

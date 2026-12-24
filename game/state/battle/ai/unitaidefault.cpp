@@ -2,6 +2,7 @@
 #include "game/state/battle/ai/aidecision.h"
 #include "game/state/battle/ai/aitype.h"
 #include "game/state/battle/ai/battleaioriginal.h"
+#include "game/state/battle/ai/unitaibehavior.h"
 #include "game/state/battle/battleunit.h"
 #include "game/state/gamestate.h"
 #include "game/state/rules/battle/damage.h"
@@ -191,32 +192,15 @@ std::tuple<AIDecision, bool> UnitAIDefault::think(GameState &state, BattleUnit &
 						if (realTime ||
 						    !hadFocus) // In TB having focusUnit means we can only attack him
 						{
-							// Make a list of enemies sorted by distance to them
-							std::map<float, StateRef<BattleUnit>> enemiesByDistance;
-							for (auto &enemy : enemies)
+							// The engine's target choice (0x67B60, doc/battle-behaviour-spec.md
+							// 5); the unit fires when it can attack that one
+							auto choice = UnitAIBehavior::chooseTarget(state, u);
+							if (choice)
 							{
-								// Do not auto-target harmless things
-								if (!enemy->isConscious() || enemy->getAIType() == AIType::None ||
-								    enemy->getAIType() == AIType::Civilian)
-								{
-									continue;
-								}
-								// Ensure we add every unit
-								auto distance = glm::distance(enemy->position, u.position);
-								while (enemiesByDistance.find(distance) != enemiesByDistance.end())
-								{
-									distance += 0.01f;
-								}
-								enemiesByDistance[distance] = enemy;
-							}
-							// Pick enemy that is closest and can be attacked
-							for (auto &entry : enemiesByDistance)
-							{
-								weaponStatus = u.canAttackUnit(state, entry.second);
+								weaponStatus = u.canAttackUnit(state, choice);
 								if (weaponStatus != WeaponStatus::NotFiring)
 								{
-									targetEnemy = entry.second;
-									break;
+									targetEnemy = {&state, choice->id};
 								}
 							}
 						}

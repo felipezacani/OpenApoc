@@ -45,6 +45,11 @@ void TileView::eventOccurred(Event *e)
 		switch (e->keyboard().KeyCode)
 		{
 			case SDLK_F1:
+				// The original has no debug hotkeys (doc/openapoc-extras.md, DebugHotkeys)
+				if (!config().getBool("OpenApoc.NewFeature.DebugHotkeys"))
+				{
+					break;
+				}
 				debugHotkeyMode = !debugHotkeyMode;
 				LogWarning("DEBUG MODE {0}", debugHotkeyMode);
 				break;
