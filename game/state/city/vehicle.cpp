@@ -36,6 +36,7 @@
 #include "game/state/tilemap/tileobject_shadow.h"
 #include "game/state/tilemap/tileobject_vehicle.h"
 #include "library/sp.h"
+#include "library/voxel.h"
 #include <array>
 #include <cstdlib>
 #include <fstream>
@@ -2692,33 +2693,7 @@ bool Vehicle::handleCollision(GameState &state, Collision &c, bool &soundHandled
 			stunTicksRemaining = VehicleAI::STASIS_TICKS;
 			currentSpeed = 0;
 		}
-		auto vehicleDir = glm::round(type->directionToVector(direction));
-		auto projectileDir = glm::normalize(projectile->velocity);
-		auto dir = vehicleDir + projectileDir;
-		dir = glm::round(dir);
-
-		auto armourDirection = VehicleType::ArmourDirection::Right;
-		if (dir.x == 0 && dir.y == 0 && dir.z == 0)
-		{
-			armourDirection = VehicleType::ArmourDirection::Front;
-		}
-		else if (dir * 0.5f == vehicleDir)
-		{
-			armourDirection = VehicleType::ArmourDirection::Rear;
-		}
-		// FIXME: vehicle Z != 0
-		else if (dir.z < 0)
-		{
-			armourDirection = VehicleType::ArmourDirection::Top;
-		}
-		else if (dir.z > 0)
-		{
-			armourDirection = VehicleType::ArmourDirection::Bottom;
-		}
-		else if ((vehicleDir.x == 0 && dir.x != dir.y) || (vehicleDir.y == 0 && dir.x == dir.y))
-		{
-			armourDirection = VehicleType::ArmourDirection::Left;
-		}
+		const auto armourDirection = hitSide(c.position);
 
 		float armourValue = 0.0f;
 		auto armour = this->type->armour.find(armourDirection);
@@ -2731,6 +2706,63 @@ bool Vehicle::handleCollision(GameState &state, Collision &c, bool &soundHandled
 		                   soundHandled, projectile->firerVehicle);
 	}
 	return false;
+}
+
+VehicleType::ArmourDirection Vehicle::hitSide(Vec3<float> point) const
+{
+	using D = VehicleType::ArmourDirection;
+	if (!tileObject)
+	{
+		return D::Front;
+	}
+	// The hit voxel in the vehicle's model, found as the collision check finds it
+	const auto &voxelSize = tileObject->map.voxelMapSize;
+	auto objPos = tileObject->getCenter() - tileObject->getVoxelOffset();
+	objPos *= Vec3<float>{voxelSize};
+	const Vec3<int> hit = Vec3<int>{glm::round(point * Vec3<float>{voxelSize})} - Vec3<int>{objPos};
+	const auto modelSize = type->size.at(type->getVoxelMapFacing(facing)) * voxelSize;
+	auto solid = [&](Vec3<int> v)
+	{
+		if (v.x < 0 || v.y < 0 || v.z < 0 || v.x >= modelSize.x || v.y >= modelSize.y ||
+		    v.z >= modelSize.z)
+		{
+			return false;
+		}
+		auto voxelMap = tileObject->getVoxelMap(v / voxelSize, false);
+		return voxelMap && voxelMap->getBit(v % voxelSize);
+	};
+
+	// The hit's direction from the model's centre in eighths clockwise from north (sector 0 from
+	// north-west to north), less the facing in eighths, halved to a quarter
+	const int dx = hit.x - modelSize.x / 2;
+	const int dy = modelSize.y / 2 - hit.y;
+	int sector;
+	if (dx > 0)
+	{
+		sector = dy > 0 ? (dy > dx ? 1 : 2) : (-dy > dx ? 4 : 3);
+	}
+	else
+	{
+		sector = dy > 0 ? (dy > -dx ? 0 : 7) : (-dy > -dx ? 5 : 6);
+	}
+	const int facingEighths = (int)std::lround(facing / (float)(M_PI / 4.0)) & 7;
+	static const D quarters[4] = {D::Front, D::Right, D::Rear, D::Left};
+	auto side = quarters[((sector - facingEighths + 8) % 8) / 2];
+
+	// On the model's bottom or top layer, a hit whose neighbour one step further out (in x and y)
+	// is part of the model lies on that face rather than at its edge
+	const bool bottom = !solid(hit - Vec3<int>{0, 0, 1});
+	const bool top = !solid(hit + Vec3<int>{0, 0, 1});
+	if (bottom || top)
+	{
+		const Vec3<int> out = {hit.x + (hit.x < modelSize.x / 2 ? -1 : 1),
+		                       hit.y + (hit.y < modelSize.y / 2 ? -1 : 1), hit.z};
+		if (solid(out))
+		{
+			side = bottom ? D::Bottom : D::Top;
+		}
+	}
+	return side;
 }
 
 void Vehicle::fireWeaponsManual(GameState &state) { attackTarget(state, manualFirePosition); }

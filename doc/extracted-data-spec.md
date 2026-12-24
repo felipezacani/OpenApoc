@@ -168,10 +168,16 @@ extracted into `VEquipmentType::ammo_capacity_divisor` and the page shows
 
 **OpenApoc.** The extractor read the six words as rear, top, right, left, bottom, front, so a
 hit on the front used the bottom armour, from behind the front's, from above the rear's, and from
-below the top's. Fixed: the record's order above. OpenApoc still picks the side from the
-projectile's direction rather than from the voxel hit (`Vehicle::handleCollision`, city code);
-both give the face the projectile meets for straight hits, but they can differ for hits at an
-angle or near an edge.
+below the top's. Fixed: the record's order above.
+
+OpenApoc also picked the side from the projectile's direction added to the vehicle's
+(`Vehicle::handleCollision`), which gave the wrong side for shots at an angle: a shot from the
+north-east on the front of a craft facing north used the left armour. **Fixed**:
+`Vehicle::hitSide` applies the rule above to the hit voxel of the vehicle's voxel model, with
+the vehicle's facing rounded to eighths. The original's model is one footprint slice over the
+model's height, so "bottom layer" and "top layer" are read in OpenApoc's models as "no voxel of
+the model below" and "no voxel above"; for the extruded footprints the extractor builds these
+are the same layers. Test `test_og_vehicle_hit_side`.
 
 ## 9. Doodad animations (confidence: high)
 

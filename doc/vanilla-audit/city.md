@@ -67,7 +67,7 @@ Original = `UFO2P_GOG.elf` (GOG build); addresses are GOG. OpenApoc = fork maste
 | Shield capacity = sum of generators; recharge 1 / generator / second | correct | - | - | high |
 | Shield broken: generators destroyed | correct | - | - | high |
 | Shield broken: damage passing through | wrong (OpenApoc subtracts the shield; original passes the full hit) | medium | S | high |
-| Armour by hit side (6 values), damage D/2 + random(D) | correct (side choice not compared) | - | - | medium |
+| Armour by hit side (6 values), damage D/2 + random(D) | correct; side choice **Fixed** 2026-12-24 (hit voxel, extracted-data-spec.md section 8) | - | - | medium |
 | Equipment damage per slot ("Malfunctioning", destroyed on docking) | correct in effect (dead in the original: nothing raises it) | - | - | medium |
 | Weapon on/off toggle in the city view | extra in OpenApoc (original flag always on) | low | - | high |
 | Missile Evasion Matrix / cloak jamming | correct in effect (original's test only counts docked vehicles, so no effect; OpenApoc has no effect) | low | - | medium |

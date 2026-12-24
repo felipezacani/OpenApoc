@@ -313,7 +313,9 @@ it; nothing to do. Field +0x0A (engines 160..100) is never read.
   rear/top/right/left/bottom/front order not verified.
   **Checked 2026-12-24 and fixed** (commit "Extractor: vehicle armour by the original's side
   order"): the order is front, rear, right, left, top, bottom ([extracted-data-spec.md](../extracted-data-spec.md)
-  section 8).
+  section 8). The side a hit meets is now also picked as in the original, from the hit voxel
+  rather than the projectile's direction: **Fixed** (commit "Vehicles: the armour side comes from
+  the hit voxel").
 - Doodads/explosions: **checked 2026-12-24 and fixed** (commit "Extractor: doodads take the
   original's frames and timing"): both programs have a doodad frame table and show a frame every
   2 ticks; OpenApoc's hand-typed ranges ran most doodads twice as fast and cut some short
