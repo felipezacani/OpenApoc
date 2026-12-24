@@ -19,9 +19,21 @@ height) is below 1200: 24 tiles along an axis, 16 diagonally, 14 levels straight
 
 ## 2. View cone and line of sight
 
-A unit within range must also be in the view cone (`0x63100`, not decoded; OpenApoc's own facing
-test is kept). A spitter (kind 8) sees a unit closer than 33 fine units without the
-line-of-sight ray; others need the ray `0x73780`.
+A unit within range must also be in the view cone (`0x63100`). `0x4AE20` turns the horizontal
+difference from the viewer to the target (fine units) into one of sixteen sectors, clockwise from
+-y, with boundaries at the slopes 1:4, 2:3, 3:2 and 4:1 of each quadrant (so not exactly every
+22.5 degrees). The viewer's facing (+0xEE, eighths from -y) times two may differ from the sector by
+at most 3 either way: a cone of seven sectors. `0x4AFA0` gives the elevation in nine steps (4
+level) and the cone allows four steps either way, so height never takes a unit out of the cone.
+There is no exception for units that cannot move.
+
+The eye is at the unit's height in its stance times 4/5 above its position: the stance height
+(+0xCE) is the type's height (+0xD0, agent type +0x3C, 32 by default) standing, 18/32 of it
+kneeling and 6/32 prone (`0x4D220`, `0x4D2D0`, `0x4D270`). The ray aims at the target's eye
+the same way.
+
+A spitter (kind 8) sees a unit in its cone closer than 33 fine units without the line-of-sight
+ray; others need the ray `0x73780`.
 
 The ray walks from eye to target one fine unit at a time and pays 2 a step along the main axis, 3
 a step that also moves on the other horizontal axis, and 2 more for a step that changes height:
@@ -47,5 +59,7 @@ OpenApoc had a fixed 20 tiles as a circle on the map (z ignored) and half for cl
   gives the rest to OpenApoc's ray (`TileMap::findCollision`) as tiles of 48 on top of the straight
   distance, where the smoke is paid.
 
-Not done: the spitter's short-range sight without a ray; the eye height of 4/5 of the unit's
-height (OpenApoc's own eye position is kept); the view cone `0x63100`.
+- `BattleUnit::getDirectionSector` and `isInViewCone` are the cone, used by `isWithinVision` for
+  every unit (OpenApoc gave units that cannot move all-round sight and used a 90-degree cone
+  along an axis); `getEyeHeight` gives the eye for `getEyeLocation` and the ray's end on the
+  target (OpenApoc used the full height); a spitter skips the ray within 33 fine units.

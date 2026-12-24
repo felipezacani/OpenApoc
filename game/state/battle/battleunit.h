@@ -595,6 +595,16 @@ class BattleUnit : public StateObject<BattleUnit>, public std::enable_shared_fro
 	// The original's sight distance for a difference in tiles: 24 units a tile across, 40 a level
 	// up, an octagonal measure with diagonals and levels costing more (doc/battle-vision-spec.md)
 	static int getSightDistance(Vec3<int> diff);
+	// The same measure for a difference already in fine units (24 a tile, 40 a level)
+	static int getSightDistanceFine(Vec3<int> fineDiff);
+	// The original's direction from one point to another in sixteenths of a turn, clockwise from
+	// -y, for a difference in fine units
+	static int getDirectionSector(int dx, int dy);
+	// Whether a unit facing this way has the point in its view cone: within three sixteenths of
+	// its facing either way (doc/battle-vision-spec.md 2)
+	static bool isInViewCone(Vec2<int> facing, Vec3<float> from, Vec3<float> to);
+	// The original's eye height in 40ths of a level: 4/5 of the unit's height in its stance
+	static int getEyeHeight(int fullHeight, BodyState bodyState);
 	// The sight budget left to see a unit once its distance is spent, below 0 if it is too far
 	static int getSightBudgetLeft(const BattleUnit &target, Vec3<int> diff);
 	// Make unit move
@@ -951,6 +961,7 @@ class BattleUnit : public StateObject<BattleUnit>, public std::enable_shared_fro
 	bool calculateVisionToUnit(GameState &state, BattleUnit &u);
 	// Return if target is within vision cone
 	bool isWithinVision(Vec3<int> pos);
+	bool isWithinVision(Vec3<float> pos);
 
 	// Update unit's vision of other units and terrain
 	void refreshUnitVisibility(GameState &state);

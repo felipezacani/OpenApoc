@@ -389,9 +389,14 @@ void BattleUnit::refreshUnitVisibility(GameState &state)
 
 int BattleUnit::getSightDistance(Vec3<int> diff)
 {
-	const int dx = std::abs(diff.x) * 24;
-	const int dy = std::abs(diff.y) * 24;
-	const int dz = std::abs(diff.z) * 40;
+	return getSightDistanceFine({diff.x * 24, diff.y * 24, diff.z * 40});
+}
+
+int BattleUnit::getSightDistanceFine(Vec3<int> fineDiff)
+{
+	const int dx = std::abs(fineDiff.x);
+	const int dy = std::abs(fineDiff.y);
+	const int dz = std::abs(fineDiff.z);
 	const int across = 2 * std::max(dx, dy) + std::min(dx, dy);
 	const int up = 2 * dz;
 	return std::max(across, up) + std::min(across, up) / 2;
@@ -409,54 +414,90 @@ int BattleUnit::getSightBudgetLeft(const BattleUnit &target, Vec3<int> diff)
 	return budget - getSightDistance(diff);
 }
 
+int BattleUnit::getDirectionSector(int dx, int dy)
+{
+	// Boundaries at the slopes 1:4, 2:3, 3:2 and 4:1 of each quadrant
+	if (4 * dx - dy < 1)
+	{
+		if (dx + 4 * dy > 0)
+		{
+			if (3 * dx + 2 * dy < 1)
+			{
+				return 2 * dx + 3 * dy > 0 ? 10 : 11;
+			}
+			return 4 * dx + dy > 0 ? 8 : 9;
+		}
+		if (2 * dx - 3 * dy > 0)
+		{
+			return (3 * dx != 2 * dy && 3 * dx - 2 * dy >= 0) ? 15 : 14;
+		}
+		return dx - 4 * dy > 0 ? 13 : 12;
+	}
+	if (dx + 4 * dy < 1)
+	{
+		if (3 * dx + 2 * dy < 1)
+		{
+			return 4 * dx + dy > 0 ? 1 : 0;
+		}
+		return 2 * dx + 3 * dy > 0 ? 3 : 2;
+	}
+	if (2 * dx - 3 * dy < 1)
+	{
+		return 3 * dx - 2 * dy < 1 ? 7 : 6;
+	}
+	return dx - 4 * dy < 1 ? 5 : 4;
+}
+
+bool BattleUnit::isInViewCone(Vec2<int> facing, Vec3<float> from, Vec3<float> to)
+{
+	// Facing in eighths of a turn clockwise from -y
+	static const int FACINGS[3][3] = {{7, 6, 5}, {0, 0, 4}, {1, 2, 3}};
+	const int f = FACINGS[clamp(facing.x, -1, 1) + 1][clamp(facing.y, -1, 1) + 1];
+	const int sector = getDirectionSector((int)(to.x * 24) - (int)(from.x * 24),
+	                                      (int)(to.y * 24) - (int)(from.y * 24));
+	int diff = std::abs(f * 2 - sector);
+	if (diff > 8)
+	{
+		diff = 16 - diff;
+	}
+	// The vertical test always passes: every elevation is within four steps of level
+	return diff <= 3;
+}
+
+int BattleUnit::getEyeHeight(int fullHeight, BodyState bodyState)
+{
+	int height = fullHeight;
+	switch (bodyState)
+	{
+		case BodyState::Kneeling:
+			height = fullHeight * 18 / 32;
+			break;
+		case BodyState::Prone:
+		case BodyState::Downed:
+		case BodyState::Dead:
+			height = fullHeight * 6 / 32;
+			break;
+		default:
+			break;
+	}
+	return height * 4 / 5;
+}
+
 bool BattleUnit::isWithinVision(Vec3<int> pos)
 {
-	auto diff = pos - (Vec3<int>)position;
+	return isWithinVision(Vec3<float>{pos.x + 0.5f, pos.y + 0.5f, pos.z + 0.5f});
+}
+
+bool BattleUnit::isWithinVision(Vec3<float> pos)
+{
+	auto diff = (Vec3<int>)pos - (Vec3<int>)position;
 	// Distance quick check (the original's 1200, whatever the target)
 	if (getSightDistance(diff) >= SIGHT_BUDGET)
 	{
 		return false;
 	}
-	// Static units have 360 vision
-	if (agent->type->bodyType->allowed_movement_states.size() == 1)
-	{
-		return true;
-	}
-	// Facing: Any, check if we're at the correct side
-	if (diff.x * facing.x < 0 || diff.y * facing.y < 0)
-	{
-		return false;
-	}
-	// Facing: Diagonally
-	if (facing.x != 0 && facing.y != 0)
-	{
-		// Nothing to be done, we already checked above
-	}
-	// Facing: Along one of axes
-	else
-	{
-		// Facing: Along X
-		if (facing.x != 0)
-		{
-			// Already checked if we're at the correct side above
-			// Now we only need to check if we're inside the cone
-			if (std::abs(diff.x) < std::abs(diff.y))
-			{
-				return false;
-			}
-		}
-		// Facing: Along Y
-		else
-		{
-			// Already checked if we're at the correct side above
-			// Now we only need to check if we're inside the cone
-			if (std::abs(diff.x) > std::abs(diff.y))
-			{
-				return false;
-			}
-		}
-	}
-	return true;
+	// The view cone, for every unit (doc/battle-vision-spec.md 2)
+	return isInViewCone(facing, position, pos);
 }
 
 void BattleUnit::calculateVisionToTerrain(GameState &state)
@@ -686,7 +727,19 @@ bool BattleUnit::calculateVisionToUnit(GameState &state, BattleUnit &u)
 	{
 		return false;
 	}
+	// A spitter sees a unit closer than 33 fine units without the ray (vision spec 2)
+	if (agent->type.id == "AGENTTYPE_SPITTER" &&
+	    getSightDistanceFine({(int)(u.position.x * 24) - (int)(position.x * 24),
+	                          (int)(u.position.y * 24) - (int)(position.y * 24),
+	                          (int)(u.position.z * 40) - (int)(position.z * 40)}) < 33)
+	{
+		return true;
+	}
+	// The ray goes from eye to eye
 	auto target = u.tileObject->getCenter();
+	target.z =
+	    (int)u.position.z +
+	    (float)getEyeHeight(u.agent->type->bodyType->maxHeight, u.current_body_state) / 40.0f;
 	if (u.isLarge())
 	{
 		// Offset search for large units as they can get caught up in ground
@@ -6204,10 +6257,11 @@ Vec3<float> BattleUnit::getMuzzleLocation() const
 
 Vec3<float> BattleUnit::getEyeLocation() const
 {
-	return Vec3<float>{(int)position.x + 0.5f, (int)position.y + 0.5f,
-	                   (int)position.z +
-	                       ((float)agent->type->bodyType->muzzleZPosition.at(current_body_state)) /
-	                           40.0f};
+	// The original's eye: 4/5 of the unit's height in its stance (doc/battle-vision-spec.md 2)
+	return Vec3<float>{
+	    (int)position.x + 0.5f, (int)position.y + 0.5f,
+	    (int)position.z +
+	        (float)getEyeHeight(agent->type->bodyType->maxHeight, current_body_state) / 40.0f};
 }
 
 Vec3<float> BattleUnit::getThrownItemLocation() const
