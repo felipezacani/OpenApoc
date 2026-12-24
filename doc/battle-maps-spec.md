@@ -121,3 +121,34 @@ not traced.
 and the battle fell back to a 3x2 map of the building's own three sectors. Fixed: the extractor
 adds the filler sectors to each of the nine maps as `SEC59_nn` / `SEC60_nn`, with tiles from the
 building's tile set (sector files `<map>_59_nn` / `<map>_60_nn`), and the maps are built at 3x3.
+
+## 5. Sector placement (confidence: high)
+
+The map builder (UFO2P `0xB0F70`) places the sectors on a map of the size chosen from the unit
+count (`0xDFFBC`; see doc/first-infestation-spec.md section 7). Each sector record has a size in
+chunks and a minimum and maximum number of copies (its `.SDT` file); a sector "fits" when it is
+no larger than the map on any axis.
+
+- **Placing a sector** (`0xB1AE0`): pick a random origin, `random(map - sector)` on x, then y,
+  then z; if any chunk there is taken, take the first free origin scanning x (outer loop), then
+  y, then z (inner loop). If there is none, the placement fails. A placed sector takes one of
+  its copies (and one of its required copies while it still needs any).
+- **Mandatory phase** (`0xB1820`): among the sectors that still need copies and fit, take the
+  largest by volume, at random among equally large ones, and place it. Repeat until no sector
+  needs copies or a placement fails (the phase then ends; the remaining copies can still come in
+  the next phase).
+- **Optional phase** (`0xB1A00`): among the sectors that still have copies and fit, take one at
+  random and place it; if it does not fit anywhere, it is dropped. Repeat until none is left (the
+  original also stops when every chunk is taken, which gives the same map).
+- Nothing forces the map to be complete: chunks no sector covers stay empty.
+
+**Bug not copied.** Both random picks draw `random(n)` over the n candidates, which returns
+0..n, and both 0 and 1 give the first candidate, so the first sector in file order is twice as
+likely as each of the others. OpenApoc picks evenly.
+
+**OpenApoc.** `BattleMap::generateMap` had its own algorithm: it insisted on a complete map,
+packed sectors by moving them around, and fell back to other sizes and to a fixed big-to-small
+fill when it could not complete one. Fixed: with the original's size table (every map but the
+base), `BattleMap::generateOriginalMap` places the sectors by the rules above and the battle is
+built on that map whatever it looks like. OpenApoc's own generator is kept only for maps without
+a size table.

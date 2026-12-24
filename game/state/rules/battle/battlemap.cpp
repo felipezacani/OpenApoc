@@ -697,8 +697,111 @@ bool placeSector(GameState &state, std::vector<sp<BattleMapSector>> &sec_map,
 }
 } // namespace
 
+void BattleMap::generateOriginalMap(std::vector<sp<BattleMapSector>> &sec_map,
+                                    const Vec3<int> &size, GameState &state) const
+{
+	// doc/battle-maps-spec.md section 5
+	struct Candidate
+	{
+		sp<BattleMapSector> sector;
+		int copiesNeeded;
+		int copiesLeft;
+	};
+	std::vector<Candidate> candidates;
+	for (auto &s : sectors)
+	{
+		candidates.push_back({s.second, s.second->occurrence_min, s.second->occurrence_max});
+	}
+	sec_map = std::vector<sp<BattleMapSector>>(size.x * size.y * size.z, nullptr);
+	std::vector<bool> taken(size.x * size.y * size.z, false);
+	auto cell = [&size](int x, int y, int z) { return x + y * size.x + z * size.x * size.y; };
+	auto fitsMap = [&size](const Candidate &c)
+	{
+		return c.sector->size.x <= size.x && c.sector->size.y <= size.y &&
+		       c.sector->size.z <= size.z;
+	};
+	auto isFree = [&](const Vec3<int> &s, const Vec3<int> &origin)
+	{
+		for (int x = origin.x; x < origin.x + s.x; x++)
+			for (int y = origin.y; y < origin.y + s.y; y++)
+				for (int z = origin.z; z < origin.z + s.z; z++)
+					if (taken[cell(x, y, z)])
+						return false;
+		return true;
+	};
+	// A random origin first, then the first free one scanning x, then y, then z
+	auto place = [&](Candidate &c)
+	{
+		const auto &s = c.sector->size;
+		Vec3<int> origin = {randBoundsInclusive(state.rng, 0, size.x - s.x),
+		                    randBoundsInclusive(state.rng, 0, size.y - s.y),
+		                    randBoundsInclusive(state.rng, 0, size.z - s.z)};
+		bool found = isFree(s, origin);
+		for (int x = 0; !found && x <= size.x - s.x; x++)
+			for (int y = 0; !found && y <= size.y - s.y; y++)
+				for (int z = 0; !found && z <= size.z - s.z; z++)
+					if (isFree(s, {x, y, z}))
+					{
+						origin = {x, y, z};
+						found = true;
+					}
+		if (!found)
+			return false;
+		for (int x = origin.x; x < origin.x + s.x; x++)
+			for (int y = origin.y; y < origin.y + s.y; y++)
+				for (int z = origin.z; z < origin.z + s.z; z++)
+					taken[cell(x, y, z)] = true;
+		sec_map[cell(origin.x, origin.y, origin.z)] = c.sector;
+		if (c.copiesNeeded > 0)
+			c.copiesNeeded--;
+		c.copiesLeft--;
+		return true;
+	};
+
+	// Mandatory sectors: one of the largest that fit, until one cannot be placed
+	while (true)
+	{
+		int largest = 0;
+		std::vector<int> picks;
+		for (int i = 0; i < (int)candidates.size(); i++)
+		{
+			if (candidates[i].copiesNeeded <= 0 || !fitsMap(candidates[i]))
+				continue;
+			const auto &s = candidates[i].sector->size;
+			const int volume = s.x * s.y * s.z;
+			if (volume > largest)
+			{
+				largest = volume;
+				picks.clear();
+			}
+			if (volume == largest)
+				picks.push_back(i);
+		}
+		if (picks.empty() || !place(candidates[pickRandom(state.rng, picks)]))
+			break;
+	}
+	// Then any sector with copies left, at random; one that cannot be placed is dropped
+	while (true)
+	{
+		std::vector<int> picks;
+		for (int i = 0; i < (int)candidates.size(); i++)
+		{
+			if (candidates[i].copiesLeft > 0 && fitsMap(candidates[i]))
+				picks.push_back(i);
+		}
+		if (picks.empty())
+			break;
+		auto &c = candidates[pickRandom(state.rng, picks)];
+		if (!place(c))
+		{
+			c.copiesNeeded = 0;
+			c.copiesLeft = 0;
+		}
+	}
+}
+
 bool BattleMap::generateMap(std::vector<sp<BattleMapSector>> &sec_map, Vec3<int> &size,
-                            GameState &state, GenerationSize genSize, const Vec3<int> *originalSize)
+                            GameState &state, GenerationSize genSize)
 {
 	// Vanilla had vertical stacking of sectors planned, but not implemented. I will implement both
 	// algorithms because I think that would be great to have. We could make it an extended game
@@ -747,13 +850,6 @@ bool BattleMap::generateMap(std::vector<sp<BattleMapSector>> &sec_map, Vec3<int>
 	// Vertical stacking is also randomized, and disabled if the map does not allow it
 	allow_vertical_stacking =
 	    allow_vertical_stacking && max_battle_size.z > 1 && randBool(state.rng);
-	// With the original's size (chosen by unit count) nothing is random: the size is used as it
-	// is, stacked when it has more than one level (doc/first-infestation-spec.md section 7)
-	if (originalSize)
-	{
-		size_mod = 0;
-		allow_vertical_stacking = originalSize->z > 1;
-	}
 	// This switch is only relevant if we're vertically stacking
 	require_only_largest_mandatory_sector =
 	    require_only_largest_mandatory_sector && allow_vertical_stacking;
@@ -789,7 +885,7 @@ bool BattleMap::generateMap(std::vector<sp<BattleMapSector>> &sec_map, Vec3<int>
 	}
 
 	// Determine size in chunks
-	size = originalSize ? *originalSize : this->max_battle_size;
+	size = this->max_battle_size;
 
 	// Apply vertical stacking flag
 	if (!allow_vertical_stacking)
@@ -1619,17 +1715,14 @@ sp<Battle> BattleMap::createBattle(GameState &state, StateRef<Organisation> prop
 		}
 		originalSize = getOriginalSize(nonCivilians, civilians);
 	}
-	if (originalSize && generateMap(sec_map, size, state, GenerationSize::Normal, originalSize))
+	if (originalSize)
 	{
+		size = *originalSize;
+		generateOriginalMap(sec_map, size, state);
 		b = fillMap(doors, spawnCivilians, sec_map, size, state, propertyOwner, target_organisation,
 		            agents, player_craft, mission_type, mission_location_building,
 		            mission_location_vehicle);
 		b->initMap();
-	}
-	else if (originalSize)
-	{
-		LogWarning("Failed to build map {0} at the original's size {1}, falling back", id,
-		           *originalSize);
 	}
 
 	int genSize = 0;

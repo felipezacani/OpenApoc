@@ -97,11 +97,14 @@ class BattleMap : public StateObject<BattleMap>
 	                        StateRef<Building> mission_location_building,
 	                        StateRef<Vehicle> mission_location_vehicle);
 
-	// With originalSize, the map is built at that size (the original's choice by unit count)
 	bool generateMap(std::vector<sp<BattleMapSector>> &sec_map, Vec3<int> &size, GameState &state,
-	                 GenerationSize genSize, const Vec3<int> *originalSize = nullptr);
+	                 GenerationSize genSize);
 
   public:
+	// The original's sector placement on a map of the given size: mandatory sectors largest
+	// first, then optional ones at random; chunks may stay empty
+	void generateOriginalMap(std::vector<sp<BattleMapSector>> &sec_map, const Vec3<int> &size,
+	                         GameState &state) const;
 	// The original's size for a battle with this many units (non-civilians, civilians); null when
 	// the map has no size table
 	const Vec3<int> *getOriginalSize(int nonCivilians, int civilians) const;

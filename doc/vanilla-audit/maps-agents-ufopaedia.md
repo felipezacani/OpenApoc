@@ -144,6 +144,8 @@ Original (`0xB0F70` driving `0xB1820`, `0xB1A00`, `0xB1AE0`, `0xB1C60`):
 
 OpenApoc (`BattleMap::generateMap`, `battlemap.cpp:690` onward) uses its own algorithm. It requires a complete map (`isMapComplete`, `battlemap.cpp:934/1013/1019`), picks uniformly among all locations, and falls back to other sizes when it cannot complete a map. The layouts are statistically different: the original puts large rooms first and allows gaps. The fallback is what turns M2 into a smaller map.
 
+**Fixed** (commit "Battle maps: place sectors by the original's rules"): checked again 2026-12-24 in `0xB0F70`, `0xB1820`, `0xB1A00` and `0xB1AE0`; the claims hold. Two details added: the mandatory phase ends at the first sector that cannot be placed, and the random pick among candidates favours the first one (a `random(n)` off-by-one, not copied). Rule in [battle-maps-spec.md](../battle-maps-spec.md) section 5.
+
 ### A4. Service record Improvement (low)
 
 Original (`0x863F0`, string 29.17 near `0x86CF0`): the service record shows days of service, missions, kills, and "Improvement", which is the sum of current stats x 100 / sum of initial stats - 100, then the medals. OpenApoc's `AgentSheet::displayHistory` (`game/ui/general/agentsheet.cpp`) has no Improvement line, and no form contains such a label.
