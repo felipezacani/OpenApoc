@@ -248,7 +248,8 @@ default AI's automatic fire when the unit has no focus it can attack (it took th
 could attack). The unit fires when it can attack the chosen one. The shot-at, last-seen and
 squad-list bonuses need records OpenApoc does not keep and are left out; the target is chosen
 when needed rather than on the 36-tick cycle; OpenApoc's player focus (an attack order) still
-comes first, as the order target the original gives 175%.
+comes first, as the order target the original gives 175%. The usable-weapon test, the Brainsucker Launcher rule,
+keeping the target while holding cover and the new-target delay: aim-and-cap-spec.md C and A.1.7.
 
 ## 6. Open questions
 

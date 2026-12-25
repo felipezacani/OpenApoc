@@ -1310,9 +1310,21 @@ StateRef<AEquipmentType> Agent::getDominantItemInHands(GameState &state,
 	// Calculate item priorities:
 	// - Firing (whichever fires sooner)
 	// - CanFire >> Two-Handed >> Weapon >> Usable Item >> Others
+	// The hands' fire timers are the unit's
+	sp<BattleUnit> battleUnit;
+	if (state.current_battle && !unit.id.empty())
+	{
+		auto it = state.current_battle->units.find(unit.id);
+		if (it != state.current_battle->units.end())
+		{
+			battleUnit = it->second;
+		}
+	}
+	const unsigned int e1Ticks = battleUnit ? battleUnit->fireTicksRight : 0;
+	const unsigned int e2Ticks = battleUnit ? battleUnit->fireTicksLeft : 0;
 	int e1Priority =
-	    e1->isFiring()
-	        ? 1440 - e1->weapon_fire_ticks_remaining
+	    e1Ticks > 0
+	        ? 1440 - e1Ticks
 	        : (e1->canFire(state)
 	               ? 4
 	               : (e1->type->two_handed ? 3
@@ -1323,8 +1335,8 @@ StateRef<AEquipmentType> Agent::getDominantItemInHands(GameState &state,
 	                                              ? 1
 	                                              : 0)));
 	int e2Priority =
-	    e2->isFiring()
-	        ? 1440 - e2->weapon_fire_ticks_remaining
+	    e2Ticks > 0
+	        ? 1440 - e2Ticks
 	        : (e2->canFire(state)
 	               ? 4
 	               : (e2->type->two_handed ? 3
