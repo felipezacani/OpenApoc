@@ -88,7 +88,9 @@ namespace
 static const std::set<TileObject::Type> mapPartSet = {
     TileObject::Type::Ground, TileObject::Type::LeftWall, TileObject::Type::RightWall,
     TileObject::Type::Feature};
-static const std::set<TileObject::Type> unitSet = {TileObject::Type::Unit};
+static const std::set<TileObject::Type> lineOfFireSet = {
+    TileObject::Type::Ground, TileObject::Type::LeftWall, TileObject::Type::RightWall,
+    TileObject::Type::Feature, TileObject::Type::Unit};
 } // namespace
 
 namespace
@@ -506,219 +508,107 @@ bool BattleUnit::isWithinVision(Vec3<float> pos)
 	return isInViewCone(facing, position, pos);
 }
 
-void BattleUnit::calculateVisionToTerrain(GameState &state)
+void BattleUnit::revealLosBlock(GameState &state, int idx)
 {
 	auto &battle = *state.current_battle;
-
-	static const int lazyLimit = 5 * 9;
-	std::set<int> discoveredBlocks;
 	auto &visibleBlocks = battle.visibleBlocks.at(owner);
-
-	// Update unit's vision of los block he's standing in
+	if (visibleBlocks.at(idx))
 	{
-		auto idx = battle.getLosBlockID(position.x, position.y, position.z);
-		if (!visibleBlocks.at(idx))
+		return;
+	}
+	visibleBlocks.at(idx) = true;
+	auto &l = *battle.losBlocks.at(idx);
+	for (int x = l.start.x; x < l.end.x; x++)
+	{
+		for (int y = l.start.y; y < l.end.y; y++)
 		{
-			visibleBlocks.at(idx) = true;
-			discoveredBlocks.insert(idx);
+			for (int z = l.start.z; z < l.end.z; z++)
+			{
+				battle.setVisible(owner, x, y, z);
+			}
 		}
 	}
+}
 
-	auto blocksToCheck = std::set<int>();
-	int totalChecks = 0;
-	// Calc los to other blocks we haven't seen yet
+// The original's terrain pass (doc/battle-vision-spec.md 4)
+void BattleUnit::calculateVisionToTerrain(GameState &state, bool allRound)
+{
+	auto &battle = *state.current_battle;
+	auto &map = *battle.map;
+	auto &visibleBlocks = battle.visibleBlocks.at(owner);
+	if (position.x < 0 || position.y < 0 || position.z < 0 || position.x >= battle.size.x ||
+	    position.y >= battle.size.y || position.z >= battle.size.z)
+	{
+		return;
+	}
+
+	// The block the unit stands in
+	revealLosBlock(state, battle.getLosBlockID(position.x, position.y, position.z));
+
+	const auto eyesPos = getEyeLocation();
+	const int unitLevel = (int)position.z;
+	// The level that every block is looked at from anywhere, one more every 1.5 seconds
+	const int scanLevel =
+	    (int)((state.gameTime.getTicks() / (54 * TICKS_MULTIPLIER)) % (uint64_t)battle.size.z);
+	const Vec3<int> eyesFine = {(int)(eyesPos.x * 24), (int)(eyesPos.y * 24),
+	                            (int)(eyesPos.z * 40)};
 	for (int idx = 0; idx < (int)visibleBlocks.size(); idx++)
 	{
-		// Block already seen
 		if (visibleBlocks.at(idx))
 		{
 			continue;
 		}
-
-		totalChecks++;
-		blocksToCheck.insert(idx);
-		if (totalChecks >= lazyLimit)
-		{
-			break;
-		}
-	}
-
-	if (totalChecks >= lazyLimit)
-	{
-		calculateVisionToLosBlocksLazy(state, discoveredBlocks);
-	}
-	else
-	{
-		calculateVisionToLosBlocks(state, discoveredBlocks, blocksToCheck);
-	}
-
-	// Reveal all discovered blocks
-	for (auto &idx : discoveredBlocks)
-	{
-		auto l = battle.losBlocks.at(idx);
-		for (int x = l->start.x; x < l->end.x; x++)
-		{
-			for (int y = l->start.y; y < l->end.y; y++)
-			{
-				for (int z = l->start.z; z < l->end.z; z++)
-				{
-					battle.setVisible(owner, x, y, z);
-				}
-			}
-		}
-	}
-}
-
-void BattleUnit::calculateVisionToLosBlocks(GameState &state, std::set<int> &discoveredBlocks,
-                                            std::set<int> &blocksToCheck)
-{
-	auto eyesPos = getEyeLocation();
-	auto &battle = *state.current_battle;
-	auto &map = *battle.map;
-
-	auto &visibleBlocks = battle.visibleBlocks.at(owner);
-	for (auto &idx : blocksToCheck)
-	{
-		// Get block and its center
 		auto &l = *battle.losBlocks.at(idx);
-		auto centerXY = Vec3<int>{(l.start.x + l.end.x) / 2, (l.start.y + l.end.y) / 2, 0};
-		// Set target to center
-		bool targetFound = false;
-		auto target = centerXY;
-		// Set target's Z to our level (or closest possible)
-		int posZ = position.z;
-		if (posZ >= l.start.z && posZ < l.end.z)
+		// Blocks from a level below to a level above the unit's, and the scan level's
+		if ((unitLevel < l.start.z - 1 || unitLevel > l.end.z) &&
+		    (scanLevel < l.start.z || scanLevel >= l.end.z))
 		{
-			target.z = posZ;
+			continue;
 		}
-		else if (posZ < l.start.z)
+		// The middle of the target tile, 15 fine units above its floor
+		const auto tile = l.getRevealTarget();
+		const Vec3<float> target = {tile.x + 0.5f, tile.y + 0.5f, tile.z + 15.0f / 40.0f};
+		const int distance =
+		    getSightDistanceFine({tile.x * 24 + 12 - eyesFine.x, tile.y * 24 + 12 - eyesFine.y,
+		                          tile.z * 40 + 15 - eyesFine.z});
+		if (distance >= SIGHT_BUDGET)
 		{
-			target.z = l.start.z;
+			continue;
 		}
-		else
+		if (allRound)
 		{
-			target.z = l.end.z - 1;
-		}
-		// Try to target center of LOS block (on our Z level)
-		if (isWithinVision(target))
-		{
-			targetFound = true;
-		}
-		// Try to target point within that is closest to our sight's middlepoint
-		else
-		{
-			// Get point in the middle of our sight forward
-			int dist =
-			    facing.x != 0 && facing.y != 0 ? VIEW_DISTANCE * 100 / 141 / 2 : VIEW_DISTANCE / 2;
-			auto sightMiddleXY = (Vec3<int>)position;
-			sightMiddleXY.x += facing.x * dist;
-			sightMiddleXY.y += facing.y * dist;
-			// Get point closest to that point
-			target.x =
-			    std::abs(l.start.x - sightMiddleXY.x) < std::abs(l.end.x - 1 - sightMiddleXY.x)
-			        ? l.start.x
-			        : l.end.x - 1;
-			target.y =
-			    std::abs(l.start.y - sightMiddleXY.y) < std::abs(l.end.y - 1 - sightMiddleXY.y)
-			        ? l.start.y
-			        : l.end.y - 1;
-			if (posZ >= l.start.z && posZ < l.end.z)
+			bool inCone = false;
+			for (auto &dir :
+			     {Vec2<int>{0, -1}, Vec2<int>{1, -1}, Vec2<int>{1, 0}, Vec2<int>{1, 1},
+			      Vec2<int>{0, 1}, Vec2<int>{-1, 1}, Vec2<int>{-1, 0}, Vec2<int>{-1, -1}})
 			{
-				target.z = posZ;
+				inCone = inCone || isInViewCone(dir, position, target);
 			}
-			else if (posZ < l.start.z)
+			if (!inCone)
 			{
-				target.z = l.start.z;
-			}
-			else
-			{
-				target.z = l.end.z - 1;
-			}
-			// Try to target that point
-			if (isWithinVision(target))
-			{
-				targetFound = true;
+				continue;
 			}
 		}
-
-		// If target is found then we can try to los to this block
-		if (targetFound)
+		else if (!isInViewCone(facing, position, target))
 		{
-			auto c = map.findCollision(eyesPos, {target.x + 0.5f, target.y + 0.5f, target.z + 0.5f},
-			                           mapPartSet, tileObject, true, false, VIEW_DISTANCE);
-
-			// FIXME: Handle collisions with left/right/ground that prevent seeing inside
-			// If going positive on axes, we must shorten our beam a little bit, so that if
-			// collision was with a wall or ground, it would not consider a block as seen
-
-			if (!c.outOfRange && (!c || l.contains(c.position)))
-			{
-				visibleBlocks.at(idx) = true;
-				discoveredBlocks.insert(idx);
-			}
+			continue;
 		}
-	}
-}
-
-void BattleUnit::calculateVisionToLosBlocksLazy(GameState &state, std::set<int> &discoveredBlocks)
-{
-	auto eyesPos = getEyeLocation();
-	auto &battle = *state.current_battle;
-	auto &map = *battle.map;
-
-	auto &visibleBlocks = battle.visibleBlocks.at(owner);
-	auto &tileToLosBlock = battle.tileToLosBlock;
-
-	// Basically, we're checking in five directions on Z-scale, and in five directions on  XY scale
-	// Values are picked so that atan of these values give relatively even angle distributions
-
-	// First value is multiplier for XY part of vector, second value is vector's Z
-	static const std::vector<Vec2<float>> zTarget = {{0.18f, 1.0f},  {1.0f, 1.0f},  {1.0f, 0.55f},
-	                                                 {1.0f, 0.18f},  {1.0f, 0.0f},  {1.0f, -0.18f},
-	                                                 {1.0f, -0.55f}, {1.0f, -1.0f}, {0.18f, -1.0f}};
-	// First value is X, second value is Y
-	static const std::vector<Vec2<float>> diagTarget = {
-	    {0.18f, 1.0f}, {0.55f, 1.0f}, {1.0f, 1.0f}, {1.0f, 0.55f}, {1.0f, 0.18f}};
-
-	// Value for the coordinate which is zero in the facing (Y if facing along X etc.)
-	static const std::vector<float> dirTarget = {-0.82f, -0.45f, 0.0f, 0.45f, 0.82f};
-
-	for (int z = 0; z < 9; z++)
-	{
-		for (int xy = 0; xy < 5; xy++)
+		// The ray pays the smoke on its way out of what the distance leaves of the budget
+		const unsigned range =
+		    (unsigned)glm::length(target - eyesPos) + (unsigned)(SIGHT_BUDGET - distance) / 48 + 1;
+		auto c =
+		    map.findCollision(eyesPos, target, mapPartSet, tileObject, true, false, range, true);
+		auto &tiles = c.passedTiles;
+		// A tile beyond the range, or whose wall or ground stops the ray where it comes in, is not
+		// seen; a feature is seen
+		if (!tiles.empty() && (c.outOfRange || (c && c.hitOnTileEntry &&
+		                                        c.obj->getType() != TileObject::Type::Feature)))
 		{
-			Vec3<float> targetVector;
-			if (facing.x != 0 && facing.y != 0)
-			{
-				targetVector = {(float)facing.x * diagTarget.at(xy).x * zTarget.at(z).x,
-				                (float)facing.y * diagTarget.at(xy).y * zTarget.at(z).x,
-				                zTarget.at(z).y};
-			}
-			else if (facing.x != 0)
-			{
-				targetVector = {(float)facing.x * zTarget.at(z).x,
-				                dirTarget.at(xy) * zTarget.at(z).x, zTarget.at(z).y};
-			}
-			else
-			{
-				targetVector = {dirTarget.at(xy) * zTarget.at(z).x,
-				                (float)facing.y * zTarget.at(z).x, zTarget.at(z).y};
-			}
-			targetVector = glm::normalize(targetVector) * (float)VIEW_DISTANCE;
-
-			auto c = map.findCollision(eyesPos, eyesPos + targetVector, mapPartSet, tileObject,
-			                           true, false, VIEW_DISTANCE, true);
-
-			for (auto &t : c.passedTiles)
-			{
-				auto idx = tileToLosBlock.at(t.z * battle.size.x * battle.size.y +
-				                             t.y * battle.size.x + t.x);
-				if (!visibleBlocks.at(idx))
-				{
-					visibleBlocks.at(idx) = true;
-					discoveredBlocks.insert(idx);
-				}
-			}
+			tiles.pop_back();
+		}
+		for (auto &t : tiles)
+		{
+			revealLosBlock(state, battle.getLosBlockID(t.x, t.y, t.z));
 		}
 	}
 }
@@ -771,11 +661,15 @@ bool BattleUnit::calculateVisionToUnit(GameState &state, BattleUnit &u)
 
 void BattleUnit::calculateVisionToUnits(GameState &state)
 {
-	for (auto &entry : state.current_battle->units)
+	auto &battle = *state.current_battle;
+	for (auto &entry : battle.units)
 	{
 		if (calculateVisionToUnit(state, *entry.second))
 		{
 			visibleUnits.emplace(&state, entry.first);
+			// The block of a unit seen is revealed (doc/battle-vision-spec.md 4)
+			auto &pos = entry.second->position;
+			revealLosBlock(state, battle.getLosBlockID(pos.x, pos.y, pos.z));
 		}
 	}
 }
@@ -819,6 +713,8 @@ void BattleUnit::refreshUnitVision(GameState &state, bool forceBlind,
 			visibleUnits = lastVisibleUnits;
 			if (!forceBlind && calculateVisionToUnit(state, *targetUnit))
 			{
+				auto &pos = targetUnit->position;
+				revealLosBlock(state, battle.getLosBlockID(pos.x, pos.y, pos.z));
 				if (visibleUnits.find(targetUnit) == visibleUnits.end())
 				{
 					visibleUnits.insert(targetUnit);
@@ -1076,12 +972,12 @@ bool BattleUnit::startAttacking(GameState &state, StateRef<BattleUnit> unit, Wea
 	// Attack on a unit that is downed is replaced with an attack on the occupied tile's ground
 	if (!unit->isConscious())
 	{
-		return startAttacking(state, unit->tileObject->getVoxelCentrePosition(), status, true);
+		return startAttacking(state, (Vec3<int>)unit->position, status, true);
 	}
 	// Attack on a friendly unit is replaced with an attack on the occupied tile's center
 	if (unit->owner == owner)
 	{
-		return startAttacking(state, unit->tileObject->getVoxelCentrePosition(), status);
+		return startAttacking(state, (Vec3<int>)unit->position, status);
 	}
 	targetTile = unit->position;
 	if (!startAttacking(state, status))
@@ -1153,8 +1049,13 @@ WeaponStatus BattleUnit::canAttackUnit(GameState &state, sp<BattleUnit> unit,
 
 bool BattleUnit::hasLineToUnit(const sp<BattleUnit> unit, bool useLOS) const
 {
-	auto muzzleLocation = getMuzzleLocation();
 	auto targetPosition = unit->tileObject->getVoxelCentrePosition();
+	if (!useLOS)
+	{
+		return hasLineToPosition(targetPosition, false, unit);
+	}
+	// OpenApoc's sight-only variant (psionics, AI): map parts only
+	auto muzzleLocation = getMuzzleLocation();
 	if (unit->isLarge())
 	{
 		// Offset search for large units as they can get caught up in ground
@@ -1162,30 +1063,78 @@ bool BattleUnit::hasLineToUnit(const sp<BattleUnit> unit, bool useLOS) const
 		auto targetvVectorDelta = glm::normalize(targetPosition - muzzleLocation) * 0.75f;
 		targetPosition -= targetvVectorDelta;
 	}
-	return hasLineToPosition(targetPosition, useLOS);
+	return hasLineToPosition(targetPosition, true);
 }
 
-bool BattleUnit::hasLineToPosition(Vec3<float> targetPosition, bool useLOS) const
+bool BattleUnit::hasLineToPosition(Vec3<float> targetPosition, bool useLOS,
+                                   const sp<BattleUnit> targetUnit) const
 {
 	auto muzzleLocation = getMuzzleLocation();
-	// Map part that prevents Line to target
-	auto cMap = tileObject->map.findCollision(muzzleLocation, targetPosition, mapPartSet,
-	                                          tileObject, useLOS);
-	// Unit that prevents Line to target
-	auto cUnitObj =
-	    useLOS ? Collision()
-	           : tileObject->map.findCollision(muzzleLocation, targetPosition, unitSet, tileObject);
-	auto cUnit = cUnitObj ? std::static_pointer_cast<TileObjectBattleUnit>(cUnitObj.obj)->getUnit()
-	                      : nullptr;
-	// Condition:
-	// No map part blocks Line
-	return !cMap
-	       // No unit blocks Line
-	       && (!cUnit ||
-	           owner->isRelatedTo(cUnit->owner) == Organisation::Relation::Hostile
-	           // If our head blocks brainsucker on it - no problem, hit will go versus brainsucker
-	           // anyway
-	           || cUnit->brainSucker);
+	if (useLOS)
+	{
+		// OpenApoc's sight-only variant: no map part on the way, by their LOS voxel maps
+		return !tileObject->map.findCollision(muzzleLocation, targetPosition, mapPartSet,
+		                                      tileObject, true);
+	}
+	// The original's line of fire (doc/battle-vision-spec.md, "Aiming at a unit and the line of
+	// fire"): the first thing on the line decides. Map parts are tested with their LOS voxel maps,
+	// or with their LOF voxel maps for incendiary and explosive payloads.
+	bool useLOFMaps = false;
+	auto weapon = agent->getFirstItemInSlot(EquipmentSlotType::RightHand);
+	if (!weapon || weapon->type->type != AEquipmentType::Type::Weapon)
+	{
+		weapon = agent->getFirstItemInSlot(EquipmentSlotType::LeftHand);
+	}
+	if (weapon && weapon->type->type == AEquipmentType::Type::Weapon)
+	{
+		auto payload = weapon->getPayloadType();
+		useLOFMaps = payload && payload->damage_type &&
+		             (payload->damage_type.id == "DAMAGETYPE_INCENDIARY" ||
+		              payload->damage_type.id == "DAMAGETYPE_EXPLOSIVE");
+	}
+	auto c = tileObject->map.findCollision(muzzleLocation, targetPosition, lineOfFireSet,
+	                                       tileObject, !useLOFMaps);
+	// Nothing on the way: the line reaches its end
+	if (!c)
+	{
+		return true;
+	}
+	// A map part is in the way
+	if (c.obj->getType() != TileObject::Type::Unit)
+	{
+		return false;
+	}
+	auto cUnit = std::static_pointer_cast<TileObjectBattleUnit>(c.obj)->getUnit();
+	if (!cUnit)
+	{
+		return false;
+	}
+	// The line meets the target, or a unit of the target's side that overlaps it
+	if (targetUnit)
+	{
+		if (cUnit == targetUnit)
+		{
+			return true;
+		}
+		if (cUnit->owner == targetUnit->owner)
+		{
+			for (auto &t : cUnit->tileObject->occupiedTiles)
+			{
+				if (targetUnit->tileObject->occupiedTiles.count(t))
+				{
+					return true;
+				}
+			}
+		}
+	}
+	// OpenApoc's: if our head blocks brainsucker on it - no problem, hit will go versus
+	// brainsucker anyway
+	if (cUnit->brainSucker)
+	{
+		return true;
+	}
+	// Any other unit is in the way, friend or foe
+	return false;
 }
 
 int BattleUnit::getPsiChanceForEquipment(StateRef<BattleUnit> target, PsiStatus status,
@@ -4348,7 +4297,7 @@ void BattleUnit::updateFiring(GameState &state, sp<AEquipment> &weaponLeft,
 				// Target must be within frontal arc, must have LOF to target
 				if (glm::angle(glm::normalize(targetVector),
 				               glm::normalize(Vec3<float>{facing.x, facing.y, 0})) >= M_PI / 2 ||
-				    !hasLineToPosition(targetPosAdjusted))
+				    !hasLineToPosition(targetPosAdjusted, false, targetUnit))
 				{
 					// Try firing at unit itself if we can't fire at the leading point
 					targetPosAdjusted = targetPosition;

@@ -34,6 +34,9 @@ class BattleMapSector : public StateObject<BattleMapSector>
 		Vec3<int> start = {0, 0, 0};
 		// Exclusive upper boundary
 		Vec3<int> end = {0, 0, 0};
+		// The tile the original's map reveal aims at, from the map data; x below 0 when the
+		// block has none (doc/battle-vision-spec.md 4)
+		Vec3<int> target = {-1, -1, -1};
 
 		int ai_patrol_priority = 0;
 		int ai_target_priority = 0;
@@ -49,6 +52,8 @@ class BattleMapSector : public StateObject<BattleMapSector>
 
 		bool contains(Vec3<int> tile);
 		bool contains(Vec3<float> position);
+		// The target tile, or the middle of the block's lowest level when it has none
+		Vec3<int> getRevealTarget() const;
 
 		sp<LineOfSightBlock> clone(Vec3<int> shift);
 	};

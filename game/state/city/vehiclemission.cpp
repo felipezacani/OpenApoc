@@ -2192,6 +2192,17 @@ void VehicleMission::start(GameState &state, Vehicle &v)
 						{
 							continue;
 						}
+						// We actually want the tile above the pad itself
+						auto aboveDest = dest;
+						aboveDest.z += 1;
+						// Pad built over? No craft can get to it, however close it is. The
+						// original picks it anyway and its craft hovers beside it (original bug,
+						// not copied: doc/city-rules-spec.md 14)
+						if (VehicleTargetHelper::isReachableTarget(v, aboveDest) ==
+						    VehicleTargetHelper::Reachability::BlockedByScenery)
+						{
+							continue;
+						}
 						// Pad occupied? (only on first attempt)
 						if (attempt == 1)
 						{
@@ -2215,9 +2226,6 @@ void VehicleMission::start(GameState &state, Vehicle &v)
 							}
 						}
 
-						// We actually want the tile above the pad itself
-						auto aboveDest = dest;
-						aboveDest.z += 1;
 						if (position == aboveDest)
 							continue;
 						Vec3<float> currentPosition = position;

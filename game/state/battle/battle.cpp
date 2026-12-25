@@ -216,9 +216,14 @@ void Battle::initBattle(GameState &state, bool first)
 	{
 		o->tryCollapse();
 	}
-	// Check which blocks and tiles are visible
+	// Check which blocks and tiles are visible; every unit first looks all round
+	// (doc/battle-vision-spec.md 4)
 	for (auto &u : units)
 	{
+		if (u.second->isConscious())
+		{
+			u.second->calculateVisionToTerrain(state, true);
+		}
 		u.second->refreshUnitVision(state);
 	}
 	// Pathfinding

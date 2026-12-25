@@ -73,7 +73,7 @@ GOG addresses found on 2026-12-02 (first-infestation-spec.md section 12):
 | `0xA4BA0` / `0xA4CD0` | Total spawn weight of the blocks a unit can use / pick one weighted by priority |
 | `0xA3B60` | Find a free spot for a unit in a block (25 tries) |
 | `0xA51D0` | Block edge rule: player near its entrance edges, enemies away from them |
-| `0x136148` | Line-of-sight blocks, 0x88 bytes each, same layout as OpenApoc's `LineOfSightData` (+0x84 spawn type, +0x85 priority, +0x86 large, +0x87 walkers; +0x5C neighbour count, list at +0x14) |
+| `0x136148` | Line-of-sight blocks, 0x88 bytes each, same layout as OpenApoc's `LineOfSightData` (+0xE/+0x10/+0x12 the map reveal's target tile, see `../battle-vision-spec.md` 4; +0x84 spawn type, +0x85 priority, +0x86 large, +0x87 walkers; +0x5C neighbour count, list at +0x14) |
 
 ### Battle AI (GOG, 2026-12-02)
 

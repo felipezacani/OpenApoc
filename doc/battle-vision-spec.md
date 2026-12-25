@@ -63,3 +63,175 @@ OpenApoc had a fixed 20 tiles as a circle on the map (z ignored) and half for cl
   every unit (OpenApoc gave units that cannot move all-round sight and used a 90-degree cone
   along an axis); `getEyeHeight` gives the eye for `getEyeLocation` and the ray's end on the
   target (OpenApoc used the full height); a spitter skips the ray within 33 fine units.
+
+## 4. Revealing the map
+
+The map is revealed one line-of-sight block at a time: the boxes of tiles each map sector lists
+(LOS records of the `.SLS` files, `BattleMapSector::LineOfSightBlock`). A tile is shown once its
+block is seen.
+
+### 4.1 When a block is revealed
+
+- **Standing in it.** A player unit that enters a block reveals it (`0x47650`, from the step
+  routine).
+- **The terrain pass** (`0x74050`). Every conscious player unit runs it once every 54 counts of
+  the battle clock (1.5 s), staggered by unit slot (`0x64B60`); in turn-based play the schedule
+  runs on the counter `0x27A0F0`.
+- **Battle start** (`0x119E0`). In a base defence every block is revealed. Otherwise every
+  conscious player unit runs the terrain pass eight times, once per facing (a look all round),
+  then reveals its own block.
+- **Seeing a unit** (`0x727A0`). When a player unit sees a unit, the block that unit stands in is
+  revealed, at every sighting.
+- **Seeing a corpse** (`0x72AE0`, once a second): a dead unit of another side seen for the first
+  time (within 1200, in the cone, in line of sight) reveals its block.
+- **Destroying a part** (`0x648D0`). When a player unit destroys a ground, left wall or right wall
+  part and the slot is then empty, the block of that tile is revealed, and the block on the other
+  side of the part if different: below for a ground, x-1 for a left wall, y-1 for a right wall.
+
+### 4.2 The terrain pass
+
+- The eye is the unit ray's (section 2).
+- Every block the side has not seen yet is tried, in block order, when its levels are near: the
+  unit's level lies from one below the block's lowest level to one above its highest, or a scan
+  level lies inside the block. The scan level goes up by one every time the pass runs for unit
+  slot 0 (once every 1.5 s) and wraps at the map's height (`0x292F24`). There is no limit on the
+  number of blocks tried.
+- The ray aims at the block's target tile, a tile set in the map data (record +0xE, +0x10, +0x12):
+  its middle, 15 fine units above its floor. On the CD's 478 sector files the target is always
+  inside its block and on its lowest level; for 89% of the blocks it is the middle tile of that
+  level (the lower one when the size is even), the rest are placed by hand.
+- A block is tried only when the target is closer than 1200 (section 1) and inside the view cone
+  (section 2).
+- The ray (`0x75460`) walks and pays like the unit ray (section 2), budget 1200, smoke included,
+  and stops at the target, at the map's edge or at the first solid voxel of a map part. Units do
+  not stop it.
+- Every tile the ray enters reveals its block. A ground, left wall or right wall that stops the ray
+  at the point where it enters a tile hides that tile: so a wall or a closed door seen from the
+  outside does not reveal the tile it belongs to. A feature that stops the ray reveals its tile.
+
+Original bug, not copied: when a feature stops the ray in a tile it has just entered, the
+original steps the tile back by one on every axis the ray moved forward on, so the feature's tile
+is revealed only when the ray goes down or towards smaller x or y. The fork reveals the feature's
+tile whatever the direction.
+
+A closed door hides what is behind it unless the map's own block spans the door; then standing in
+the block reveals both sides, as in the original (the Transporter, the Fast Attack Ship and one
+Bomber door, #1348).
+
+### 4.3 Fork
+
+OpenApoc tried the first 45 unseen blocks with one ray each to a point it made up (the block's
+middle at the unit's level, or a corner near the sight line), and revealed the target block when
+the ray hit something inside it, so a wall of the far tile revealed that tile (#1348, #356). With
+45 or more unseen blocks it cast 45 fixed rays and revealed every tile they passed, the hit tile
+included.
+
+- The extractor reads the target tile (`LineOfSightData::target_x/y/z`) into
+  `LineOfSightBlock::target`; `getRevealTarget` falls back to the middle of the lowest level for
+  blocks without one (OpenApoc's own maps and older saves).
+- `TileMap::findCollision` sets `Collision::hitOnTileEntry` when the hit is at the first point of
+  the line in its tile.
+- `BattleUnit::calculateVisionToTerrain` is the pass of 4.2 (the scan level is the battle time in
+  units of 1.5 s, modulo the map's height); `revealLosBlock` reveals a block.
+- `calculateVisionToUnits` and the single-target refresh reveal the block of a unit seen.
+- `Battle::initBattle` gives every conscious unit the look all round before its first refresh.
+- Test: `tests/test_og_map_reveal.cpp` (no tile behind a closed UFO door revealed without a ray or
+  a spanning block; blocks behind a soldier seen at the start).
+
+Not changed:
+
+- The pass runs on every vision refresh of a unit (each step, turn, stance change and nearby map
+  change), not on the 1.5 s schedule, and for every side: the fork's AI reads each side's
+  revealed tiles (`battleaioriginal.cpp`). Open question: whether to follow the original's
+  schedule and player-only reveal.
+- Corpses and destroyed parts: the fork re-runs the refresh of units near a changed tile instead
+  of revealing the blocks directly.
+- Where blocks overlap the fork uses the last block for a tile, the original the first.
+
+Open questions:
+
+- `0x240C0` shifts the eye by facing when a hand holds an item of one class, and clamps it into the
+  map; it is used by the unit ray and firing too. Which items and offsets was not traced.
+- How the turn-based counter `0x27A0F0` advances during each side's turn was not traced.
+- The original's AI reads the block target tile too (`0x1F557`, `0x47B00`..`0x48350`, `0x69405`);
+  the fork's `findLosBlockCenter` makes its own point. Not compared.
+
+## 5. Aiming at a unit and the line of fire
+
+Upstream issues #1713 (large units hard to hit from the side), #1403 and #1448 (worms in doorways
+or by walls cannot be shot), #1353 and #1705 (units on or under stairs cannot be shot).
+
+### 5.1 The original (TACP_GOG)
+
+- Every shot at a unit goes through one routine (`0x615A0`), from the firing step `0x60C00` (the
+  ordered target, the automatic and reaction target and the focus target, real time and
+  turn-based alike) and the berserk routines (`0xBDC30`, `0xBFF00`). Fire at a spot is `0x62190`.
+- The aim point is the target's eye, the same point the sight ray of section 2 ends on: the
+  unit's position (x, y) and its z plus 4/5 of its stance height (+0xCE).
+- A unit's position is the centre of its footprint (`0x1C410`, footprint sizes from `0x4DAA0`):
+  the middle of its tile for a small unit, the corner its four tiles share for a large one, the
+  boundary between its two tiles for one lying down. Its z is the level plus the height of the
+  tile's feature, or of its ground when there is no feature (`0x4C1D0`), so a unit on stairs
+  stands at the stair's height and its eye rises with it.
+- The stance height is the type's height (agent type +0x3C) standing, 18/32 of it kneeling and
+  6/32 of it lying down. Only humanoids change stance; the other kinds keep their full height.
+- The line of fire (`0x5B6E0`) walks from the shooter's muzzle to the aim point and tests every
+  second voxel. The first thing it meets decides:
+  - a unit (every unit with health except the shooter) is met when the point is within its body:
+    z from its feet to its stance height, both included, and (x, y) on a set voxel of its hit
+    shape (doc/extracted-data-spec.md, "Unit hit shapes");
+  - a map part is met on a set voxel of its LOS voxel map, or of its LOF voxel map when the
+    payload's damage type is incendiary (2) or explosive (4);
+  - the line is clear when it meets the target, or a unit of the target's organisation whose box
+    overlaps the target's (`0x50050`), or when it reaches the aim point without meeting
+    anything;
+  - it is blocked by any map part and by any other unit, friend or foe.
+- So map voxels between the surface of the target's body and its eye do not matter: a target
+  whose eye is inside a stair, a door frame or a wall it stands against is still clear when the
+  line meets its body first.
+- The routine tests the line twice before a shot, to the aim point and to the led point (real
+  time); the other callers (`0x69C30`, which steps aside to get a line of fire, `0x69750`,
+  `0x6A730`, `0x6AD60`, `0x6CFA0`, `0x8DDA0`, `0xBD6B0`) use the same start and end points.
+- Each step of a projectile (`0x5CDD0`) tests units the same way (stance height and hit shape)
+  and map parts by their LOF voxel maps.
+
+### 5.2 Fork
+
+- `TileObjectBattleUnit::getVoxelCentrePosition` is the eye: the footprint centre (x, y) and the
+  unit's z (stairs included) plus `BattleUnit::getEyeHeight`. A multiworm or a chrysalis (kinds
+  that cannot stand) uses its full height: OpenApoc's "kneeling" and "prone" are its names for
+  coiled and stretched, and the original never changes their stance. OpenApoc aimed at half the
+  body's height (a human 18 above its feet instead of 25, a Megaspawn 37 instead of 56). Every
+  shot at a unit uses this point (`startAttacking`, `canAttackUnit`, `hasLineToUnit`,
+  `updateAttacking`), as do the projectiles that track a unit. An attack ordered on a downed or
+  friendly unit, which becomes an attack on its tile, now takes the tile the unit stands in.
+- `BattleUnit::hasLineToUnit` and `hasLineToPosition` give the original's verdict with one
+  `TileMap::findCollision` over map parts and units: the first thing met decides, by the rules
+  above, with the LOS or LOF voxel maps by the payload in the right hand (else the left).
+  OpenApoc had refused the line when any map voxel lay on the whole segment, used the LOF maps
+  always, and let hostile units through. Hostile units in the way now block, as in the original;
+  the led point (`updateFiring`) is tested with the target as the target.
+- The units' bodies are the original's hit shapes and stance heights
+  (doc/extracted-data-spec.md, "Unit hit shapes"), for the line of fire and for the projectiles
+  alike. OpenApoc pulled the end point 0.75 tiles back for large units, which got caught in the
+  ground; removed for the line of fire.
+- OpenApoc's own, kept unchanged: the sight-only variant (`hasLineToUnit(unit, true)`, map parts
+  by their LOS maps, units ignored, with the 0.75-tile pull-back for large units) used for
+  psionics and by the AI; and the brainsucker rule (a unit met first that carries a brainsucker
+  on its head does not block).
+- Not changed here: the muzzle (OpenApoc's stance height above the feet, where the original adds
+  a per-weapon and per-facing offset from table `0x2818BE` to the eye, `0x240C0`), the lead and
+  the spread (`Battle::accuracyAlgorithmBattle`, the original's `0x64050` model). The fork tests
+  every voxel of the line, the original every second.
+
+### 5.3 Open questions
+
+- A shot from below at a unit on stairs is blocked in the original too when the stair or the
+  floor above is in the way; not checked against the maps.
+- Whether the fork's z on stairs equals the original's (level plus the feature's or ground's
+  height byte); #1705 (a brainsucker on stairs shown on the wrong level) could not be settled
+  without the save.
+- A worm lying across a doorway, behind the door jamb, still has no line of fire from straight in
+  front: its eye (the boundary between its two tiles) is behind the jamb and the line meets the
+  jamb first. That is the original's rule; the checker's doorway runs show 10 of 32 and 33 of 76
+  cases clear, as before.
