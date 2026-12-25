@@ -75,15 +75,6 @@ class AEquipment : public std::enable_shared_from_this<AEquipment>, public Equip
 	// Ticks until recharge rate is added to ammo for anything that recharges
 	unsigned int recharge_ticks_accumulated = 0;
 
-	// Weapon parameters
-
-	// Weapon is ready to fire now
-	bool readyToFire = false;
-	// Ticks until weapon is ready to fire
-	unsigned int weapon_fire_ticks_remaining = 0;
-	// Aiming mode for the weapon
-	WeaponAimingMode aimingMode;
-
 	// In use, for medikit and motion scanner
 	bool inUse = false;
 
@@ -98,12 +89,13 @@ class AEquipment : public std::enable_shared_from_this<AEquipment>, public Equip
 	int getThrowAccuracy(BodyState bodyState, MovementState movementState, float accuracy) const;
 	int getFireCost(WeaponAimingMode fireMode);
 	int getFireCost(WeaponAimingMode fireMode, int maxTU);
-	bool isFiring() const { return weapon_fire_ticks_remaining > 0 || readyToFire; };
+	// The hand's fire timer after a shot in this fire mode, in OpenApoc ticks: F for a snap shot,
+	// F / 2 for auto fire, 2F for an aimed shot, F being the payload's fire delay in the
+	// original's time units (doc/aim-and-cap-spec.md A.1)
+	unsigned int getFireInterval(WeaponAimingMode fireMode) const;
 	bool canFire(GameState &state) const;
 	bool canFire(GameState &state, Vec3<float> to) const;
 	bool needsReload() const;
-	void stopFiring();
-	void startFiring(WeaponAimingMode fireMode, bool instant);
 
 	// Support nullptr ammoItem for auto-reloading
 	void loadAmmo(GameState &state, sp<AEquipment> ammoItem = nullptr);

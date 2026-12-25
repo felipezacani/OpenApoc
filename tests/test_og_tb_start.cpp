@@ -38,7 +38,9 @@ void check(bool condition, const UString &what)
 }
 
 // A new game with a turn-based raid on the first building with a battle map
-sp<GameState> startBattle()
+// The random numbers are seeded so that the map does not depend on the clock
+// (OpenApoc.NewFeature.SeedRng)
+sp<GameState> startBattle(uint64_t seed = 1)
 {
 	auto state = mksp<GameState>();
 	if (!state->loadGame(commonName) || !state->loadGame(gamestateName))
@@ -46,7 +48,9 @@ sp<GameState> startBattle()
 		LogError("Failed to load the game state");
 		exit(EXIT_FAILURE);
 	}
+	config().set("OpenApoc.NewFeature.SeedRng", false);
 	state->startGame();
+	state->rng.seed(seed);
 	state->initState();
 	state->fillPlayerStartingProperty();
 	state->fillOrgStartingProperty();
@@ -127,30 +131,46 @@ void checkFirstTurn()
 
 void checkShotTarget()
 {
-	auto state = startBattle();
-	auto &battle = *state->current_battle;
+	// The alien stands next to the soldier, facing it, but its side has not seen the soldier. The
+	// first seeded map where the alien then has a clear line to the soldier
+	sp<GameState> state;
 	sp<BattleUnit> soldier, alien;
-	for (auto &u : battle.units)
+	for (uint64_t seed = 1; seed <= 10; seed++)
 	{
-		if (u.second->owner == state->getPlayer() && !soldier)
+		state = startBattle(seed);
+		soldier.reset();
+		alien.reset();
+		for (auto &u : state->current_battle->units)
 		{
-			soldier = u.second;
+			if (u.second->owner == state->getPlayer() && !soldier)
+			{
+				soldier = u.second;
+			}
+			if (u.second->owner == state->getAliens() && !alien)
+			{
+				alien = u.second;
+			}
 		}
-		if (u.second->owner == state->getAliens() && !alien)
+		if (!soldier || !alien)
 		{
-			alien = u.second;
+			continue;
+		}
+		alien->setPosition(*state, soldier->position + Vec3<float>{1.0f, 0.0f, 0.0f});
+		alien->setFacing(*state, {-1, 0});
+		if (alien->hasLineToUnit(soldier))
+		{
+			break;
 		}
 	}
-	check(soldier && alien, "a soldier and an alien");
+	check(soldier && alien && alien->hasLineToUnit(soldier),
+	      "a soldier and an alien next to it with a clear line");
 	if (!soldier || !alien)
 	{
 		return;
 	}
+	auto &battle = *state->current_battle;
 	StateRef<BattleUnit> soldierRef = {state.get(), soldier->id};
 	StateRef<BattleUnit> alienRef = {state.get(), alien->id};
-	// The alien stands next to the soldier, facing it, but its side has not seen the soldier
-	alien->setPosition(*state, soldier->position + Vec3<float>{1.0f, 0.0f, 0.0f});
-	alien->setFacing(*state, {-1, 0});
 	battle.visibleUnits[alien->owner].erase(soldierRef);
 	battle.interruptQueue.clear();
 	battle.giveInterruptChanceToUnits(*state, soldierRef, -1);

@@ -46,7 +46,6 @@
     <member>previousWeekIncome</member>
     <member>fundingAdjustment</member>
     <member>fundingCut</member>
-    <member>micronoidRainChance</member>
     <member>objectIdCount</member>
     <member type="Section">city_common_image_list</member>
     <member type="Section">city_common_sample_list</member>
@@ -212,9 +211,6 @@
     <member>triggerRange</member>
     <member>triggerType</member>
     <member>recharge_ticks_accumulated</member>
-    <member>readyToFire</member>
-    <member>weapon_fire_ticks_remaining</member>
-    <member>aimingMode</member>
     <member>inUse</member>
     <member>battleScanner</member>
   </object>
@@ -606,6 +602,8 @@
     <member>inventoryVehicleAmmo</member>
     <member>name</member>
     <member>building</member>
+    <member>knownToAliens</member>
+    <member>slot</member>
   </object>
   <object>
     <name>Facility</name>
@@ -793,6 +791,7 @@
     <name>BattleMapSector::LineOfSightBlock</name>
     <member>start</member>
     <member>end</member>
+    <member>target</member>
     <member>ai_patrol_priority</member>
     <member>ai_target_priority</member>
     <member>spawn_type</member>
@@ -897,6 +896,10 @@
     <member>focusUnit</member>
     <member>focusedByUnits</member>
     <member>ticksUntillNextTargetCheck</member>
+    <member>fireTicksRight</member>
+    <member>fireTicksLeft</member>
+    <member>autoTarget</member>
+    <member>shotOrdered</member>
     <member>psiStatus</member>
     <member>psiTarget</member>
     <member>psiItem</member>

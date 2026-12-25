@@ -35,6 +35,7 @@
 #include "game/state/rules/city/vehicletype.h"
 #include "game/state/rules/doodadtype.h"
 #include "game/state/shared/aequipment.h"
+#include "game/state/shared/doodad.h"
 #include "game/state/shared/organisation.h"
 #include "game/state/shared/projectile.h"
 #include "game/state/tilemap/tilemap.h"
@@ -1310,9 +1311,15 @@ void GameState::invasion()
 	nextInvasion = gameTime.getTicks() + 24 * TICKS_PER_HOUR +
 	               randBoundsInclusive(rng, 0, 2820) * TICKS_PER_MINUTE +
 	               randBoundsInclusive(rng, 0, 3600) * TICKS_PER_SECOND;
-	// The human city's gates move with every incursion (doc/game-sequence-spec.md 4)
+	chooseIncursion(invadedCity);
+	// The human city's gates move with every incursion, after the wave is chosen: the UFOs come
+	// out where the gates move to, but the attack buildings are scored from where they were
+	// (doc/game-sequence-spec.md 4, doc/wave-targets-spec.md 3.1)
 	invadedCity->generatePortals(*this);
+}
 
+void GameState::chooseIncursion(StateRef<City> invadedCity)
+{
 	auto invadingCity = StateRef<City>{this, "CITYMAP_ALIEN"};
 	auto invadingOrg = StateRef<Organisation>{this, "ORG_ALIEN"};
 
@@ -1386,6 +1393,19 @@ void GameState::invasion()
 	if (!currentIncursion)
 	{
 		return;
+	}
+	// A new wave: none of its attack-base UFOs has gone for a known base yet (`0x6D1CB`)
+	alienWaveTookKnownBase = false;
+	// A wave with an attack slot scores a building for each gate now (`0x6D000`)
+	if (missionType == UFOIncursion::PrimaryMission::Attack ||
+	    !currentIncursion->attackList.empty())
+	{
+		alienGateTargets.clear();
+		for (auto &gate : invadedCity->portals)
+		{
+			alienGateTargets.push_back(scoreAlienAttackTarget(
+			    *invadedCity, {(int)gate->position.x, (int)gate->position.y}));
+		}
 	}
 
 	// Each slot of the wave gives its UFOs their legs and retreat percent (doc/vehicle-ai-spec.md
@@ -1498,6 +1518,68 @@ void GameState::invasion()
 		}
 		slot++;
 	}
+}
+
+StateRef<Building> GameState::scoreAlienAttackTarget(const City &city, Vec2<int> gate)
+{
+	// Each building whose owner the aliens are neither allied with nor hold scores 200 - the
+	// distance from the gate to its corner - the aliens' attitude to the owner + random(100). The
+	// first with the highest score above 0 that is not destroyed wins; building 0 if none. The
+	// original keeps the best score from one gate to the next: a bug, not copied
+	// (doc/wave-targets-spec.md 3.1)
+	if (city.buildings.empty())
+	{
+		return {};
+	}
+	StateRef<Building> best = city.buildings.front();
+	int bestScore = 0;
+	for (auto b : city.buildings)
+	{
+		if (!b->owner)
+		{
+			continue;
+		}
+		const float attitude = getAliens()->getRelationTo(b->owner);
+		if (attitude >= 75.0f || b->owner->takenOver)
+		{
+			continue;
+		}
+		const int dx = std::abs(b->bounds.p0.x - gate.x);
+		const int dy = std::abs(b->bounds.p0.y - gate.y);
+		const int distance = 2 * std::max(dx, dy) + std::min(dx, dy);
+		const int score =
+		    200 - distance - static_cast<int>(attitude) + randBoundsInclusive(rng, 0, 100);
+		if (score > bestScore && !b->checkDestroyed())
+		{
+			best = b;
+			bestScore = score;
+		}
+	}
+	return best;
+}
+
+StateRef<Building> GameState::alienAttackTarget(const City &city, unsigned gate)
+{
+	if (gate < alienGateTargets.size() && alienGateTargets[gate])
+	{
+		return alienGateTargets[gate];
+	}
+	// Not scored for this wave (a game loaded while its UFOs were still in the gates): scored
+	// from where the gate is now
+	if (gate >= city.portals.size())
+	{
+		return {};
+	}
+	const auto &position = city.portals[gate]->position;
+	return scoreAlienAttackTarget(city, {(int)position.x, (int)position.y});
+}
+
+void GameState::queueBaseRaid(StateRef<Building> building, StateRef<Organisation> attacker)
+{
+	// One raid at a time: a later one replaces it. Started by the next minute's step
+	queuedBaseRaidBuilding = building;
+	queuedBaseRaidAttacker = attacker;
+	queuedBaseRaidTicks = (gameTime.getTicks() / TICKS_PER_MINUTE + 1) * TICKS_PER_MINUTE;
 }
 
 // The original's all-out attack after the Control Chamber (doc/organisations-spec.md 10.1,
@@ -1812,6 +1894,17 @@ void GameState::update(unsigned int ticks)
 		if (inHumanCity && gameTime.getTicks() > nextInvasion)
 		{
 			invasion();
+		}
+		// A queued raid on an X-COM base starts at the next minute (`0x9A420`)
+		if (inHumanCity && queuedBaseRaidBuilding && gameTime.getTicks() >= queuedBaseRaidTicks)
+		{
+			auto building = queuedBaseRaidBuilding;
+			queuedBaseRaidBuilding.clear();
+			if (building->base)
+			{
+				building->base->startDefence(*this, queuedBaseRaidAttacker);
+			}
+			queuedBaseRaidAttacker.clear();
 		}
 		if (gameTime.secondPassed())
 		{

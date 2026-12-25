@@ -73,10 +73,12 @@ class BattleMap : public StateObject<BattleMap>
 	StateRefMap<BattleMapSector> sectors;
 
 	// Aliens joining a battle from a crew, or from a building's aliens if a building is given
-	// (which then loses them); unitsAlready counts the units already in the battle
+	// (which then loses them); unitsAlready counts the units already in the battle. The alien
+	// dimension takes the species in reverse order
 	static std::list<StateRef<AgentType>>
 	pickBattleAliens(GameState &state, const std::map<StateRef<AgentType>, int> &aliens,
-	                 StateRef<Building> building, int unitsAlready, float multiplier);
+	                 StateRef<Building> building, int unitsAlready, float multiplier,
+	                 bool reverseOrder = false);
 
   private:
 	static sp<Battle> createBattle(GameState &state, StateRef<Organisation> opponent,
@@ -112,6 +114,12 @@ class BattleMap : public StateObject<BattleMap>
 	// units already in it
 	static int getCivilianCount(GameState &state, StateRef<Building> building, int otherUnits);
 	static constexpr int MAX_CIVILIANS_IN_BATTLE = 20;
+	// The original's type for a civilian in a battle at this building: one of the six of the
+	// building's class
+	static StateRef<AgentType> pickCivilianType(GameState &state, StateRef<Building> building);
+	// The original's number of Greys in an alien dimension battle at this building, given the
+	// number of units already in it (only the Food Chamber has them)
+	static int getAlienDimensionGreys(GameState &state, StateRef<Building> building, int units);
 	// The original's defenders of a base: the people in it and the agents in its craft, cut in
 	// proportion by type to leave places for the turrets
 	static std::list<StateRef<Agent>> getBaseDefenders(GameState &state, StateRef<Base> base);

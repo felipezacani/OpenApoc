@@ -58,7 +58,7 @@ sp<BattleMapPart> partAt(GameState &state, Vec3<int> pos, TileObject::Type type)
 			continue;
 		}
 		auto mp = std::static_pointer_cast<TileObjectBattleMapPart>(obj)->getOwner();
-		if (mp->isAlive() && !mp->falling)
+		if (mp->isAlive() && !mp->falling && !mp->isOpenDoorWithoutPart())
 		{
 			return mp;
 		}

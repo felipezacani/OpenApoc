@@ -205,7 +205,6 @@ class GameState : public std::enable_shared_from_this<GameState>
 	// government's funds cut the new grant
 	int fundingAdjustment = 0;
 	bool fundingCut = false;
-	int micronoidRainChance = 0;
 
 	// Used to move events from battle to city and remember time
 
@@ -291,9 +290,19 @@ class GameState : public std::enable_shared_from_this<GameState>
 	void seedFirstAliens();
 
 	void invasion();
+	// Chooses the wave and sends its UFOs to the gates
+	void chooseIncursion(StateRef<City> invadedCity);
 	// Launches the all-out attack after the Control Chamber; false when it is called off
 	bool allOutAttack(StateRef<City> invadedCity, StateRef<City> invadingCity,
 	                  StateRef<Organisation> invadingOrg);
+	// The building an attack UFO from the gate at this position goes for
+	// (doc/wave-targets-spec.md 3.1)
+	StateRef<Building> scoreAlienAttackTarget(const City &city, Vec2<int> gate);
+	// The building an attack UFO that left this gate of the human city goes for
+	StateRef<Building> alienAttackTarget(const City &city, unsigned gate);
+	// An organisation's raid on an X-COM base starts as a base defence at the next minute
+	// (doc/organisations-spec.md 1.2, `0x9A420`)
+	void queueBaseRaid(StateRef<Building> building, StateRef<Organisation> attacker);
 
 	// Returns true if we can go at max speed (IE push all update loops to 5 minute intervals -
 	// causes insta-completion of all routes etc.
@@ -366,6 +375,14 @@ class GameState : public std::enable_shared_from_this<GameState>
 
 	// Following members are not serialized
 	bool newGame = false;
+	// As in the original, not saved (doc/wave-targets-spec.md 2.2, 3.1): an attack-base UFO of the
+	// current wave has taken a known base (`0xF3C80`); the attack building chosen for each gate
+	// of the human city when the wave came (`0xD5072`); the queued raid on a base (`0x127798`)
+	bool alienWaveTookKnownBase = false;
+	std::vector<StateRef<Building>> alienGateTargets;
+	StateRef<Building> queuedBaseRaidBuilding;
+	StateRef<Organisation> queuedBaseRaidAttacker;
+	uint64_t queuedBaseRaidTicks = 0;
 	bool skipTurboCalculations = false;
 	// The original plays the alien group in place of the calm one from a visit to the alien
 	// dimension until its city program restarts, after a battle or a load (doc/music-spec.md 1)

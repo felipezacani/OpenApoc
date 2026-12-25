@@ -1174,16 +1174,9 @@ void Organisation::RaidMission::execute(GameState &state, StateRef<City> city,
 		{
 			if (victim == player && target->base)
 			{
-				// Destroy base if its empty
-				if (target->currentAgents.empty())
-				{
-					target->base->die(state, false);
-				}
-				else
-				{
-					fw().pushEvent(
-					    new GameDefenseEvent(GameEventType::DefendTheBase, target->base, owner));
-				}
+				// Queued: the next minute's step starts the base defence, or loses the base if
+				// nobody is there to defend it (doc/organisations-spec.md 1.2)
+				state.queueBaseRaid(target, owner);
 			}
 			else if (victim != player)
 			{

@@ -1349,9 +1349,6 @@ void InitialGameStateExtractor::extractAgentTypes(GameState &state) const
 
 void InitialGameStateExtractor::extractAgentBodyTypes(GameState &state) const
 {
-	const UString loftempsFile = "xcom3/tacdata/loftemps.dat";
-	const UString loftempsTab = "xcom3/tacdata/loftemps.tab";
-
 	for (int i = 0; i <= 46; i++)
 	{
 		UString name = "";
@@ -1618,38 +1615,21 @@ void InitialGameStateExtractor::extractAgentBodyTypes(GameState &state) const
 		a->maxHeight = height;
 		a->large = height > 40;
 
-		// Alexey Andronov (Istrebitel)
-		// About voxelmaps for agents...
-		//
-		// Game uses voxelmaps 3, 4, 5, 10, 19 and 20:
-		// - 3,4,5 are circles of various sizes. They're used by most units.
-		// - 10 is a vertical "log". It's used by multiworm, chrysalis and egg.
-		//   It is obviously used when facing north and obviously when
-		//	 the worm is moving (considered to be prone)
-		// - 19 and 20 are horizontal "logs". They're used by big units
-		//	 (psimorph, queen, megaspawn). They differ only in how the log is
-		//   located on Y axis(19 is a bit higher than 20) so we will treat them
-		//	 as identical (besides, 20 is only used by queen which is
-		//	 the rarest unit in the game, only encountered once)
-		//
-		// Since we are using voxelmaps of the same size, we must use multiples
-		// for big units and prone units (which take 2 to 4 tiles)
-		// Since we are not rotating voxelmaps, we must prepare voxelmaps
-		// for every of the 8 possible unit facings (or however much unit has)
-		//
-		// Adjustments:
-		// - 3,4,5 obviously need no adjustments
-		// - chrysalis and egg's are left as is, they're irrelevant
-		// - 10:
-		//   when facing N or S - 10 stacked twice
-		//	 when facing NE or SW - 45, 102, 102, 25
-		//	 when facing E or W - 19 stacked twice
-		//	 when facing NW or SE - 98, 55, 35, 98
-		// - 19 and 20:
-		//	 when facing N or S - 19 (in each tile)
-		//	 when facing NE or SW - 98 (in each tile)
-		//	 when facing E or W - 10 (in each tile)
-		//	 when facing NW or SE - 102 (in each tile)
+		// Hit shapes, as in the original (doc/extracted-data-spec.md, "Unit hit shapes"): a flat
+		// shape from unitloft.dat stood up over the height of the body in its stance, centred on
+		// the middle of the unit's footprint. The shape is picked by kind, stance and facing.
+		// Only the kinds that can stand change stance; the others' "kneeling" and "prone" are
+		// OpenApoc's names for a multiworm coiled and stretched, and for a chrysalis
+		const bool changesStance = a->allowed_body_states.count(BodyState::Standing) > 0;
+		// Facings in the original's order: north first, then clockwise
+		static const std::vector<Vec2<int>> facings = {{0, -1}, {1, -1}, {1, 0},  {1, 1},
+		                                               {0, 1},  {-1, 1}, {-1, 0}, {-1, -1}};
+		// Footprints of a unit lying down, in tiles
+		static const std::map<Vec2<int>, Vec3<int>> facingToProneSize = {
+		    {{0, -1}, {1, 2, 1}}, {{0, 1}, {1, 2, 1}},  {{-1, 0}, {2, 1, 1}},  {{1, 0}, {2, 1, 1}},
+		    {{1, -1}, {2, 2, 1}}, {{-1, 1}, {2, 2, 1}}, {{-1, -1}, {2, 2, 1}}, {{1, 1}, {2, 2, 1}},
+		};
+		const UString unitloft = "LOFTEMPS:xcom3/tacdata/unitloft.dat:xcom3/tacdata/unitloft.tab";
 
 		for (auto &entry : voxelInfo)
 		{
@@ -1659,155 +1639,110 @@ void InitialGameStateExtractor::extractAgentBodyTypes(GameState &state) const
 			    entry.first == BodyState::Downed ? entry.second.x : entry.second.x + 4;
 			a->muzzleZPosition[entry.first] = entry.second.x;
 
-			if (a->large)
+			if (a->large && entry.first == BodyState::Prone)
 			{
-				if (entry.first == BodyState::Prone)
-				{
-					LogError("Large units cannot go prone!");
-				}
-				switch (entry.second.y)
-				{
-					case 19:
-					case 20:
-					{
-						// Map of facings to loftemps indexes, as described above
-						static const std::map<Vec2<int>, int> facingToLoftemps = {
-						    {{0, -1}, 19}, {{0, 1}, 19},  {{-1, 0}, 10},   {{1, 0}, 10},
-						    {{1, -1}, 98}, {{-1, 1}, 98}, {{-1, -1}, 102}, {{1, 1}, 102},
-						};
+				LogError("Large units cannot go prone!");
+			}
 
-						// For each facing
-						for (auto &pair : facingToLoftemps)
-						{
-							// Large units are 2x2x2
-							a->size[entry.first][pair.first] = {2, 2, 2};
-
-							// For each voxelmap
-							a->voxelMaps[entry.first][pair.first] = std::vector<sp<VoxelMap>>(8);
-							for (int x = 0; x < 2; x++)
-							{
-								for (int y = 0; y < 2; y++)
-								{
-									for (int z = 0; z < 2; z++)
-									{
-										// Create voxelmap
-										a->voxelMaps[entry.first][pair.first]
-										            [z * a->size[entry.first][pair.first].y *
-										                 a->size[entry.first][pair.first].x +
-										             y * a->size[entry.first][pair.first].x + x] =
-										    std::make_shared<VoxelMap>(Vec3<int>{24, 24, 20});
-										// Fill slices
-										int limit =
-										    std::max(20, (a->height[entry.first] - 40 * z) / 2);
-										for (int i = 0; i < limit; i++)
-										{
-											a->voxelMaps[entry.first][pair.first]
-											            [z * a->size[entry.first][pair.first].y *
-											                 a->size[entry.first][pair.first].x +
-											             y * a->size[entry.first][pair.first].x + x]
-											                ->setSlice(
-											                    i, fw().data->loadVoxelSlice(format(
-											                           "LOFTEMPS:xcom3/tacdata/"
-											                           "loftemps.dat:xcom3/"
-											                           "tacdata/loftemps.tab:{0}",
-											                           pair.second)));
-										}
-									}
-								}
-							}
-						}
-					}
+			// Height of the body: the original's stance height, 18/32 of the height kneeling and
+			// 6/32 lying down. Downed keeps OpenApoc's height, the dead have no body.
+			int bodyHeight = height;
+			switch (entry.first)
+			{
+				case BodyState::Kneeling:
+					bodyHeight = changesStance ? height * 18 / 32 : height;
 					break;
+				case BodyState::Prone:
+					bodyHeight = changesStance ? height * 6 / 32 : height;
+					break;
+				case BodyState::Downed:
+					bodyHeight = entry.second.x;
+					break;
+				case BodyState::Dead:
+					bodyHeight = -2;
+					break;
+				default:
+					break;
+			}
+			// The body covers its feet to its height, both included; a slice is 2 high
+			const int bodySlices = bodyHeight / 2 + 1;
+
+			for (int f = 0; f < 8; f++)
+			{
+				const auto facing = facings[f];
+				// Shape and footprint
+				int shape = 5;
+				Vec3<int> size = {1, 1, 1};
+				if (a->large)
+				{
+					shape = i == UNIT_TYPE_QUEENSPAWN ? 21 : 20;
+					size = {2, 2, 2};
+				}
+				else if (entry.first == BodyState::Prone)
+				{
+					size = facingToProneSize.at(facing);
+				}
+				switch (i)
+				{
+					case UNIT_TYPE_MULTIWORM_EGG:
+					case UNIT_TYPE_CHRYSALIS:
+						shape = 11 + 2 * (f / 2);
+						break;
+					case UNIT_TYPE_BRAINSUCKER:
+					case UNIT_TYPE_HYPERWORM:
+					case UNIT_TYPE_SPITTER:
+					case UNIT_TYPE_POPPER:
+					case UNIT_TYPE_MICRONOID:
+						shape = 3;
+						break;
 					default:
-						LogError("Large units cannot have loftemps other than 19 or 20! "
-						         "encountered {0}.",
-						         entry.second.y);
+						if (!a->large && entry.first == BodyState::Prone)
+						{
+							// Shapes 11 to 18 are a body lying north-east, east, ... north. The
+							// original takes 11 + facing, one eighth off its own footprint
+							// (original bug, not copied)
+							shape = 11 + (f + 7) % 8;
+						}
 						break;
 				}
-			} // end of large unit
-			else // a->large = false
-			{
-				switch (entry.first)
+
+				auto shapeSlice = fw().data->loadVoxelSlice(format("{0}:{1}", unitloft, shape));
+				if (!shapeSlice)
 				{
-					case BodyState::Dead:
-					case BodyState::Downed:
-					case BodyState::Flying:
-					case BodyState::Jumping:
-					case BodyState::Kneeling:
-					case BodyState::Standing:
-					case BodyState::Throwing:
-						// For each facing
-						for (int fx = -1; fx <= 1; fx++)
-						{
-							for (int fy = -1; fy <= 1; fy++)
-							{
-								if (fx == 0 && fy == 0)
-								{
-									continue;
-								}
-								Vec2<int> facing = {fx, fy};
-								a->size[entry.first][facing] = {1, 1, 1};
+					LogError("Failed to load unit shape {0}", shape);
+					continue;
+				}
+				const auto shapeSize = shapeSlice->getSize();
 
-								// Create voxelmap
-								a->voxelMaps[entry.first][facing] = std::vector<sp<VoxelMap>>(1);
-								a->voxelMaps[entry.first][facing][0] =
-								    std::make_shared<VoxelMap>(Vec3<int>{24, 24, 20});
-								// Fill slices
-								for (int i = 0; i < (a->height[entry.first]) / 2; i++)
-								{
-									a->voxelMaps[entry.first][facing][0]->setSlice(
-									    i, fw().data->loadVoxelSlice(format(
-									           "LOFTEMPS:xcom3/tacdata/loftemps.dat:xcom3/tacdata/"
-									           "loftemps.tab:{0}",
-									           entry.second.y)));
-								}
-							}
-						}
-						break;
-					case BodyState::Prone:
+				a->size[entry.first][facing] = size;
+				a->voxelMaps[entry.first][facing] =
+				    std::vector<sp<VoxelMap>>(size.x * size.y * size.z);
+				for (int x = 0; x < size.x; x++)
+				{
+					for (int y = 0; y < size.y; y++)
 					{
-						// Map of facings to loftemps indexes, as described above
-						static const std::map<Vec2<int>, std::vector<int>> facingToLoftemps = {
-						    {{0, -1}, {10, 10}},           {{0, 1}, {10, 10}},
-						    {{-1, 0}, {19, 19}},           {{1, 0}, {19, 19}},
-						    {{1, -1}, {45, 102, 102, 25}}, {{-1, 1}, {45, 102, 102, 25}},
-						    {{-1, -1}, {98, 55, 35, 98}},  {{1, 1}, {98, 55, 35, 98}},
-						};
-
-						// Map of facings to loftemps indexes, as described above
-						static const std::map<Vec2<int>, Vec3<int>> facingToSize = {
-						    {{0, -1}, {1, 2, 1}},  {{0, 1}, {1, 2, 1}},  {{-1, 0}, {2, 1, 1}},
-						    {{1, 0}, {2, 1, 1}},   {{1, -1}, {2, 2, 1}}, {{-1, 1}, {2, 2, 1}},
-						    {{-1, -1}, {2, 2, 1}}, {{1, 1}, {2, 2, 1}},
-						};
-
-						// For each facing
-						for (auto &pair : facingToLoftemps)
+						// The window of the shape that falls on this tile of the footprint
+						const Vec2<int> origin = {x * 24 + (shapeSize.x - size.x * 24) / 2,
+						                          y * 24 + (shapeSize.y - size.y * 24) / 2};
+						sp<VoxelSlice> slice = shapeSlice;
+						if (shapeSize != Vec2<int>{24, 24} || origin != Vec2<int>{0, 0})
 						{
-							// Fill unit size in this body state
-							a->size[entry.first][pair.first] = facingToSize.at(pair.first);
-
-							// Create and fill slices
-							a->voxelMaps[entry.first][pair.first] =
-							    std::vector<sp<VoxelMap>>(pair.second.size());
-							for (unsigned int j = 0; j < pair.second.size(); j++)
+							slice = fw().data->loadVoxelSlice(
+							    format("{0}:{1}:{2}:{3}", unitloft, shape, origin.x, origin.y));
+						}
+						for (int z = 0; z < size.z; z++)
+						{
+							auto map = std::make_shared<VoxelMap>(Vec3<int>{24, 24, 20});
+							for (int s = 0; s < 20 && z * 20 + s < bodySlices; s++)
 							{
-								a->voxelMaps[entry.first][pair.first][j] =
-								    std::make_shared<VoxelMap>(Vec3<int>{24, 24, 20});
-								for (int i = 0; i < a->height[entry.first] / 2; i++)
-								{
-									a->voxelMaps[entry.first][pair.first][j]->setSlice(
-									    i, fw().data->loadVoxelSlice(format(
-									           "LOFTEMPS:xcom3/tacdata/loftemps.dat:xcom3/tacdata/"
-									           "loftemps.tab:{0}",
-									           pair.second[j])));
-								}
+								map->setSlice(s, slice);
 							}
+							a->voxelMaps[entry.first][facing]
+							            [z * size.y * size.x + y * size.x + x] = map;
 						}
 					}
-					break;
-				} // end of switch body state
-			} // end of small unit
+				}
+			}
 		} // end of for each voxelInfo entry
 
 		state.agent_body_types[id] = a;

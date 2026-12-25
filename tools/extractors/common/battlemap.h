@@ -53,7 +53,11 @@ struct LineOfSightData
 	uint16_t end_x;
 	uint16_t end_y;
 	uint16_t end_z;
-	uint8_t unknown02[116];
+	// The tile the battle program's map reveal aims at (doc/battle-vision-spec.md 4)
+	uint16_t target_x;
+	uint16_t target_y;
+	uint16_t target_z;
+	uint8_t unknown02[110];
 	uint8_t ai_patrol_priority;
 	uint8_t ai_target_priority;
 	uint8_t spawn_type;

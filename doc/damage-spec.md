@@ -49,10 +49,12 @@ In order, for a hit of D points of damage type T on body part P:
    - N = 0: D = D x own modifier / 100;
    - otherwise D' = D x own modifier / 100; N loses `D' x 3 / N` points (to 0 when the loss is N or
      more); D = D' - N when D' > N, else 0.
-5. For unit kinds below 2 (byte +0x45) hit on parts 0, 2 or 3, D is capped at max health / 3.
-   Which of OpenApoc's body parts these numbers are is not mapped.
-6. A hit over max health / 8 makes a random roll that can set a flag for the hit (likely a fatal
-   wound; not analysed), unless a per-part flag on the unit (+0x52 + part) is set.
+5. For unit kinds below 2 (byte +0x45) hit on parts 0, 2 or 3 (legs, left arm, right arm), D is
+   capped at max health / 3 (aim-and-cap-spec.md B). This comes after step 6's roll, which uses
+   the uncapped D.
+6. A hit over max health / 8 rolls random(100) < D x 100 / max health for a wound on the part,
+   unless the part already has one (+0x52 + part); the wound is added after the hit, only if the
+   unit is still up (aim-and-cap-spec.md D).
 7. D at or above the remaining health brings the unit down (`0x60080`, not analysed); otherwise D
    is taken off health and added to a damage total on the unit (+0x40). The player's units report
    being wounded when their health falls below 2/3 or 1/3 of max health (confidence: medium).
@@ -115,11 +117,17 @@ The shield modifier for the stun type is 0 in the data, so in play a shield stop
   arm armour). Now worn armour loses `D' x 3 / A` on every hit (types that `dealsArmorDamage()`),
   is destroyed when that loss reaches A, and the hit is checked against A as
   it was before the hit.
-- **Own modifier after armour** (not fixed): OpenApoc does not apply the unit's own damage modifier
-  to what gets through worn armour. For human agent types this is likely 100% (not checked).
-- **Natural armour does not wear** in OpenApoc (`Agent::getNaturalArmor` is the agent type's value,
-  scaled by difficulty); the original keeps a per-unit value that wears as in step 4. Making it wear
-  needs a saved per-unit value. Humans have natural armour 0, so this only matters for aliens.
+- **Own modifier after armour** (fixed 2026-12-25): OpenApoc did not apply the unit's own damage
+  modifier to what gets through worn armour. The human and mutant modifiers are 100 except toxins
+  A, B and C (25), anti-alien gas and the dimension destabiliser (0), so a toxin through armour hurt
+  a soldier four times too much. `BattleUnit::applyDamage` now scales what gets through worn armour
+  by the unit's own modifier (not for stun, which has its own path, nor for smoke, which ignores
+  the armour value). Test: tests/test_og_limb_cap.cpp.
+- **Natural armour wears** (fixed 2026-12-25): it wore only through the Entropy enzyme
+  (`BattleUnit::naturalArmorLoss`). Now every hit of a type that wears armour (`dealsArmorDamage`)
+  adds `D' x 3 / N` to `naturalArmorLoss` for the part (at most N), N being the natural armour
+  left, for every body kind but 0. Body kind 0 keeps the fork's turrets (an OpenApoc addition with
+  natural armour 35) unchanged; humans have none. Test: tests/test_og_limb_cap.cpp.
 - **Shield** (fixed 2026-12-24): OpenApoc took a hit off the first shield item only and stopped the
   hit even when that shield broke; each item recharged by itself, 1 point per 4 s (12 a turn), one
   item at a time. Now the shield points are the sum of the items, a hit drains them in order, the
@@ -130,13 +138,15 @@ The shield modifier for the stun type is 0 in the data, so in play a shield stop
   lets only the excess through.
 - **Stun** (fixed 2026-12-24): OpenApoc drained the shield with stun like any hit, used the worn
   item's current armour value, skipped the own modifier and capped stun at power + max health.
-- **Max health / 3 cap** (step 5): not in OpenApoc.
+- **Max health / 3 cap** (step 5, fixed 2026-12-25): see aim-and-cap-spec.md B.6.
+- **Wounds** (step 6, fixed 2026-12-25): every hit over max health / 8 could wound, a part
+  already wounded or a killing hit included, with a roll of 0..99; see aim-and-cap-spec.md D.2.
 - **Which damage types wear armour**: OpenApoc says all but stun, smoke, fire and psionic. The
   original's damage type numbers have not been mapped to OpenApoc's, so whether it matches is open.
 
 ## Open questions
 
 1. The separate routine for damage class 5 (`0x5FEA0`) and the special types 0x1E..0x22.
-2. The unit kind byte (+0x45) values and the body part numbering (steps 3 to 5).
-3. What the roll in step 6 sets.
+2. Settled in aim-and-cap-spec.md B.2 and B.3 (body parts and body kinds).
+3. Settled in aim-and-cap-spec.md D (a wound on the part).
 4. The per-type shield flag (`0x1B25FC`) and which types it lets through.

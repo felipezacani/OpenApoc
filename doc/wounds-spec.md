@@ -46,7 +46,14 @@ one wound at once. It gives no health. The cost is 150 / 400 of the unit's maxim
 least 1; the "not enough time units" message shows that figure. The real-time slots do nothing in
 turn-based play.
 
-## 4. Comparison with OpenApoc
+## 4. Wounds from hits
+
+A hit over max health / 8 may wound the part hit, but only a part with no wound yet, and a hit that
+brings the unit down gives none; on the legs of a humanoid the wound is not given when it would
+take the movement speed below 1. So hits give each part at most one wound. Detail in
+[aim-and-cap-spec.md](aim-and-cap-spec.md) D.
+
+## 5. Comparison with OpenApoc
 
 Fixed in the fork:
 
@@ -57,3 +64,5 @@ Fixed in the fork:
   in turn-based play.
 
 Same in both: the turn-based cost (37.5% of the unit's time units at the start of its turn).
+- **Wounds from hits** (section 4, fixed 2026-12-25): every hit over max health / 8 could add a
+  wound, to a part already wounded or on a killing hit too.

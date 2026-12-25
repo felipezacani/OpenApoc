@@ -28,6 +28,7 @@ Collision TileMap::findCollision(Vec3<float> lineSegmentStart, Vec3<float> lineS
 	bool typeChecking = validTypes.size() > 0;
 	bool rangeChecking = maxRange > 0.0f;
 	const Tile *lastT = nullptr;
+	const Tile *previousTile = nullptr;
 	// We apply a median value accumulated in all tiles passed every time we pass a tile
 	// This makes it so that we do not over or under-apply smoke when going diagonally
 	float blockageAccumulatedSoFar = 0.0f;
@@ -63,6 +64,8 @@ Collision TileMap::findCollision(Vec3<float> lineSegmentStart, Vec3<float> lineS
 			}
 		}
 		const Tile *t = this->getTile(tile);
+		const bool enteredTile = t != previousTile;
+		previousTile = t;
 		if (rangeChecking)
 		{
 			if (!lastT)
@@ -163,6 +166,7 @@ Collision TileMap::findCollision(Vec3<float> lineSegmentStart, Vec3<float> lineS
 				c.obj = obj;
 				c.position = Vec3<float>{point};
 				c.position /= tileSizef;
+				c.hitOnTileEntry = enteredTile;
 				return c;
 			}
 		}
