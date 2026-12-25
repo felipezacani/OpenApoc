@@ -679,7 +679,9 @@ Most important first. "Bug" marks OpenApoc code that does not do what it means t
 
 ### Other things found on the way
 
-27. Subversion UFOs do nothing: their effect rolls against `micronoidRainChance`, which is never set.
+27. **Corrected (2026-12-25).** Subversion UFOs are not idle: `micronoidRainChance` is set per difficulty
+    (10-60, data/difficulty*_patch), and a hit sets the target owner's infiltration to 200. The
+    original's code-8 waves attack a known X-COM base instead ([end-to-end-gaps.md](end-to-end-gaps.md)).
 28. No autosave or quicksave although the save types exist.
 29. **Not a difference.** The main menu's Options button does nothing. (It is commented out of
     the form, so it is never shown, and the original's main menu has no Options entry.)
