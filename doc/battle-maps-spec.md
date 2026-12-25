@@ -190,3 +190,32 @@ being built out, showing the corridor or earth under them. Fixed: it builds the 
 and cut, with the construction sites (OpenApoc's sectors 49 and 50, its base sector numbers being
 the original's + 15). The earth sectors next to a construction site are capped like those next
 to a finished facility (an OpenApoc touch: it has 16 earth variants where the original has one).
+
+## 8. Base defence deployment (confidence: high)
+
+Read on 2026-12-25 in the GOG build (UFO2P for the placement groups, TACP for the placement).
+
+- **Placement groups.** The city program gives each unit of a base defence its placement group
+  (unit record +0x6E, see doc/first-infestation-spec.md section 7, Placement):
+  - the base's own people and the agents in its craft are group 2 (UFO2P `0xAD49E`);
+  - the attackers are group 0: the aliens of a base attack (`0xAEF2C`) and the human attackers
+    of a raid on the base (`0xAF97D`).
+  So the defenders take the base map's civilian blocks and the attackers its player blocks. The
+  `37BASE` map's enemy blocks are the alien containment and take nobody in a base defence (only
+  through the fallback to the other spawn types).
+- **No block test.** In a base defence (scenario kind 2, `0x1ED2CC`) the placement ignores the
+  block test of `0xA51D0` (edge distance and occupation): the block list (`0xA4C63`) and the
+  pick (`0xA4DA3`) take any block of the unit's spawn type with a priority above 0 that allows
+  the unit's size and movement (and, for the player type, lies in the entrance level range) and
+  where the trial placement finds a spot.
+- Everything else is the ordinary placement: the groups in turn, the priority roll, the type
+  fallback, squadmates, four passes.
+
+**OpenApoc.** A base defence used OpenApoc's own deployment, and the extractor rewrote the
+base map's spawn blocks to fit it: the original's player blocks became enemy blocks of priority
+2, its civilian blocks of priority 4 civilian blocks and the others player blocks, and its enemy
+blocks player blocks of priority 0. Fixed on 2026-12-25 (branch `feat/e2e-misc`): the extractor
+keeps the base map's spawn types and priorities (the enemy blocks still marked as alien
+containment), and a base defence is deployed as the original does, with the groups above and no
+block test. OpenApoc's own deployment, used only when the original's places no X-COM unit, puts
+the defenders in the civilian blocks and the attackers in the player blocks.

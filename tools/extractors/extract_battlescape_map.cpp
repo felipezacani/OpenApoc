@@ -462,36 +462,22 @@ InitialGameStateExtractor::extractMapSectors(GameState &state, const UString &ma
 						los_block->spawn_large_units = ldata.spawn_large == 1;
 						los_block->spawn_walking_units = ldata.spawn_walkers == 1;
 
-						// Bases are special
-						// Enemy and player spawn spots are different.
-						// - Player spawns at Civilian (2)
-						// - Enemy spawns at Player (0)
-						// Priority 4 seems to mean noncombatants and priority 2 seems to mean
-						// agents
-						// For enemy spawns, priority 4 is encountered in hangars and 2 in lifts
+						// The base keeps the original's types and priorities: its defenders are
+						// placed in the civilian blocks and its attackers in the player blocks
+						// (doc/battle-maps-spec.md section 8). The enemy blocks are the alien
+						// containment.
 						if (baseMap)
 						{
 							switch (ldata.spawn_type)
 							{
 								case SPAWN_TYPE_PLAYER:
-									los_block->spawn_type = SpawnType::Enemy;
-									// Fix this otherwise noone spawns in the lift
-									// since there's so much more spawns in the repair bays
-									los_block->spawn_priority = 2;
+									los_block->spawn_type = SpawnType::Player;
 									break;
 								case SPAWN_TYPE_CIVILIAN:
-									if (los_block->spawn_priority == 4)
-									{
-										los_block->spawn_type = SpawnType::Civilian;
-									}
-									else
-									{
-										los_block->spawn_type = SpawnType::Player;
-									}
+									los_block->spawn_type = SpawnType::Civilian;
 									break;
 								case SPAWN_TYPE_ENEMY:
-									// Only in the alien containment facilities
-									los_block->spawn_priority = 0;
+									los_block->spawn_type = SpawnType::Enemy;
 									los_block->alien_containment = true;
 									break;
 								default:

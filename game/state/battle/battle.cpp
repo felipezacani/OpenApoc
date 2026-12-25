@@ -572,8 +572,13 @@ bool Battle::initialUnitSpawnOriginal(GameState &state)
 	const Vec3<float> NOT_PLACED = {-1.0f, -1.0f, -1.0f};
 
 	auto player = state.getPlayer();
+	// A base defence places its defenders like civilians and its attackers like the player's
+	// squad, and takes any block of the right type, however near an edge or another side
+	const bool baseDefence = mission_type == MissionType::BaseDefense;
 	auto groupOf = [&](const sp<BattleUnit> &u)
 	{
+		if (baseDefence)
+			return u->owner == player ? 2 : 0;
 		if (u->owner == player)
 			return 0;
 		if (u->owner == state.getAliens())
@@ -843,7 +848,7 @@ bool Battle::initialUnitSpawnOriginal(GameState &state)
 				continue;
 			if (type == SpawnType::Player && (b->start.z < entryMin || b->end.z - 1 > entryMax))
 				continue;
-			if (!blockAllowed(i, type, u->owner, relaxEdge, relaxOccupation))
+			if (!baseDefence && !blockAllowed(i, type, u->owner, relaxEdge, relaxOccupation))
 				continue;
 			Vec3<int> spot;
 			if (!findSpot(u, b, spot))
@@ -1044,7 +1049,13 @@ void Battle::initialUnitSpawn(GameState &state)
 	for (auto &o : participants)
 	{
 		SpawnType spawnType = SpawnType::Enemy;
-		if (o == state.getPlayer())
+		if (mission_type == MissionType::BaseDefense)
+		{
+			// The base map keeps the original's types: defenders in the civilian blocks,
+			// attackers in the player blocks
+			spawnType = o == state.getPlayer() ? SpawnType::Civilian : SpawnType::Player;
+		}
+		else if (o == state.getPlayer())
 		{
 			spawnType = SpawnType::Player;
 		}
@@ -1165,9 +1176,8 @@ void Battle::initialUnitSpawn(GameState &state)
 		u.second->position = tile->getRestingPosition(u.second->isLarge());
 	}
 
-	// Outside base defence, deploy as the original does
-	const bool deployedAsOriginal =
-	    mission_type != MissionType::BaseDefense && initialUnitSpawnOriginal(state);
+	// Deploy as the original does
+	const bool deployedAsOriginal = initialUnitSpawnOriginal(state);
 
 	// Actually spawn agents
 	for (auto &f : state.current_battle->forces)
