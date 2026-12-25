@@ -1149,6 +1149,7 @@ void GameState::fillPlayerStartingProperty()
 	this->player_bases[Base::getPrefix() + Strings::fromInteger(this->player_bases.size() + 1)] =
 	    base;
 	bld->owner = this->getPlayer();
+	updateOrganisationBuildings();
 	bld->base = {this, base};
 	this->current_base = {this, base};
 
@@ -1722,6 +1723,21 @@ bool GameState::canTurbo() const
 		}
 	}
 	return true;
+}
+
+void GameState::updateOrganisationBuildings()
+{
+	for (auto &o : organisations)
+	{
+		o.second->buildings.clear();
+	}
+	for (auto &c : cities)
+	{
+		for (auto &b : c.second->buildings)
+		{
+			b->owner->buildings.emplace_back(this, b.id);
+		}
+	}
 }
 
 /**

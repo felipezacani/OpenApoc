@@ -324,7 +324,38 @@ and its bounds satisfy x1 - x0 >= 3 and y1 - y0 >= 3. The bounds are inclusive, 
 must be **at least 4 tiles wide each way**. Otherwise it draws again. The walk means a site after
 a long run of buildings not for sale is likelier than one right after another site. Then the
 building is handed to X-COM, the access lift and the starting facilities are placed and the
-starting stores set (all already matching in OpenApoc).
+starting stores set (the lift and the stores already matching in OpenApoc; the facilities below).
+
+**The starting facilities** (`0x157B0`). The 13 facilities of list `0xE3504` are placed in the
+list's order: Vehicle Repair Bay, 3 Living Quarters, 2 Stores, Medical Bay, Biochemistry Lab,
+Quantum Physics Lab, Alien Containment, Workshop, Training Area, Psi-Gym (facility types 25, 17,
+17, 17, 18, 18, 20, 26, 28, 30, 32, 21, 22). The base grid then holds only corridor tiles (values
+1 to 15, the corridor's shape) and the lift (16). For each facility, up to 100 tries:
+
+1. a row r = `random(7)`;
+2. from row r down to row 7: a column c = `random(7)`, then the first tile at or right of c in
+   that row that is a corridor with nothing on it. A small facility is put there. The large one
+   (only the Repair Bay is 2x2) is put there when that tile and the ones right, below and
+   below-right are all free corridors; otherwise the row is given up and the next row tried
+   (with a new random column). A row with no free corridor right of c is given up too;
+3. when no row took it, the next try.
+
+After 100 tries the facility is left out; nothing is undone. So the Repair Bay, placed first on
+an empty layout, nearly always fits, and a tile at the right of a gap is likelier than one at its
+left.
+
+Original bug, not copied: the 2x2 test has no bounds check (it tests the row - 1 and the column
+- 1 against 8, which always passes). A Repair Bay at column 7 of rows 0 to 5 would also take
+column 7 of the next row and column 0 of the next two rows, when those are free corridors; below
+that it reads the second grid after the base's, which is all zero, and fails. OpenApoc keeps
+the facility inside the grid.
+
+OpenApoc placed the facilities in the order of their names (the Repair Bay second to last), each
+on a tile drawn uniformly among the free ones. When the Repair Bay found no 2x2 space left it
+undid the whole base and started again, which logged a "destroyFacility ... OutOfBounds" warning
+for every empty tile (52 at a typical new game) and would have looped for ever on a layout with
+no 2x2 space. `Base::startingBase` now places them as the original (base.cpp). Test:
+`tests/test_og_starting_base.cpp`.
 
 OpenApoc picked uniformly among all buildings with a base layout, so it could start in sites the
 original never uses (Warehouse Three on map 1; Warehouses Two, Six and Nine on map 2; Warehouses

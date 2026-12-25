@@ -18,9 +18,9 @@
 #include "game/state/shared/agent.h"
 #include "game/state/shared/organisation.h"
 #include "library/strings_format.h"
+#include "library/xorshift.h"
 #include <algorithm>
 #include <climits>
-#include <random>
 
 namespace OpenApoc
 {
@@ -161,6 +161,7 @@ void Base::die(GameState &state, bool collapse)
 	auto lostBuilding = building;
 	building->base.clear();
 	building->owner = state.getGovernment();
+	state.updateOrganisationBuildings();
 	building.clear();
 
 	state.player_bases.erase(thisId);
@@ -393,82 +394,71 @@ sp<Facility> Base::getFacility(Vec2<int> pos) const
 	return nullptr;
 }
 
-static bool randomlyPlaceFacility(GameState &state, Base &base, StateRef<FacilityType> facility)
-{
+// The original places the starting facilities in this order (UFO2P 0xE3504), the large one
+// first, on the still empty layout (doc/bases-spec.md 8)
+static const std::vector<UString> STARTING_FACILITY_ORDER = {"FACILITYTYPE_VEHICLE_REPAIR_BAY",
+                                                             "FACILITYTYPE_LIVING_QUARTERS",
+                                                             "FACILITYTYPE_STORES",
+                                                             "FACILITYTYPE_MEDICAL_BAY",
+                                                             "FACILITYTYPE_BIOCHEMISTRY_LAB",
+                                                             "FACILITYTYPE_QUANTUM_PHYSICS_LAB",
+                                                             "FACILITYTYPE_ALIEN_CONTAINMENT",
+                                                             "FACILITYTYPE_WORKSHOP",
+                                                             "FACILITYTYPE_TRAINING_AREA",
+                                                             "FACILITYTYPE_PSI-GYM"};
 
-	std::vector<Vec2<int>> possible_positions;
-	for (int y = 0; y < base.SIZE; y++)
+// A starting facility as the original places it (UFO2P 0x157B0): from a random row down, the
+// first free corridor tile right of a random column; a large facility that does not fit there
+// tries the next row. After 100 failed tries the facility is left out.
+static void placeStartingFacility(GameState &state, Base &base, StateRef<FacilityType> facility)
+{
+	for (int attempt = 0; attempt < 100; attempt++)
 	{
-		for (int x = 0; x < base.SIZE; x++)
+		for (int y = randBoundsInclusive(state.rng, 0, Base::SIZE - 1); y < Base::SIZE; y++)
 		{
-			Vec2<int> position{x, y};
-			if (base.canBuildFacility(facility, position, true) == Base::BuildError::NoError)
+			for (int x = randBoundsInclusive(state.rng, 0, Base::SIZE - 1); x < Base::SIZE; x++)
 			{
-				possible_positions.push_back(position);
+				if (!base.corridors[x][y] || base.getFacility({x, y}))
+				{
+					continue;
+				}
+				if (base.canBuildFacility(facility, {x, y}, true) == Base::BuildError::NoError)
+				{
+					base.buildFacility(state, facility, {x, y}, true);
+					return;
+				}
+				break;
 			}
 		}
 	}
-	if (possible_positions.empty())
-	{
-		return false;
-	}
-	std::uniform_int_distribution<int> positionDistribution(0, (int)possible_positions.size() - 1);
-	auto position = possible_positions[positionDistribution(state.rng)];
-	if (base.canBuildFacility(facility, position, true) == Base::BuildError::NoError)
-	{
-		base.buildFacility(state, facility, position, true);
-		return true;
-	}
-	else
-	{
-		LogError("Position {0} in base in possible list but failed to build", position);
-		return false;
-	}
-}
-
-static bool tryToPlaceInitialFacilities(GameState &state, Base &base)
-{
-	for (auto &facilityTypePair : state.initial_facilities)
-	{
-		StateRef<FacilityType> facilityType{&state, facilityTypePair.first};
-		auto count = facilityTypePair.second;
-		for (unsigned int i = 0; i < count; i++)
-		{
-			if (!randomlyPlaceFacility(state, base, facilityType))
-			{
-				return false;
-			}
-		}
-	}
-	return true;
+	LogInfo("No room for starting facility {0}", facility.id);
 }
 
 void Base::startingBase(GameState &state)
 {
-	while (!tryToPlaceInitialFacilities(state, *this))
+	for (const auto &id : STARTING_FACILITY_ORDER)
 	{
-		LogInfo("Failed to place facilities, trying again");
-		// Cleanup the partially-placed base
-		for (int y = 0; y < this->SIZE; y++)
+		auto it = state.initial_facilities.find(id);
+		if (it == state.initial_facilities.end())
 		{
-			for (int x = 0; x < this->SIZE; x++)
-			{
-				this->destroyFacility(state, {x, y});
-			}
+			continue;
 		}
-		// There always must be a single 'access lift' base module even if everything else has been
-		// removed
-		if (this->facilities.size() > 1)
+		for (unsigned int i = 0; i < it->second; i++)
 		{
-			LogError("Failed to cleanup facilities after unsuccessful random place");
+			placeStartingFacility(state, *this, {&state, id});
 		}
-		if (this->facilities.empty())
+	}
+	// Any other starting facility (from a mod) after the original's
+	for (const auto &f : state.initial_facilities)
+	{
+		if (std::find(STARTING_FACILITY_ORDER.begin(), STARTING_FACILITY_ORDER.end(), f.first) !=
+		    STARTING_FACILITY_ORDER.end())
 		{
-			LogError("No access lift after facility cleanup after unsuccessful random place");
+			continue;
 		}
-		if (this->facilities[0]->type->fixed != true)
+		for (unsigned int i = 0; i < f.second; i++)
 		{
-			LogError("Remaining facility after cleanup not an access lift?");
+			placeStartingFacility(state, *this, {&state, f.first});
 		}
 	}
 }

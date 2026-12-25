@@ -82,6 +82,8 @@ only in the fork-only `ATVUFOMission` and in options that are not about play).
 | AllowNearbyVehicleLootPickup | all craft at the site take loot | yes for buildings, not UFOs | on (closer) | on |
 | AllowBuildingLootDeposit | leftover loot kept in the building | lost | off | on |
 | MarketOnRight | market stock on the right | on the left | off | on |
+| **Saves** | | | | |
+| Autosave | saves to the Autosave slot each new day in the city and at each battle's start | no autosave | off | (fork only) |
 
 Options kept on as help for the player, and options that are not about play, are at the end.
 
@@ -485,6 +487,25 @@ purchases or transfers; they carry only battle loot. (`0x8FC30`, `0x911E0`, `0x9
 - **Original:** market stock on the left, the base's on the right (worked out from the purchase
   code; confidence medium).
 - **Fork default:** off (it replaces the original's layout). **Upstream default:** on.
+- **Question:** none.
+
+## Saves
+
+### Autosave (`OpenApoc.NewFeature.Autosave`)
+- **What it does:** on: the game saves itself to the "Autosave" slot, which the load list shows
+  with the other saves (`SaveManager::autosave`, `savemanager.cpp`):
+  - at the start of each game day in the city, in the first city step of the new day
+    (`CityView::update`). Not on a night the city switches dimension at midnight: a save made
+    just before the switch would load without it. A day that ends during a battle saves in the
+    second city step after the battle, once the battle's results are in;
+  - at the start of each battle, once the pre-start screen's OK has placed the units
+    (`battleprestart.cpp`). Loading it starts the battle again from the beginning. A save in the
+    city just before the battle was not used: the event that started the battle (a base
+    defence, for one) is already gone in it, so loading it would skip the battle.
+  There is one slot; each autosave replaces the last. No quicksave or quickload key was added.
+- **Original:** no autosave. The city program keeps an unused routine that names the save
+  "Debug Autosave" (UFO2P `0xA5F20`); nothing calls it.
+- **Fork default:** off. **Upstream default:** no such option.
 - **Question:** none.
 
 ## City extras that became options

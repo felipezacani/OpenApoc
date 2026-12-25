@@ -14,8 +14,10 @@
 #include "game/ui/debugtools/debugmenu.h"
 #include "game/ui/general/difficultymenu.h"
 #include "game/ui/general/loadingscreen.h"
+#include "game/ui/general/messagebox.h"
 #include "game/ui/general/savemenu.h"
 #include "game/ui/tileview/cityview.h"
+#include "library/strings_format.h"
 #include "version.h"
 
 namespace OpenApoc
@@ -41,7 +43,24 @@ void MainMenu::updateSoundButton()
 	soundButton->setText(Options::audioMuteOption.get() ? "Sound: Off" : "Sound: On");
 }
 
-void MainMenu::begin() { fw().jukebox->play(JukeBox::PlayList::City); }
+void MainMenu::begin()
+{
+	fw().jukebox->play(JukeBox::PlayList::City);
+	// Told once, after settings from an older OpenApoc were brought up to date
+	const auto changed = Options::takeSettingsUpgradeChanges();
+	if (!changed.empty())
+	{
+		fw().stageQueueCommand(
+		    {StageCmd::Command::PUSH,
+		     mksp<MessageBox>(
+		         tr("Settings"),
+		         format(tr("Your settings came from an older OpenApoc. {0} options that change "
+		                   "the game from the original have been turned back off, so the game "
+		                   "plays as the original. You can turn them on again in More Options."),
+		                changed.size()),
+		         MessageBox::ButtonOptions::Ok)});
+	}
+}
 
 void MainMenu::pause() {}
 

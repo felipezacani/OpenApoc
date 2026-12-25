@@ -1,6 +1,7 @@
 #pragma once
 
 #include "framework/configfile.h"
+#include <vector>
 
 namespace OpenApoc::Options
 {
@@ -129,6 +130,7 @@ extern ConfigOptionBool optionCrewQuartersCollapseKills;
 extern ConfigOptionBool optionNightlySceneryRepair;
 extern ConfigOptionBool optionRescueWreckTowing;
 extern ConfigOptionBool optionVehicleWeaponToggle;
+extern ConfigOptionBool optionAutosave;
 
 extern ConfigOptionBool optionStunHostileAction;
 extern ConfigOptionBool optionRaidHostileAction;
@@ -166,5 +168,14 @@ extern ConfigOptionString modList;
 extern ConfigOptionString modPath;
 
 extern ConfigOptionBool asyncLoading;
+
+extern ConfigOptionInt settingsVersionOption;
+
+// Brings settings written by an older OpenApoc up to date, once (doc/openapoc-extras.md): the
+// options whose default became the original's behaviour go back to that default, unless the
+// command line sets them. Returns the keys it changed.
+std::vector<UString> upgradeSettings();
+// The keys the last upgradeSettings() changed, to tell the player once; empties the list
+std::vector<UString> takeSettingsUpgradeChanges();
 
 } // namespace OpenApoc::Options

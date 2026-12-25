@@ -259,6 +259,16 @@ bool SaveManager::specialSaveGame(SaveType type, const sp<GameState> gameState) 
 	return saveGame(manifest, gameState);
 }
 
+bool SaveManager::autosave(const sp<GameState> gameState) const
+{
+	if (!Options::optionAutosave.get())
+	{
+		return false;
+	}
+	LogInfo("Autosave at {0}", gameState->gameTime.getLongTimeString());
+	return specialSaveGame(SaveType::Auto, gameState);
+}
+
 std::vector<SaveMetadata> SaveManager::getSaveList() const
 {
 	auto dirString = Options::saveDirOption.get();

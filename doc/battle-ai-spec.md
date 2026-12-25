@@ -79,6 +79,16 @@ Nothing like it exists in OpenApoc.
   files to the save game.
 - **Load** (UFO2P `0xA6040`, called from the load routine `0xA49D0`): writes the three files back
   from the save.
+- **Saving in a battle** (TACP `0x78733`): the tactical save writes a fixed list of memory blocks
+  (the table at `0x27F00C`, 10 bytes an entry: size, address). Among them are the unit records
+  (`0x109ED0`, 70,800 bytes), which hold each organisation's enemy memory (section 7), and the 100 experience slots
+  (`0x276BD4`, 11,400 bytes), so a loaded battle carries on with what the AI knew. OpenApoc did
+  not save its AI's per-battle state; since 2026-12-25 `BattleAIOriginal::saveState` writes it as
+  text into the battle (`Battle::originalAIState`): the per-unit data (enemy memory, squad and unit
+  orders, the slots aimed at it, hit tallies, start position, squad, item fetch, reaction pause),
+  the experience slots, enemy groups, danger and visit maps, the turn's finished organisations and
+  units, and the AI's clock and cycles. The block graph is rebuilt from the loaded battle and a
+  squad or item pass under way starts again (`tests/test_og_battle_ai_save.cpp`).
 - **Battle start** (TACP `0x14AF0`): fills both weapon tables with 50, then loads `WEAPEXP.DAT`.
   If `BRAIN.DAT` is missing it rebuilds the model from `EXPERIEN.DAT` and writes `BRAIN.DAT`;
   otherwise it loads `BRAIN.DAT`.

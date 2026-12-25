@@ -10,6 +10,7 @@
 #include "framework/keycodes.h"
 #include "game/state/gamestate.h"
 #include "game/state/rules/battle/battlecommonimagelist.h"
+#include "game/state/savemanager.h"
 #include "game/state/shared/aequipment.h"
 #include "game/state/shared/agent.h"
 #include "game/ui/components/controlgenerator.h"
@@ -23,8 +24,13 @@ namespace OpenApoc
 
 std::shared_future<void> enterBattle(sp<GameState> state)
 {
-	auto loadTask =
-	    fw().threadPoolEnqueue([state]() -> void { Battle::enterBattle(*state.get()); });
+	auto loadTask = fw().threadPoolEnqueue(
+	    [state]() -> void
+	    {
+		    Battle::enterBattle(*state.get());
+		    // OpenApoc's autosave at the start of each battle, once the units are placed
+		    SaveManager().autosave(state);
+	    });
 
 	return loadTask;
 }

@@ -147,6 +147,7 @@ void dumpOptionsToLog()
 	dumpOption(optionCrewQuartersCollapseKills);
 	dumpOption(optionNightlySceneryRepair);
 	dumpOption(optionRescueWreckTowing);
+	dumpOption(optionAutosave);
 	dumpOption(optionVehicleWeaponToggle);
 
 	dumpOption(optionStunHostileAction);
@@ -485,6 +486,9 @@ ConfigOptionBool optionRescueWreckTowing("OpenApoc.NewFeature", "RescueWreckTowi
                                          tr("Rescue craft tow crashed vehicles home"), false);
 ConfigOptionBool optionVehicleWeaponToggle("OpenApoc.NewFeature", "VehicleWeaponToggle",
                                            tr("Vehicle weapons can be switched off"), false);
+ConfigOptionBool optionAutosave("OpenApoc.NewFeature", "Autosave",
+                                tr("Save the game at the start of each day and each battle"),
+                                false);
 ConfigOptionBool optionStunHostileAction("OpenApoc.Mod", "StunHostileAction",
                                          tr("Stunning hurts relationships"), false);
 ConfigOptionBool optionRaidHostileAction("OpenApoc.Mod", "RaidHostileAction",
@@ -562,5 +566,74 @@ ConfigOptionString modPath("Game", "ModPath", tr("Directory containing mods"), "
 ConfigOptionBool asyncLoading("Game", "ASyncLoading",
                               tr("Load in background while displaying animated loading screen"),
                               true);
+
+ConfigOptionInt settingsVersionOption("Framework", "SettingsVersion",
+                                      tr("Version of the settings file, kept by the game"), 0);
+
+namespace
+{
+// 1: the options below default to the original's behaviour (off); files written before had them
+// on, as OpenApoc's defaults then were
+const int CURRENT_SETTINGS_VERSION = 1;
+const std::vector<const ConfigOptionBool *> UPGRADE_DEFAULTED_OPTIONS = {
+    &optionAllowUnloadingClips,
+    &optionAllowAttackingOwnedVehicles,
+    &optionAllowBuildingLootDeposit,
+    &optionAllowForceFiringParallel,
+    &optionAllowManualCargoFerry,
+    &optionAllowManualCityTeleporters,
+    &optionAllowSoldierTaxiUse,
+    &optionAlternateVehicleShieldSound,
+    &optionArmoredRoads,
+    &optionCallExistingFerry,
+    &optionDGCrashingVehicles,
+    &optionFallingGroundVehicles,
+    &optionFuelCrashingVehicles,
+    &optionFerryChecksRelationshipWhenBuying,
+    &optionGravliftLineOfFire,
+    &optionGravliftSounds,
+    &optionInstantExplosionDamage,
+    &optionLoadSameAmmo,
+    &optionMarketRight,
+    &optionNoInstantThrows,
+    &optionVanillaCityControls,
+    &optionRunAndKneel,
+    &optionStoreDroppedEquipment,
+};
+std::vector<UString> upgradeChanges;
+} // anonymous namespace
+
+std::vector<UString> upgradeSettings()
+{
+	upgradeChanges.clear();
+	if (settingsVersionOption.get() >= CURRENT_SETTINGS_VERSION)
+	{
+		return upgradeChanges;
+	}
+	for (auto *option : UPGRADE_DEFAULTED_OPTIONS)
+	{
+		const auto key = option->getKey();
+		if (config().givenOnCommandLine(key))
+		{
+			continue;
+		}
+		const bool before = option->get();
+		config().resetToDefault(key);
+		if (option->get() != before)
+		{
+			LogWarning("Settings from an older OpenApoc: \"{0}\" is back to its default", key);
+			upgradeChanges.push_back(key);
+		}
+	}
+	config().set(settingsVersionOption.getKey(), CURRENT_SETTINGS_VERSION);
+	return upgradeChanges;
+}
+
+std::vector<UString> takeSettingsUpgradeChanges()
+{
+	auto changes = std::move(upgradeChanges);
+	upgradeChanges.clear();
+	return changes;
+}
 
 } // namespace OpenApoc::Options

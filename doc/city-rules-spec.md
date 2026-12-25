@@ -235,6 +235,21 @@ OpenApoc used `<=` and sent every non-UFO into a physics fall that ploughs throu
 and the landing search covers the whole map instead of 10 tiles. Ground vehicles stop where they
 are.
 
+**Checked end to end** (2026-12-25, `tests/test_og_ufo_intercept.cpp`). A new game, stepped 6
+ticks an update as the city screen steps at its fastest normal speed: a Phoenix Hovercar ordered
+to attack an Alien Scout, and the Valkyrie ordered to attack an Alien Probe, each damage the UFO,
+bring it down, see it land as a wreck with "UFO crash landed", and the Valkyrie with soldiers
+aboard then starts the recovery. Nothing in the chain was broken. The end-to-end harness never
+downed a UFO for other reasons: its only interceptors were the two Phoenix Hovercars; it stepped
+the city 288 ticks (2 seconds) an update whenever it was not in turbo, while the city screen
+steps 1 to 6; its UFOs came in escorted groups that destroyed a lone hovercar; and a damaged UFO
+above its crash constitution flew off through a dimension gate and came back repaired. A Valkyrie
+against an Alien Transporter took it from 400 to 193 (crash constitution 150) before retreating
+home at 8 health. In 2 of 40 seeded fights the UFO was destroyed while gliding down, by a stray
+hit from the fight going on around it. The original does the same: the projectile's vehicle scan
+(around `0x55651`-`0x557FA`) tests only the vehicle's height span and shape, and the hit routine
+`0x57A80` has no going-down check, so a vehicle going down can still be hit and destroyed.
+
 **Wrecks** (`0x39E84`, `0x39A41`-`0x39B84`). A wreck's timer is 50 + random(75) steps of 500
 original ticks (a step counter that falls by one every 2 game ticks, at every game speed), so it
 lasts 11.6 to 28.9 game minutes, the same for every type; then it explodes and is removed, and

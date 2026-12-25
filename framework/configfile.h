@@ -37,6 +37,8 @@ class ConfigFile
 	void set(const UString &key, const float value);
 	// Sets the option back to its default value; returns false for an unknown option or a flag
 	bool resetToDefault(const UString &key);
+	// Returns true if the option was given a value on the command line
+	bool givenOnCommandLine(const UString &key) const;
 
 	void addOptionString(const UString section, const UString longName, const UString shortName,
 	                     const UString description, const UString defaultValue);

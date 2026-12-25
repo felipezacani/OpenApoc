@@ -1,6 +1,7 @@
 #include "forms/ui.h"
 #include "framework/configfile.h"
 #include "framework/framework.h"
+#include "framework/options.h"
 #include "game/ui/boot.h"
 #include "game/ui/components/controlgenerator.h"
 #include "game/ui/general/transactioncontrol.h"
@@ -16,6 +17,7 @@ int main(int argc, char *argv[])
 	{
 		return EXIT_FAILURE;
 	}
+	Options::upgradeSettings();
 	LogInfo("Starting OpenApoc \"{0}\"", OPENAPOC_VERSION);
 
 	{

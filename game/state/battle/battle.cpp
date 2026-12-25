@@ -2147,6 +2147,13 @@ void Battle::update(GameState &state, unsigned int ticks)
 		if (!originalAI)
 		{
 			originalAI = mksp<BattleAIOriginal>();
+			// A loaded battle: the AI carries on with what it knew when the game was saved
+			if (!originalAIState.empty() && !originalAI->restoreState(state, originalAIState))
+			{
+				LogWarning("The saved battle AI state is not understood; the AI starts afresh");
+				originalAI = mksp<BattleAIOriginal>();
+			}
+			originalAIState.clear();
 		}
 		originalAI->update(state, ticks);
 	}

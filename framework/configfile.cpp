@@ -65,6 +65,8 @@ class ConfigFileImpl
 	std::map<UString, OptionValue> parsedValues;
 	// Flags given on the command line
 	std::set<UString> setFlags;
+	// Options given a value on the command line
+	std::set<UString> commandLineKeys;
 	bool parsed;
 	std::vector<UString> positionalArgNames;
 	UString programName;
@@ -234,6 +236,7 @@ class ConfigFileImpl
 				return false;
 			}
 			parsedValues[option->key] = parsedValue;
+			commandLineKeys.insert(option->key);
 		}
 		return true;
 	}
@@ -293,6 +296,11 @@ class ConfigFileImpl
 	template <typename T> void set(const UString &key, const T value)
 	{
 		this->modifiedOptions[key] = value;
+	}
+
+	bool givenOnCommandLine(const UString &key) const
+	{
+		return commandLineKeys.find(key) != commandLineKeys.end();
 	}
 
 	bool resetToDefault(const UString &key)
@@ -633,6 +641,10 @@ void ConfigFile::set(const UString &key, const int value) { this->pimpl->set(key
 void ConfigFile::set(const UString &key, const bool value) { this->pimpl->set(key, value); }
 void ConfigFile::set(const UString &key, const float value) { this->pimpl->set(key, value); }
 bool ConfigFile::resetToDefault(const UString &key) { return this->pimpl->resetToDefault(key); }
+bool ConfigFile::givenOnCommandLine(const UString &key) const
+{
+	return this->pimpl->givenOnCommandLine(key);
+}
 
 void ConfigFile::addOptionString(const UString section, const UString longName,
                                  const UString shortName, const UString description,

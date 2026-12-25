@@ -3,6 +3,8 @@
 #include "framework/framework.h"
 #include "framework/image.h"
 #include "framework/serialization/serialize.h"
+#include "game/state/battle/ai/battleaioriginal.h"
+#include "game/state/battle/battle.h"
 #include "game/state/gamestate.h"
 #include "game/state/gamestate_serialize_generated.h"
 #include "game/state/rules/city/scenerytiletype.h"
@@ -453,6 +455,11 @@ bool GameState::loadGame(const UString &path)
 
 bool GameState::serialize(SerializationArchive *archive) const
 {
+	// The original battle AI keeps its per-battle state as text in the battle
+	if (current_battle && current_battle->originalAI)
+	{
+		current_battle->originalAIState = current_battle->originalAI->saveState();
+	}
 	try
 	{
 		GameState defaultState;

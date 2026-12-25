@@ -40,6 +40,7 @@
 #include "game/state/rules/city/vammotype.h"
 #include "game/state/rules/city/vehicletype.h"
 #include "game/state/rules/city/vequipmenttype.h"
+#include "game/state/savemanager.h"
 #include "game/state/shared/agent.h"
 #include "game/state/shared/organisation.h"
 #include "game/state/shared/projectile.h"
@@ -2217,6 +2218,14 @@ void CityView::update()
 				return;
 			}
 		}
+	}
+
+	// OpenApoc's autosave at the start of each day in the city; not on a night the city switches
+	// dimension above, as a save made before the switch would load without it. A day that ends
+	// in a battle is handled in the frame after the battle's (dayEndedAfterBattle above).
+	if (dayEnded && !afterBattle)
+	{
+		SaveManager().autosave(state);
 	}
 
 	this->drawCity = true;
