@@ -113,14 +113,21 @@ UString readString(const JsonValue *section, const UString &key, const UString &
 	return v && v->isString() ? v->string : defaultValue;
 }
 
-// A new game, as the difficulty menu starts one; extraRules runs once the rules are loaded
-sp<GameState> newGameState(const JsonValue &config, std::function<void(GameState &)> extraRules)
+// A new game, as the difficulty menu starts one; extraRules runs once the rules are loaded. Null
+// when the game's rules did not load (no human city), with the reason in error.
+sp<GameState> newGameState(const JsonValue &config, std::function<void(GameState &)> extraRules,
+                           UString &error)
 {
 	auto difficulty = member(&config, "difficulty");
 	auto state = mksp<GameState>();
 	state->difficulty = difficulty && difficulty->isNumber() ? (int)difficulty->number : 2;
 	state->difficulty = std::clamp(state->difficulty, 0, 4);
 	state->loadMods();
+	if (state->cities.find(VEHICLE_CITY_SOURCE) == state->cities.end())
+	{
+		error = "The game data did not load: check the mod path (Game.ModPath) and the log";
+		return nullptr;
+	}
 	if (extraRules)
 	{
 		extraRules(*state);
@@ -382,8 +389,12 @@ void buildGroundArena(const JsonValue &config, ArenaResult &result)
 		result.error = format("{0} has no \"ground\" section", CONFIG_PATH);
 		return;
 	}
-	auto state = newGameState(config, nullptr);
 	auto &error = result.error;
+	auto state = newGameState(config, nullptr, error);
+	if (!state)
+	{
+		return;
+	}
 
 	StateRef<Organisation> enemy;
 	auto enemySide = member(ground, "enemy");
@@ -682,8 +693,12 @@ void buildVehicleArena(const JsonValue &config, ArenaResult &result)
 		result.error = format("{0} has no \"vehicle\" section", CONFIG_PATH);
 		return;
 	}
-	auto state = newGameState(config, addVehicleArenaCity);
 	auto &error = result.error;
+	auto state = newGameState(config, addVehicleArenaCity, error);
+	if (!state)
+	{
+		return;
+	}
 	auto city = state->cities[VEHICLE_CITY_ID];
 
 	// No dimension gates in the arena, and no invasion of the real city meanwhile
