@@ -2,6 +2,7 @@
 #include "framework/framework.h"
 #include "framework/sound.h"
 #include "game/state/battle/battleitem.h"
+#include "game/state/battle/battlemappart.h"
 #include "game/state/battle/battleunit.h"
 #include "game/state/gamestate.h"
 #include "game/state/rules/aequipmenttype.h"
@@ -27,6 +28,25 @@ static const std::map<int, Vec2<int>> dir_facing_map = {{0, {0, -1}}, {1, {1, -1
 static const std::list<Vec3<float>> angles = {
     {0, -1, 0}, {1, -1, 0}, {1, 0, 0}, {1, 1, 0}, {0, 1, 0}, {-1, 1, 0}, {-1, 0, 0}, {-1, -1, 0},
 };
+
+// A ground part that is a floor, or any feature: what stops a flyer leaving its tile straight
+// down outside a lift column (doc/battle-maps-spec.md 9)
+bool hasFloorOrFeature(const Tile *t)
+{
+	for (auto &o : t->ownedObjects)
+	{
+		if (o->getType() != TileObject::Type::Ground && o->getType() != TileObject::Type::Feature)
+		{
+			continue;
+		}
+		auto mp = std::static_pointer_cast<TileObjectBattleMapPart>(o)->getOwner();
+		if (mp->isAlive() && (o->getType() == TileObject::Type::Feature || mp->type->floor))
+		{
+			return true;
+		}
+	}
+	return false;
+}
 } // namespace
 
 BattleUnitTileHelper::BattleUnitTileHelper(TileMap &map, BattleUnitType type, bool allowJumping)
@@ -384,9 +404,44 @@ bool BattleUnitTileHelper::canEnterTile(Tile *from, Tile *to, bool allowJumping,
 			return true;
 		}
 	}
+	// A step straight up or down where both tiles hold a lift part is a lift step: a floor or
+	// a feature in either tile does not stop it (doc/battle-maps-spec.md 9)
+	bool liftColumn = false;
+	bool fromHasLiftPart = from->hasLift;
+	if (fromPos.x == toPos.x && fromPos.y == toPos.y && fromPos.z != toPos.z)
+	{
+		bool toHasLiftPart = to->hasLift;
+		if (large)
+		{
+			fromHasLiftPart =
+			    fromHasLiftPart || fromX1->hasLift || fromY1->hasLift || fromXY1->hasLift;
+			toHasLiftPart = toHasLiftPart || toX1->hasLift || toY1->hasLift || toXY1->hasLift;
+		}
+		liftColumn = fromHasLiftPart && toHasLiftPart;
+	}
+
 	// STEP 03.02: Check if using lift to go down properly
 	if (toPos.z < fromPos.z)
 	{
+		// Straight down out of a lift into a tile without one: never for a walker, and for a
+		// flyer only when its tile has neither a floor nor a feature
+		if (fromPos.x == toPos.x && fromPos.y == toPos.y && fromHasLiftPart && !liftColumn)
+		{
+			if (!flying)
+			{
+				return false;
+			}
+			bool floored = hasFloorOrFeature(from);
+			if (large)
+			{
+				floored = floored || hasFloorOrFeature(fromX1) || hasFloorOrFeature(fromY1) ||
+				          hasFloorOrFeature(fromXY1);
+			}
+			if (floored)
+			{
+				return false;
+			}
+		}
 		// If going down and in a lift, we can only go strictly down
 		if (fromPos.x != toPos.x || fromPos.y != toPos.y)
 		{
@@ -461,8 +516,9 @@ bool BattleUnitTileHelper::canEnterTile(Tile *from, Tile *to, bool allowJumping,
 			}
 		}
 
-		// STEP 04.02: Check if we will not bump our head upon departure
-		if (large)
+		// STEP 04.02: Check if we will not bump our head upon departure (not in a lift column:
+		// the floor above is the next lift tile's)
+		if (large && !liftColumn)
 		{
 			// Will we bump our head when leaving current spot?
 			// Check four tiles above our "from"'s head
@@ -474,7 +530,7 @@ bool BattleUnitTileHelper::canEnterTile(Tile *from, Tile *to, bool allowJumping,
 				return false;
 			}
 		}
-		else
+		else if (!large && !liftColumn)
 		{
 			// Will we bump our head when leaving current spot?
 			// Check tile above our "from"'s head
@@ -842,9 +898,9 @@ bool BattleUnitTileHelper::canEnterTile(Tile *from, Tile *to, bool allowJumping,
 			{
 				// Do not have to check for units because we already did in STEP 01
 
-				// Cannot descend if on solid ground
-				if (from->solidGround || fromX1->solidGround || fromY1->solidGround ||
-				    fromXY1->solidGround)
+				// Cannot descend if on solid ground, unless in a lift column
+				if (!liftColumn && (from->solidGround || fromX1->solidGround ||
+				                    fromY1->solidGround || fromXY1->solidGround))
 				{
 					return false;
 				}
@@ -1012,8 +1068,8 @@ bool BattleUnitTileHelper::canEnterTile(Tile *from, Tile *to, bool allowJumping,
 			{
 				// Do not have to check for units because we already did in STEP 01
 
-				// Cannot descend if on solid ground
-				if (from->solidGround)
+				// Cannot descend if on solid ground, unless in a lift column
+				if (!liftColumn && from->solidGround)
 				{
 					return false;
 				}
