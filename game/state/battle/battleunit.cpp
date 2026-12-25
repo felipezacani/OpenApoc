@@ -2255,18 +2255,12 @@ bool BattleUnit::handleCollision(GameState &state, Collision &c)
 		{
 			// The unit fired at had its chance to react when the shot was fired
 			notifyHit(position - glm::normalize(projectile->velocity) * 1.41f);
-			if (projectile->firerUnit)
+			// Accuracy experience only for a hit on the unit fired at (0x5D90E)
+			if (projectile->firerUnit && projectile->trackedUnit &&
+			    projectile->trackedUnit.id == id)
 			{
-				if (projectile->firerUnit->experience.accuracyHits < 40)
-				{
-					projectile->firerUnit->experience.accuracyHits++;
-				}
-				if (state.current_battle->mode == Battle::Mode::TurnBased &&
-				    state.current_battle->interruptUnits.find(projectile->firerUnit) !=
-				        state.current_battle->interruptUnits.end())
-				{
-					projectile->firerUnit->experience.reactionHits++;
-				}
+				projectile->firerUnit->experience.accuracyHits +=
+				    getAccuracyExperience(*projectile);
 			}
 			// Shooting at X-COM makes a side X-COM's enemy for the battle; only a shot aimed at
 			// this unit counts (doc/battle-end-spec.md section 10)
@@ -5138,61 +5132,97 @@ void BattleUnit::sendAgentEvent(GameState &state, GameEventType type, bool check
 	}
 }
 
+int BattleUnit::getAccuracyExperience(const Projectile &projectile)
+{
+	// 0x5D927: the path the projectile has flown, counted as the original's projectile ages: 2 a
+	// step along an axis, 3 a diagonal step, 3 more a step that changes height, with 40 height
+	// units a level (OpenApoc's voxels: 24 a tile across, 20 a level); a guided projectile counts a
+	// quarter; at least 1
+	Vec3<float> path = {0.0f, 0.0f, 0.0f};
+	if (projectile.velocity != Vec3<float>{0.0f, 0.0f, 0.0f})
+	{
+		path = glm::normalize(projectile.velocity) * projectile.age;
+	}
+	const float a = std::abs(path.x);
+	const float b = std::abs(path.y);
+	const float c = std::abs(path.z) * 2.0f;
+	const float high = std::max(a, b);
+	const float low = std::min(a, b);
+	const int steps = (int)(high > c ? 2.0f * high + low + 3.0f * c : 2.0f * c + 3.0f * high + low);
+	int gain = steps / 24 / 8;
+	if (projectile.type == Projectile::Type::Missile)
+	{
+		gain /= 4;
+	}
+	return std::max(1, gain);
+}
+
+void BattleUnit::noteTargetChoice(GameState &state, const BattleUnit *choice)
+{
+	// 0x68151, 0x681FC: when the choice is a target other than the last one, each hand holding a
+	// weapon (a gun, grenade or popper) adds one to the reaction experience
+	if (choice && experience.automaticTarget.id != choice->id)
+	{
+		for (auto &item : {agent->rightHandItem, agent->leftHandItem})
+		{
+			if (item && (item->type->type == AEquipmentType::Type::Weapon ||
+			             item->type->type == AEquipmentType::Type::Grenade ||
+			             item->type->type == AEquipmentType::Type::Popper))
+			{
+				experience.reactionHits++;
+			}
+		}
+	}
+	if (choice)
+	{
+		experience.automaticTarget = {&state, choice->id};
+	}
+	else
+	{
+		experience.automaticTarget.clear();
+	}
+}
+
 void BattleUnit::processExperience(GameState &state)
 {
-	if (!agent->type->canTrain)
+	// 0xB2510, for the player's living units that can train (doc/combat-experience-spec.md); the
+	// original's scales: miss figure 100 - accuracy, stamina / 10, bravery / 10
+	if (!agent->type->canTrain || owner != state.getPlayer() || isDead())
 	{
 		return;
 	}
-	if (agent->current_stats.accuracy < 96 && experience.accuracyHits > 0)
+	auto &stats = agent->current_stats;
+	// Accuracy: the miss figure above 4 shrinks by (hits / 4)%, hits capped at 40
 	{
-		int gain = (int)std::ceil((96 - agent->current_stats.accuracy) / 100.0 *
-		                          (experience.accuracyHits / 4));
-		agent->current_stats.accuracy = std::min(96, agent->current_stats.accuracy + gain);
+		const int hits = std::min(experience.accuracyHits, 40);
+		const int miss = std::max(0, 100 - stats.accuracy - 4) * (100 - hits / 4) / 100 + 4;
+		stats.accuracy = 100 - miss;
 	}
-	if (agent->current_stats.reactions < 100 && experience.reactionHits > 0 &&
-	    agent->current_stats.reactions > 0)
+	// Stamina gains g = experience / maximum stamina, to at most 200 (OpenApoc's 2000)
+	const int staminaGain =
+	    stats.stamina >= 10 ? experience.staminaSpent / 10 / (stats.stamina / 10) : 0;
+	stats.stamina = std::min(2000, stats.stamina + staminaGain * 10);
+	// Speed gains min(g / 2, 5), to at most 100. The original adds this to the battle's working
+	// copy of speed, which is not saved, so speed never rises: an original bug, not copied
+	stats.speed = std::min(100, stats.speed + std::min(staminaGain / 2, 5));
+	// Reactions gain min(counter / reactions, 5), to at most 100
+	if (stats.reactions > 0)
 	{
-		int gain = std::min(experience.reactionHits / agent->current_stats.reactions, 5);
-		agent->current_stats.reactions = std::min(100, agent->current_stats.reactions + gain);
+		stats.reactions =
+		    std::min(100, stats.reactions + std::min(experience.reactionHits / stats.reactions, 5));
 	}
-	int displayStamina = agent->current_stats.getDisplayStaminaValue();
-	int staminaXP = experience.staminaSpent / 20;
-	if (staminaXP > 0 && displayStamina > 0)
+	// Health and its maximum gain min(kill score / 15, 2), each to at most 100
 	{
-		int rawGain = staminaXP / displayStamina;
-		if (rawGain > 0)
-		{
-			if (agent->current_stats.speed < 100)
-			{
-				agent->current_stats.speed =
-				    std::min(100, agent->current_stats.speed + std::min(rawGain, 5));
-			}
-			if (agent->current_stats.stamina < 2000)
-			{
-				agent->current_stats.stamina =
-				    std::min(2000, agent->current_stats.stamina + rawGain * 10);
-			}
-		}
+		const int gain = std::min(experience.killScore / 15, 2);
+		stats.health = std::min(100, stats.health + gain);
+		agent->modified_stats.health = std::min(100, agent->modified_stats.health + gain);
 	}
-	if (experience.killScore > 0)
+	// Bravery gains 10 when the kill score / (bravery / 10) is over 5, from 10 to 90
 	{
-		if (agent->current_stats.health < 100)
+		const int bravery = stats.bravery / 10;
+		if (bravery != 0 && bravery < 10 && experience.killScore / bravery > 5)
 		{
-			int healthGain = experience.killScore >= 30 ? 2 : (experience.killScore >= 15 ? 1 : 0);
-			healthGain = std::min(healthGain, 100 - agent->current_stats.health);
-			agent->current_stats.health += healthGain;
-			agent->modified_stats.health += healthGain;
-		}
-		if (agent->current_stats.bravery < 100)
-		{
-			bool gain = agent->current_stats.bravery <= 0
-			                ? true
-			                : experience.killScore * 2 > agent->current_stats.bravery;
-			if (gain)
-			{
-				agent->current_stats.bravery = std::min(100, agent->current_stats.bravery + 10);
-			}
+			stats.bravery = (bravery + 1) * 10;
 		}
 	}
 	agent->updateModifiedStats();

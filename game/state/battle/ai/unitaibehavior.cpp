@@ -1033,6 +1033,7 @@ sp<BattleUnit> UnitAIBehavior::chooseTarget(GameState &state, BattleUnit &u,
 		best = v.shared_from_this();
 		bestScore = score;
 	}
+	u.noteTargetChoice(state, best.get());
 	return best;
 }
 

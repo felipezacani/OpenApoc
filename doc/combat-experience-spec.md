@@ -1,4 +1,4 @@
-# Combat experience: behaviour of the original game (CD v1.0)
+# Combat experience: behaviour of the original game
 
 Reverse-engineered behaviour notes, written from analysis of the original executables. They contain
 no original code, decompiler output or disassembly; the raw analysis artifacts stay in the private
@@ -14,8 +14,9 @@ reverse-engineering workspace and must not be copied into OpenApoc.
   routine (GOG `0xB2510`) and the result writer (GOG `0x156A0`) use the same data, record offsets
   and constants; the builds differ only in how the compiler encoded them. Everything below holds
   for the patched build too, including the speed bug.
-- Method: static analysis in Ghidra 12.0.4 of an ELF made by `tools/le2elf.py`. Function names
-  below are this project's Ghidra addresses (CD build), for re-finding the code, not for copying.
+- Method: static analysis in Ghidra 12.0.4 of an ELF made by `tools/le2elf.py`. Addresses in
+  "Where it happens" are CD build addresses; the accuracy accrual, the reaction counter, the speed
+  field and every address marked GOG are GOG addresses (checked 2026-12-25).
 
 ## Where it happens
 
@@ -42,23 +43,38 @@ unless marked "original units".
 
 ## Rules
 
-### Accuracy (formula confidence: high; accrual: medium)
-- Hit counter is capped at 40 **at conversion time**.
-- Gain = `ceil((96 - accuracy) * floor(hits / 4) / 100)`, never above 96.
-  (The original stores accuracy inverted and truncates the stored value, which is what produces
-  the ceiling on the displayed value.)
-- **Accrual differs from "+1 per hit"**: the only place the counter grows adds
-  `max(1, floor(floor(P / 24) / 8))` per event, divided by a further 4 (still minimum 1) for some
-  weapon/projectile class flagged in a per-type table. `P` is the integer part of a 16.16 field of
-  the projectile (offset `0x156`). Likely distance travelled (24 = voxels per tile?), which would
-  make long-range hits worth more. **Not yet confirmed** what `P` is, nor which class is divided by 4,
-  nor that the event is a hit rather than any shot.
+### Accuracy (confidence: high, checked in the GOG build 2026-12-25)
+- The counter (unit +0x8C) is capped at 40 **at conversion time** (`0xB257D`), not as it grows.
+- Gain: the original stores a miss figure m = 100 - accuracy. Above 4 it shrinks by
+  floor(hits / 4) percent: m = floor(max(0, m - 4) x (100 - floor(hits / 4)) / 100) + 4. On the
+  displayed value that is `ceil((96 - accuracy) * floor(hits / 4) / 100)`. An accuracy above 96 is
+  brought back to 96 (the `max(0, m - 4)`), even with no hits.
+- **Accrual (GOG `0x5D90E`..`0x5D979`).** In the projectile's flight routine, when the projectile
+  meets a unit and that unit is the one it was fired at (projectile +0x13A, the target unit; -1 for
+  a shot at a tile) and the firer still exists (projectile +0x15A), the firer's counter grows by
+  `max(1, floor(floor(P / 24) / 8))`, divided by 4 first (still at least 1) when the payload is
+  guided (payload record +0xC, OpenApoc's `guided`). A hit on any other unit, or from a shot at a
+  tile, gives nothing.
+- **P is the projectile's age** (projectile +0x158, a 16-bit counter set to 0 at launch,
+  `0x5C7E4`): the same counter the flight compares with the payload's range (payload +0x12, `ttl`,
+  at `0x5E1C6`). Every step of the flight adds to it: 2 for a step along one horizontal axis, 3 for
+  a diagonal step, and 3 more for a step that also changes height (the line set-up is `0x1ED10` and
+  `0x1EF90`; the steps are at `0x5D2CC`..`0x5D4A7`). Positions are 24 units a tile across and 40
+  units a level in height. For a straight path of a, b, c units (|x|, |y|, |height|), with
+  high = max(a, b) and low = min(a, b): P = 2 high + low + 3c when high > c, else 2c + 3 high + low.
+  So a straight horizontal hit gives about one point per 4 tiles flown, at least 1.
 
-### Reactions (formula confidence: high; accrual: low)
-- Gain = `min(floor(reaction_count / reactions), 5)`, stat capped at 100.
-- No guard for reactions = 0 in the original (would divide by zero).
-- The counter is incremented in weapon-firing code next to per-hand timer setup. Whether it
-  counts reaction **shots** or reaction **hits**, and whether it is turn-based only, is unresolved.
+### Reactions (confidence: high, GOG build)
+- Gain = `min(floor(reaction_count / reactions), 5)`, stat capped at 100 (`0xB2616`).
+- No guard for reactions = 0 in the original (would divide by zero); not copied.
+- **The counter (unit +0x6E)** is raised only in the engine's target choice (`0x67B60`), at
+  `0x68151` and `0x681FC`: by one for each hand whose item is of the weapon class (class 1 of the
+  equipment record: guns, launchers, grenades and the popper bomb), each time the choice picks a
+  target other than the unit's current automatic target (+0x258). The choice then stores the new
+  target (+0x258, `0x68550`; -1 when there is none, `0x684B0`), so choosing the same target again
+  adds nothing, and a target after none counts again. It counts target acquisitions, in both real
+  time and turn-based play (the choice runs every 36 units, when a reaction starts, and for berserk
+  units; doc/aim-and-cap-spec.md A.1.7 and A.4), not shots or hits.
 
 ### Stamina (confidence: high)
 - XP = stamina points actually drained during the battle, in original units (0..200 scale): drained
@@ -67,13 +83,19 @@ unless marked "original units".
 - Gain (original units) `g = floor(XP / max_stamina)`; max stamina += `g`, capped at 200 (display 100).
 - No per-mission cap on the stamina gain itself.
 
-### Speed (confidence: high for v1.0 CD build)
+### Speed (confidence: high, both builds)
 - The original computes `min(floor(g / 2), 5)` from the same `g` as stamina, capped at 100, **but
-  adds it to a battle-only working field** (the per-turn value derived from speed, reset to
-  speed / 4 each turn), not to the persistent speed stat. The result file only saves the persistent
-  field, and nothing copies the working field back. **In CD v1.0, combat never raises speed.**
-- Intended rule (what the code was evidently meant to do): speed += `min(floor(g / 2), 5)`.
-- Check the patched Steam/GOG build before deciding which behaviour "vanilla" means.
+  adds it to a battle-only working field** (+0x5A: the per-turn value derived from speed, reset to
+  speed / 4 each turn), not to the persistent speed stat (+0x58). The result file only saves +0x58
+  (`0x15766`), and nothing copies the working field back. **In both CD v1.0 and the GOG release,
+  combat never raises speed.**
+- Intended rule (what the code was evidently meant to do): speed += `min(floor(g / 2), 5)`, at
+  most 100.
+- **Decision (2026-12-25): original bug, not copied.** The routine computes a gain, caps it at 5
+  and caps the stat at 100, exactly as it does for the stats it really raises; the only thing wrong
+  is the field it writes, which is the working copy that sits next to the stat in the record and is
+  thrown away at the end of the battle. A gain computed and capped like this was meant to be kept.
+  OpenApoc applies the intended rule: speed += `min(floor(g / 2), 5)`, at most 100.
 
 ### Health (confidence: high)
 - Kill score = sum of the score values of enemies this unit killed.
@@ -81,35 +103,62 @@ unless marked "original units".
   capped at 100.
 
 ### Bravery (confidence: high)
-- Only if bravery is not 0 and bravery < 100.
-- Gain of +10 if `floor(kill_score / (bravery / 10)) > 5`, i.e. `kill_score >= 0.6 * bravery`.
+- The original stores bravery / 10 (0 to 10). Only if that is not 0 and below 10.
+- Gain of +10 if `floor(kill_score / (bravery / 10)) > 5`, i.e. `kill_score >= 0.6 * bravery`
+  (`0xB2690`).
 - UFOpaedia states "kill score / bravery > 0.5"; the binary's threshold is effectively 0.6 because
   of integer division on the stored (bravery / 10) value.
 
 ### Not trained from combat
 - Strength and psi stats are not touched by the experience routine.
 
-## Comparison with OpenApoc (master @ d06cc102, `BattleUnit::processExperience`)
+## Comparison with OpenApoc
 
-| Rule | Original CD v1.0 | OpenApoc | Match |
+Fixed 2026-12-25 (fork branch `feat/e2e-misc`); `BattleUnit::processExperience`,
+`BattleUnit::getAccuracyExperience`, `BattleUnit::noteTargetChoice` (game/state/battle/battleunit.cpp),
+called from `BattleUnit::handleCollision` and `UnitAIBehavior::chooseTarget`. Test:
+tests/test_og_combat_experience.cpp.
+
+| Rule | Original (GOG) | OpenApoc before | OpenApoc now |
 |---|---|---|---|
-| Eligibility | alive, player side, not android | `canTrain` only (called for living agents) | likely |
-| Accuracy gain formula | as above | same | yes |
-| Accuracy XP per event | `max(1, P/24/8)` (/4 for a class) | +1 per hit | **no** (needs `P` identified) |
-| Hit cap 40 | at conversion | at accrual (+1 steps, equivalent for +1) | yes for +1 |
-| Reactions gain | `min(rh / reactions, 5)` | same, guarded for 0 | yes |
-| Reactions accrual | firing code, shot vs hit unresolved | TB only, on hit while interrupting | unverified |
-| Stamina gain | `floor(XP / max_stamina)` orig. units | `(spent/20) / displayStamina`, `*10` internal | yes (same scale) |
-| Speed gain | lost in v1.0 (intended `min(g/2, 5)`) | `min(g, 5)` | **no** |
-| Health | `min(K/15, 2)` to current and max | +1 at 15-29, +2 at 30+, to current and modified | yes |
-| Bravery threshold | `K >= 0.6 * B`, none if B = 0 | `2K > B`, gains if B <= 0 | **no** |
+| Eligibility | alive, player side, not android | `canTrain` only | as the original |
+| Accuracy gain | as above, above 96 back to 96 | same, but no change above 96 | as the original |
+| Accuracy XP per event | `max(1, P / 24 / 8)`, / 4 guided, on a hit on the unit fired at | +1 per hit on any unit | as the original (P below) |
+| Accuracy cap 40 | at conversion | as it grows | at conversion |
+| Reactions gain | `min(counter / reactions, 5)` | same, guarded for 0 | same, guarded for 0 |
+| Reactions counter | +1 per weapon hand per new automatic target, both modes | +1 per turn-based hit while interrupting | as the original |
+| Stamina gain | `floor(XP / max_stamina)` in original units | the same on half-scaled values (rounding differed) | original units (/ 10) |
+| Speed gain | lost (bug); intended `min(g / 2, 5)` | `min(g, 5)` | intended `min(g / 2, 5)` (bug not copied) |
+| Health | `min(K / 15, 2)` to current and max | same | same |
+| Bravery | `K / (B / 10) > 5`, none at 0 or 100 | `2K > B`, gains at 0 | as the original |
+
+How OpenApoc gets P: a battle projectile's `age` is the length of its path in OpenApoc voxels
+(24 a tile across, 20 a level). `getAccuracyExperience` turns that length along the projectile's
+direction into the three distances, doubles the height one (the original has 40 units a level)
+and applies the step costs above. That is exact for a straight shot; for a guided projectile,
+whose direction changes, it uses the last direction (its result is divided by 4 anyway).
+
+The automatic target (+0x258) the counter compares with is kept in
+`BattleUnitExperience::automaticTarget`, written by every run of `UnitAIBehavior::chooseTarget`
+(OpenApoc's `0x67B60`). The original's choice also runs for a unit without a weapon (it then counts
+nothing but still stores its target); OpenApoc's returns early there and keeps the last one.
+
+## Side finding: battle projectile range
+
+The flight compares the step-cost age above (about 2 a voxel) with the payload's range `ttl`
+(`0x5E1C6`). OpenApoc's battle projectiles age by their straight length in voxels
+(`Projectile::update`, game/state/shared/projectile.cpp, `glm::length` for the battle; the city
+already uses the step costs, `Projectile::cityAge`), so with the same `ttl` they fly about twice
+as far as the original's. Not changed here (it belongs to the firing code); if battle projectiles
+are given the step-cost age, `getAccuracyExperience` should use the age directly as P.
 
 ## Open questions
 
-1. What is projectile field `0x156` (distance?), which projectile class gets the extra /4, and is
-   the accrual on hit only?
-2. Reaction counter: shot or hit, and turn-based only?
-3. Answered 2026-12-02: the patched GOG build does not fix the speed field; its experience
-   routine has the same logic. Whether "vanilla" should copy the bug is a design decision.
+1. Answered 2026-12-25: P is the projectile's step-cost age; the class divided by 4 is guided
+   payloads; the accrual is on a hit on the unit fired at.
+2. Answered 2026-12-25 (doc/aim-and-cap-spec.md A.4): the reaction counter counts new automatic
+   targets per weapon hand, in both modes.
+3. Answered 2026-12-02: the patched GOG build does not fix the speed field. Decided 2026-12-25:
+   original bug, not copied.
 4. Stamina drain conditions (fields `0x104`, `0x21C`, `0x100`/`0xF8`, `0x2BD`): map to OpenApoc
-   movement states.
+   movement states (doc/battle-rules-spec.md 6 covers the drain OpenApoc now uses).

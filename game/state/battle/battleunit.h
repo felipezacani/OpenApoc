@@ -155,10 +155,15 @@ class BattleUnitExperience
 {
   public:
 	BattleUnitExperience() = default;
+	// Accuracy experience: the original's +0x8C, capped at 40 when the battle ends
 	int accuracyHits = 0;
+	// Reaction experience: the original's +0x6E, one per weapon hand for each new automatic
+	// target (doc/combat-experience-spec.md)
 	int reactionHits = 0;
 	int staminaSpent = 0;
 	int killScore = 0;
+	// The last target choice (the original's +0x258), to see when the choice changes
+	StateRef<BattleUnit> automaticTarget;
 };
 
 static const std::list<BattleUnitType> BattleUnitTypeList = {
@@ -738,6 +743,11 @@ class BattleUnit : public StateObject<BattleUnit>, public std::enable_shared_fro
 
 	// Process unit experience into stat increases
 	void processExperience(GameState &state);
+	// Accuracy experience for a projectile that hit the unit it was fired at
+	static int getAccuracyExperience(const Projectile &projectile);
+	// The engine's target choice picked this target (nullptr: none); a new one is reaction
+	// experience
+	void noteTargetChoice(GameState &state, const BattleUnit *choice);
 
 	// Unit state queries
 

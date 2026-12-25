@@ -878,6 +878,7 @@
     <member>reactionHits</member>
     <member>staminaSpent</member>
     <member>killScore</member>
+    <member>automaticTarget</member>
   </object>
   <object>
     <name>BattleUnit</name>
