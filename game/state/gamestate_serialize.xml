@@ -730,6 +730,7 @@
     <member>lastSeenActionLocation</member>
     <member>turnEndAllowed</member>
     <member>lowMoraleProcessed</member>
+    <member>originalAIState</member>
     <member>interruptQueue</member>
     <member>interruptUnits</member>
     <member>skirmish</member>

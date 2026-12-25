@@ -180,8 +180,10 @@ class Battle : public std::enable_shared_from_this<Battle>
 	std::map<StateRef<Organisation>, int> leadershipBonus;
 
 	AIBlockTactical aiBlock;
-	// The original's battle AI; not saved (starts afresh after loading a battle)
+	// The original's battle AI; its per-battle state is saved as text in originalAIState and
+	// taken back by the AI made after loading
 	sp<BattleAIOriginal> originalAI;
+	UString originalAIState;
 
 	// Current player in control of the interface (will only change if we're going multiplayer)
 	StateRef<Organisation> currentPlayer;

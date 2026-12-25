@@ -32,9 +32,11 @@ enum class PsiStatus;
 // an item layer (weapons, grenades, gadgets, pick-ups and whom to attack) and a psionic layer.
 // Gunfire at the chosen target and morale are the game's own, as in the original.
 //
-// Its per-battle state is not saved: after loading a battle the AI starts with an empty memory.
-// What it has learned (experiences, weapon tables) is kept in files across games, as the
-// original's BRAIN, EXPERIEN and WEAPEXP files were: it is not reset by a new game or a load.
+// Its per-battle state (enemy memory, orders, experience slots, groups, danger and visits) is saved
+// with a battle, as the original's tactical save keeps it; the block graph and the decision steps
+// under way are made again after loading. What it has learned (experiences, weapon tables) is kept
+// in files across games, as the original's BRAIN, EXPERIEN and WEAPEXP files were: it is not reset
+// by a new game or a load.
 class BattleAIOriginal
 {
   public:
@@ -65,6 +67,11 @@ class BattleAIOriginal
 	void unitDown(GameState &state, BattleUnit &victim, StateRef<BattleUnit> attacker, bool dead);
 	// The battle ended: rebuild the model when anything was learned
 	void battleEnded(GameState &state);
+	// The per-battle state as text, for a saved battle (Battle::originalAIState)
+	UString saveState() const;
+	// Sets up for the current battle, then takes back what saveState() wrote; returns false, and
+	// should then be thrown away, if the text is not understood
+	bool restoreState(GameState &state, const UString &text);
 	// The unit had a move or attack order a moment ago: it should not turn on its own yet
 	bool reactionsPaused(const BattleUnit &u) const;
 	// Whether the item layer counts an item the unit carries as an option, and its value (spec 8)

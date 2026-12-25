@@ -23,6 +23,8 @@
 #include "library/strings_format.h"
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
+#include <cstdlib>
 #include <fstream>
 #include <glm/glm.hpp>
 #include <queue>
@@ -223,6 +225,393 @@ int roll(GameState &state) { return randBoundsInclusive(state.rng, 0, 999); }
 
 BattleAIOriginal::BattleAIOriginal() = default;
 BattleAIOriginal::~BattleAIOriginal() = default;
+
+// ---------------------------------------------------------------------------------------------
+// The per-battle state in a saved battle. The original's tactical save (TACP 0x78733, its list
+// of memory blocks at 0x27F00C) writes the unit records, which hold the enemy memory, and the
+// 100 experience slots (0x276BD4).
+
+namespace
+{
+const char *const AI_STATE_HEADER = "BattleAIOriginal-1";
+
+void putFloat(std::ostream &out, float f)
+{
+	// Hexadecimal, so the value comes back exactly
+	char buffer[64];
+	std::snprintf(buffer, sizeof(buffer), "%a", f);
+	out << buffer << ' ';
+}
+
+bool getFloat(std::istream &in, float &f)
+{
+	std::string text;
+	if (!(in >> text))
+	{
+		return false;
+	}
+	char *end = nullptr;
+	f = std::strtof(text.c_str(), &end);
+	return end && *end == '\0';
+}
+
+void putId(std::ostream &out, const UString &id) { out << (id.empty() ? "-" : id) << ' '; }
+
+bool getId(std::istream &in, UString &id)
+{
+	if (!(in >> id))
+	{
+		return false;
+	}
+	if (id == "-")
+	{
+		id.clear();
+	}
+	return true;
+}
+
+template <typename T> void putVec(std::ostream &out, const Vec3<T> &v)
+{
+	out << v.x << ' ' << v.y << ' ' << v.z << ' ';
+}
+
+template <typename T> bool getVec(std::istream &in, Vec3<T> &v)
+{
+	return static_cast<bool>(in >> v.x >> v.y >> v.z);
+}
+
+bool getVecFloat(std::istream &in, Vec3<float> &v)
+{
+	return getFloat(in, v.x) && getFloat(in, v.y) && getFloat(in, v.z);
+}
+} // namespace
+
+UString BattleAIOriginal::saveState() const
+{
+	std::ostringstream out;
+	out << AI_STATE_HEADER << '\n';
+	out << learned << ' ' << ticksAccumulated << ' ' << now << ' ' << graphBuilt << ' ' << unitCycle
+	    << ' ' << dangerCycle << ' ' << psiCycle << ' ' << teleportCycle << ' ' << squadDecisions
+	    << ' ' << unitDecisions << ' ' << experiencesGraded << ' ' << itemActions << ' '
+	    << psiAttacks << '\n';
+	auto putOrder = [&out](const Order &o)
+	{
+		out << o.slot << ' ' << o.action << ' ' << o.row << ' ';
+		putFloat(out, o.value);
+		out << o.best << ' ' << o.deadline << ' ' << o.hasTarget << ' ';
+		putVec(out, o.target);
+		out << o.moveKind << ' ';
+	};
+	out << units.size() << '\n';
+	for (auto &[id, d] : units)
+	{
+		putId(out, id);
+		out << d.memory.size() << ' ';
+		for (auto &[org, m] : d.memory)
+		{
+			putId(out, org);
+			out << m.lastSeen << ' ' << m.block << ' ' << m.movement << ' ';
+			putId(out, m.weapons[0].id);
+			putId(out, m.weapons[1].id);
+			out << m.damage << ' ' << m.seenUntil << ' ';
+		}
+		out << d.individual << ' ';
+		putOrder(d.squadOrder);
+		putOrder(d.unitOrder);
+		out << d.targetedBy.size() << ' ';
+		for (auto slot : d.targetedBy)
+		{
+			out << slot << ' ';
+		}
+		out << d.hitsMade << ' ' << d.hitsTaken << ' ';
+		putVec(out, d.startPosition);
+		out << d.squad << ' ' << d.fetching << ' ';
+		putVec(out, d.fetchTarget);
+		out << d.pausedUntil << '\n';
+	}
+	for (auto &s : slots)
+	{
+		out << s.state << ' ' << s.experience.net << ' ' << s.experience.inputCount << ' ';
+		for (auto input : s.experience.inputs)
+		{
+			out << input << ' ';
+		}
+		out << s.experience.outcomeClass << ' ' << s.unitOrder << ' ';
+		putFloat(out, s.dealt);
+		putFloat(out, s.taken);
+		out << '\n';
+	}
+	out << groups.size() << '\n';
+	for (auto &[org, sets] : groups)
+	{
+		putId(out, org);
+		for (auto &g : sets)
+		{
+			out << g.centres.size() << ' ';
+			for (auto &c : g.centres)
+			{
+				putFloat(out, c.x);
+				putFloat(out, c.y);
+				putFloat(out, c.z);
+			}
+			out << g.groupOf.size() << ' ';
+			for (auto &[unit, group] : g.groupOf)
+			{
+				putId(out, unit);
+				out << group << ' ';
+			}
+		}
+		out << '\n';
+	}
+	out << danger.size() << '\n';
+	for (auto &[org, values] : danger)
+	{
+		putId(out, org);
+		out << values.size() << ' ';
+		for (auto v : values)
+		{
+			putFloat(out, v);
+		}
+		out << '\n';
+	}
+	out << visits.size() << '\n';
+	for (auto &[org, values] : visits)
+	{
+		putId(out, org);
+		out << values.size() << ' ';
+		for (auto v : values)
+		{
+			out << v << ' ';
+		}
+		out << '\n';
+	}
+	out << turnDoneOrgs.size() << ' ';
+	for (auto &id : turnDoneOrgs)
+	{
+		putId(out, id);
+	}
+	out << turnDoneUnits.size() << ' ';
+	for (auto &id : turnDoneUnits)
+	{
+		putId(out, id);
+	}
+	out << "\nend\n";
+	return out.str();
+}
+
+bool BattleAIOriginal::restoreState(GameState &state, const UString &text)
+{
+	init(state);
+	std::istringstream in(text);
+	std::string header;
+	if (!(in >> header) || header != AI_STATE_HEADER)
+	{
+		return false;
+	}
+	in >> learned >> ticksAccumulated >> now >> graphBuilt >> unitCycle >> dangerCycle >>
+	    psiCycle >> teleportCycle >> squadDecisions >> unitDecisions >> experiencesGraded >>
+	    itemActions >> psiAttacks;
+	auto getOrder = [&in](Order &o)
+	{
+		return static_cast<bool>(in >> o.slot >> o.action >> o.row) && getFloat(in, o.value) &&
+		       static_cast<bool>(in >> o.best >> o.deadline >> o.hasTarget) &&
+		       getVec(in, o.target) && static_cast<bool>(in >> o.moveKind);
+	};
+	size_t count = 0;
+	if (!(in >> count))
+	{
+		return false;
+	}
+	std::map<UString, UnitData> newUnits;
+	for (size_t i = 0; i < count; i++)
+	{
+		UString id;
+		size_t memories = 0;
+		if (!getId(in, id) || !(in >> memories))
+		{
+			return false;
+		}
+		auto &d = newUnits[id];
+		for (size_t j = 0; j < memories; j++)
+		{
+			UString org, weapon0, weapon1;
+			Memory m;
+			if (!getId(in, org) || !(in >> m.lastSeen >> m.block >> m.movement) ||
+			    !getId(in, weapon0) || !getId(in, weapon1) || !(in >> m.damage >> m.seenUntil))
+			{
+				return false;
+			}
+			if (!weapon0.empty())
+			{
+				m.weapons[0] = {&state, weapon0};
+			}
+			if (!weapon1.empty())
+			{
+				m.weapons[1] = {&state, weapon1};
+			}
+			d.memory[org] = m;
+		}
+		size_t targeted = 0;
+		if (!(in >> d.individual) || !getOrder(d.squadOrder) || !getOrder(d.unitOrder) ||
+		    !(in >> targeted))
+		{
+			return false;
+		}
+		for (size_t j = 0; j < targeted; j++)
+		{
+			int slot = 0;
+			if (!(in >> slot))
+			{
+				return false;
+			}
+			d.targetedBy.push_back(slot);
+		}
+		if (!(in >> d.hitsMade >> d.hitsTaken) || !getVec(in, d.startPosition) ||
+		    !(in >> d.squad >> d.fetching) || !getVec(in, d.fetchTarget) || !(in >> d.pausedUntil))
+		{
+			return false;
+		}
+	}
+	std::array<Slot, 100> newSlots;
+	for (auto &s : newSlots)
+	{
+		if (!(in >> s.state >> s.experience.net >> s.experience.inputCount))
+		{
+			return false;
+		}
+		for (auto &input : s.experience.inputs)
+		{
+			if (!(in >> input))
+			{
+				return false;
+			}
+		}
+		if (!(in >> s.experience.outcomeClass >> s.unitOrder) || !getFloat(in, s.dealt) ||
+		    !getFloat(in, s.taken))
+		{
+			return false;
+		}
+	}
+	std::map<UString, std::array<Groups, 4>> newGroups;
+	if (!(in >> count))
+	{
+		return false;
+	}
+	for (size_t i = 0; i < count; i++)
+	{
+		UString org;
+		if (!getId(in, org))
+		{
+			return false;
+		}
+		for (auto &g : newGroups[org])
+		{
+			size_t n = 0;
+			if (!(in >> n))
+			{
+				return false;
+			}
+			g.centres.resize(n);
+			for (auto &c : g.centres)
+			{
+				if (!getVecFloat(in, c))
+				{
+					return false;
+				}
+			}
+			if (!(in >> n))
+			{
+				return false;
+			}
+			for (size_t j = 0; j < n; j++)
+			{
+				UString unit;
+				int group = 0;
+				if (!getId(in, unit) || !(in >> group))
+				{
+					return false;
+				}
+				g.groupOf[unit] = group;
+			}
+		}
+	}
+	std::map<UString, std::vector<float>> newDanger;
+	if (!(in >> count))
+	{
+		return false;
+	}
+	for (size_t i = 0; i < count; i++)
+	{
+		UString org;
+		size_t n = 0;
+		if (!getId(in, org) || !(in >> n))
+		{
+			return false;
+		}
+		auto &values = newDanger[org];
+		values.resize(n);
+		for (auto &v : values)
+		{
+			if (!getFloat(in, v))
+			{
+				return false;
+			}
+		}
+	}
+	std::map<UString, std::vector<int>> newVisits;
+	if (!(in >> count))
+	{
+		return false;
+	}
+	for (size_t i = 0; i < count; i++)
+	{
+		UString org;
+		size_t n = 0;
+		if (!getId(in, org) || !(in >> n))
+		{
+			return false;
+		}
+		auto &values = newVisits[org];
+		values.resize(n);
+		for (auto &v : values)
+		{
+			if (!(in >> v))
+			{
+				return false;
+			}
+		}
+	}
+	std::set<UString> newDoneOrgs, newDoneUnits;
+	for (auto *done : {&newDoneOrgs, &newDoneUnits})
+	{
+		if (!(in >> count))
+		{
+			return false;
+		}
+		for (size_t i = 0; i < count; i++)
+		{
+			UString id;
+			if (!getId(in, id))
+			{
+				return false;
+			}
+			done->insert(id);
+		}
+	}
+	std::string end;
+	if (!(in >> end) || end != "end")
+	{
+		return false;
+	}
+	units = std::move(newUnits);
+	slots = newSlots;
+	groups = std::move(newGroups);
+	danger = std::move(newDanger);
+	visits = std::move(newVisits);
+	turnDoneOrgs = std::move(newDoneOrgs);
+	turnDoneUnits = std::move(newDoneUnits);
+	return true;
+}
 
 // ---------------------------------------------------------------------------------------------
 // Learning data
