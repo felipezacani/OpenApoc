@@ -1094,21 +1094,10 @@ void BattleUnit::setAutoTarget(GameState &state, sp<BattleUnit> target)
 		return;
 	}
 	autoTarget = {&state, target->id};
-	// Each hand holding a weapon (a gun, grenade or popper: the original's item class 1) adds one
-	// to the reaction experience (0x68151, 0x681FC), whatever the delay below
-	for (auto hand : {EquipmentSlotType::RightHand, EquipmentSlotType::LeftHand})
-	{
-		auto item = agent->getFirstItemInSlot(hand);
-		if (item && (item->type->type == AEquipmentType::Type::Weapon ||
-		             item->type->type == AEquipmentType::Type::Grenade ||
-		             item->type->type == AEquipmentType::Type::Popper))
-		{
-			experience.reactionHits++;
-		}
-	}
-	// A new target (0x680A8..0x681FC): each hand holding a weapon waits at least
-	// (100 - reactions) / 3 of the original's time units, half that for auto fire and twice for
-	// aimed shots
+	// A new target (0x680A8..0x681FC): each hand holding a weapon (a gun, grenade or popper: the
+	// original's item class 1) waits at least (100 - reactions) / 3 of the original's time units,
+	// half that for auto fire and twice for aimed shots, and adds one to the reaction experience
+	// whatever the delay (0x68151, 0x681FC)
 	int delay = (100 - agent->modified_stats.reactions) / 3;
 	switch (getFireMode())
 	{
@@ -1121,14 +1110,17 @@ void BattleUnit::setAutoTarget(GameState &state, sp<BattleUnit> target)
 		default:
 			break;
 	}
-	if (delay <= 0)
-	{
-		return;
-	}
 	for (auto hand : {EquipmentSlotType::RightHand, EquipmentSlotType::LeftHand})
 	{
-		auto weapon = agent->getFirstItemInSlot(hand);
-		if (weapon && weapon->type->type == AEquipmentType::Type::Weapon)
+		auto item = agent->getFirstItemInSlot(hand);
+		if (!item || (item->type->type != AEquipmentType::Type::Weapon &&
+		              item->type->type != AEquipmentType::Type::Grenade &&
+		              item->type->type != AEquipmentType::Type::Popper))
+		{
+			continue;
+		}
+		experience.reactionHits++;
+		if (delay > 0)
 		{
 			fireTicks(hand) = std::max(fireTicks(hand), (unsigned int)delay * TICKS_MULTIPLIER);
 		}

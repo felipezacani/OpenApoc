@@ -389,6 +389,24 @@ void checkNewTarget(Rig &r)
 	u.setAutoTarget(*r.state, r.alien);
 	u.setAutoTarget(*r.state, nullptr);
 	check(!u.autoTarget, "no target clears the automatic target");
+	// A grenade in the other hand is delayed too, and each hand counts for reactions
+	reset(r);
+	auto grenade =
+	    u.agent->addEquipmentByType(*r.state, {r.state.get(), "AEQUIPMENTTYPE_MEGAPOL_AP_GRENADE"},
+	                                EquipmentSlotType::LeftHand, false);
+	check((bool)grenade, "a grenade in the left hand");
+	if (grenade)
+	{
+		const int before = u.experience.reactionHits;
+		u.setAutoTarget(*r.state, r.alien);
+		check(u.fireTicksLeft == d * 4 && u.fireTicksRight == d * 4,
+		      format("a new target delays the grenade's hand too ({0}, {1})", u.fireTicksLeft,
+		             u.fireTicksRight));
+		check(u.experience.reactionHits == before + 2,
+		      format("a gun and a grenade count two for reactions ({0})",
+		             u.experience.reactionHits - before));
+		u.agent->removeEquipment(*r.state, grenade);
+	}
 }
 
 // A.3: "no shot" stops firing at once; the unit keeps its target and weapon up; an order still

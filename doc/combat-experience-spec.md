@@ -144,9 +144,9 @@ The automatic target (+0x258) the counter compares with is `BattleUnit::autoTarg
 new-target delay of the hands (doc/aim-and-cap-spec.md A.1.7) are applied there together, as in
 the original's loop over the two hands (`0x680A8..0x681FC`). The counter takes every item of the
 original's weapon class (item list byte +0 = 1: guns, grenades and poppers) and counts even when
-the delay works out at 0. OpenApoc's delay is applied to guns only; the original's loop delays
-the grenade and popper hands too (open question: whether that hand timer matters for a throw was
-not checked). The original's choice also runs for a unit without a weapon (it then counts nothing but
+the delay works out at 0. The delay goes to the same hands, grenade and popper hands too, as in
+the original's loop (the timer belongs to the hand, so it holds for a gun put there later;
+whether the original's throw reads it was not checked). The original's choice also runs for a unit without a weapon (it then counts nothing but
 still stores its target); OpenApoc's returns early there and keeps the last one.
 
 ## Side finding: battle projectile range
