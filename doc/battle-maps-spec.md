@@ -266,3 +266,119 @@ when the lift tile has a floor ground or a feature. Lift tiles shared with an im
 
 **Not changed:** OpenApoc's other step rules (stairs, head room, a large unit's columns) are its
 own and were not compared in full.
+
+## 10. Base defence deployment (confidence: high)
+
+Read on 2026-12-25 in the GOG build (UFO2P for the placement groups, TACP for the placement).
+
+- **Placement groups.** The city program gives each unit of a base defence its placement group
+  (unit record +0x6E, see doc/first-infestation-spec.md section 7, Placement):
+  - the base's own people and the agents in its craft are group 2 (UFO2P `0xAD49E`);
+  - the attackers are group 0: the aliens of a base attack (`0xAEF2C`) and the human attackers
+    of a raid on the base (`0xAF97D`).
+  So the defenders take the base map's civilian blocks and the attackers its player blocks. The
+  `37BASE` map's enemy blocks are the alien containment and take nobody in a base defence (only
+  through the fallback to the other spawn types).
+- **No block test.** In a base defence (scenario kind 2, `0x1ED2CC`) the placement ignores the
+  block test of `0xA51D0` (edge distance and occupation): the block list (`0xA4C63`) and the
+  pick (`0xA4DA3`) take any block of the unit's spawn type with a priority above 0 that allows
+  the unit's size and movement (and, for the player type, lies in the entrance level range) and
+  where the trial placement finds a spot.
+- Everything else is the ordinary placement: the groups in turn, the priority roll, the type
+  fallback, squadmates, four passes.
+
+**OpenApoc.** A base defence used OpenApoc's own deployment, and the extractor rewrote the
+base map's spawn blocks to fit it: the original's player blocks became enemy blocks of priority
+2, its civilian blocks of priority 4 civilian blocks and the others player blocks, and its enemy
+blocks player blocks of priority 0. Fixed on 2026-12-25 (branch `feat/e2e-misc`): the extractor
+keeps the base map's spawn types and priorities (the enemy blocks still marked as alien
+containment), and a base defence is deployed as the original does, with the groups above and no
+block test. OpenApoc's own deployment, used only when the original's places no X-COM unit, puts
+the defenders in the civilian blocks and the attackers in the player blocks.
+
+## 11. Civilians' types (confidence: high)
+
+The civilians of a building battle (UFO2P `0xAF130`, owner the civilian organisation, group 2)
+are all of one class, chosen by the building's investment value (building record +0xCC):
+
+- 8 or more: the upper class (unit types 16-21);
+- 4 to 7: the middle class (types 22-27, OpenApoc's `AGENTTYPE_CIVILIAN_*`);
+- below 4: the lower class (types 28-33).
+
+Each civilian is then type 16 + 6 x class + random(5), so any of the class's six types with the
+same chance. Androids are never among them.
+
+The building's +0xCC is copied from its function's investment value (function table `0xDEF1C`,
+12 bytes per function, byte +8) when the city is set up (`0x15096`); the only other write is in
+what looks like a debug edit dialog (`0x24F00`). The functions' values are 0 to 8, and only the
+hotel's is 8, so upper class civilians appear only in hotels.
+
+**OpenApoc.** Civilians were drawn from the civilian organisation's human guard types, so any
+class could appear anywhere and androids were among them. Fixed on 2026-12-25 (branch
+`feat/e2e-misc`): `BattleMap::pickCivilianType` picks by `Building::investment` (OpenApoc's copy
+of +0xCC, set from the function in `Building::initBuilding`) as above.
+
+## 12. Who takes part in an alien dimension battle (confidence: high)
+
+In an alien building (UFO2P `0xACDC0`, alien dimension branch) the city program adds the X-COM
+agents (`0xAD4E0`), then the aliens and Greys of `0xAEAB0`:
+
+- **Aliens.** The counts come from the building function's row of the table at `0x130500`
+  (14 counts per function, 0x38 bytes a row, rows 0-9 the alien functions from the Incubator to
+  the Dimension Gate Generator); OpenApoc extracts them as the building's `preset_crew`. The
+  species are taken **from the last to the first** (species 13 down to 0, unit type species +
+  34), each while the battle has fewer than 60 units and fewer than 36 aliens. All are owned by
+  the aliens, placement group 1, except in the Spawning Chamber (alien function 1), where the
+  Multiworm eggs (species 0) and the Queenspawn (species 11) are group 2.
+- **Greys.** Only in the Food Chamber (alien function 2): units / 4 + random(units / 2) Greys
+  (unit type 15), units being the number of units in the battle so far, each added while the
+  battle has fewer than 60 units. They are owned by the civilian organisation and are group 2.
+  No other alien building has civilians.
+- **Placement in the Spawning Chamber** (TACP `0xA4E20`, used by the block list `0xA4BA0`, the
+  pick `0xA4CD0` and the trial placement `0xA3B60`). In an alien building battle in the Spawning
+  Chamber (`0x1ED2F4` = 1, scenario kind `0x1ED2CC` = 1, building function `0x1ED2F0` = 1), a
+  group 2 unit of tactical type 1 (the egg) takes only blocks of priority 1, and one of type 12
+  (the Queenspawn) only blocks of priority 4 (the tactical type is the unit type's word at
+  UFO2P `0xF3F38`, 1 for type 34 and 12 for type 45). For these the block test of `0xA51D0` is
+  skipped, every eligible block weighs the same, and the Queenspawn's trial placement scans
+  from the block's corner every time instead of from a random tile. The `40SPAWN` map has one
+  civilian block of priority 4 (the Queenspawn's room) and two of priority 1 (the egg rooms).
+
+**OpenApoc.** Three differences, fixed on 2026-12-25 (branch `feat/e2e-misc`):
+
+- Every alien building got the civilian organisation's guard count of Greys (its alien guard
+  types). Now only the Food Chamber gets Greys, by the rule above
+  (`BattleMap::getAlienDimensionGreys`).
+- The aliens were taken in the forward species order. Now `pickBattleAliens` takes them in
+  reverse for an alien dimension battle.
+- The eggs and the Queenspawn were put on fixed tiles (the extractor gave the Spawning Chamber's
+  first sector a list of spawn tiles, and set its civilian blocks of priority 4 and 1 to 0). Now
+  the extractor keeps those blocks, the eggs and the Queenspawn are group 2 and take the blocks
+  of priority 1 and 4 by the rule above. In OpenApoc a large unit stands by the far corner of its
+  four tiles, so the Queenspawn's scan starts one tile in from the block's corner, which puts its
+  four tiles in the block's corner.
+
+OpenApoc keeps two things of its own here:
+
+- The eggs and the Queenspawn are never taken along as another unit's squadmates (OpenApoc's
+  placement first puts a unit's squadmates in the same block or its neighbours). The original's
+  squadmate loop checks only the side, the squad (unit +0x26) and that the unit is unplaced. The
+  city program writes no squad for aliens (record +0x22 stays -1, copied to +0x26 at TACP
+  `0x14FF3`), so if nothing in between gives the aliens squads, every alien would count as a
+  squadmate of every other and the Queenspawn would go along with the first large alien. OpenApoc
+  gives aliens squads of its own (three to six by unit order, `BattleMap::fillSquads`), which made
+  the Queenspawn follow a Megaspawn out of its room; see Open questions.
+- The trial placement of the original accepts an egg's or the Queenspawn's block even when no
+  spot is found in it; OpenApoc requires a spot (the rooms are large enough for this not to
+  matter).
+
+## Open questions
+
+- **Alien squads at placement.** Does anything between loading the battle (TACP `0x14F6F`) and
+  the placement (`0xA43B0`, called at `0x107D6`) give aliens squad numbers? If not, the
+  original's squadmate rule puts the units of each side into one cluster around the first one
+  placed, and OpenApoc's alien squads differ from it in every battle with aliens.
+- **Reinforcement maps.** The extractor raises the priority of every player block of priority 0
+  to 1 in the maps with alien reinforcements (the alien dimension maps), and OpenApoc's map
+  builder then sets the player blocks that do not touch an open map edge to 0. Not compared with
+  the original.

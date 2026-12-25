@@ -567,8 +567,8 @@ enum class UnitMovement
 bool Battle::initialUnitSpawnOriginal(GameState &state)
 {
 	// doc/first-infestation-spec.md section 7, "Battle set-up", Placement. Each unit uses the
-	// spawn blocks of its placement group: the player's units (group 0) the player blocks, aliens
-	// (group 1) the enemy blocks, everyone else (group 2) the civilian blocks.
+	// spawn blocks of its placement group, set by the city program: group 0 the player blocks,
+	// 1 the enemy blocks, 2 the civilian blocks (doc/battle-maps-spec.md sections 10 and 12).
 	static const int EDGE_ORDER[4] = {1, 4, 2, 8}; // north, south, east, west
 	static const int EDGE_DISTANCE = 6;
 	static const int MAX_FAILED_TILES = 24;
@@ -577,13 +577,41 @@ bool Battle::initialUnitSpawnOriginal(GameState &state)
 	const Vec3<float> NOT_PLACED = {-1.0f, -1.0f, -1.0f};
 
 	auto player = state.getPlayer();
+	// A base defence places its defenders like civilians and its attackers like the player's
+	// squad, and takes any block of the right type, however near an edge or another side
+	const bool baseDefence = mission_type == MissionType::BaseDefense;
+	// The Spawning Chamber's eggs and Queenspawn take the civilian blocks
+	const bool spawningChamber =
+	    mission_location_building &&
+	    mission_location_building->function.id == "BUILDINGFUNCTION_SPAWNING_CHAMBER";
 	auto groupOf = [&](const sp<BattleUnit> &u)
 	{
+		if (baseDefence)
+			return u->owner == player ? 2 : 0;
 		if (u->owner == player)
 			return 0;
 		if (u->owner == state.getAliens())
-			return 1;
+		{
+			const auto &type = u->agent->type.id;
+			return spawningChamber &&
+			               (type == "AGENTTYPE_MULTIWORM_EGG" || type == "AGENTTYPE_QUEENSPAWN")
+			           ? 2
+			           : 1;
+		}
 		return 2;
+	};
+	// In the Spawning Chamber the eggs take only the blocks of priority 1 and the Queenspawn only
+	// those of priority 4, whatever their place, scanned from the block's corner for the
+	// Queenspawn (the original's 0xA4E20); 0 for everyone else
+	auto fixedPriority = [&](const sp<BattleUnit> &u)
+	{
+		if (!spawningChamber || groupOf(u) != 2)
+			return 0;
+		if (u->agent->type.id == "AGENTTYPE_MULTIWORM_EGG")
+			return 1;
+		if (u->agent->type.id == "AGENTTYPE_QUEENSPAWN")
+			return 4;
+		return 0;
 	};
 
 	int entranceMask = 0;
@@ -696,16 +724,25 @@ bool Battle::initialUnitSpawnOriginal(GameState &state)
 	};
 
 	// Find a spot in a block: scan from a random start to the far corner; give up after 25
-	// failed tiles; a scan that starts at the 25th failure starts at the block's corner
+	// failed tiles; a scan that starts at the 25th failure, or for the Spawning Chamber's
+	// Queenspawn, starts at the block's corner
 	auto findSpot = [&](const sp<BattleUnit> &u, const sp<BattleMapSector::LineOfSightBlock> &b,
 	                    Vec3<int> &spot)
 	{
 		const int x1 = b->end.x - 1, y1 = b->end.y - 1, z1 = b->end.z - 1;
+		const bool fromCorner = fixedPriority(u) == 4;
 		int failed = 0;
 		while (failed <= MAX_FAILED_TILES)
 		{
 			int sx = b->start.x, sy = b->start.y;
-			if (failed != MAX_FAILED_TILES)
+			if (fromCorner && u->isLarge())
+			{
+				// OpenApoc places a large unit by the far corner of its four tiles; start
+				// with the unit's tiles in the block's corner
+				sx++;
+				sy++;
+			}
+			else if (failed != MAX_FAILED_TILES && !fromCorner)
 			{
 				sx += randBoundsInclusive(state.rng, 0, x1 - b->start.x);
 				sy += randBoundsInclusive(state.rng, 0, y1 - b->start.y);
@@ -837,10 +874,13 @@ bool Battle::initialUnitSpawnOriginal(GameState &state)
 	                    bool relaxEdge, bool relaxOccupation)
 	{
 		std::list<size_t> list;
+		const int fixed = fixedPriority(u);
 		for (size_t i = losBlocks.size(); i-- > 0;)
 		{
 			auto &b = losBlocks[i];
 			if (b->spawn_priority <= 0 || b->spawn_type != type)
+				continue;
+			if (fixed && b->spawn_priority != fixed)
 				continue;
 			if (large && !b->spawn_large_units)
 				continue;
@@ -848,7 +888,8 @@ bool Battle::initialUnitSpawnOriginal(GameState &state)
 				continue;
 			if (type == SpawnType::Player && (b->start.z < entryMin || b->end.z - 1 > entryMax))
 				continue;
-			if (!blockAllowed(i, type, u->owner, relaxEdge, relaxOccupation))
+			if (!baseDefence && !fixed &&
+			    !blockAllowed(i, type, u->owner, relaxEdge, relaxOccupation))
 				continue;
 			Vec3<int> spot;
 			if (!findSpot(u, b, spot))
@@ -936,11 +977,13 @@ bool Battle::initialUnitSpawnOriginal(GameState &state)
 				if (u->position == NOT_PLACED)
 					continue;
 
-				// Squadmates go into the same block or its neighbours
+				// Squadmates go into the same block or its neighbours; the Spawning Chamber's
+				// eggs and Queenspawn keep to their own blocks (doc/battle-maps-spec.md
+				// section 12)
 				for (auto &m : pending)
 				{
 					if (m->position != NOT_PLACED || m->owner != u->owner ||
-					    m->squadNumber != u->squadNumber)
+					    m->squadNumber != u->squadNumber || fixedPriority(m))
 						continue;
 					Vec3<int> spot;
 					if (findSpot(m, block, spot))
@@ -1049,7 +1092,13 @@ void Battle::initialUnitSpawn(GameState &state)
 	for (auto &o : participants)
 	{
 		SpawnType spawnType = SpawnType::Enemy;
-		if (o == state.getPlayer())
+		if (mission_type == MissionType::BaseDefense)
+		{
+			// The base map keeps the original's types: defenders in the civilian blocks,
+			// attackers in the player blocks
+			spawnType = o == state.getPlayer() ? SpawnType::Civilian : SpawnType::Player;
+		}
+		else if (o == state.getPlayer())
 		{
 			spawnType = SpawnType::Player;
 		}
@@ -1170,9 +1219,8 @@ void Battle::initialUnitSpawn(GameState &state)
 		u.second->position = tile->getRestingPosition(u.second->isLarge());
 	}
 
-	// Outside base defence, deploy as the original does
-	const bool deployedAsOriginal =
-	    mission_type != MissionType::BaseDefense && initialUnitSpawnOriginal(state);
+	// Deploy as the original does
+	const bool deployedAsOriginal = initialUnitSpawnOriginal(state);
 
 	// Actually spawn agents
 	for (auto &f : state.current_battle->forces)

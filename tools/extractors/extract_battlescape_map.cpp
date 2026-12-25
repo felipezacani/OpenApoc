@@ -287,24 +287,6 @@ void InitialGameStateExtractor::extractBattlescapeMapFromPath(GameState &state,
 			s->occurrence_min = sdata.occurrence_min;
 			s->occurrence_max = sdata.occurrence_max;
 			s->sectorTilesName = tilesName;
-			if (tilesName == "40spawn_01")
-			{
-				s->spawnLocations[{&state, "AGENTTYPE_QUEENSPAWN"}].push_back({22, 15, 2});
-				for (int x = 23; x < 28; x++)
-				{
-					for (int y = 13; y < 18; y++)
-					{
-						s->spawnLocations[{&state, "AGENTTYPE_MULTIWORM_EGG"}].push_back({x, y, 2});
-					}
-				}
-				for (int x = 16; x < 21; x++)
-				{
-					for (int y = 12; y < 18; y++)
-					{
-						s->spawnLocations[{&state, "AGENTTYPE_MULTIWORM_EGG"}].push_back({x, y, 2});
-					}
-				}
-			}
 			m->sectors[secID] = s;
 		} while (baseMap && ++groundCounter < 16);
 	}
@@ -463,36 +445,22 @@ InitialGameStateExtractor::extractMapSectors(GameState &state, const UString &ma
 						los_block->spawn_large_units = ldata.spawn_large == 1;
 						los_block->spawn_walking_units = ldata.spawn_walkers == 1;
 
-						// Bases are special
-						// Enemy and player spawn spots are different.
-						// - Player spawns at Civilian (2)
-						// - Enemy spawns at Player (0)
-						// Priority 4 seems to mean noncombatants and priority 2 seems to mean
-						// agents
-						// For enemy spawns, priority 4 is encountered in hangars and 2 in lifts
+						// The base keeps the original's types and priorities: its defenders are
+						// placed in the civilian blocks and its attackers in the player blocks
+						// (doc/battle-maps-spec.md section 10). The enemy blocks are the alien
+						// containment.
 						if (baseMap)
 						{
 							switch (ldata.spawn_type)
 							{
 								case SPAWN_TYPE_PLAYER:
-									los_block->spawn_type = SpawnType::Enemy;
-									// Fix this otherwise noone spawns in the lift
-									// since there's so much more spawns in the repair bays
-									los_block->spawn_priority = 2;
+									los_block->spawn_type = SpawnType::Player;
 									break;
 								case SPAWN_TYPE_CIVILIAN:
-									if (los_block->spawn_priority == 4)
-									{
-										los_block->spawn_type = SpawnType::Civilian;
-									}
-									else
-									{
-										los_block->spawn_type = SpawnType::Player;
-									}
+									los_block->spawn_type = SpawnType::Civilian;
 									break;
 								case SPAWN_TYPE_ENEMY:
-									// Only in the alien containment facilities
-									los_block->spawn_priority = 0;
+									los_block->spawn_type = SpawnType::Enemy;
 									los_block->alien_containment = true;
 									break;
 								default:
@@ -516,14 +484,9 @@ InitialGameStateExtractor::extractMapSectors(GameState &state, const UString &ma
 									}
 									break;
 								case SPAWN_TYPE_CIVILIAN:
+									// The Spawning Chamber's eggs and Queenspawn are placed here
+									// (doc/battle-maps-spec.md section 12)
 									los_block->spawn_type = SpawnType::Civilian;
-									// Prevent civ spawn on spawn map, this was used to spawn queen
-									if (mapRootName == "40spawn" &&
-									    (los_block->spawn_priority == 4 ||
-									     los_block->spawn_priority == 1))
-									{
-										los_block->spawn_priority = 0;
-									}
 									break;
 								// TacEdit (map editor from vanilla creators) allows values up to 8,
 								// but

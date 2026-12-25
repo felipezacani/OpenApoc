@@ -48,6 +48,13 @@
         <image>PCK:xcom3/tacdata/tacbut.pck:xcom3/tacdata/tacbut.tab:43:xcom3/tacdata/tactical.pal</image>
         <imagedepressed>PCK:xcom3/tacdata/tacbut.pck:xcom3/tacdata/tacbut.tab:46:xcom3/tacdata/tactical.pal</imagedepressed>
       </graphicbutton>
+      <graphicbutton id="BUTTON_OK" visible="false">
+        <tooltip text="OK" font="smallset"/>
+        <position x="563" y="434"/>
+        <size width="50" height="48"/>
+        <image>PCK:xcom3/tacdata/tacbut.pck:xcom3/tacdata/tacbut.tab:44:xcom3/tacdata/tactical.pal</image>
+        <imagedepressed>PCK:xcom3/tacdata/tacbut.pck:xcom3/tacdata/tacbut.tab:47:xcom3/tacdata/tactical.pal</imagedepressed>
+      </graphicbutton>
     </style>
   </form>
 </openapoc>

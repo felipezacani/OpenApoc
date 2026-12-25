@@ -155,7 +155,10 @@ class BattleUnitExperience
 {
   public:
 	BattleUnitExperience() = default;
+	// Accuracy experience: the original's +0x8C, capped at 40 when the battle ends
 	int accuracyHits = 0;
+	// Reaction experience: the original's +0x6E, one per weapon hand for each new automatic
+	// target (doc/combat-experience-spec.md)
 	int reactionHits = 0;
 	int staminaSpent = 0;
 	int killScore = 0;
@@ -480,7 +483,7 @@ class BattleUnit : public StateObject<BattleUnit>, public std::enable_shared_fro
 	// A hand's fire timer
 	unsigned int &fireTicks(EquipmentSlotType hand);
 	// The engine's target choice gave the unit this target, or none; a new one delays the hands
-	// (doc/aim-and-cap-spec.md A.1.7)
+	// (doc/aim-and-cap-spec.md A.1.7) and is reaction experience (doc/combat-experience-spec.md)
 	void setAutoTarget(GameState &state, sp<BattleUnit> target);
 	// Returns which hands can be used for an attack (or none if attack cannot be made)
 	// Checks whether target unit is in range, and clear LOF exists to it
@@ -763,6 +766,8 @@ class BattleUnit : public StateObject<BattleUnit>, public std::enable_shared_fro
 
 	// Process unit experience into stat increases
 	void processExperience(GameState &state);
+	// Accuracy experience for a projectile that hit the unit it was fired at
+	static int getAccuracyExperience(const Projectile &projectile);
 
 	// Unit state queries
 

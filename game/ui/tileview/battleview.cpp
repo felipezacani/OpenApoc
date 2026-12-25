@@ -36,6 +36,7 @@
 #include "game/state/tilemap/tileobject_battlehazard.h"
 #include "game/state/tilemap/tileobject_battlemappart.h"
 #include "game/state/tilemap/tileobject_battleunit.h"
+#include "game/ui/battle/battlebriefing.h"
 #include "game/ui/battle/battledebriefing.h"
 #include "game/ui/battle/battleturnbasedconfirmbox.h"
 #include "game/ui/components/controlgenerator.h"
@@ -937,6 +938,19 @@ BattleView::BattleView(sp<GameState> gameState)
 		                  fw().stageQueueCommand(
 		                      {StageCmd::Command::PUSH,
 		                       mksp<InGameOptions>(this->state->shared_from_this())});
+	                  });
+	// The original pauses a real-time battle and shows the briefing again; the battle stays
+	// paused after it (doc/briefings-and-front-end-spec.md 1)
+	baseForm->findControl("BUTTON_SHOW_BRIEFING")
+	    ->addCallback(FormEventType::ButtonClick,
+	                  [this](Event *)
+	                  {
+		                  if (battle.mode == Battle::Mode::RealTime)
+		                  {
+			                  setUpdateSpeed(BattleUpdateSpeed::Pause);
+		                  }
+		                  fw().stageQueueCommand(
+		                      {StageCmd::Command::PUSH, mksp<BattleBriefing>(this->state)});
 	                  });
 	this->baseForm->findControl("BUTTON_SHOW_LOG")
 	    ->addCallback(FormEventType::ButtonClick,
