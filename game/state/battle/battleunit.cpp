@@ -970,12 +970,12 @@ bool BattleUnit::startAttacking(GameState &state, StateRef<BattleUnit> unit, Wea
 	// Attack on a unit that is downed is replaced with an attack on the occupied tile's ground
 	if (!unit->isConscious())
 	{
-		return startAttacking(state, unit->tileObject->getVoxelCentrePosition(), status, true);
+		return startAttacking(state, (Vec3<int>)unit->position, status, true);
 	}
 	// Attack on a friendly unit is replaced with an attack on the occupied tile's center
 	if (unit->owner == owner)
 	{
-		return startAttacking(state, unit->tileObject->getVoxelCentrePosition(), status);
+		return startAttacking(state, (Vec3<int>)unit->position, status);
 	}
 	targetTile = unit->position;
 	if (!startAttacking(state, status))
