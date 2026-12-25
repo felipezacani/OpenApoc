@@ -64,6 +64,8 @@ const std::vector<std::pair<const ConfigOptionBool *, bool>> originalSettings = 
     {&Options::optionAllowNearbyVehicleLootPickup, true},
     {&Options::optionAllowBuildingLootDeposit, false},
     {&Options::optionMarketRight, false},
+    // Saves
+    {&Options::optionAutosave, false},
 };
 
 } // namespace

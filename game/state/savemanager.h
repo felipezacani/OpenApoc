@@ -93,6 +93,10 @@ class SaveManager
 	// can be used for autosaves, quicksaves etc.
 	bool specialSaveGame(SaveType type, const sp<GameState> gameState) const;
 
+	// OpenApoc's autosave (doc/openapoc-extras.md): with the Autosave option on, saves the game
+	// in the Autosave slot; returns true if it saved
+	bool autosave(const sp<GameState> gameState) const;
+
 	// list all reachable saved games
 	std::vector<SaveMetadata> getSaveList() const;
 

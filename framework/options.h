@@ -130,6 +130,7 @@ extern ConfigOptionBool optionCrewQuartersCollapseKills;
 extern ConfigOptionBool optionNightlySceneryRepair;
 extern ConfigOptionBool optionRescueWreckTowing;
 extern ConfigOptionBool optionVehicleWeaponToggle;
+extern ConfigOptionBool optionAutosave;
 
 extern ConfigOptionBool optionStunHostileAction;
 extern ConfigOptionBool optionRaidHostileAction;

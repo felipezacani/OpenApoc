@@ -52,6 +52,7 @@ static const std::list<std::pair<UString, UString>> cityscapeList = {
     {"OpenApoc.NewFeature", "NightlySceneryRepair"},
     {"OpenApoc.NewFeature", "RescueWreckTowing"},
     {"OpenApoc.NewFeature", "VehicleWeaponToggle"},
+    {"OpenApoc.NewFeature", "Autosave"},
     {"OpenApoc.Mod", "MaxTileRepair"},
     {"OpenApoc.Mod", "SceneryRepairCostFactor"},
     {"OpenApoc.Mod", "RaidHostileAction"},
