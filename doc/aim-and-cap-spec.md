@@ -159,7 +159,7 @@ Kept differences:
   to an enemy), so it does not raise its weapon at a new enemy on its own; one that was attacking
   keeps its weapon up while its side sees the target.
 - The attack commands' movement checks (A.6.2) are not modelled.
-- The reaction experience counter (A.4) belongs to the experience work, not changed here.
+- The reaction experience counter (A.4) is raised in `BattleUnit::setAutoTarget` with the delay, one per hand holding a gun, grenade or popper (doc/combat-experience-spec.md); the delay goes to the same hands.
 
 ### A.8 Open
 
