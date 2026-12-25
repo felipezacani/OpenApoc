@@ -1,5 +1,5 @@
 // Civilians in a building battle are of the building's class, as in the original
-// (doc/battle-maps-spec.md section 9)
+// (doc/battle-maps-spec.md section 11)
 #include "framework/configfile.h"
 #include "framework/framework.h"
 #include "framework/logger.h"

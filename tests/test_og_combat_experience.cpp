@@ -271,19 +271,20 @@ void checkReactionCounter()
 
 	arm(*state, *soldier, gun, "");
 	soldier->experience = BattleUnitExperience();
-	soldier->noteTargetChoice(*state, alien.get());
+	soldier->autoTarget.clear();
+	soldier->setAutoTarget(*state, alien);
 	check(soldier->experience.reactionHits == 1, "a new target with a gun in one hand adds 1");
-	soldier->noteTargetChoice(*state, alien.get());
+	soldier->setAutoTarget(*state, alien);
 	check(soldier->experience.reactionHits == 1, "the same target again adds nothing");
 	arm(*state, *soldier, gun, grenade);
-	soldier->noteTargetChoice(*state, other.get());
+	soldier->setAutoTarget(*state, other);
 	check(soldier->experience.reactionHits == 3, "a gun and a grenade add 2");
-	soldier->noteTargetChoice(*state, nullptr);
+	soldier->setAutoTarget(*state, nullptr);
 	check(soldier->experience.reactionHits == 3, "no target adds nothing");
-	soldier->noteTargetChoice(*state, other.get());
+	soldier->setAutoTarget(*state, other);
 	check(soldier->experience.reactionHits == 5, "a target after none is new again");
 	arm(*state, *soldier, scanner, "");
-	soldier->noteTargetChoice(*state, alien.get());
+	soldier->setAutoTarget(*state, alien);
 	check(soldier->experience.reactionHits == 5, "a hand without a weapon adds nothing");
 
 	// The engine's target choice counts: place the alien in the open in sight of a soldier
@@ -328,13 +329,14 @@ void checkReactionCounter()
 	}
 	arm(*state, *soldier, gun, "");
 	soldier->experience = BattleUnitExperience();
+	soldier->autoTarget.clear();
 	soldier->targetUnit.clear();
 	soldier->focusUnit.clear();
 	battle.visibleUnits[soldier->owner] = {{state.get(), alien->id}};
-	auto target = UnitAIBehavior::chooseTarget(*state, *soldier);
+	auto target = soldier->getLowMoraleTarget(*state);
 	check(target == alien, "the alien is the target");
 	check(soldier->experience.reactionHits == 1, "the engine's choice of a new target adds 1");
-	UnitAIBehavior::chooseTarget(*state, *soldier);
+	soldier->getLowMoraleTarget(*state);
 	check(soldier->experience.reactionHits == 1, "choosing it again adds nothing");
 }
 

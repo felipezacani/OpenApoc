@@ -126,10 +126,15 @@ Confidence: high. The fallback's "near-uniform random building anywhere" is exac
     there (so a code-8 UFO that happens to pick a base building finds it); then the UFO gives up.
   - In both cases nothing is deposited, no organisation is infiltrated and the building is not
     fired at (building fire is only for mission types 1 and 4).
-- Base defence start (`0xACB00`, kind 5): if no living agent record is in the base's building or
-  in a vehicle parked there (`0xB3B30`), the base is lost at once with a message (`0xB3DE0`) and
-  there is no battle. Otherwise the battle runs (`0xACDC0`). The agent test does not look at the
-  agent's role.
+- Base defence start (`0xACB00`, kind 5): the people test `0xB3B30` walks the 180 person
+  records (`0x144918`, 0xCE bytes each) and counts a living one (+0x21 = 0) that is either
+  - in a building (+0x7D = 1) whose active base is this base, whatever the person's class
+    (agent, scientist, engineer), or
+  - in a vehicle (+0x7D = 3) parked in this base's building (vehicle +0x10A), but only if the
+    person's class (+0x23) is 0, an agent: scientists and engineers sitting in a craft do not
+    count.
+  The person's owner is not tested. With nobody counted the base is lost at once with a message
+  (`0xB3DE0`) and there is no battle. Otherwise the battle runs (`0xACDC0`).
 - The code-8 UFO never counts legs (mission type 2 is excluded), so it leaves right after the
   second arrival. Its profile (8) does not look for targets: it only fights back against its last
   attacker on the way.
@@ -143,6 +148,36 @@ the infiltration beam (the fork's doodad names `DOODAD_11_SUBVERSION_BIG` /
 
 ### 2.4 What OpenApoc does instead
 
+**Fixed (see the fork commits listed in 7).** Base gains a saved `knownToAliens` flag
+(game/state/city/base.h:35-41) and a saved `slot`, the original's base slot: a new base takes the
+lowest free slot (base.cpp:65-71); bases from older saves get the lowest free slots in the order
+they were founded (`Base::slots`, base.cpp:246-276). The flag is set by hourly movement
+(building.cpp:959-966) and after-battle relocation (building.cpp:907-915), and by the code-8
+arrival (vehiclemission.cpp:2555-2558); a base is born unknown and the flag goes with the base.
+Target choice: `VehicleMission::pickBaseAttackTarget` (vehiclemission.cpp:3143-3185), called for
+every Subversion UFO (vehiclemission.cpp:3187-3195): from slot `random(15)` on, the first known
+base, if the wave has not sent one yet (`GameState::alienWaveTookKnownBase`, reset at wave choice,
+gamestate.cpp:1396-1397); otherwise the city-wide random fallback. Arrival: the hover is one second
+with the infiltration beam (doodad 14) over a known base and doodad 11 elsewhere
+(vehiclemission.cpp:2520-2531); then a base defence at a known base, otherwise the base there is
+marked known (vehiclemission.cpp:2548-2559). The infiltration-to-200 roll and
+`micronoidRainChance` are gone (gamestate.h, gamestate_serialize.xml and the five
+data/difficulty*_patch/gamestate.xml; old saves still load, the serializer ignores the unknown
+node). The empty-base rule is `Base::startDefence` / `Base::hasDefenders` (base.cpp:211-244),
+used by both the code-8 and the infiltration arrival and by organisation raids: anyone in the
+building counts, and an agent (the Soldier role) in a craft parked there. Test
+`test_og_wave_targets`.
+
+Remaining differences, none of them changing what is attacked:
+- The goal point over the building is the fork's (the rooftop search of the infiltration
+  mission), not the original's centre column / first non-empty footprint tile.
+- `0xF3C80` is not saved in the original either; the fork's flag is not saved.
+- After the second arrival the fork's UFO snoozes for one more second before it heads off (the
+  same as its infiltrators); the original gives up at once.
+- Rule 3 of 2.1 (a deposit into a base building) is not implemented: it cannot happen in the
+  original, the deposit never reaches a base building.
+
+Before:
 - Target: `VehicleMission::acquireTargetBuilding` (vehiclemission.cpp:3137-3161) picks any alive
   building within Manhattan distance 30 (`TARGET_BUILDING_DISTANCE_LIMIT`, vehiclemission.h:18)
   of the UFO's position after it leaves the gate; no owner test, no known base, no single-attacker
@@ -169,11 +204,16 @@ the infiltration beam (the fork's doodad names `DOODAD_11_SUBVERSION_BIG` /
   `200 - d(gate, (x0, y0)) - relation(aliens -> owner) + random(100)`.
   The distance is to the building's **corner** (x0, y0), not its centre. The relation is the
   signed byte at `0x16EC44 + owner` (row 1 of the relation table, -100..100).
-- A score strictly above the best so far wins if the building is not destroyed.
-- **The best score and best building are not reset between gates** (both builds). Gate 0 gets its
-  best building; gate g keeps the best building found for any earlier gate unless one scores
-  strictly higher from gate g. In effect later gates often share gate 0's building, and a UFO can
-  fly across the city to a building chosen near another gate.
+- A score strictly above the best so far wins if the building is not destroyed (the destroyed
+  test is made only for a building that would win).
+- **The best score and best building are not reset between gates** (both builds: they are set to
+  0 once, before the gate loop). Gate 0 gets its best building; gate g keeps the best building
+  found for any earlier gate unless one scores strictly higher from gate g. In effect later gates
+  often share gate 0's building, and a UFO can fly across the city to a building chosen near
+  another gate. **Original bug, not copied**: the per-gate score is plainly meant to send each
+  gate's UFOs at a building near that gate (the distance term means nothing otherwise), and the
+  carry-over only shows when gate 0's best beats everything near the later gates. The fork scores
+  each gate on its own.
 - The best starts at score 0, building 0: if nothing scores above 0, the entry is building 0
   (whatever it is).
 - Gate positions used are the **old** ones: right after the wave choice, the incursion step moves
@@ -207,6 +247,26 @@ Confidence: high.
 
 ### 3.3 What OpenApoc does instead
 
+**Fixed.** The wave choice now runs before the gates move (`GameState::invasion` calls
+`chooseIncursion` and then `generatePortals`, gamestate.cpp:1309-1318). When the chosen wave is an
+Attack wave or has an attack slot, a building is scored for each gate of the human city from the
+gate's position (`GameState::scoreAlienAttackTarget`, gamestate.cpp:1522-1558, stored in
+`alienGateTargets`, gamestate.cpp:1398-1408), each gate on its own (the carry-over bug of 3.1 is
+not copied). An alien attack UFO takes the entry of the gate nearest to where it left the
+dimension gate (vehiclemission.cpp:3196-3212; the fork's UFOs come out of the gate the launcher
+picked, so the nearest gate is that gate). Test `test_og_wave_targets` (`checkGateTargets`).
+
+Remaining differences:
+- The per-gate array is not saved (the original saves `0xD5072`). A game loaded while a wave's
+  attack UFOs are still in the gates scores the building from where the gate is at that moment
+  (gamestate.cpp:1560-1574). This keeps the save format change to the Base record.
+- If no building scores above 0 the entry is the city's first building, as in the original
+  (building 0); this needs every eligible building far from every gate and liked by the aliens.
+- Bombard retarget when no building qualifies: the fork's UFO gives up at once
+  (vehicleai.cpp:624-645), the original at its next arrival. This needs every building in the
+  city destroyed, allied with the aliens or taken over.
+
+Before:
 - Attack UFOs (gamestate.cpp:1429-1433 and the attack slots at 1484-1497) get
   `VehicleMission::attackBuilding` with no target; `acquireTargetBuilding`
   (vehiclemission.cpp:3137-3161) then picks any alive building within Manhattan 30 of the UFO's
@@ -246,8 +306,10 @@ rule; the all-out attack uses it (gamestate.cpp:1577).
 
 "Gives up" = +0x16A set: top speed to the nearest gate, where it leaves the city
 (vehicle-ai-spec.md 8). A UFO that started a base defence has already been sent to the gate before
-the battle begins, so it is still on its way out when the city resumes (medium: the save made at
-battle start was not traced).
+the battle begins, so it is still on its way out when the city resumes: the battle start
+(`0xACDC0`) saves the game (`0xA3BA0`, called at GOG `0xAD1E9`) after the arrival code has already
+set +0x16A, and the city reloads that save after the battle. The fork's base defence keeps the
+city state and the UFO's giving-up flag, which is the same outcome.
 
 ## 6. Side findings
 
@@ -255,15 +317,41 @@ battle start was not traced).
   building destroyed, also sets all 14 alien counts of that building to 0. It is called by every
   candidate filter above (per-gate scoring, type-2 fallback, type-4 rule, infiltration target),
   by the bombardment code and by base purchase. So aliens in a destroyed building disappear the
-  next time any of these checks looks at it. The fork's `Building::isAtLeastTenPercentIntact`
-  (building.cpp:159-162) is a pure test. Confidence: high.
-- **S2. Three gates.** New game places gates with three calls of `0x6EB10`, and the launcher's
-  gate is `random(2)`, i.e. 0, 1 or 2. organisations-spec.md 10.1 says "one of the two gates";
-  that should read three. Confidence: medium (the city index argument of `0x6EB10` was not
-  traced).
+  next time any of these checks looks at it. Callers (GOG): `0x417D5` (a structure part of a
+  building collapses), `0x55EF9` (a projectile destroys a building tile, human city), `0x5A885`
+  (a bombarding UFO's shot finds no part left), `0x66A87` (base purchase screen), `0x6D2F7`
+  (per-gate score), `0x6F6E4` (alien movement target: every building in range is tested, also
+  after 15 candidates were found), `0x70247` (infiltration target: tested only for a building
+  that would win the random score), `0x704EE` (code-8 fallback), `0x70B47` (type-4 rule) and
+  `0x714BD` / `0x717E8` (building screen). Confidence: high.
+  **Fixed**: `Building::checkDestroyed` (building.cpp:164-172) is the original's test and clears
+  the building's aliens. It is used where the city program uses it: the movement target
+  (building.cpp:861-888), the infiltration target (vehiclemission.cpp:3114-3141), the code-8
+  fallback, the per-gate score, the type-4 rule and the Overspawn walker (vehicleai.cpp:604-622,
+  vehicleai.cpp:1828-1852), the bombardment (vehicleai.cpp:624-645) and when a building part is
+  destroyed (building.cpp:1031-1037). The two screens keep the pure test
+  (`isAtLeastTenPercentIntact`): a building that drops below 10% has already been through the
+  part-destroyed path, which cleared its aliens. Test `test_og_wave_targets`
+  (`checkDestroyedWipes`).
+- **S2. Three gates.** New game (`0x6CFDC`) calls `0x6EB10(1, 0)` three times; `0x6EB10` places
+  a gate in a city other than its first argument, which is the human city (city 0). So the human
+  city has three gates. The launcher's gate is `random(2)`, i.e. 0, 1 or 2, re-rolled after each
+  launch (GOG `0x6D574`, `0x6D694`). Confidence: high. The fork picks one of the city's three
+  portals uniformly for each UFO (`Vehicle::leaveDimensionGate`, vehicle.cpp:1323), the same distribution; no code
+  change. organisations-spec.md 10.1 now says three gates.
 
-## 7. What the fork would need to change
+## 7. Changes in the fork
 
+All done on branch feat/e2e-waves, test `test_og_wave_targets`:
+- Base: known flag, slots, the empty-base rule with parked craft (2.1, 2.3).
+- Alien movement and after-battle relocation make bases known; the destroyed test clears aliens
+  (2.1, S1).
+- Code-8 target and arrival, per-gate attack building, `micronoidRainChance` removed (2.2-2.4,
+  3.1-3.3).
+- Organisation raids on an X-COM base are queued and started by the next minute's step
+  (organisations-spec.md 1.2).
+
+The list as planned:
 1. Add a saved "known to the aliens" flag to `Base`; set it by the three live rules of 2.1 (hourly
    movement 5 x moved, after-battle relocation 5 x count per species, code-8 arrival at an unknown
    base); it is born false and dies with the base.
@@ -279,10 +367,11 @@ battle start was not traced).
 
 ## 8. Open questions
 
-- Whether the UFO that started a base defence is still in the city after the battle: the city
-  reloads the save written at battle start, and whether that save is written after the UFO was
-  sent to the gate was not traced.
-- What happens when the per-gate entry is building 0 because nothing scored above 0 (rare: only if
-  every eligible building is far from every gate and liked by the aliens).
+- Settled 2026-12-25: the UFO that started a base defence is still in the city after the battle,
+  on its way to a gate (5).
+- Settled 2026-12-25: the human city has three gates (S2). Gates 3..9 are never placed there by a
+  new game; whether a later gate move can add one was not seen (`0x70790` only moves existing
+  gates).
+- When the per-gate entry is building 0 because nothing scored above 0, the UFOs attack the
+  city's first building (3.1); the fork does the same. Practically unreachable.
 - Whether `0xE0CC0` was meant to be set by a cheat or debug key (no writer in either build).
-- Whether gates other than 0..2 can exist in the human city (only matters for 3.1's loop).

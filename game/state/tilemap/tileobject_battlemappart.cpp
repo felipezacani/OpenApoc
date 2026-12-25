@@ -24,7 +24,10 @@ void TileObjectBattleMapPart::draw(Renderer &r, TileTransform &transform,
 			int frame = map_part->getAnimationFrame();
 			if (frame == -1)
 			{
-				sprite = type->sprite;
+				if (!map_part->isOpenDoorWithoutPart())
+				{
+					sprite = type->sprite;
+				}
 			}
 			else
 			{
@@ -36,7 +39,10 @@ void TileObjectBattleMapPart::draw(Renderer &r, TileTransform &transform,
 			break;
 		}
 		case TileViewMode::Strategy:
-			sprite = type->strategySprite;
+			if (!map_part->isOpenDoorWithoutPart())
+			{
+				sprite = type->strategySprite;
+			}
 			// All strategy sprites so far are 8x8 so offset by 4 to draw from the center
 			// FIXME: Not true for large sprites (2x2 UFOs?)
 			if (sprite)
@@ -107,6 +113,10 @@ sp<BattleMapPart> TileObjectBattleMapPart::getOwner() const { return map_part; }
 sp<VoxelMap> TileObjectBattleMapPart::getVoxelMap(Vec3<int>, bool los) const
 {
 	auto owner = getOwner();
+	if (owner->isOpenDoorWithoutPart())
+	{
+		return nullptr;
+	}
 	// Deliberate deviation from the original: a unit can already walk through a gravlift
 	// floor pad, so letting it block gunfire and vision as well is a design wart, not
 	// something worth preserving for faithfulness.

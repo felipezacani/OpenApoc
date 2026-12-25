@@ -115,8 +115,9 @@ unless marked "original units".
 ## Comparison with OpenApoc
 
 Fixed 2026-12-25 (fork branch `feat/e2e-misc`); `BattleUnit::processExperience`,
-`BattleUnit::getAccuracyExperience`, `BattleUnit::noteTargetChoice` (game/state/battle/battleunit.cpp),
-called from `BattleUnit::handleCollision` and `UnitAIBehavior::chooseTarget`. Test:
+`BattleUnit::getAccuracyExperience` and the counter in `BattleUnit::setAutoTarget`
+(game/state/battle/battleunit.cpp), called from `BattleUnit::handleCollision` and from every
+caller of `UnitAIBehavior::chooseTarget` that records the automatic target. Test:
 tests/test_og_combat_experience.cpp.
 
 | Rule | Original (GOG) | OpenApoc before | OpenApoc now |
@@ -138,10 +139,15 @@ direction into the three distances, doubles the height one (the original has 40 
 and applies the step costs above. That is exact for a straight shot; for a guided projectile,
 whose direction changes, it uses the last direction (its result is divided by 4 anyway).
 
-The automatic target (+0x258) the counter compares with is kept in
-`BattleUnitExperience::automaticTarget`, written by every run of `UnitAIBehavior::chooseTarget`
-(OpenApoc's `0x67B60`). The original's choice also runs for a unit without a weapon (it then counts
-nothing but still stores its target); OpenApoc's returns early there and keeps the last one.
+The automatic target (+0x258) the counter compares with is `BattleUnit::autoTarget`, set by
+`BattleUnit::setAutoTarget` after OpenApoc's target choice (`0x67B60`); the counter and the
+new-target delay of the hands (doc/aim-and-cap-spec.md A.1.7) are applied there together, as in
+the original's loop over the two hands (`0x680A8..0x681FC`). The counter takes every item of the
+original's weapon class (item list byte +0 = 1: guns, grenades and poppers) and counts even when
+the delay works out at 0. OpenApoc's delay is applied to guns only; the original's loop delays
+the grenade and popper hands too (open question: whether that hand timer matters for a throw was
+not checked). The original's choice also runs for a unit without a weapon (it then counts nothing but
+still stores its target); OpenApoc's returns early there and keeps the last one.
 
 ## Side finding: battle projectile range
 

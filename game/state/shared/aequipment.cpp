@@ -22,11 +22,7 @@
 namespace OpenApoc
 {
 
-AEquipment::AEquipment()
-    : equippedPosition(0, 0), ammo(0), triggerType(TriggerType::None),
-      aimingMode(WeaponAimingMode::Aimed)
-{
-}
+AEquipment::AEquipment() : equippedPosition(0, 0), ammo(0), triggerType(TriggerType::None) {}
 
 /*
 // Alexey Andronov (Istrebitel):
@@ -325,41 +321,23 @@ int AEquipment::getFireCost(WeaponAimingMode fireMode, int maxTU)
 	return std::max(1, maxTU * quarterPercent / 400);
 }
 
-void AEquipment::stopFiring()
+unsigned int AEquipment::getFireInterval(WeaponAimingMode fireMode) const
 {
-	weapon_fire_ticks_remaining = 0;
-	readyToFire = false;
-}
-
-void AEquipment::startFiring(WeaponAimingMode fireMode, bool instant)
-{
-	if (ammo == 0)
-		return;
-	if (instant)
+	// F in the original's time units (36 a second)
+	const unsigned int delay = getPayloadType()->fire_delay / TICKS_MULTIPLIER;
+	unsigned int interval = delay;
+	switch (fireMode)
 	{
-		weapon_fire_ticks_remaining = TICKS_PER_SECOND / 4;
+		case WeaponAimingMode::Auto:
+			interval = delay / 2;
+			break;
+		case WeaponAimingMode::Aimed:
+			interval = delay * 2;
+			break;
+		default:
+			break;
 	}
-	else
-	{
-		// The original's hand timer, in its time units: F for a snap shot, F / 2 for auto fire,
-		// 2F for an aimed shot (doc/battle-rules-spec.md 2)
-		const int delay = getPayloadType()->fire_delay / TICKS_MULTIPLIER;
-		int interval = delay;
-		switch (fireMode)
-		{
-			case WeaponAimingMode::Auto:
-				interval = delay / 2;
-				break;
-			case WeaponAimingMode::Aimed:
-				interval = delay * 2;
-				break;
-			default:
-				break;
-		}
-		weapon_fire_ticks_remaining = interval * TICKS_MULTIPLIER;
-	}
-	readyToFire = false;
-	aimingMode = fireMode;
+	return interval * TICKS_MULTIPLIER;
 }
 
 static sp<AEquipment> getAutoreloadAmmoType(const AEquipment &weapon)
@@ -547,64 +525,6 @@ bool AEquipment::canBeUsed(GameState &state) const
 void AEquipment::update(GameState &state, unsigned int ticks)
 {
 	bool realTime = state.current_battle->mode == Battle::Mode::RealTime;
-
-	// Firing update
-	if (weapon_fire_ticks_remaining > 0)
-	{
-		if (weapon_fire_ticks_remaining > ticks)
-		{
-			weapon_fire_ticks_remaining -= ticks;
-		}
-		else
-		{
-			weapon_fire_ticks_remaining = 0;
-			readyToFire = true;
-		}
-	}
-
-	if (isFiring())
-	{
-		// If firing - confirm we're still in inventory
-		// If firing - confirm we're still aiming
-		if (!ownerAgent || ownerAgent->unit->target_hand_state == HandState::AtEase)
-		{
-			stopFiring();
-		}
-		else
-		{
-			// If firing - confirm we're still attacking with it and it's in right place
-			switch (equippedSlotType)
-			{
-				// Check if we're still firing
-				case EquipmentSlotType::LeftHand:
-					if (ownerAgent->unit->weaponStatus != WeaponStatus::FiringBothHands &&
-					    ownerAgent->unit->weaponStatus != WeaponStatus::FiringLeftHand)
-					{
-						stopFiring();
-					}
-					else if (ownerAgent->unit->fire_aiming_mode != aimingMode)
-					{
-						startFiring(ownerAgent->unit->fire_aiming_mode, !realTime);
-					}
-					break;
-				case EquipmentSlotType::RightHand:
-					if (ownerAgent->unit->weaponStatus != WeaponStatus::FiringBothHands &&
-					    ownerAgent->unit->weaponStatus != WeaponStatus::FiringRightHand)
-					{
-						stopFiring();
-					}
-					else if (ownerAgent->unit->fire_aiming_mode != aimingMode)
-					{
-						startFiring(ownerAgent->unit->fire_aiming_mode, !realTime);
-					}
-					break;
-				// If weapon was moved to any other slot from hands, stop firing
-				default:
-					stopFiring();
-					break;
-			}
-		}
-	}
 
 	if (inUse)
 	{
@@ -874,12 +794,6 @@ void AEquipment::fire(GameState &state, Vec3<float> targetPosition, StateRef<Bat
 		LogError("fire() called on non-Weapon");
 		return;
 	}
-	if (!readyToFire)
-	{
-		LogError("fire() called on non-ready Weapon");
-		return;
-	}
-
 	auto unit = ownerAgent->unit;
 	auto payload = getPayloadType();
 	Vec3<float> originalTarget = targetPosition;
@@ -931,7 +845,7 @@ void AEquipment::fire(GameState &state, Vec3<float> targetPosition, StateRef<Bat
 			Battle::accuracyAlgorithmBattle(state, fromPos, toPos,
 			                                getAccuracy(unit->current_body_state,
 			                                            unit->current_movement_state,
-			                                            unit->fire_aiming_mode),
+			                                            unit->getFireMode()),
 			                                targetUnit && targetUnit->isCloaked());
 			// Fire
 			Vec3<float> velocity = toPos - fromPos;
@@ -963,7 +877,6 @@ void AEquipment::fire(GameState &state, Vec3<float> targetPosition, StateRef<Bat
 		}
 	}
 
-	readyToFire = false;
 	if (!config().getBool("OpenApoc.Cheat.InfiniteAmmo") ||
 	    this->ownerAgent->owner != state.getPlayer())
 	{

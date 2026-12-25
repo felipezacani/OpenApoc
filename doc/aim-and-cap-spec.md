@@ -1,4 +1,4 @@
-# Real-time firing delay, fire mode changes, and the limb damage cap: behaviour of the original game
+# Firing delay, fire mode changes, automatic targets, the limb damage cap and wounds from hits: behaviour of the original game
 
 Behaviour notes written from analysis of the original battle program. They contain no original
 code, decompiler output or disassembly.
@@ -16,7 +16,7 @@ code, decompiler output or disassembly.
   (0 at ease, 1 raising, 2 just fired, 3 weapon up, 4 lowering).
 - Time: one original unit = 1/36 s at normal speed = 4 OpenApoc ticks (`TICKS_MULTIPLIER`).
   F below is the loaded payload's fire delay (payload record +8, table `0x2B1EF4`, 38 bytes).
-- Fork state checked at fork master `a76a6964`.
+- Fork state checked at fork master `a76a6964`; fixes on branch feat/e2e-fire (2026-12-25).
 
 ## A. Real-time firing delay and fire mode changes
 
@@ -84,43 +84,85 @@ each hand holding a weapon, each time the target choice switches to a new target
 counts target acquisitions, in both real time and turn-based play, not shots or hits. This
 settles open question 2 of doc/combat-experience-spec.md.
 
-### A.5 Comparison with the fork
+### A.5 Turn-based play (confidence: high)
 
-| Rule | Fork now | Difference |
-|---|---|---|
-| Mode change while firing | Restarts the delay with the new mode's full interval: `AEquipment::update`, game/state/shared/aequipment.cpp:585-588 and 596-599 | **Yes.** The original leaves the timer alone. A unit whose mode changes more often than its interval never fires |
-| After a shot | Next `updateFiring` calls `startFiring` with the mode current then (game/state/battle/battleunit.cpp:4285-4292, aequipment.cpp:334-363): F, F / 2, 2F x 4 ticks | Same, apart from using the mode a frame later |
-| Timer when the attack stops | `stopFiring` zeroes it whenever the hand is no longer firing (aequipment.cpp:328-332, 570-604) | **Yes.** The original keeps counting the post-shot timer through target loss, stops and mode changes |
-| Start of an attack | Always the full interval of the current mode (battleunit.cpp:4285-4292) | **Yes.** The original uses interval - 6 only for an explicit attack order when the weapon is down, and max(timer, reaction delay) when the automatic target changes |
-| No shot (cease fire) mid-attack | Blocks only new attacks (unitaidefault.cpp:114, unitaibehavior.cpp:1180, unitailowmorale.cpp:61); `updateAttacking` (battleunit.cpp:4155) never checks `fire_permission_mode`, so a running attack goes on | **Yes.** The original stops all but one-shot orders at once |
-| Retry delays | `WEAPON_MISFIRE_DELAY_TICKS` = 9 ticks (about 2 units, battleunit.cpp:4104-4113) | Minor: the original waits 16 units when a shot is held back, 4..12 on failures |
-| Reaction experience | `reactionHits` is raised on a hit by a unit interrupting in turn-based play (battleunit.cpp:2250-2255) | **Yes**, see A.4 |
+1. The count-down `0x63560` runs for every conscious unit (health above stun, checked at
+   `0x64E9A`) at every unit update in turn-based play too, by the game-speed step (2 during the
+   turns, set at `0xB8CE9`, `0xB9428`, `0xB96CE`; 0 while paused, `0xBA640`). The 400-count
+   simulation between rounds (`0xB6F80`..`0xB7099`) does not call it.
+2. The firing step `0x60C00` runs in turn-based play only for the units of the side whose turn it
+   is (`0x64EB4`..`0x64EE5`), gated by the hand timers as in real time. Priming (A.1.6) is real
+   time only (`0x3E350`, `0x3E7AA`).
+3. The target choice runs in turn-based play only for the active side's computer-controlled units
+   (`0x65440`..`0x65487`: the unit's controller +0x24 is the computer's, `0xE6D64`); after a
+   turn-based firing step the automatic target of a unit not under computer control is cleared
+   (`0x61344`..`0x6138C`), so the player's units do not fire on their own in turn-based play.
+4. A turn-based reaction shot (`0xBDC30`) raises the weapon and calls the fire routine `0x615A0`
+   directly (`0xBDF32`), without looking at the hand timers; it may fire more than once.
 
-### A.6 What the fork would need
+### A.6 The fire mode panel and the attack commands (confidence: high)
 
-1. Remove the restart on mode change (aequipment.cpp:585-588 and 596-599). Keep `aimingMode`
-   only as the mode of the last timer write, or drop it.
-2. Keep each hand's timer running on its own: do not zero it in `stopFiring` or when the hand
-   stops firing; count it down every tick (already done at aequipment.cpp:552-563). A hand is
-   ready when its timer is 0.
-3. After a shot, set the hand's timer to F, F / 2 or 2F (x 4 ticks) from the mode at the shot;
-   do not set it again when the next attack starts.
-4. When the player (or the AI through an attack order) orders an attack in real time and the
-   unit's weapon is not up, set each loaded weapon hand's timer to max(0, interval - 6 units).
-5. When the automatic target changes to a different unit, set each weapon hand's timer to
-   max(timer, d) with d = (100 - reactions) / 3 units, / 2 in auto, x 2 in aimed, and raise the
-   reaction counter by one per weapon hand.
-6. While the fire mode is no shot (`CeaseFire`), a real-time attack on a unit must not fire;
-   tile attacks that fire once may still go off, as snap shots. The unit keeps its target and
-   its raised weapon.
+1. The four fire mode buttons are one choice: their handlers `0xA6820`, `0xA6850`, `0xA6880`,
+   `0xA68B0` send command 22 with 0 (no shot), 3 (aimed), 2 (snap) and 1 (auto); the panel
+   (`0xA7DE5`..) lights the one button that matches +0x226. Their places (x 0x48, 0x65, 0x82,
+   0x9F) are those of the fork's form (data/forms/battle/battle.form: no shot, aimed, snap, auto).
+   This settles open question 9 of doc/battle-ai-spec.md: the AI's fire mode values are the
+   panel's.
+2. A left click on an enemy gives command 10, the focus target +0x290 (`0x415F0`). A right click
+   on a unit gives command 6, a one-shot order at it (`0x416C0`, sets +0x28E and the hand +0x36);
+   on a tile command 12 (`0x41720`, +0x29A..+0x29E). Both refuse while the unit moves faster
+   than half its speed, or moves while prone.
 
-Items 1 and 6 are what explains an AI unit that aims but never fires. Items 2 to 5 change the
-fire rhythm in general and can be done separately.
+### A.7 Fork (fixed 2026-12-25)
 
-### A.7 Not checked
+- **Timers on the unit.** `BattleUnit::fireTicksRight` / `fireTicksLeft` (saved) are the hand
+  timers; `BattleUnit::update` counts them down by the ticks of the update while the unit is
+  conscious, in both modes (game/state/battle/battleunit.cpp, after the item updates).
+  `AEquipment` no longer keeps a delay, a ready flag or a mode (`readyToFire`,
+  `weapon_fire_ticks_remaining`, `aimingMode`, `startFiring`, `stopFiring`, `isFiring` and the
+  restart on a mode change in `AEquipment::update` are gone); `AEquipment::getFireInterval` gives
+  F, F / 2 or 2F in ticks.
+- **Ready and after a shot.** `BattleUnit::updateFiring` fires a hand whose timer is 0
+  (`fireHandReady`) and then sets that hand's timer from the mode of the shot, taken before the
+  shot so a reload cannot change F. In turn-based play a unit of a side whose turn it is not (a
+  reaction) fires without waiting (A.5.4). The fork's quarter-second turn-based delay is gone.
+- **Attack orders.** `BattleUnit::orderAttack` (unit and tile) is the player's and the battle
+  AI's attack order (`BattleView::orderFire`, `BattleAIOriginal::actOnItem`). In real time, with
+  the weapon down (`target_hand_state` at ease) and no order pending, it primes each hand holding
+  a loaded weapon to max(0, interval - 24 ticks); it marks a one-shot order (`shotOrdered`,
+  saved), cleared by the next shot or by `stopAttacking`.
+- **New automatic target.** `BattleUnit::setAutoTarget` keeps +0x258 (`autoTarget`, saved) and
+  applies A.1.7. It is called with the target choice's result by the default AI's automatic fire
+  (`UnitAIDefault`, which also makes the focus it attacks the automatic target), the reaction
+  (`UnitAIBehavior::think`) and the low-morale states (`getLowMoraleTarget`).
+- **No shot.** `BattleUnit::getFireMode` is snap while the unit is in cease fire, used for the
+  shot's cost (`getAttackCost`), accuracy (`AEquipment::fire`), timer and the AI's aiming-error
+  inputs. In cease fire `updateFiring` fires only a pending order; otherwise it stops the attack,
+  except that in real time a unit attacking a unit its side sees keeps its target and its weapon
+  up. The fire mode buttons are one choice: "no shot" sets cease fire and stays set, aimed, snap
+  and auto set the mode and fire at will; the panel shows none of the three modes for a unit in
+  cease fire (game/ui/tileview/battleview.cpp).
+- **Tests:** tests/test_og_fire_timer.cpp (priming, a mode change half way through an aimed
+  interval, the timer running on after the attack stops, the new-target delay in each mode, no
+  shot mid-attack and an order in no shot timed as snap, turn-based waiting and reactions, an AI
+  anthropod whose fire mode changes every 20 ticks and still fires); tests/test_og_fire_rate.cpp
+  (the intervals).
 
-- Turn-based play: whether the timers matter there (the game-speed step may be 0), and the fork's
-  quarter-second "instant" delay in turn-based play (aequipment.cpp:338-341).
+Kept differences:
+
+- The retry delays after a failed or withheld shot: `WEAPON_MISFIRE_DELAY_TICKS` (9 ticks, about 2
+  units) instead of 4..16 units (A.1.5).
+- The fork's mouse: a right click in real time sets the focus and a left click in fire mode is a
+  continuous attack on a unit (not the original's one-shot command 6); the attack on a unit keeps
+  firing until the target is lost. Priming applies to that first shot.
+- A unit in cease fire does not run the target choice in the fork (`UnitAIDefault` only turns it
+  to an enemy), so it does not raise its weapon at a new enemy on its own; one that was attacking
+  keeps its weapon up while its side sees the target.
+- The attack commands' movement checks (A.6.2) are not modelled.
+- The reaction experience counter (A.4) belongs to the experience work, not changed here.
+
+### A.8 Open
+
 - `0x62140` sets a hand's timer to the mode's interval but has no caller found.
 
 ## B. The limb damage cap
@@ -199,28 +241,89 @@ gets the health actually lost, so the capped value.
   part for the others. Fire damage at `0x8472E` and `0x856C8` passes part 4 or 1 and is never
   capped.
 
-### B.6 Comparison with the fork
+### B.6 Fork (fixed 2026-12-25)
 
-`BattleUnit::applyDamage` (game/state/battle/battleunit.cpp:1986) and `applyDamageDirect`
-(battleunit.cpp:1886) have **no cap**. Shield, armour and modifiers are at lines 2025-2116, the
-cheat multipliers at 2118-2125, the AI tally at 2133-2137 (with the uncapped damage), the
-explosive 1/8 stun split at 2140-2147, and the wound roll inside `applyDamageDirect` at 1931-1938
-(on the damage it is given).
+`BattleUnit::applyDamage` (game/state/battle/battleunit.cpp) now, after the cheat multipliers and
+the "no damage" check: rolls the wound on the uncapped damage (random 0..100 inclusive, only when
+the part has no wound yet, see D) and passes the result to `applyDamageDirect`; then caps the
+damage at `current_stats.health / 3` for `Legs`, `LeftArm` and `RightArm` of body kinds 0 and 1,
+for every damage type that does not deal stun (`dealsStunDamage`), hazards included. The AI's
+tally and the explosive 1/8 stun split get the capped value.
 
-### B.7 What the fork would need
+Falls: the landing passes the fall damage as it is to body part 1 (`0x856B9`..`0x856C8`: the
+damage routine with part 1, type 17, no attacker; there is no damage roll in the landing or in
+`0x5F240`, the roll belongs to the projectile routine). The fork dealt it to the legs with the
+50..150% roll, so it would have been capped; `BattleUnit::applyFallDamage` now deals it exactly
+to the body.
 
-In `applyDamage`, after the cheat multipliers (line 2125) and before the "no damage" check and
-the AI tally:
+Test: tests/test_og_limb_cap.cpp (legs and arms capped for kinds 0 and 1, rolled and exact hits;
+body, head, kind 2 and stun not capped; a fall of 40 takes 40).
 
-- if the damage type does not deal stun (`!damageType->dealsStunDamage()`), the unit's
-  `agent->type->bodyKind < 2`, and `bodyPart` is `Legs`, `LeftArm` or `RightArm`:
-  damage = min(damage, agent->current_stats.health / 3) (`current_stats.health` is the maximum);
-- keep the wound roll on the damage before the cap: pass the uncapped value to
-  `applyDamageDirect` for the roll (an extra argument), or decide the wound in `applyDamage`
-  before capping;
-- pass the capped value to `originalAI->unitHit` (the original's tally sees the health lost);
-- hazards (`DamageSource::Hazard`) go through the same cap.
+## C. The automatic target choice
 
-Side note, not part of the cap: the original makes a wound only on a part with no wound yet
-(+0x52 + P is 0, `0x5F5E5`); the fork's roll (battleunit.cpp:1932) has no such condition. How
-`0x5FA90` adds wounds was not analysed.
+### C.1 The rule (confidence: high)
+
+`0x67B60` (doc/battle-behaviour-spec.md 5 gives the score). In detail:
+
+1. The weapon used for the explosive test is the first **usable** hand weapon, right hand first
+   (`0x614C0`: kind 1 weapon, researched, loaded, rounds left). The choice is made with no usable
+   weapon too, without the explosive test.
+2. Candidates: an existing unit with health, not the unit itself, conscious; an alien skips units
+   carrying a brainsucker (+0x2E set); when the usable weapon is the Brainsucker Launcher (general
+   item 45) only an alien unit takes a target with it, and only a unit `0x6BEE0` accepts (unit
+   kinds 0, 14..20, 22..24 and 27 whose +0x96 is not 2); then hostile, seen by the unit's side and
+   at tile distance under 150.
+3. No kind filter: chrysalises, eggs and other harmless aliens are automatic targets like any
+   other (upstream issues #777 and #778 ask OpenApoc not to shoot at them; that would be an
+   OpenApoc extra).
+4. A candidate in the unit's six seen slots (`0x66BF0`) counts as in sight; others need the line
+   of sight `0x68570`.
+5. With no candidate, the current automatic target is kept when it still exists and is conscious
+   and (`0x6820E`..`0x683AD`) either the under-fire flags +0x2A8 / +0x2A9 are set and the unit has
+   a usable weapon, or the unit holds cover (hold timer +0x2A6 not 0) standing on its cover tile
+   (+0x2A0..+0x2A4) and one of these holds: the hold timer is 2 or more and +0x102 is set; the
+   target is the last unit to shoot at the unit (+0x288, with +0x286 set) or the last one it saw
+   (+0x289); its side sees the target and it is within 25 tiles.
+6. A new target delays the hands (A.1.7) and raises the reaction counter (A.4). With a target and
+   a usable weapon, a unit at ease that stands (or moves at most half its speed, and not prone)
+   raises its weapon (`0x683C8`..`0x6845B`), in any fire mode.
+
+### C.2 Fork (fixed 2026-12-25)
+
+`UnitAIBehavior::chooseTarget` (game/state/battle/ai/unitaibehavior.cpp) takes the first hand
+item that `canFire`, right first, and makes the choice without one; gives the Brainsucker
+Launcher (`AEQUIPMENTTYPE_BRAINSUCKER_LAUNCHER`) only to aliens and only against units a
+brainsucker can take (`immuneToBrainsuckers` off and a non-zero brainsucker damage modifier, the
+test the fork's brainsuckers already use, standing in for `0x6BEE0`); and, when there is none, a
+unit holding its cover tile (`coverTimer` not 0, standing on `coverTarget`) keeps its automatic
+target while its side sees it within 25. Test: tests/test_og_fire_timer.cpp (launcher, kept
+target in and out of cover).
+
+Kept differences: the other keep conditions (under fire, +0x102, last shooter, last seen) need
+records the fork does not keep (doc/battle-behaviour-spec.md 3 and 4); the seen-slot shortcut is
+the fork's line of sight; the weapon raise in C.1.6 is the fork's attack.
+
+### C.3 Open
+
+- +0x96 in `0x6BEE0` (a unit with it at 2 is not a host) is not identified, nor the unit kinds 0,
+  25 and 26 by name.
+- +0x102 of a battle unit (C.1.5) is not identified.
+
+## D. Wounds from hits
+
+### D.1 The rule (confidence: high)
+
+The wound decided in the damage routine (B.4 step 4) is given by `0x5FA90` (unit, count 1, part),
+whose only caller is `0x5F6A5`, after the hit has been taken off health and only if the unit is
+still up (a hit that brings it down gives no wound, `0x60080`). `0x5FA90` reports the wound to the
+player and adds it: on the legs of body kinds 0 and 1 the count is limited so the movement speed
+(+0x100) stays at 1 or more and the leg total at 5, then the speed is worked out again; on other
+parts and kinds the total is limited to 5. Since the roll needs a part with no wound (`0x5F5E5`),
+each part gets at most one wound from hits, and none on the legs of a unit whose speed is 1.
+
+### D.2 Fork (fixed 2026-12-25)
+
+The roll in `applyDamage` requires `fatalWounds[part] == 0`; `applyDamageDirect` adds the wound
+only if the unit is still alive, and on the legs of body kinds 0 and 1 only while
+`getMovementSpeed()` is above 1. Before, every hit over max health / 8 could add a wound, a killing
+hit included. Test: tests/test_og_limb_cap.cpp.

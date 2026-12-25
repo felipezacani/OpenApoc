@@ -161,6 +161,16 @@ bool Building::isAtLeastTenPercentIntact() const
 	return currentStructure() * 10 >= originalStructure;
 }
 
+bool Building::checkDestroyed()
+{
+	if (isAtLeastTenPercentIntact())
+	{
+		return false;
+	}
+	current_crew.clear();
+	return true;
+}
+
 bool Building::hasIntactLandingPad() const
 {
 	if (!city || !city->map)
@@ -848,10 +858,11 @@ void Building::alienGrowth(GameState &state)
 	detected = detected && hasAliens();
 }
 
-StateRef<Building> Building::pickAlienMovementTarget(GameState &state) const
+StateRef<Building> Building::pickAlienMovementTarget(GameState &state)
 {
 	// The first 15 other buildings at least 10% intact whose centres are within 14 tiles on both
-	// axes, one of them at random (doc/first-infestation-spec.md section 6)
+	// axes, one of them at random (doc/first-infestation-spec.md section 6). Every building in
+	// range is tested, also past the 15th, and loses its aliens if destroyed
 	std::vector<StateRef<Building>> candidates;
 	const auto centre = getOriginalCentre();
 	for (auto &b : city->buildings)
@@ -866,14 +877,13 @@ StateRef<Building> Building::pickAlienMovementTarget(GameState &state) const
 		{
 			continue;
 		}
-		if (!b->isAtLeastTenPercentIntact())
+		if (b->checkDestroyed())
 		{
 			continue;
 		}
-		candidates.push_back(b);
-		if (candidates.size() >= ALIEN_MOVEMENT_MAX_CANDIDATES)
+		if (candidates.size() < ALIEN_MOVEMENT_MAX_CANDIDATES)
 		{
-			break;
+			candidates.push_back(b);
 		}
 	}
 	if (candidates.empty())
@@ -894,8 +904,14 @@ void Building::moveAllAliensAway(GameState &state)
 	{
 		return;
 	}
+	// Each species may make a base there known to the aliens: random(100) < 5 x its count
+	// (`0x6F750`, doc/wave-targets-spec.md 2.1)
 	for (auto &c : current_crew)
 	{
+		if (target->base && c.second > 0 && randBoundsInclusive(state.rng, 0, 100) < 5 * c.second)
+		{
+			target->base->knownToAliens = true;
+		}
 		target->current_crew[c.first] += c.second;
 	}
 	current_crew.clear();
@@ -940,7 +956,13 @@ void Building::alienMovement(GameState &state)
 	{
 		return;
 	}
-	// Into a base building too: that does not start a base defence
+	// Into a base building too: that does not start a base defence, but the base may become
+	// known to the aliens, random(100) < 5 x the aliens moved (`0x6F830`,
+	// doc/wave-targets-spec.md 2.1)
+	if (target->base && randBoundsInclusive(state.rng, 0, 100) < 5 * total)
+	{
+		target->base->knownToAliens = true;
+	}
 	for (auto &m : moving)
 	{
 		current_crew[m.first] -= m.second;
@@ -1006,8 +1028,10 @@ void Building::buildingPartChange(GameState &state, Vec3<int> part, bool intact)
 				agent->die(state, true);
 			}
 		}
-		// The base is lost once its building is below 10% intact (doc/city-rules-spec.md 3)
-		if (base && (isDestroyed() || !isAlive()))
+		// The base is lost once its building is below 10% intact (doc/city-rules-spec.md 3); the
+		// destroyed test also removes the building's aliens (doc/wave-targets-spec.md 6, S1)
+		const bool destroyed = isDestroyed() && checkDestroyed();
+		if (base && (destroyed || !isAlive()))
 		{
 			base->die(state, true);
 		}

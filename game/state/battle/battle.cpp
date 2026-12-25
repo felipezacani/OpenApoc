@@ -216,9 +216,14 @@ void Battle::initBattle(GameState &state, bool first)
 	{
 		o->tryCollapse();
 	}
-	// Check which blocks and tiles are visible
+	// Check which blocks and tiles are visible; every unit first looks all round
+	// (doc/battle-vision-spec.md 4)
 	for (auto &u : units)
 	{
+		if (u.second->isConscious())
+		{
+			u.second->calculateVisionToTerrain(state, true);
+		}
 		u.second->refreshUnitVision(state);
 	}
 	// Pathfinding
@@ -563,7 +568,7 @@ bool Battle::initialUnitSpawnOriginal(GameState &state)
 {
 	// doc/first-infestation-spec.md section 7, "Battle set-up", Placement. Each unit uses the
 	// spawn blocks of its placement group, set by the city program: group 0 the player blocks,
-	// 1 the enemy blocks, 2 the civilian blocks (doc/battle-maps-spec.md sections 8 and 10).
+	// 1 the enemy blocks, 2 the civilian blocks (doc/battle-maps-spec.md sections 10 and 12).
 	static const int EDGE_ORDER[4] = {1, 4, 2, 8}; // north, south, east, west
 	static const int EDGE_DISTANCE = 6;
 	static const int MAX_FAILED_TILES = 24;
@@ -974,7 +979,7 @@ bool Battle::initialUnitSpawnOriginal(GameState &state)
 
 				// Squadmates go into the same block or its neighbours; the Spawning Chamber's
 				// eggs and Queenspawn keep to their own blocks (doc/battle-maps-spec.md
-				// section 10)
+				// section 12)
 				for (auto &m : pending)
 				{
 					if (m->position != NOT_PLACED || m->owner != u->owner ||

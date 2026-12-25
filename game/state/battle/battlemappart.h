@@ -69,6 +69,9 @@ class BattleMapPart : public SupportedMapPart, public std::enable_shared_from_th
 	void updateFalling(GameState &state, unsigned int ticks);
 
 	bool isAlive() const;
+	// An open door with no open part: the original empties the wall's slot while the door is
+	// open, so it is neither drawn nor in the way (doc/battle-maps-spec.md 8)
+	bool isOpenDoorWithoutPart() const;
 
 	~BattleMapPart() = default;
 

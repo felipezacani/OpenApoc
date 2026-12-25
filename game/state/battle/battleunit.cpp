@@ -88,7 +88,9 @@ namespace
 static const std::set<TileObject::Type> mapPartSet = {
     TileObject::Type::Ground, TileObject::Type::LeftWall, TileObject::Type::RightWall,
     TileObject::Type::Feature};
-static const std::set<TileObject::Type> unitSet = {TileObject::Type::Unit};
+static const std::set<TileObject::Type> lineOfFireSet = {
+    TileObject::Type::Ground, TileObject::Type::LeftWall, TileObject::Type::RightWall,
+    TileObject::Type::Feature, TileObject::Type::Unit};
 } // namespace
 
 namespace
@@ -506,219 +508,107 @@ bool BattleUnit::isWithinVision(Vec3<float> pos)
 	return isInViewCone(facing, position, pos);
 }
 
-void BattleUnit::calculateVisionToTerrain(GameState &state)
+void BattleUnit::revealLosBlock(GameState &state, int idx)
 {
 	auto &battle = *state.current_battle;
-
-	static const int lazyLimit = 5 * 9;
-	std::set<int> discoveredBlocks;
 	auto &visibleBlocks = battle.visibleBlocks.at(owner);
-
-	// Update unit's vision of los block he's standing in
+	if (visibleBlocks.at(idx))
 	{
-		auto idx = battle.getLosBlockID(position.x, position.y, position.z);
-		if (!visibleBlocks.at(idx))
+		return;
+	}
+	visibleBlocks.at(idx) = true;
+	auto &l = *battle.losBlocks.at(idx);
+	for (int x = l.start.x; x < l.end.x; x++)
+	{
+		for (int y = l.start.y; y < l.end.y; y++)
 		{
-			visibleBlocks.at(idx) = true;
-			discoveredBlocks.insert(idx);
+			for (int z = l.start.z; z < l.end.z; z++)
+			{
+				battle.setVisible(owner, x, y, z);
+			}
 		}
 	}
+}
 
-	auto blocksToCheck = std::set<int>();
-	int totalChecks = 0;
-	// Calc los to other blocks we haven't seen yet
+// The original's terrain pass (doc/battle-vision-spec.md 4)
+void BattleUnit::calculateVisionToTerrain(GameState &state, bool allRound)
+{
+	auto &battle = *state.current_battle;
+	auto &map = *battle.map;
+	auto &visibleBlocks = battle.visibleBlocks.at(owner);
+	if (position.x < 0 || position.y < 0 || position.z < 0 || position.x >= battle.size.x ||
+	    position.y >= battle.size.y || position.z >= battle.size.z)
+	{
+		return;
+	}
+
+	// The block the unit stands in
+	revealLosBlock(state, battle.getLosBlockID(position.x, position.y, position.z));
+
+	const auto eyesPos = getEyeLocation();
+	const int unitLevel = (int)position.z;
+	// The level that every block is looked at from anywhere, one more every 1.5 seconds
+	const int scanLevel =
+	    (int)((state.gameTime.getTicks() / (54 * TICKS_MULTIPLIER)) % (uint64_t)battle.size.z);
+	const Vec3<int> eyesFine = {(int)(eyesPos.x * 24), (int)(eyesPos.y * 24),
+	                            (int)(eyesPos.z * 40)};
 	for (int idx = 0; idx < (int)visibleBlocks.size(); idx++)
 	{
-		// Block already seen
 		if (visibleBlocks.at(idx))
 		{
 			continue;
 		}
-
-		totalChecks++;
-		blocksToCheck.insert(idx);
-		if (totalChecks >= lazyLimit)
-		{
-			break;
-		}
-	}
-
-	if (totalChecks >= lazyLimit)
-	{
-		calculateVisionToLosBlocksLazy(state, discoveredBlocks);
-	}
-	else
-	{
-		calculateVisionToLosBlocks(state, discoveredBlocks, blocksToCheck);
-	}
-
-	// Reveal all discovered blocks
-	for (auto &idx : discoveredBlocks)
-	{
-		auto l = battle.losBlocks.at(idx);
-		for (int x = l->start.x; x < l->end.x; x++)
-		{
-			for (int y = l->start.y; y < l->end.y; y++)
-			{
-				for (int z = l->start.z; z < l->end.z; z++)
-				{
-					battle.setVisible(owner, x, y, z);
-				}
-			}
-		}
-	}
-}
-
-void BattleUnit::calculateVisionToLosBlocks(GameState &state, std::set<int> &discoveredBlocks,
-                                            std::set<int> &blocksToCheck)
-{
-	auto eyesPos = getEyeLocation();
-	auto &battle = *state.current_battle;
-	auto &map = *battle.map;
-
-	auto &visibleBlocks = battle.visibleBlocks.at(owner);
-	for (auto &idx : blocksToCheck)
-	{
-		// Get block and its center
 		auto &l = *battle.losBlocks.at(idx);
-		auto centerXY = Vec3<int>{(l.start.x + l.end.x) / 2, (l.start.y + l.end.y) / 2, 0};
-		// Set target to center
-		bool targetFound = false;
-		auto target = centerXY;
-		// Set target's Z to our level (or closest possible)
-		int posZ = position.z;
-		if (posZ >= l.start.z && posZ < l.end.z)
+		// Blocks from a level below to a level above the unit's, and the scan level's
+		if ((unitLevel < l.start.z - 1 || unitLevel > l.end.z) &&
+		    (scanLevel < l.start.z || scanLevel >= l.end.z))
 		{
-			target.z = posZ;
+			continue;
 		}
-		else if (posZ < l.start.z)
+		// The middle of the target tile, 15 fine units above its floor
+		const auto tile = l.getRevealTarget();
+		const Vec3<float> target = {tile.x + 0.5f, tile.y + 0.5f, tile.z + 15.0f / 40.0f};
+		const int distance =
+		    getSightDistanceFine({tile.x * 24 + 12 - eyesFine.x, tile.y * 24 + 12 - eyesFine.y,
+		                          tile.z * 40 + 15 - eyesFine.z});
+		if (distance >= SIGHT_BUDGET)
 		{
-			target.z = l.start.z;
+			continue;
 		}
-		else
+		if (allRound)
 		{
-			target.z = l.end.z - 1;
-		}
-		// Try to target center of LOS block (on our Z level)
-		if (isWithinVision(target))
-		{
-			targetFound = true;
-		}
-		// Try to target point within that is closest to our sight's middlepoint
-		else
-		{
-			// Get point in the middle of our sight forward
-			int dist =
-			    facing.x != 0 && facing.y != 0 ? VIEW_DISTANCE * 100 / 141 / 2 : VIEW_DISTANCE / 2;
-			auto sightMiddleXY = (Vec3<int>)position;
-			sightMiddleXY.x += facing.x * dist;
-			sightMiddleXY.y += facing.y * dist;
-			// Get point closest to that point
-			target.x =
-			    std::abs(l.start.x - sightMiddleXY.x) < std::abs(l.end.x - 1 - sightMiddleXY.x)
-			        ? l.start.x
-			        : l.end.x - 1;
-			target.y =
-			    std::abs(l.start.y - sightMiddleXY.y) < std::abs(l.end.y - 1 - sightMiddleXY.y)
-			        ? l.start.y
-			        : l.end.y - 1;
-			if (posZ >= l.start.z && posZ < l.end.z)
+			bool inCone = false;
+			for (auto &dir :
+			     {Vec2<int>{0, -1}, Vec2<int>{1, -1}, Vec2<int>{1, 0}, Vec2<int>{1, 1},
+			      Vec2<int>{0, 1}, Vec2<int>{-1, 1}, Vec2<int>{-1, 0}, Vec2<int>{-1, -1}})
 			{
-				target.z = posZ;
+				inCone = inCone || isInViewCone(dir, position, target);
 			}
-			else if (posZ < l.start.z)
+			if (!inCone)
 			{
-				target.z = l.start.z;
-			}
-			else
-			{
-				target.z = l.end.z - 1;
-			}
-			// Try to target that point
-			if (isWithinVision(target))
-			{
-				targetFound = true;
+				continue;
 			}
 		}
-
-		// If target is found then we can try to los to this block
-		if (targetFound)
+		else if (!isInViewCone(facing, position, target))
 		{
-			auto c = map.findCollision(eyesPos, {target.x + 0.5f, target.y + 0.5f, target.z + 0.5f},
-			                           mapPartSet, tileObject, true, false, VIEW_DISTANCE);
-
-			// FIXME: Handle collisions with left/right/ground that prevent seeing inside
-			// If going positive on axes, we must shorten our beam a little bit, so that if
-			// collision was with a wall or ground, it would not consider a block as seen
-
-			if (!c.outOfRange && (!c || l.contains(c.position)))
-			{
-				visibleBlocks.at(idx) = true;
-				discoveredBlocks.insert(idx);
-			}
+			continue;
 		}
-	}
-}
-
-void BattleUnit::calculateVisionToLosBlocksLazy(GameState &state, std::set<int> &discoveredBlocks)
-{
-	auto eyesPos = getEyeLocation();
-	auto &battle = *state.current_battle;
-	auto &map = *battle.map;
-
-	auto &visibleBlocks = battle.visibleBlocks.at(owner);
-	auto &tileToLosBlock = battle.tileToLosBlock;
-
-	// Basically, we're checking in five directions on Z-scale, and in five directions on  XY scale
-	// Values are picked so that atan of these values give relatively even angle distributions
-
-	// First value is multiplier for XY part of vector, second value is vector's Z
-	static const std::vector<Vec2<float>> zTarget = {{0.18f, 1.0f},  {1.0f, 1.0f},  {1.0f, 0.55f},
-	                                                 {1.0f, 0.18f},  {1.0f, 0.0f},  {1.0f, -0.18f},
-	                                                 {1.0f, -0.55f}, {1.0f, -1.0f}, {0.18f, -1.0f}};
-	// First value is X, second value is Y
-	static const std::vector<Vec2<float>> diagTarget = {
-	    {0.18f, 1.0f}, {0.55f, 1.0f}, {1.0f, 1.0f}, {1.0f, 0.55f}, {1.0f, 0.18f}};
-
-	// Value for the coordinate which is zero in the facing (Y if facing along X etc.)
-	static const std::vector<float> dirTarget = {-0.82f, -0.45f, 0.0f, 0.45f, 0.82f};
-
-	for (int z = 0; z < 9; z++)
-	{
-		for (int xy = 0; xy < 5; xy++)
+		// The ray pays the smoke on its way out of what the distance leaves of the budget
+		const unsigned range =
+		    (unsigned)glm::length(target - eyesPos) + (unsigned)(SIGHT_BUDGET - distance) / 48 + 1;
+		auto c =
+		    map.findCollision(eyesPos, target, mapPartSet, tileObject, true, false, range, true);
+		auto &tiles = c.passedTiles;
+		// A tile beyond the range, or whose wall or ground stops the ray where it comes in, is not
+		// seen; a feature is seen
+		if (!tiles.empty() && (c.outOfRange || (c && c.hitOnTileEntry &&
+		                                        c.obj->getType() != TileObject::Type::Feature)))
 		{
-			Vec3<float> targetVector;
-			if (facing.x != 0 && facing.y != 0)
-			{
-				targetVector = {(float)facing.x * diagTarget.at(xy).x * zTarget.at(z).x,
-				                (float)facing.y * diagTarget.at(xy).y * zTarget.at(z).x,
-				                zTarget.at(z).y};
-			}
-			else if (facing.x != 0)
-			{
-				targetVector = {(float)facing.x * zTarget.at(z).x,
-				                dirTarget.at(xy) * zTarget.at(z).x, zTarget.at(z).y};
-			}
-			else
-			{
-				targetVector = {dirTarget.at(xy) * zTarget.at(z).x,
-				                (float)facing.y * zTarget.at(z).x, zTarget.at(z).y};
-			}
-			targetVector = glm::normalize(targetVector) * (float)VIEW_DISTANCE;
-
-			auto c = map.findCollision(eyesPos, eyesPos + targetVector, mapPartSet, tileObject,
-			                           true, false, VIEW_DISTANCE, true);
-
-			for (auto &t : c.passedTiles)
-			{
-				auto idx = tileToLosBlock.at(t.z * battle.size.x * battle.size.y +
-				                             t.y * battle.size.x + t.x);
-				if (!visibleBlocks.at(idx))
-				{
-					visibleBlocks.at(idx) = true;
-					discoveredBlocks.insert(idx);
-				}
-			}
+			tiles.pop_back();
+		}
+		for (auto &t : tiles)
+		{
+			revealLosBlock(state, battle.getLosBlockID(t.x, t.y, t.z));
 		}
 	}
 }
@@ -771,11 +661,15 @@ bool BattleUnit::calculateVisionToUnit(GameState &state, BattleUnit &u)
 
 void BattleUnit::calculateVisionToUnits(GameState &state)
 {
-	for (auto &entry : state.current_battle->units)
+	auto &battle = *state.current_battle;
+	for (auto &entry : battle.units)
 	{
 		if (calculateVisionToUnit(state, *entry.second))
 		{
 			visibleUnits.emplace(&state, entry.first);
+			// The block of a unit seen is revealed (doc/battle-vision-spec.md 4)
+			auto &pos = entry.second->position;
+			revealLosBlock(state, battle.getLosBlockID(pos.x, pos.y, pos.z));
 		}
 	}
 }
@@ -819,6 +713,8 @@ void BattleUnit::refreshUnitVision(GameState &state, bool forceBlind,
 			visibleUnits = lastVisibleUnits;
 			if (!forceBlind && calculateVisionToUnit(state, *targetUnit))
 			{
+				auto &pos = targetUnit->position;
+				revealLosBlock(state, battle.getLosBlockID(pos.x, pos.y, pos.z));
 				if (visibleUnits.find(targetUnit) == visibleUnits.end())
 				{
 					visibleUnits.insert(targetUnit);
@@ -961,7 +857,7 @@ int BattleUnit::getAttackCost(GameState &state, AEquipment &item, Vec3<int> tile
 	}
 
 	// Step 3: Actual cost to fire the weapon
-	totalCost += item.getFireCost(fire_aiming_mode, initialTU);
+	totalCost += item.getFireCost(getFireMode(), initialTU);
 
 	return totalCost;
 }
@@ -1076,12 +972,12 @@ bool BattleUnit::startAttacking(GameState &state, StateRef<BattleUnit> unit, Wea
 	// Attack on a unit that is downed is replaced with an attack on the occupied tile's ground
 	if (!unit->isConscious())
 	{
-		return startAttacking(state, unit->tileObject->getVoxelCentrePosition(), status, true);
+		return startAttacking(state, (Vec3<int>)unit->position, status, true);
 	}
 	// Attack on a friendly unit is replaced with an attack on the occupied tile's center
 	if (unit->owner == owner)
 	{
-		return startAttacking(state, unit->tileObject->getVoxelCentrePosition(), status);
+		return startAttacking(state, (Vec3<int>)unit->position, status);
 	}
 	targetTile = unit->position;
 	if (!startAttacking(state, status))
@@ -1105,12 +1001,138 @@ bool BattleUnit::startAttacking(GameState &state, Vec3<int> tile, WeaponStatus s
 	return true;
 }
 
+bool BattleUnit::orderAttack(GameState &state, StateRef<BattleUnit> unit, WeaponStatus status)
+{
+	// In real time an order primes the hands when the weapon is not up and no order is pending
+	// (0x64770, called by commands 6 and 12)
+	const bool prime = state.current_battle->mode == Battle::Mode::RealTime &&
+	                   target_hand_state == HandState::AtEase && !shotOrdered;
+	if (!startAttacking(state, unit, status))
+	{
+		return false;
+	}
+	if (prime)
+	{
+		primeFireTicks();
+	}
+	shotOrdered = true;
+	return true;
+}
+
+bool BattleUnit::orderAttack(GameState &state, Vec3<int> tile, WeaponStatus status, bool atGround)
+{
+	const bool prime = state.current_battle->mode == Battle::Mode::RealTime &&
+	                   target_hand_state == HandState::AtEase && !shotOrdered;
+	if (!startAttacking(state, tile, status, atGround))
+	{
+		return false;
+	}
+	if (prime)
+	{
+		primeFireTicks();
+	}
+	shotOrdered = true;
+	return true;
+}
+
+void BattleUnit::primeFireTicks()
+{
+	// Each hand holding a loaded weapon waits the interval of the fire mode less 6 of the
+	// original's time units, whatever it waited before
+	for (auto hand : {EquipmentSlotType::RightHand, EquipmentSlotType::LeftHand})
+	{
+		auto weapon = agent->getFirstItemInSlot(hand);
+		if (!weapon || weapon->type->type != AEquipmentType::Type::Weapon || weapon->ammo <= 0)
+		{
+			continue;
+		}
+		const unsigned int interval = weapon->getFireInterval(getFireMode());
+		const unsigned int early = 6 * TICKS_MULTIPLIER;
+		fireTicks(hand) = interval > early ? interval - early : 0;
+	}
+}
+
 void BattleUnit::stopAttacking()
 {
 	weaponStatus = WeaponStatus::NotFiring;
 	targetingMode = TargetingMode::NoTarget;
 	targetUnit.clear();
 	ticksUntillNextTargetCheck = 0;
+	shotOrdered = false;
+}
+
+WeaponAimingMode BattleUnit::getFireMode() const
+{
+	// The original's "no shot" mode is priced, aimed and timed as a snap shot (0x61588, 0x63DDA,
+	// 0x61EDC)
+	return fire_permission_mode == FirePermissionMode::CeaseFire ? WeaponAimingMode::Snap
+	                                                             : fire_aiming_mode;
+}
+
+unsigned int &BattleUnit::fireTicks(EquipmentSlotType hand)
+{
+	return hand == EquipmentSlotType::LeftHand ? fireTicksLeft : fireTicksRight;
+}
+
+bool BattleUnit::fireHandReady(GameState &state, EquipmentSlotType hand)
+{
+	// A turn-based reaction fires at once (0xBDC30 calls the fire routine directly)
+	auto &battle = *state.current_battle;
+	return fireTicks(hand) == 0 ||
+	       (battle.mode == Battle::Mode::TurnBased && owner != battle.currentActiveOrganisation);
+}
+
+void BattleUnit::setAutoTarget(GameState &state, sp<BattleUnit> target)
+{
+	if (!target)
+	{
+		autoTarget.clear();
+		return;
+	}
+	if (autoTarget.id == target->id)
+	{
+		return;
+	}
+	autoTarget = {&state, target->id};
+	// Each hand holding a weapon (a gun, grenade or popper: the original's item class 1) adds one
+	// to the reaction experience (0x68151, 0x681FC), whatever the delay below
+	for (auto hand : {EquipmentSlotType::RightHand, EquipmentSlotType::LeftHand})
+	{
+		auto item = agent->getFirstItemInSlot(hand);
+		if (item && (item->type->type == AEquipmentType::Type::Weapon ||
+		             item->type->type == AEquipmentType::Type::Grenade ||
+		             item->type->type == AEquipmentType::Type::Popper))
+		{
+			experience.reactionHits++;
+		}
+	}
+	// A new target (0x680A8..0x681FC): each hand holding a weapon waits at least
+	// (100 - reactions) / 3 of the original's time units, half that for auto fire and twice for
+	// aimed shots
+	int delay = (100 - agent->modified_stats.reactions) / 3;
+	switch (getFireMode())
+	{
+		case WeaponAimingMode::Auto:
+			delay /= 2;
+			break;
+		case WeaponAimingMode::Aimed:
+			delay *= 2;
+			break;
+		default:
+			break;
+	}
+	if (delay <= 0)
+	{
+		return;
+	}
+	for (auto hand : {EquipmentSlotType::RightHand, EquipmentSlotType::LeftHand})
+	{
+		auto weapon = agent->getFirstItemInSlot(hand);
+		if (weapon && weapon->type->type == AEquipmentType::Type::Weapon)
+		{
+			fireTicks(hand) = std::max(fireTicks(hand), (unsigned int)delay * TICKS_MULTIPLIER);
+		}
+	}
 }
 
 WeaponStatus BattleUnit::canAttackUnit(GameState &state, sp<BattleUnit> unit)
@@ -1153,8 +1175,13 @@ WeaponStatus BattleUnit::canAttackUnit(GameState &state, sp<BattleUnit> unit,
 
 bool BattleUnit::hasLineToUnit(const sp<BattleUnit> unit, bool useLOS) const
 {
-	auto muzzleLocation = getMuzzleLocation();
 	auto targetPosition = unit->tileObject->getVoxelCentrePosition();
+	if (!useLOS)
+	{
+		return hasLineToPosition(targetPosition, false, unit);
+	}
+	// OpenApoc's sight-only variant (psionics, AI): map parts only
+	auto muzzleLocation = getMuzzleLocation();
 	if (unit->isLarge())
 	{
 		// Offset search for large units as they can get caught up in ground
@@ -1162,30 +1189,78 @@ bool BattleUnit::hasLineToUnit(const sp<BattleUnit> unit, bool useLOS) const
 		auto targetvVectorDelta = glm::normalize(targetPosition - muzzleLocation) * 0.75f;
 		targetPosition -= targetvVectorDelta;
 	}
-	return hasLineToPosition(targetPosition, useLOS);
+	return hasLineToPosition(targetPosition, true);
 }
 
-bool BattleUnit::hasLineToPosition(Vec3<float> targetPosition, bool useLOS) const
+bool BattleUnit::hasLineToPosition(Vec3<float> targetPosition, bool useLOS,
+                                   const sp<BattleUnit> targetUnit) const
 {
 	auto muzzleLocation = getMuzzleLocation();
-	// Map part that prevents Line to target
-	auto cMap = tileObject->map.findCollision(muzzleLocation, targetPosition, mapPartSet,
-	                                          tileObject, useLOS);
-	// Unit that prevents Line to target
-	auto cUnitObj =
-	    useLOS ? Collision()
-	           : tileObject->map.findCollision(muzzleLocation, targetPosition, unitSet, tileObject);
-	auto cUnit = cUnitObj ? std::static_pointer_cast<TileObjectBattleUnit>(cUnitObj.obj)->getUnit()
-	                      : nullptr;
-	// Condition:
-	// No map part blocks Line
-	return !cMap
-	       // No unit blocks Line
-	       && (!cUnit ||
-	           owner->isRelatedTo(cUnit->owner) == Organisation::Relation::Hostile
-	           // If our head blocks brainsucker on it - no problem, hit will go versus brainsucker
-	           // anyway
-	           || cUnit->brainSucker);
+	if (useLOS)
+	{
+		// OpenApoc's sight-only variant: no map part on the way, by their LOS voxel maps
+		return !tileObject->map.findCollision(muzzleLocation, targetPosition, mapPartSet,
+		                                      tileObject, true);
+	}
+	// The original's line of fire (doc/battle-vision-spec.md, "Aiming at a unit and the line of
+	// fire"): the first thing on the line decides. Map parts are tested with their LOS voxel maps,
+	// or with their LOF voxel maps for incendiary and explosive payloads.
+	bool useLOFMaps = false;
+	auto weapon = agent->getFirstItemInSlot(EquipmentSlotType::RightHand);
+	if (!weapon || weapon->type->type != AEquipmentType::Type::Weapon)
+	{
+		weapon = agent->getFirstItemInSlot(EquipmentSlotType::LeftHand);
+	}
+	if (weapon && weapon->type->type == AEquipmentType::Type::Weapon)
+	{
+		auto payload = weapon->getPayloadType();
+		useLOFMaps = payload && payload->damage_type &&
+		             (payload->damage_type.id == "DAMAGETYPE_INCENDIARY" ||
+		              payload->damage_type.id == "DAMAGETYPE_EXPLOSIVE");
+	}
+	auto c = tileObject->map.findCollision(muzzleLocation, targetPosition, lineOfFireSet,
+	                                       tileObject, !useLOFMaps);
+	// Nothing on the way: the line reaches its end
+	if (!c)
+	{
+		return true;
+	}
+	// A map part is in the way
+	if (c.obj->getType() != TileObject::Type::Unit)
+	{
+		return false;
+	}
+	auto cUnit = std::static_pointer_cast<TileObjectBattleUnit>(c.obj)->getUnit();
+	if (!cUnit)
+	{
+		return false;
+	}
+	// The line meets the target, or a unit of the target's side that overlaps it
+	if (targetUnit)
+	{
+		if (cUnit == targetUnit)
+		{
+			return true;
+		}
+		if (cUnit->owner == targetUnit->owner)
+		{
+			for (auto &t : cUnit->tileObject->occupiedTiles)
+			{
+				if (targetUnit->tileObject->occupiedTiles.count(t))
+				{
+					return true;
+				}
+			}
+		}
+	}
+	// OpenApoc's: if our head blocks brainsucker on it - no problem, hit will go versus
+	// brainsucker anyway
+	if (cUnit->brainSucker)
+	{
+		return true;
+	}
+	// Any other unit is in the way, friend or foe
+	return false;
 }
 
 int BattleUnit::getPsiChanceForEquipment(StateRef<BattleUnit> target, PsiStatus status,
@@ -1942,9 +2017,10 @@ void BattleUnit::applyDamageDirect(GameState &state, int damage, bool generateFa
 		                : GameEventType::AgentInjured;
 	}
 
-	// Generate fatal wounds
-	if (generateFatalWounds && damage > agent->current_stats.health / 8 &&
-	    randBoundsExclusive(state.rng, 0, 100) < 100 * damage / agent->current_stats.health)
+	// The wound decided by the hit (0x5FA90): one on the part, except on the legs of a humanoid
+	// whose movement speed is already down to 1
+	if (generateFatalWounds && !isDead() &&
+	    (agent->type->bodyKind >= 2 || fatalWoundPart != BodyPart::Legs || getMovementSpeed() > 1))
 	{
 		addFatalWound(fatalWoundPart);
 		eventType = GameEventType::AgentCriticallyWounded;
@@ -2074,6 +2150,9 @@ bool BattleUnit::applyDamage(GameState &state, int power, StateRef<DamageType> d
 	auto armor = agent->getArmor(bodyPart);
 	int armorValue = 0;
 	StateRef<DamageModifier> damageModifier;
+	// Natural armour wears like worn armour, except for the humanoids that wear armour
+	// (body kind 0, doc/damage-spec.md step 4)
+	bool naturalArmorWears = false;
 	if (armor)
 	{
 		armorValue = armor->armor;
@@ -2084,6 +2163,7 @@ bool BattleUnit::applyDamage(GameState &state, int power, StateRef<DamageType> d
 		armorValue =
 		    std::max(0, agent->getNaturalArmor(state, bodyPart) - naturalArmorLoss[bodyPart]);
 		damageModifier = agent->type->damage_modifier;
+		naturalArmorWears = agent->type->bodyKind != 0;
 	}
 
 	if (damageType->effectType == DamageType::EffectType::Psionic)
@@ -2108,18 +2188,25 @@ bool BattleUnit::applyDamage(GameState &state, int power, StateRef<DamageType> d
 	}
 
 	// Smoke, fire and stun damage does not damage armor.
-	// Worn armor loses damage x 3 / its armor value on every hit, whether or not the hit gets
-	// through, so sustained fire wears it down (the original's damage routine)
-	if (damageType->dealsArmorDamage() && armor && armorValue > 0)
+	// Worn and natural armour lose damage x 3 / the armour value on every hit, whether or not the
+	// hit gets through, so sustained fire wears them down (the original's damage routine)
+	if (damageType->dealsArmorDamage() && armorValue > 0)
 	{
 		const int armorDamage = damage * 3 / armorValue;
-		if (armorDamage < armorValue)
+		if (armor)
 		{
-			armor->armor -= armorDamage;
+			if (armorDamage < armorValue)
+			{
+				armor->armor -= armorDamage;
+			}
+			else
+			{
+				agent->removeEquipment(state, armor);
+			}
 		}
-		else
+		else if (naturalArmorWears)
 		{
-			agent->removeEquipment(state, armor);
+			naturalArmorLoss[bodyPart] += std::min(armorDamage, armorValue);
 		}
 	}
 
@@ -2127,6 +2214,11 @@ bool BattleUnit::applyDamage(GameState &state, int power, StateRef<DamageType> d
 	if (!damageType->ignoresArmorValue())
 	{
 		damage -= armorValue;
+		// What gets through worn armour is scaled by the unit's own damage modifier (0x5F553)
+		if (armor && damage > 0 && damageType->effectType != DamageType::EffectType::Stun)
+		{
+			damage = damageType->dealDamage(damage, agent->type->damage_modifier);
+		}
 	}
 
 	if (this->owner == state.getPlayer())
@@ -2142,6 +2234,22 @@ bool BattleUnit::applyDamage(GameState &state, int power, StateRef<DamageType> d
 	if (damage <= 0)
 	{
 		return false;
+	}
+
+	// A hit over max health / 8 may wound a body part that has no wound yet, by the damage before
+	// the cap (0x5F5A8..0x5F5F5, doc/aim-and-cap-spec.md B.4)
+	const int maxHealth = agent->current_stats.health;
+	const bool wound = damageType->dealsFatalWounds() && damage > maxHealth / 8 &&
+	                   randBoundsInclusive(state.rng, 0, 100) < 100 * damage / maxHealth &&
+	                   (!fatalWounds.count(bodyPart) || fatalWounds.at(bodyPart) == 0);
+
+	// A hit on the legs or an arm of a humanoid takes at most a third of its max health; stun is
+	// never capped (0x5F5F7..0x5F627, doc/aim-and-cap-spec.md B)
+	if (!damageType->dealsStunDamage() && agent->type->bodyKind < 2 &&
+	    (bodyPart == BodyPart::Legs || bodyPart == BodyPart::LeftArm ||
+	     bodyPart == BodyPart::RightArm))
+	{
+		damage = std::min(damage, maxHealth / 3);
 	}
 
 	if (state.current_battle && state.current_battle->originalAI)
@@ -2166,8 +2274,8 @@ bool BattleUnit::applyDamage(GameState &state, int power, StateRef<DamageType> d
 	                         damageType.id == "DAMAGETYPE_EXPLOSIVE" ||
 	                         damageType.id == "DAMAGETYPE_ARMOR_PIERCING" ||
 	                         damageType.id == "DAMAGETYPE_FALLING_OBJECT";
-	applyDamageDirect(state, damage, damageType->dealsFatalWounds(), bodyPart,
-	                  damageType->dealsStunDamage() ? power : 0, attacker, popperBlast);
+	applyDamageDirect(state, damage, wound, bodyPart, damageType->dealsStunDamage() ? power : 0,
+	                  attacker, popperBlast);
 
 	return false;
 }
@@ -2320,6 +2428,13 @@ void BattleUnit::update(GameState &state, unsigned int ticks)
 	for (auto &item : equipmentCopy)
 	{
 		item->update(state, ticks);
+	}
+
+	// The hands' fire timers run down all the time while the unit is conscious (0x63560)
+	if (isConscious())
+	{
+		fireTicksRight = fireTicksRight > ticks ? fireTicksRight - ticks : 0;
+		fireTicksLeft = fireTicksLeft > ticks ? fireTicksLeft - ticks : 0;
 	}
 
 	// Update Missions
@@ -2782,10 +2897,20 @@ Vec3<int> BattleUnit::getBerserkTarget(GameState &state, bool sameLevel)
 	return target;
 }
 
+void BattleUnit::applyFallDamage(GameState &state, int damage)
+{
+	// The landing passes the damage as it is (not rolled) to the damage routine for body part 1,
+	// the body (0x856B9..0x856C8), so the limb cap does not apply
+	applyDamage(state, damage, {&state, "DAMAGETYPE_FALLING_OBJECT"}, BodyPart::Body,
+	            DamageSource::Hazard);
+}
+
 sp<BattleUnit> BattleUnit::getLowMoraleTarget(GameState &state)
 {
 	// The engine's target choice (0x67B60, doc/battle-behaviour-spec.md 5)
-	return UnitAIBehavior::chooseTarget(state, *this);
+	auto target = UnitAIBehavior::chooseTarget(state, *this);
+	setAutoTarget(state, target);
+	return target;
 }
 
 void BattleUnit::actLowMoraleTurnBased(GameState &state)
@@ -3584,14 +3709,13 @@ void BattleUnit::updateMovementFalling(GameState &state, unsigned int &moveTicks
 			}
 			resetGoal();
 			velocity = {0.0f, 0.0f, 0.0f};
-			// Fall damage to the legs as a falling object, through armour; brainsuckers take
+			// Fall damage to the body as a falling object, through armour; brainsuckers take
 			// none (doc/battle-rules-spec.md 8)
 			const int fallDamage = getFallDamage(fallStartZ - position.z);
 			fallStartZ = position.z;
 			if (fallDamage > 0 && !agent->isBrainsucker)
 			{
-				applyDamage(state, fallDamage, {&state, "DAMAGETYPE_FALLING_OBJECT"},
-				            BodyPart::Legs, DamageSource::Impact);
+				applyFallDamage(state, fallDamage);
 			}
 		}
 	}
@@ -4109,15 +4233,17 @@ bool BattleUnit::updateAttackingRunCanFireChecks(GameState &state, unsigned int 
 	// Even if it's not time we must check if ready weapons can fire
 	else
 	{
-		if (weaponRight && weaponRight->readyToFire && !weaponRight->canFire(state, targetPosition))
+		if (weaponRight && fireHandReady(state, EquipmentSlotType::RightHand) &&
+		    !weaponRight->canFire(state, targetPosition))
 		{
 			// Introduce small delay so we're not re-checking every frame
-			weaponRight->weapon_fire_ticks_remaining += WEAPON_MISFIRE_DELAY_TICKS;
+			fireTicksRight += WEAPON_MISFIRE_DELAY_TICKS;
 			weaponRight = nullptr;
 		}
-		if (weaponLeft && weaponLeft->readyToFire && !weaponLeft->canFire(state, targetPosition))
+		if (weaponLeft && fireHandReady(state, EquipmentSlotType::LeftHand) &&
+		    !weaponLeft->canFire(state, targetPosition))
 		{
-			weaponLeft->weapon_fire_ticks_remaining += WEAPON_MISFIRE_DELAY_TICKS;
+			fireTicksLeft += WEAPON_MISFIRE_DELAY_TICKS;
 			weaponLeft = nullptr;
 		}
 	}
@@ -4287,32 +4413,35 @@ void BattleUnit::updateFiring(GameState &state, sp<AEquipment> &weaponLeft,
 		beginHandStateChange(HandState::Aiming);
 	}
 
-	// Should we begin fire delay countdown?
-	if (target_hand_state == HandState::Aiming)
+	// "No shot" fires nothing but a pending one-shot order, from the moment it is set; in real
+	// time the unit keeps its weapon up at a target unit while its side sees it
+	// (0x60C27..0x60C4D, doc/aim-and-cap-spec.md A.3)
+	if (fire_permission_mode == FirePermissionMode::CeaseFire && !shotOrdered)
 	{
-		if (weaponRight && !weaponRight->isFiring())
+		auto &seen = state.current_battle->visibleEnemies[owner];
+		if (!realTime || targetingMode != TargetingMode::Unit ||
+		    seen.find(targetUnit) == seen.end())
 		{
-			weaponRight->startFiring(fire_aiming_mode, !realTime);
+			stopAttacking();
 		}
-		if (weaponLeft && !weaponLeft->isFiring())
-		{
-			weaponLeft->startFiring(fire_aiming_mode, !realTime);
-		}
+		return;
 	}
 
-	// Is a gun ready to fire now?
+	// Is a gun ready to fire now? A hand fires when its timer has run out
 	bool weaponFired = false;
 	if (firing_animation_ticks_remaining == 0 && target_hand_state == HandState::Aiming)
 	{
 		sp<AEquipment> firingWeapon = nullptr;
-		if (weaponRight && weaponRight->readyToFire)
+		auto firingHand = EquipmentSlotType::RightHand;
+		if (weaponRight && fireHandReady(state, EquipmentSlotType::RightHand))
 		{
 			firingWeapon = weaponRight;
 			weaponRight = nullptr;
 		}
-		else if (weaponLeft && weaponLeft->readyToFire)
+		else if (weaponLeft && fireHandReady(state, EquipmentSlotType::LeftHand))
 		{
 			firingWeapon = weaponLeft;
+			firingHand = EquipmentSlotType::LeftHand;
 			weaponLeft = nullptr;
 		}
 		// Weapon ready to fire: check if facing the right way
@@ -4342,7 +4471,7 @@ void BattleUnit::updateFiring(GameState &state, sp<AEquipment> &weaponLeft,
 				// Target must be within frontal arc, must have LOF to target
 				if (glm::angle(glm::normalize(targetVector),
 				               glm::normalize(Vec3<float>{facing.x, facing.y, 0})) >= M_PI / 2 ||
-				    !hasLineToPosition(targetPosAdjusted))
+				    !hasLineToPosition(targetPosAdjusted, false, targetUnit))
 				{
 					// Try firing at unit itself if we can't fire at the leading point
 					targetPosAdjusted = targetPosition;
@@ -4377,9 +4506,13 @@ void BattleUnit::updateFiring(GameState &state, sp<AEquipment> &weaponLeft,
 						    targetingMode == TargetingMode::Unit ? targetUnit
 						                                         : StateRef<BattleUnit>());
 					}
-					// Can fire and can afford firing, FIRE!
+					// Can fire and can afford firing, FIRE! The hand then waits the interval of
+					// the fire mode of this shot (0x61EDC), taken before a reload changes the clip
+					const unsigned int interval = firingWeapon->getFireInterval(getFireMode());
 					firingWeapon->fire(state, targetPosAdjusted,
 					                   targetingMode == TargetingMode::Unit ? targetUnit : nullptr);
+					fireTicks(firingHand) = interval;
+					shotOrdered = false;
 					exertion = true;
 					if (agent->type->inventory)
 					{
@@ -5155,32 +5288,6 @@ int BattleUnit::getAccuracyExperience(const Projectile &projectile)
 		gain /= 4;
 	}
 	return std::max(1, gain);
-}
-
-void BattleUnit::noteTargetChoice(GameState &state, const BattleUnit *choice)
-{
-	// 0x68151, 0x681FC: when the choice is a target other than the last one, each hand holding a
-	// weapon (a gun, grenade or popper) adds one to the reaction experience
-	if (choice && experience.automaticTarget.id != choice->id)
-	{
-		for (auto &item : {agent->rightHandItem, agent->leftHandItem})
-		{
-			if (item && (item->type->type == AEquipmentType::Type::Weapon ||
-			             item->type->type == AEquipmentType::Type::Grenade ||
-			             item->type->type == AEquipmentType::Type::Popper))
-			{
-				experience.reactionHits++;
-			}
-		}
-	}
-	if (choice)
-	{
-		experience.automaticTarget = {&state, choice->id};
-	}
-	else
-	{
-		experience.automaticTarget.clear();
-	}
 }
 
 void BattleUnit::processExperience(GameState &state)

@@ -68,9 +68,11 @@ The TU cost of a shot in turn-based play is a separate rule (aimed F%, snap F/2 
 the turn's TUs, at least 1).
 
 **OpenApoc** stores F x 4 as the payload's `fire_delay`, in its own ticks (144 a second). The
-interval is therefore F, F / 2 or 2F times 4 ticks (`AEquipment::startFiring`); OpenApoc used
+interval is therefore F, F / 2 or 2F times 4 ticks (`AEquipment::getFireInterval`); OpenApoc used
 `fire_delay / mode` (aimed F, snap F / 2, auto F / 4 in the original's units), twice the
-original's rate in every mode.
+original's rate in every mode. The hand timers themselves, when they are set and what a fire mode
+change does to them, are in [aim-and-cap-spec.md](aim-and-cap-spec.md) A; the fork keeps them on
+the unit (`BattleUnit::fireTicksRight` / `fireTicksLeft`).
 
 ## 3. Time units
 
@@ -99,9 +101,13 @@ charge fails, and nothing is spent, when the unit has fewer TUs than the cost pl
 
 F is the payload's fire delay (payload record +8). The shot cost is computed in quarter percent
 (`0x61B3D`..`0x61BAD`), so an auto shot of F = 15 costs 3.75%, not 3%.
+A shot fired in "no shot" (a one-shot order, aim-and-cap-spec.md A.3) costs as a snap shot: the
+cost table (`0x61588`) sends fire mode 0 to the snap case.
 
 **OpenApoc** (`BattleUnit::getPercentageCost`, `AEquipment::getFireCost`) computes the same
-quarter-percent costs with the minimum of 1.
+quarter-percent costs with the minimum of 1. In cease fire it charged the cost of the aiming mode
+still set; since 2026-12-25 `BattleUnit::getAttackCost` uses `BattleUnit::getFireMode`, snap in
+cease fire.
 
 ### 3.3 Stance changes
 
@@ -322,12 +328,17 @@ ticker.
 
 When a falling unit lands (`0x84C30`, at `0x85640`..`0x856C8`), unless it is a brainsucker (unit
 kind 2), the height it fell, d in height units (40 a level), is checked: over 41, it takes
-max(1, (d - 40) / 2) damage of type 17 "Falling Object" to body part 1 (the legs: the part whose
-wounds are +0x52) through the normal damage routine `0x5F240` (armour and shields count). So a
-one-level drop does nothing, two levels about 20, three about 40.
+max(1, (d - 40) / 2) damage of type 17 "Falling Object" to body part 1, the body (the legs are
+part 0, whose wounds are +0x52; aim-and-cap-spec.md B.2), through the normal damage routine
+`0x5F240` (armour and shields count). The damage is passed as it is: neither the landing nor the
+damage routine rolls it (the 50..150% roll belongs to the projectile routine). So a one-level drop
+does nothing, two levels 20, three 40.
 
 **OpenApoc** dealt no fall damage (a FIXME where the unit lands). `BattleUnit::fallStartZ` keeps
 the height the fall (or a leap) started from, and `BattleUnit::getFallDamage` gives the damage.
+Until 2026-12-25 the fork dealt it to the legs with the 50..150% roll; now
+`BattleUnit::applyFallDamage` deals it exactly to the body, so the limb cap does not cut it (test:
+tests/test_og_limb_cap.cpp).
 
 ## 9. Recharging items in turn-based play
 

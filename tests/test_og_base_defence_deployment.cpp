@@ -1,5 +1,5 @@
 // Base defence deployment as in the original: the defenders take the base's civilian blocks and
-// the attackers its player blocks (doc/battle-maps-spec.md section 8)
+// the attackers its player blocks (doc/battle-maps-spec.md section 10)
 #include "framework/configfile.h"
 #include "framework/framework.h"
 #include "framework/logger.h"

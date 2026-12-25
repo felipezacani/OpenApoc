@@ -57,8 +57,9 @@ Each line is detailed in the section given. "d" is the difficulty, 0..4.
   weights, x100 on day 1 before 16:00, halved for alien-friendly or X-COM-hostile owners and
   again for taken-over ones;
   detected if random(100) < value - 10.
-- **Known bases (10)**: aliens moving, dropped or pushed into an X-COM base's building may make
-  the base known (5% per alien), which lets a later attack-base UFO target it.
+- **Known bases (10)**: aliens moving or pushed into an X-COM base's building may make the base
+  known (5% per alien), and so does an attack-base UFO that happens on it; a later attack-base UFO
+  can then attack it.
 - **Difficulty (12)**: also scales battle units' stats (+4 d % health, speed, stamina, reactions,
   better aim, +16 d % natural armour; not the Corporate Boss).
 
@@ -154,7 +155,9 @@ Each line is detailed in the section given. "d" is the difficulty, 0..4.
   the default flight 0x3B724 (escorts).
 - So in OpenApoc's terms: Attack waves (code 5) go for a per-gate building, the waves OpenApoc calls
   Subversion (code 8) attack an X-COM base the aliens know about, and Overspawn waves (code 10) use
-  0x70E6C. What a code-8 UFO does when no base is known was not analysed.
+  0x70E6C. A code-8 UFO goes for a known base only if it is the first of its wave to find one;
+  otherwise, and when no base is known, it flies to a random building anywhere in the city and
+  only marks a base there known (settled 2026-12-25, wave-targets-spec.md 2.2 and 2.3).
 
 ### Infiltration target (0x70140)
 
@@ -190,7 +193,16 @@ Each line is detailed in the section given. "d" is the difficulty, 0..4.
 
 - Two arrivals start one: an infiltrating UFO whose target building holds an active X-COM base
   (above), and a UFO on vehicle mission type 2 arriving at a base known to the aliens (10). In
-  both, the UFO's mission is marked finished and no aliens are put into the building.
+  both, the UFO's mission is marked finished and no aliens are put into the building. The UFO is
+  sent to a gate before the battle starts, and the battle-start save is written after that, so
+  after the battle the UFO is still in the city on its way out (settled 2026-12-25,
+  wave-targets-spec.md 5).
+- With nobody in the base to fight, there is no battle: the base is lost at once with a message.
+  "Nobody" means no living person of any class in the base's building and no agent (scientists and
+  engineers do not count there) in a vehicle parked in it (GOG `0xB3B30`, wave-targets-spec.md
+  2.3). OpenApoc: `Base::startDefence` (game/state/city/base.cpp:231-244), used by both arrivals
+  and by organisation raids; fixed on branch feat/e2e-waves, test `test_og_wave_targets`.
+  Before, the fork looked only at the people in the building.
 - The attackers are the UFO type's **deposit crew** (the same table as the deposit), leaving out
   eggs, chrysalises and queenspawn. They are spawned species by species in species order while the
   battle has fewer than 60 units and fewer than 36 aliens. Aliens already in the building are not
@@ -422,19 +434,27 @@ becomes available.
 
 ## 10. X-COM bases known to the aliens
 
-- Each X-COM base has a "known to the aliens" flag (a u16 at 0xD96EA + base x 0x2BE). It starts at
-  0 and is only ever set to 1:
+- Each X-COM base has a "known to the aliens" flag: the last field (+0x2BC, u16) of the base
+  record, records of 0x2BE bytes from 0xD942E (GOG; 16 slots, +0 building, +0x15 active). It is
+  cleared when a slot is founded and when the base is lost, and otherwise only ever set to 1:
   - when aliens move into the base's building (6): `random(100) < 5 x total moved`;
   - when aliens are added to the base's building by a deposit (4): `random(100) < 5`;
   - when the after-battle routine 0xB32AC moves all aliens out of a building (0x6F738, 11) into the
-    base's building: per species, `random(100) < 5 x count`.
+    base's building: per species, `random(100) < 5 x count`;
+  - when a mission type 2 UFO arrives at a building holding an active base that is not known yet:
+    always (wave-targets-spec.md 2.1).
 - 0x705A8 answers "does this building hold a base the aliens know about?" It is true for an
   active base whose flag is set, or for any active base while the global 0xE0CC0 is non-zero.
   No instruction sets 0xE0CC0 to a non-zero value (its built-in value is 0); a UFO reaching a
   known base resets it to 0. The incursion choice forces category 2 while it is non-zero (3).
-- Vehicle mission type 2 (mission code 8; target rule 0x702E4, not analysed in full) looks for
-  known bases. On arrival at a known base the UFO starts a base defence (4, "Base defence started
-  by a UFO").
+- Vehicle mission type 2 (mission code 8; target rule 0x702E4, GOG 0x70350) looks for known
+  bases: from a random slot on, the first known one, for the first such UFO of each wave only
+  (wave-targets-spec.md 2.2). On arrival at a known base the UFO starts a base defence (4, "Base
+  defence started by a UFO").
+- OpenApoc: fixed on branch feat/e2e-waves. `Base::knownToAliens` (game/state/city/base.h:35-37),
+  saved, is set by the movement (building.cpp:959-966), the after-battle move (building.cpp:907-915)
+  and the code-8 arrival (vehiclemission.cpp:2548-2559). The deposit rule is not implemented: the
+  deposit never reaches a base building. Test `test_og_wave_targets`.
 - So aliens spreading into the player's base building do not attack it directly. They can make
   the base known, which lets a later mission type 2 UFO attack it.
 
@@ -552,26 +572,24 @@ either (7). Where difficulty is used:
 
 - (Resolved 2026-12-02) Players remember the first mission as brainsuckers and anthropods only,
   more on harder levels. That is the building seeded at new game (1), not a UFO drop-off.
-- How mission codes 5, 8 and 10 pick their targets (they come from categories 1, 2 and 5, which
-  first appear in weeks 4, 5 and 7, so they do not affect the first mission).
+- (Resolved 2026-12-25) How mission codes 5, 8 and 10 pick their targets: wave-targets-spec.md.
 - What a UFO does when it has no valid target: it falls back to a random-waypoint flight routine
   (0x3B724) that was not analysed.
-- How code 5's per-gate building is precomputed when a wave is chosen (0x6CFB4): it involves the
-  building owner not being taken over and a relation check, but the exact rule was not worked out.
-- What a code-8 (attack a known base) UFO does when no base is known, and what 0x70E6C (code 10)
-  picks. (Type 4 has no wave code: it is the all-out attack after the Control Chamber, whose target
+- (Resolved 2026-12-25) How code 5's per-gate building is precomputed when a wave is chosen
+  (0x6CFB4): wave-targets-spec.md 3.1.
+- (Resolved 2026-12-25) What a code-8 (attack a known base) UFO does when no base is known
+  (wave-targets-spec.md 2.2), and what 0x70E6C (code 10) picks (wave-targets-spec.md 5). (Type 4 has no wave code: it is the all-out attack after the Control Chamber, whose target
   routine is `0x70AD0`, organisations-spec.md 10.1.)
 - Whether a UFO that returns to the alien dimension goes back into the stock (2); OpenApoc counts
   the UFOs physically present in the alien city, so for it a returning UFO is available again.
 - Detection (9): what the per-building table at 0x170EBC means beyond "state 2 = detected", what
   the alert screen shows (the reported species?) and what its choices do, what 0xD5064 is, and whether anything other than 0x6F964 detects
   a building (e.g. agents or vehicles visiting, the alien detector).
-- What happens to a UFO after it starts a base defence (0x59148), and what the original does when
-  the base has no agents to defend it.
-- The rest of the attack-a-known-base target rule (0x702E4, mission code 8).
-- The base table layout: the "known" flag at base x 0x2BE + 0xD96EA falls at +0x2BE from the
-  0xD942C record start, i.e. on the next record's first field. The record start may be off by a
-  few bytes; recheck.
+- (Resolved 2026-12-25) What happens to a UFO after it starts a base defence, and what the
+  original does when the base has nobody to defend it: section 4, "Base defence started by a UFO".
+- (Resolved 2026-12-25) The rest of the attack-a-known-base target rule: wave-targets-spec.md 2.2.
+- (Resolved 2026-12-25) The base table layout: the records start at 0xD942E, not 0xD942C, so the
+  flag is the record's last field (+0x2BC), section 10.
 - Whether anything happens to aliens sitting in the player's base building other than detection
   (9) and the known flag (10).
 - After a battle (11): what the battle's value D is, and what the base-defence loss path (0xB3114)

@@ -407,6 +407,25 @@ lists them with the questions to ask about them.
   building's area for a tile whose type is a pad), so a building whose pads are all gone takes no
   flyers. OpenApoc's landing code already skipped destroyed pads; the vehicle AI's choice of a
   home building for flyers and the Airtaxi call now ask `Building::hasIntactLandingPad` too.
+- **Which pad** (UFO2P `0x4CDB0`; `0x4D390` is the same scan ignoring one vehicle, `0x4CD70` the
+  variant for a vehicle leaving the building). Every cell of the building's rectangle, levels 0-9,
+  in z, x, y order, whose tile is a pad; a pad is taken when a vehicle in use, in the city and not
+  parked, stands in the cell above it (when leaving, also when the pad cell is inside a vehicle's
+  box). The nearest free pad wins by the sight measure of `0x38A50` (h = 2 max + min of the x and
+  y differences, v = 2 dz, max(h, v) + min(h, v) / 2), the first in scan order on a tie, and the
+  craft goes to the cell above it. With every pad taken nothing is found; a building with no pad
+  at all is approached on an "onto" tile of the ring around its rectangle. The choice is made again
+  at each decision of a standing order (`0x58EB0`). **Nothing checks the cell above the pad**, but
+  the flying planner (`0x3C930`) refuses every cell with a tile in it, so a craft that picks a pad
+  with something built over it can never reach it and hovers beside it, choosing it again each
+  time: **original bug, not copied**. The CD's cities have 5 such pads (difficulty 1: three at
+  Recyclotorium One; 2: one at Hydrozone One; 4: one at Nirvana Mansions), each in a building that
+  also has open pads; the top-speed leap hides it at top speed. OpenApoc's
+  `VehicleMission::start` now skips a pad whose cell above is blocked by scenery
+  (`VehicleTargetHelper::isReachableTarget`, upstream PR #1801, for upstream issue #1800); a pad
+  whose cover is destroyed is usable again. Not changed: OpenApoc measures straight-line distance,
+  calls a pad taken when a vehicle is in the pad's own tile, goes to a taken pad when all are taken,
+  and flies near a building with no pads. Test: `test_og_covered_landing_pad`.
 - **Building workforce** (UFO2P `0x14FC0`, new game only). Each building's maximum workforce is
   workers per tile x building tiles / 2; 70% of it is staffed and 30% joins the city's unemployed.
   The maximum is never lowered afterwards: the only other writers are the debug editor and the

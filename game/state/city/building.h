@@ -111,7 +111,7 @@ class Building : public StateObject<Building>, public std::enable_shared_from_th
 	void alienGrowth(GameState &state);
 	void alienMovement(GameState &state);
 	// Where this building's aliens would move to; none if there is no candidate
-	StateRef<Building> pickAlienMovementTarget(GameState &state) const;
+	StateRef<Building> pickAlienMovementTarget(GameState &state);
 	// After a battle here: all aliens left move to one movement target, if there is one
 	void moveAllAliensAway(GameState &state);
 	void initBuilding(GameState &state);
@@ -125,6 +125,9 @@ class Building : public StateObject<Building>, public std::enable_shared_from_th
 	// At least 10% of the building's original structure still stands. The original game requires
 	// this of UFO infiltration and alien movement targets (doc/first-infestation-spec.md 4 and 6).
 	bool isAtLeastTenPercentIntact() const;
+	// The original's destroyed test (`0x70B70`): below 10% intact, and a building found so also
+	// loses its aliens (doc/wave-targets-spec.md 6, S1)
+	bool checkDestroyed();
 	// A human-city building below 10% intact: the original refuses to investigate or raid it and
 	// loses an X-COM base in it (doc/city-rules-spec.md 3 and 4)
 	bool isDestroyed() const;

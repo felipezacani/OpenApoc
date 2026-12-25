@@ -162,8 +162,6 @@ class BattleUnitExperience
 	int reactionHits = 0;
 	int staminaSpent = 0;
 	int killScore = 0;
-	// The last target choice (the original's +0x258), to see when the choice changes
-	StateRef<BattleUnit> automaticTarget;
 };
 
 static const std::list<BattleUnitType> BattleUnitTypeList = {
@@ -233,6 +231,14 @@ class BattleUnit : public StateObject<BattleUnit>, public std::enable_shared_fro
 	std::list<StateRef<BattleUnit>> focusedByUnits;
 	// Ticks until we check if target is still valid, turn to it etc.
 	unsigned int ticksUntillNextTargetCheck = 0;
+	// The fire timers of the two hands (the original's +0x250 right, +0x252 left), in ticks. They
+	// run down all the time and a hand can fire only at 0 (doc/aim-and-cap-spec.md A.1)
+	unsigned int fireTicksRight = 0;
+	unsigned int fireTicksLeft = 0;
+	// The engine's automatic target (+0x258): the last unit its target choice gave the unit
+	StateRef<BattleUnit> autoTarget;
+	// An attack order that fires once is pending (+0x28E, +0x29E); it fires even in "no shot"
+	bool shotOrdered = false;
 
 	// Psi
 
@@ -463,8 +469,22 @@ class BattleUnit : public StateObject<BattleUnit>, public std::enable_shared_fro
 	// Start attacking a tile
 	bool startAttacking(GameState &state, Vec3<int> tile,
 	                    WeaponStatus status = WeaponStatus::FiringBothHands, bool atGround = false);
+	// An attack order (the original's commands 6 and 12): primes the fire timers in real time
+	// when the weapon is down, and fires once even in "no shot" (doc/aim-and-cap-spec.md A.1.6,
+	// A.3)
+	bool orderAttack(GameState &state, StateRef<BattleUnit> unit,
+	                 WeaponStatus status = WeaponStatus::FiringBothHands);
+	bool orderAttack(GameState &state, Vec3<int> tile,
+	                 WeaponStatus status = WeaponStatus::FiringBothHands, bool atGround = false);
 	// Cease attacking
 	void stopAttacking();
+	// The fire mode the shots use: "no shot" (cease fire) fires one-shot orders as snap shots
+	WeaponAimingMode getFireMode() const;
+	// A hand's fire timer
+	unsigned int &fireTicks(EquipmentSlotType hand);
+	// The engine's target choice gave the unit this target, or none; a new one delays the hands
+	// (doc/aim-and-cap-spec.md A.1.7) and is reaction experience (doc/combat-experience-spec.md)
+	void setAutoTarget(GameState &state, sp<BattleUnit> target);
 	// Returns which hands can be used for an attack (or none if attack cannot be made)
 	// Checks whether target unit is in range, and clear LOF exists to it
 	WeaponStatus canAttackUnit(GameState &state, sp<BattleUnit> unit);
@@ -472,12 +492,15 @@ class BattleUnit : public StateObject<BattleUnit>, public std::enable_shared_fro
 	// Checks whether target unit is in range, and clear LOF exists to it
 	WeaponStatus canAttackUnit(GameState &state, sp<BattleUnit> unit, sp<AEquipment> rightHand,
 	                           sp<AEquipment> leftHand = nullptr);
-	// Clear LOF means no friendly fire and no map part in between
-	// Clear LOS means nothing in between
+	// Clear LOF: the first thing met on the line from the muzzle to the target's eye is the
+	// target (or a unit of its side overlapping it), as in the original
+	// Clear LOS (OpenApoc's sight-only variant): no map part in between
 	bool hasLineToUnit(const sp<BattleUnit> unit, bool useLOS = false) const;
-	// Clear LOF means no friendly fire and no map part in between
-	// Clear LOS means nothing in between
-	bool hasLineToPosition(Vec3<float> targetPosition, bool useLOS = false) const;
+	// Clear LOF: no map part and no unit in between, except targetUnit (or a unit of its side
+	// overlapping it), as in the original
+	// Clear LOS (OpenApoc's sight-only variant): no map part in between
+	bool hasLineToPosition(Vec3<float> targetPosition, bool useLOS = false,
+	                       const sp<BattleUnit> targetUnit = nullptr) const;
 
 	// Psi
 	// Get chance of psi attack to succeed
@@ -745,9 +768,6 @@ class BattleUnit : public StateObject<BattleUnit>, public std::enable_shared_fro
 	void processExperience(GameState &state);
 	// Accuracy experience for a projectile that hit the unit it was fired at
 	static int getAccuracyExperience(const Projectile &projectile);
-	// The engine's target choice picked this target (nullptr: none); a new one is reaction
-	// experience
-	void noteTargetChoice(GameState &state, const BattleUnit *choice);
 
 	// Unit state queries
 
@@ -812,6 +832,8 @@ class BattleUnit : public StateObject<BattleUnit>, public std::enable_shared_fro
 	bool applyDamage(GameState &state, int power, StateRef<DamageType> damageType,
 	                 BodyPart bodyPart, DamageSource source,
 	                 StateRef<BattleUnit> attacker = nullptr);
+	// The damage of a fall when the unit lands (doc/battle-rules-spec.md 8)
+	void applyFallDamage(GameState &state, int damage);
 	// Apply damage directly (after all calculations)
 	void applyDamageDirect(GameState &state, int damage, bool generateFatalWounds,
 	                       BodyPart fatalWoundPart, int stunPower,
@@ -989,19 +1011,19 @@ class BattleUnit : public StateObject<BattleUnit>, public std::enable_shared_fro
 
 	// Start attacking (inner function which initialises everything regardless of target)
 	bool startAttacking(GameState &state, WeaponStatus status);
+	// Whether a hand may fire now: its timer is 0, or the unit is reacting in turn-based play
+	bool fireHandReady(GameState &state, EquipmentSlotType hand);
+	// Prime the fire timers of an attack order (doc/aim-and-cap-spec.md A.1.6)
+	void primeFireTicks();
 	// Start psi (internal function which actually does the attack)
 	bool startAttackPsiInternal(GameState &state, StateRef<BattleUnit> target, PsiStatus status,
 	                            StateRef<AEquipmentType> item);
 
-	// Calculate unit's vision to terrain
-	void calculateVisionToTerrain(GameState &state);
-	// Calculate unit's vision to LBs checking every one independently
-	// Figure out a center tile of a block and check if it's visible (no collision)
-	void calculateVisionToLosBlocks(GameState &state, std::set<int> &discoveredBlocks,
-	                                std::set<int> &blocksToCheck);
-	// Calculate unit's vision to LBs using "shotgun" approach:
-	// Shoot 25 beams and include everything that was passed through into list of visible blocks
-	void calculateVisionToLosBlocksLazy(GameState &state, std::set<int> &discoveredBlocks);
+	// Reveal a line-of-sight block to the unit's organisation
+	void revealLosBlock(GameState &state, int idx);
+	// The original's terrain pass: rays to the line-of-sight blocks not seen yet; all round
+	// instead of in the view cone at battle start
+	void calculateVisionToTerrain(GameState &state, bool allRound = false);
 	// Calculate vision to every other unit
 	void calculateVisionToUnits(GameState &state);
 	// Return if unit sees unit

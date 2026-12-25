@@ -143,7 +143,7 @@ int BattleMap::getCivilianCount(GameState &state, StateRef<Building> building, i
 
 StateRef<AgentType> BattleMap::pickCivilianType(GameState &state, StateRef<Building> building)
 {
-	// UFO2P 0xAF130 (doc/battle-maps-spec.md section 9): the class comes from the building's
+	// UFO2P 0xAF130 (doc/battle-maps-spec.md section 11): the class comes from the building's
 	// investment value (its +0xCC): 8 and up the upper class, 4 and up the middle class, else the
 	// lower class; then one of the class's six types at random
 	static const std::vector<UString> classes[3] = {
@@ -402,7 +402,7 @@ sp<Battle> BattleMap::createBattle(GameState &state, StateRef<Organisation> oppo
 				// Raid Aliens mission
 
 				// The agents and the building's aliens, then Greys in the Food Chamber
-				// (UFO2P 0xAEAB0, doc/battle-maps-spec.md section 10)
+				// (UFO2P 0xAEAB0, doc/battle-maps-spec.md section 12)
 				if (!aliens)
 				{
 					aliens = &building->preset_crew;

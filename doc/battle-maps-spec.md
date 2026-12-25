@@ -191,7 +191,83 @@ and cut, with the construction sites (OpenApoc's sectors 49 and 50, its base sec
 the original's + 15). The earth sectors next to a construction site are capped like those next
 to a finished facility (an OpenApoc touch: it has 16 earth variants where the original has one).
 
-## 8. Base defence deployment (confidence: high)
+## 8. Doors (confidence: high)
+
+Read in TACP_GOG, 2026-12-25. A map cell holds four part numbers (ground, left wall, right wall,
+feature) at `0xE4D60`; 0 is an empty slot. The part records are the four 86-byte tables of
+[vanilla-audit/second-audit.md](vanilla-audit/second-audit.md) A1 (`0xF46D0`, `0xF9CD0`,
+`0xFF2D0`, `0x1048D0`): +0x3E animation start, +0x40 animation length, +0x44 door, +0x45 closed,
++0x4C the alternative part.
+
+- **Opening** (`0x4E1A0`, called for each closed door wall next to a unit by `0x4DD90` and
+  `0x4E750`): it plays DOORWHSH, takes a free entry of the 75 door animations (`0x279860`, 0x16
+  bytes each), keeps the closed part's number there (`0x279ED2`) and **at once puts the closed
+  part's alternative (+0x4C) in the wall's slot**. The animation then runs over the cell, with the
+  closed part's frames (+0x3E, +0x40).
+- **A door whose alternative is 0** gets 0 in its slot: while open, the wall is simply not there.
+  Nothing is drawn after the animation, and nothing blocks sight, fire, gas or explosions there.
+- **Closing** (`0x4E940`): 60 counts after the animation ends, if the slot still holds the
+  alternative (0 for such a door), and nothing stands in the way (`0x4EC30`, else it waits another
+  60), the animation runs backwards and the kept closed part goes back in the slot.
+- Data: in every UFO tileset the closed doors are left walls 43/44 and right walls 38/39. In
+  `51UFO1` to `54UFO4`, `57UFO7` and `58UFO8` their alternative is the open part (left 45, right
+  40). In `55UFO5` (the Bomber) and `56UFO6` (the Escort) it is 0, although both tilesets have an
+  open part in the same place. So in the original the Bomber's and Escort's doors leave an empty
+  doorway while open.
+
+**OpenApoc** swapped a door's part for its alternative only when it had one, so the Bomber's and
+Escort's doors kept their closed part while open: units walked through, but sight and fire were
+blocked and a closed door was drawn (upstream issue #1351). Fixed:
+`BattleMapPart::isOpenDoorWithoutPart` (an open door that has no open part) makes the part draw
+nothing outside its animation (`TileObjectBattleMapPart::draw`), have no voxels
+(`getVoxelMap`) and be absent for gas, fire and explosions (`BattleHazardMap::getPart`). The data
+is not changed. Test: `test_og_ufo_doors`.
+
+**Not changed:** the original swaps the part when the door starts opening and plays the animation
+over the open state; OpenApoc plays the animation first and swaps at its end, so for the 6 frames
+of the animation an opening door still blocks.
+
+## 9. Moving straight up or down: lifts (confidence: high)
+
+Read in TACP_GOG, 2026-12-25. A step between two cells (`0x4B0E0`; large units `0xB3940`, small
+`0x4B140`) first checks the destination (`0xB4770`), then, for a step straight up or down,
+`0x4C350`. Flags: bit 0 walks, bit 1 flies, bit 2 large.
+
+- **Destination** (`0xB4770`): refused when its ground's movement cost is 255, or it has a feature
+  whose movement cost is 255. With no feature, a floor ground is enough to stand on; a cell with
+  neither stands only in a lift column (a lift in this cell and the one above or below), for a
+  flyer, or above a full-height (39) passable feature. Then the head room (`0x4F970`): when the
+  standing height of the cell plus the unit's height (32, large 72) is above 40, the cell above
+  must have no floor ground and no feature other than a lift.
+- **Lift column** (`0x4C530`): both cells of the step (same x and y) hold a lift part (ground or
+  feature +0x48).
+- **Straight up or down** (`0x4C350`): a walker may do it only in a lift column. A flyer may also
+  do it outside one, unless the cell it rises into, or the cell it sinks out of, has a floor ground
+  or any feature. **A floor or a feature in a lift tile never stops a lift step**, and there is no
+  check of the cell above the start.
+- Large units check only their base column for a straight step; the head room of all four.
+
+**OpenApoc** had the lift rule only partly:
+
+- it checked the tile above the start for a floor before going up, and refused going down out of
+  a tile with a floor, also in a lift column. A lift tile that also has a plain floor (`GD_20` with
+  the lift feature `FT_63` in `15ACPOSH`, `GD_35` with `FT_220` in `12SHOPS`, and one in
+  `05RESCUE`) cut its column in two (upstream issue #1696);
+- it let any unit go straight down from a lift tile into a tile below with no lift: the lift
+  pads over plain floor in `01SENATE`, `11PARK` and `26LFLYER` (upstream issue #1558).
+
+Fixed in `BattleUnitTileHelper::canEnterTile`: a straight step where both tiles have a lift (any
+of the four for a large unit) skips the start's head check and the floor check going down; a
+straight step down from a lift tile into a tile without one is refused for walkers, and for flyers
+when the lift tile has a floor ground or a feature. Lift tiles shared with an impassable feature
+(`06OFFICE`'s `FT_31`/`FT_32`, movement cost 255) stay impassable, as in the original. Upstream PR
+#1697 cleared the solid ground of every lift tile, which would also have opened those. Test:
+`test_og_lift_column`.
+
+**Not changed:** OpenApoc's other step rules (stairs, head room, a large unit's columns) are its
+own and were not compared in full.
+
+## 10. Base defence deployment (confidence: high)
 
 Read on 2026-12-25 in the GOG build (UFO2P for the placement groups, TACP for the placement).
 
@@ -220,7 +296,7 @@ containment), and a base defence is deployed as the original does, with the grou
 block test. OpenApoc's own deployment, used only when the original's places no X-COM unit, puts
 the defenders in the civilian blocks and the attackers in the player blocks.
 
-## 9. Civilians' types (confidence: high)
+## 11. Civilians' types (confidence: high)
 
 The civilians of a building battle (UFO2P `0xAF130`, owner the civilian organisation, group 2)
 are all of one class, chosen by the building's investment value (building record +0xCC):
@@ -242,7 +318,7 @@ class could appear anywhere and androids were among them. Fixed on 2026-12-25 (b
 `feat/e2e-misc`): `BattleMap::pickCivilianType` picks by `Building::investment` (OpenApoc's copy
 of +0xCC, set from the function in `Building::initBuilding`) as above.
 
-## 10. Who takes part in an alien dimension battle (confidence: high)
+## 12. Who takes part in an alien dimension battle (confidence: high)
 
 In an alien building (UFO2P `0xACDC0`, alien dimension branch) the city program adds the X-COM
 agents (`0xAD4E0`), then the aliens and Greys of `0xAEAB0`:

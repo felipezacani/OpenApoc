@@ -1,6 +1,6 @@
 // Who takes part in an alien dimension battle, as in the original: the building's aliens taken in
 // reverse species order, the Spawning Chamber's eggs and Queenspawn in its civilian blocks of
-// priority 1 and 4, and Greys only in the Food Chamber (doc/battle-maps-spec.md section 10)
+// priority 1 and 4, and Greys only in the Food Chamber (doc/battle-maps-spec.md section 12)
 #include "framework/configfile.h"
 #include "framework/framework.h"
 #include "framework/logger.h"

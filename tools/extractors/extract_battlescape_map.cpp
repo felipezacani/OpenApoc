@@ -418,6 +418,7 @@ InitialGameStateExtractor::extractMapSectors(GameState &state, const UString &ma
 					int z_max = std::max(ldata.begin_z, ldata.end_z);
 					los_block->start = {x_min, y_min, z_min};
 					los_block->end = {x_max + 1, y_max + 1, z_max + 1};
+					los_block->target = {ldata.target_x, ldata.target_y, ldata.target_z};
 					los_block->ai_patrol_priority = ldata.ai_patrol_priority;
 					los_block->ai_target_priority = ldata.ai_target_priority;
 
@@ -446,7 +447,7 @@ InitialGameStateExtractor::extractMapSectors(GameState &state, const UString &ma
 
 						// The base keeps the original's types and priorities: its defenders are
 						// placed in the civilian blocks and its attackers in the player blocks
-						// (doc/battle-maps-spec.md section 8). The enemy blocks are the alien
+						// (doc/battle-maps-spec.md section 10). The enemy blocks are the alien
 						// containment.
 						if (baseMap)
 						{
@@ -484,7 +485,7 @@ InitialGameStateExtractor::extractMapSectors(GameState &state, const UString &ma
 									break;
 								case SPAWN_TYPE_CIVILIAN:
 									// The Spawning Chamber's eggs and Queenspawn are placed here
-									// (doc/battle-maps-spec.md section 10)
+									// (doc/battle-maps-spec.md section 12)
 									los_block->spawn_type = SpawnType::Civilian;
 									break;
 								// TacEdit (map editor from vanilla creators) allows values up to 8,
