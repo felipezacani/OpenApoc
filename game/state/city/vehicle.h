@@ -213,6 +213,12 @@ class Vehicle : public StateObject<Vehicle>,
 	// every 2 original ticks (doc/city-rules-spec.md 8), and the ticks counted towards a step
 	int currentSpeed = 0;
 	unsigned speedTicks = 0;
+	// Road traffic (doc/city-rules-spec.md 15): the most speed the road vehicles ahead allow,
+	// -1 = no limit, and whether to wait at the edge of the current tile. Not saved: worked out
+	// again on every update.
+	int trafficSpeedCap = -1;
+	bool trafficStopAtEdge = false;
+	void updateTraffic(bool turbo);
 	// Keeping distance (spec 6): the steps planned towards the point the re-plan chose (the
 	// original plans up to 7), and the steps taken on the mission's route since the last re-plan
 	std::list<Vec3<int>> keepDistancePath;

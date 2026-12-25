@@ -92,6 +92,142 @@ float facingDistance(float f1, float f2)
 	}
 	return result;
 }
+
+// Road traffic (doc/city-rules-spec.md 15). The original moves a road vehicle along a track
+// through each tile, from the edge it came in by to the edge it leaves by; OpenApoc moves it from
+// tile centre to tile centre. Here a vehicle's place is the tile it is in, the direction it
+// leaves that tile by (the original's heading), the tile beyond that edge, the direction it will
+// leave that one by, and how far through its tile it is (0 to 1).
+struct RoadTrafficPlace
+{
+	Vec3<int> tile;
+	Vec2<int> exit;
+	Vec3<int> next;
+	Vec2<int> nextExit;
+	float progress = 0.0f;
+	bool straight = true;
+};
+
+// One of the four road directions from one tile to another, {0, 0} for none
+Vec2<int> roadDirection(Vec3<int> from, Vec3<int> to)
+{
+	const int dx = to.x - from.x;
+	const int dy = to.y - from.y;
+	if (dx != 0 && std::abs(dx) >= std::abs(dy))
+	{
+		return {dx > 0 ? 1 : -1, 0};
+	}
+	if (dy != 0)
+	{
+		return {0, dy > 0 ? 1 : -1};
+	}
+	return {0, 0};
+}
+
+Vec2<int> roadDirection(Vec3<float> vector)
+{
+	if (vector.x != 0.0f && std::abs(vector.x) >= std::abs(vector.y))
+	{
+		return {vector.x > 0.0f ? 1 : -1, 0};
+	}
+	if (vector.y != 0.0f)
+	{
+		return {0, vector.y > 0.0f ? 1 : -1};
+	}
+	return {0, 0};
+}
+
+// Where a road vehicle out in the city is, as above; false when it is not a road vehicle on its
+// way somewhere (in a building, carried, crashed, falling, sliding, or standing with no goal)
+bool getRoadTrafficPlace(const Vehicle &v, RoadTrafficPlace &place)
+{
+	if (v.type->type != VehicleType::Type::Road || !v.tileObject || v.currentBuilding ||
+	    v.carriedByVehicle || v.crashed || v.falling || v.sliding || v.isDead())
+	{
+		return false;
+	}
+	const auto finalGoal = v.goalWaypoints.empty() ? v.goalPosition : v.goalWaypoints.back();
+	const Vec2<int> motion = roadDirection(v.goalPosition - v.position);
+	if (motion == Vec2<int>{0, 0})
+	{
+		return false;
+	}
+	place.tile = v.tileObject->getOwningTile()->position;
+	const Vec3<int> goalTile = {(int)std::floor(finalGoal.x), (int)std::floor(finalGoal.y),
+	                            (int)std::floor(finalGoal.z)};
+	// The tiles of the route after the goal's
+	std::vector<Vec3<int>> after;
+	if (!v.missions.empty())
+	{
+		const auto &path = v.missions.front().currentPlannedPath;
+		auto it = std::find(path.begin(), path.end(), goalTile);
+		if (it != path.end())
+		{
+			for (++it; it != path.end() && after.size() < 2; ++it)
+			{
+				after.push_back(*it);
+			}
+		}
+	}
+	// The route from the vehicle's tile on: the tile beyond the exit edge and the one after it
+	std::vector<Vec3<int>> ahead;
+	if (Vec2<int>{goalTile.x, goalTile.y} != Vec2<int>{place.tile.x, place.tile.y})
+	{
+		// On the way out of its tile
+		ahead.push_back(goalTile);
+		ahead.insert(ahead.end(), after.begin(), after.end());
+	}
+	else
+	{
+		// On the way in, to the centre of its tile
+		ahead = after;
+		place.straight = ahead.empty() || roadDirection(place.tile, ahead[0]) == motion;
+	}
+	place.exit = ahead.empty() ? motion : roadDirection(place.tile, ahead[0]);
+	if (place.exit == Vec2<int>{0, 0})
+	{
+		place.exit = motion;
+	}
+	place.next = {place.tile.x + place.exit.x, place.tile.y + place.exit.y, place.tile.z};
+	if (!ahead.empty() && ahead[0].x == place.next.x && ahead[0].y == place.next.y)
+	{
+		place.next.z = ahead[0].z;
+	}
+	place.nextExit = place.exit;
+	if (ahead.size() > 1)
+	{
+		const auto direction = roadDirection(ahead[0], ahead[1]);
+		if (direction != Vec2<int>{0, 0})
+		{
+			place.nextExit = direction;
+		}
+	}
+	// Through its tile: half way at the centre, along the way it moves
+	const Vec2<float> centre = {place.tile.x + 0.5f, place.tile.y + 0.5f};
+	const Vec2<float> offset = Vec2<float>{v.position.x, v.position.y} - centre;
+	const float along = offset.x * motion.x + offset.y * motion.y;
+	place.progress = std::clamp(0.5f + along, 0.0f, 1.0f);
+	return true;
+}
+
+// The road vehicles that own a tile, other than the given one
+std::vector<sp<Vehicle>> roadVehiclesIn(const Tile &tile, const Vehicle &except)
+{
+	std::vector<sp<Vehicle>> found;
+	for (auto &object : tile.ownedObjects)
+	{
+		if (object->getType() != TileObject::Type::Vehicle)
+		{
+			continue;
+		}
+		auto vehicle = std::static_pointer_cast<TileObjectVehicle>(object)->getVehicle();
+		if (vehicle && vehicle.get() != &except)
+		{
+			found.push_back(vehicle);
+		}
+	}
+	return found;
+}
 } // namespace
 
 template <> const UString &StateObject<Vehicle>::getPrefix()
@@ -527,12 +663,46 @@ class GroundVehicleMover : public VehicleMover
 				int distanceToGoal =
 				    glm::length(vectorToGoal * VELOCITY_SCALE_CITY) /
 				    std::max(0.00001f, glm::length(vehicle.velocity / (float)TICK_SCALE));
-				// Cannot reach in one go
-				if (distanceToGoal > ticksToMove)
+				// Stopped behind the traffic ahead (doc/city-rules-spec.md 15)
+				if (vehicle.trafficSpeedCap == 0 && vehicle.currentSpeed == 0)
 				{
-					auto newPos = vehicle.position;
-					newPos += vehicle.velocity * (float)ticksToMove / VELOCITY_SCALE_CITY /
-					          (float)TICK_SCALE;
+					break;
+				}
+				const bool reaches = distanceToGoal <= (int)ticksToMove;
+				auto newPos = vehicle.goalPosition;
+				if (!reaches)
+				{
+					newPos = vehicle.position + vehicle.velocity * (float)ticksToMove /
+					                                VELOCITY_SCALE_CITY / (float)TICK_SCALE;
+				}
+				// Waiting for the next tile to clear: no further than the edge of this one
+				if (vehicle.trafficStopAtEdge)
+				{
+					const auto tile = vehicleTile->getOwningTile()->position;
+					static const float EDGE = 0.01f;
+					float part = 1.0f;
+					for (int axis = 0; axis < 2; axis++)
+					{
+						const float from = vehicle.position[axis];
+						const float to = newPos[axis];
+						if ((int)std::floor(to) == tile[axis] || to == from)
+						{
+							continue;
+						}
+						const float edge = to > from ? tile[axis] + 1.0f - EDGE : tile[axis] + EDGE;
+						part = std::min(part, std::max(0.0f, (edge - from) / (to - from)));
+					}
+					if (part < 1.0f)
+					{
+						vehicle.setPosition(vehicle.position + (newPos - vehicle.position) * part);
+						vehicle.currentSpeed = 0;
+						ticksToMove = 0;
+						continue;
+					}
+				}
+				// Cannot reach in one go
+				if (!reaches)
+				{
 					vehicle.setPosition(newPos);
 					ticksToMove = 0;
 				}
@@ -2173,7 +2343,13 @@ void Vehicle::update(GameState &state, unsigned int ticks)
 	}
 	if (tileObject && !currentBuilding)
 	{
+		updateTraffic(turbo);
 		updateSpeed(ticks);
+	}
+	else
+	{
+		trafficSpeedCap = -1;
+		trafficStopAtEdge = false;
 	}
 
 	if (cloakTicksAccumulated < CLOAK_TICKS_REQUIRED_VEHICLE)
@@ -3330,7 +3506,11 @@ float Vehicle::getMoveSpeed() const { return std::max(1.0f, static_cast<float>(c
 void Vehicle::updateSpeed(unsigned int ticks)
 {
 	const int top = static_cast<int>(getSpeed());
-	const int target = (wantedSpeed <= 0 || top <= 0) ? top : std::clamp(wantedSpeed, 1, top);
+	int target = (wantedSpeed <= 0 || top <= 0) ? top : std::clamp(wantedSpeed, 1, top);
+	if (trafficSpeedCap >= 0)
+	{
+		target = std::min(target, trafficSpeedCap);
+	}
 	// One step every 2 original ticks, by the acceleration, never past the target
 	static const unsigned STEP_TICKS = 2 * TICKS_MULTIPLIER;
 	if (ticks > TICKS_PER_SECOND)
@@ -3346,6 +3526,73 @@ void Vehicle::updateSpeed(unsigned int ticks)
 		speedTicks -= STEP_TICKS;
 		currentSpeed = currentSpeed < target ? std::min(target, currentSpeed + step)
 		                                     : std::max(target, currentSpeed - step);
+	}
+}
+
+void Vehicle::updateTraffic(bool turbo)
+{
+	// The original's road traffic (UFO2P 0x33CF0 with 0x32000 and 0x32190;
+	// doc/city-rules-spec.md 15)
+	trafficSpeedCap = -1;
+	trafficStopAtEdge = false;
+	RoadTrafficPlace me;
+	if (turbo || !getRoadTrafficPlace(*this, me))
+	{
+		return;
+	}
+	auto &map = *city->map;
+	// A road vehicle ahead in the same tile, leaving it the same way: stop
+	for (auto &other : roadVehiclesIn(*tileObject->getOwningTile(), *this))
+	{
+		RoadTrafficPlace there;
+		if (!getRoadTrafficPlace(*other, there) || there.exit != me.exit)
+		{
+			continue;
+		}
+		// On a tie the later one is ahead, as the original's record order
+		if (there.progress > me.progress || (there.progress == me.progress && other.get() > this))
+		{
+			trafficSpeedCap = 0;
+			return;
+		}
+	}
+	// Road vehicles in the next tile, leaving it the way this one will: no faster than they go
+	if (!map.tileIsValid(me.next))
+	{
+		return;
+	}
+	const auto scenery = tileObject->getOwningTile()->presentScenery;
+	const bool junction =
+	    scenery && scenery->type->road_type == SceneryTileType::RoadType::Junction;
+	for (auto &other : roadVehiclesIn(*map.getTile(me.next), *this))
+	{
+		RoadTrafficPlace there;
+		if (!getRoadTrafficPlace(*other, there) || there.exit != me.nextExit)
+		{
+			continue;
+		}
+		int allowed = other->currentSpeed;
+		if (other->wantedSpeed > 0)
+		{
+			allowed = std::min(allowed, other->wantedSpeed);
+		}
+		if (other->trafficSpeedCap >= 0)
+		{
+			allowed = std::min(allowed, other->trafficSpeedCap);
+		}
+		trafficSpeedCap = trafficSpeedCap < 0 ? allowed : std::min(trafficSpeedCap, allowed);
+		// Creep up behind a stopped vehicle more than 18/32 of a tile ahead on a straight road
+		if (trafficSpeedCap == 0 && !junction && there.straight &&
+		    (there.progress > 18.0f / 32.0f ||
+		     (me.straight && there.progress + 1.0f - me.progress > 18.0f / 32.0f)))
+		{
+			trafficSpeedCap = 2;
+		}
+		if (trafficSpeedCap == 0)
+		{
+			trafficStopAtEdge = true;
+			return;
+		}
 	}
 }
 

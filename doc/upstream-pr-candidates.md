@@ -2365,6 +2365,12 @@ which.
 - **Fork commits:** `b0e70bcc`. **Spec:** [openapoc-extras.md](openapoc-extras.md). **Test:**
   test_og_autosave. **Depends on:** the fork's options pattern. **Status:** candidate, not opened.
 
+### pr/og-road-traffic: Road vehicles keep behind the one ahead
+
+- **Spec:** [city-rules-spec.md](city-rules-spec.md) 15. **Test:** test_og_road_traffic.
+- **Depends on:** the fork's speed ramp (`Vehicle::currentSpeed`, city-rules-spec.md 8) and the
+  original's speed scale. **Status:** candidate, not opened.
+
 Not candidates: the settings upgrade (`c1c637ce`, fork only: upstream never changed these
 defaults), the UFO intercept test (`275ea9f4`, fork city rules), the seeded tests (`e553efc4`,
 `e722bbb4`, fork tests).

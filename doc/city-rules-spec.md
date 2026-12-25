@@ -472,3 +472,64 @@ lists them with the questions to ask about them.
   counter per type, so a new X-COM craft could be "Valkyrie Interceptor 91", and showed an
   unresearched UFO as "UFO" with no number; `Vehicle::newName` and `GameState::vehicleSerial` (saved)
   now do as the original, and the city view shows the stored name.
+
+## 15. Road traffic
+
+**The original** (UFO2P `0x33CF0`, every tick for every road vehicle). A road vehicle drives
+along a *track* through each road tile, from the edge it came in by to the edge it leaves by. The
+track number (record `+0x62`) is the side it came in by + 4 x the side it leaves by (sides 0 to 3:
+-y, +x, +y, -x), + 16 or 32 on a slope. The track table (`0xD6A04`, 8 bytes a track) gives each
+track's length, in the units the progress (`+0x64`) counts in, divided by 4: straight 32, a right
+turn 19, a left turn 34, turning back 54. It also gives the track's speed limit (2 or 3 on turns,
+none straight on) and its list of points. The short turns are the right turns, so traffic keeps
+to the right: the two directions of a road are different tracks and never meet. Record fields
+used below: `+0x66` the side it leaves its tile by, `+0x6E` the speed, `+0x100` the top speed,
+`+0x102` the wanted speed, `+0x104` "held by traffic". `+0xEC`-`+0xF0` is the tile beyond the exit
+edge (a level up or down on slopes), and `+0xF8` / `+0xFA` the track and exit side it will take
+there (`0x30BD0`).
+
+The traffic checks run when a vehicle starts a new track. While it is held, or slower than 3,
+they run every tick (`0x31FD0`). Each one looks at the other road vehicles out in the same city:
+- **Ahead in the same tile** (`0x32000`). A vehicle in the same tile, leaving it by the same side
+  and further along its track (on a tie, the later record): the wanted speed becomes 0 and the
+  vehicle is held. It then slows to a stop by its deceleration. A comparison in the routine was
+  compiled to always pass, so a creep speed set a few instructions earlier is always overwritten.
+- **In the next tile** (`0x32190`). A vehicle in the tile beyond the exit edge, leaving it by the
+  side this one will: the wanted speed becomes at most that vehicle's speed and its wanted speed.
+  If that is 0, the tile is not a junction and the vehicle ahead is on a straight track more than
+  18/32 of a tile ahead, the vehicle creeps up at 2 instead. Either way it is held.
+- **At junctions** (`0x32190` and `0x324B0`, junction tiles only). A conflict table (`0xE6A30`,
+  16 x 16 tracks) says which tracks cross. A vehicle in the next tile on a crossing track, or one
+  about to enter the same tile on a crossing track, holds this one to at most 2 (0 when that one
+  is stopped). Who gives way to whom depends on speed and progress.
+- **Stop at the end** (`0x326A0`). Slower than 3, within 2 of its track's end and with the next
+  tile blocked: the speed and the wanted speed become 0 at once.
+- **Going again** (`0x32700`). When not held, the wanted speed is the next track's limit, or the
+  top speed. When held and stopped, with nothing ahead in its tile and not at its track's end, it
+  tries 2, and the next tile is checked again.
+
+**OpenApoc** had none of this, so road vehicles drove through one another. It moves a road
+vehicle from tile centre to tile centre along one line down the middle of the road. Now
+`Vehicle::updateTraffic` applies the same-tile and next-tile rules, the creep and the stop, every
+update before the speed ramp (`updateSpeed`, section 8):
+- A vehicle's place is the tile it is in and the side it leaves that tile by. The exit side is
+  the way to its goal tile, or, on the way in to its tile's centre, the way to the route's next
+  tile. Its progress is how far through the tile it is, 0 to 1. The next tile and the side it
+  will leave that one by come from the mission's planned route.
+- A vehicle ahead in the same tile, leaving it the same way, sets the most speed allowed
+  (`trafficSpeedCap`) to 0. The ramp slows the vehicle down and the mover stops it at 0.
+- Vehicles in the next tile, leaving it the way this one will, cap the speed at their own speed,
+  wanted speed and cap. When the cap is 0, the creep rule gives 2 (no junction, the vehicle ahead
+  going straight, more than 18/32 of a tile ahead). OpenApoc does not keep the side a vehicle
+  came into its tile by, so one on its way out of its tile counts as going straight.
+- A cap of 0 from the next tile makes the vehicle wait at the edge of its own tile
+  (`trafficStopAtEdge`). The mover stops it there at any speed, where the original stops it only
+  below speed 3 and a faster car can run on into the occupied tile.
+- Only road vehicles on their way somewhere count. One standing with no goal is skipped, so
+  nothing waits for ever behind a parked car. Nothing applies at top speed, whose turbo leap
+  moves many tiles at once (section 10).
+
+Not copied yet, because OpenApoc has no tracks: the lanes (vehicles going opposite ways still pass
+through each other in the middle of the road), the junction conflict table and the give-way
+order, the turn speed limits, and the turning-back track. All of them need the original's track
+geometry. Test: `test_og_road_traffic`.

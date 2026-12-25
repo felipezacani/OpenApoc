@@ -445,7 +445,11 @@ the target ten times and go home.
 Taxis, transports,
 civilian cars and the Blazer bike act Evasive, the original's default for them.
 No group-mode shared target (OpenApoc has no group leader). Speed changes follow the original's
-acceleration (`Vehicle::updateSpeed`). An attacking road vehicle that is not re-planning stops at the keep
+acceleration (`Vehicle::updateSpeed`). Road vehicles keep behind the one ahead going the same way:
+they slow to its speed, creep up behind it when it stops and wait at the edge of their tile
+(`Vehicle::updateTraffic`, [city-rules-spec.md](city-rules-spec.md) 15; OpenApoc's cars drove through
+one another). Not copied yet: the original's lanes, junction give-way and turn speed limits. An
+attacking road vehicle that is not re-planning stops at the keep
 distance and faces its target (OpenApoc's). Point defence picks the
 nearest hostile guided missile at each decision and fires half its flight time ahead, with the
 original's coarse scatter.
