@@ -123,6 +123,15 @@ freed. o below is the owner of the target building, a the attacker.
 | 8 | Incite | Finds w, the organisation a likes least (minimum of relation[a][*], ties keep the lower index, starting with the Aliens). Nothing if w = a. If c likes a more than it likes w (relation[c][a] > relation[c][w]): relation[c][w] -25 with ripple. No message. Against X-COM it does nothing (X-COM's row cannot be changed). |
 | 9 | Treaty | Only when neither side is X-COM or the Aliens. Log "Treaty signed: c, a". relation[c][a] += (-50 - relation[a][c]) with ripple; then if relation[a][c] <= -50 it is set to -45. |
 
+The queued base raid (settled 2026-12-25): one slot, not saved; a later raid or storm on a base
+overwrites it. The per-minute step (`0x4A940`, run by the clock `0x4AB30` at GOG `0x4AD71`, and
+only while the human city is the current one) calls `0x9A420` first, before the five-minute step
+that fires the queue. `0x9A420` clears the slot and starts the battle at the building, kind 5, with
+the queued attacker (`0xACB00`); with nobody in the base to fight (wave-targets-spec.md 2.3,
+`0xB3B30`) the base is lost at once with a message instead. So a raid fired by the queue starts at
+the next minute. (A day-skip path at GOG `0x11C35` calls `0x9A420` right after the minute step, in
+the same tick; it is rare and changes only the delay.)
+
 Paying a bribe or a settlement (section 3) removes every queued event of that organisation aimed
 at X-COM (`0x970F0`: kinds 1-7 by the target building's owner, 8-10 by the target org).
 
@@ -138,7 +147,12 @@ flagged building. So only X-COM ever has a main building.
 
 **Confidence/open:** sure (disassembly, both dispatch tables decoded).
 
-**Fixed (119bc98d)**, except the headquarters (OpenApoc has no headquarters flag, so the source is a random building of the organisation) and the raiding-strength fallback for an organisation without buildings (it plans nothing). The base raid still destroys an empty base at once. Before: **OpenApoc** (`Organisation::setRaidMissions`, `RaidMission::execute`): the same timer,
+**Fixed (119bc98d)**, except the headquarters (OpenApoc has no headquarters flag, so the source is a random building of the organisation) and the raiding-strength fallback for an organisation without buildings (it plans nothing). The base raid is **fixed** too: `RaidMission::execute` (organisation.cpp:1160-1165) queues it
+with `GameState::queueBaseRaid` (gamestate.cpp:1576-1582), one raid at a time, not saved; the city
+update starts it at the next minute boundary while the human city is current
+(gamestate.cpp:1882-1892), through `Base::startDefence`, which loses a base with nobody to defend
+it (counting agents in craft parked there) and otherwise starts the base defence. Test
+`test_og_wave_targets` (`checkRaid`). Before: **OpenApoc** (`Organisation::setRaidMissions`, `RaidMission::execute`): the same timer,
 counter and drop rule; differences: source building random (original: headquarters first), no
 /100 truncation, its own probability tables with a "None" outcome (the original always picks a
 kind), no incite event, no 10-slot limit, "militarized" covers the same four organisations but not
@@ -474,7 +488,7 @@ saved with the game (`0xA4811` / `0xA563A`; not passed to the battle program).
   (never the probe), each type only while its count stays below the alien dimension's stock of that
   type (`0x143D40`). With fewer than 10, the flag is cleared and a normal wave runs instead.
 - Otherwise no normal wave comes. The launcher (`0x6D3F0`) sends the UFOs out one at a time, the
-  lowest type left first, each from a random one of the two gates (`0xF3C84`), with behaviour
+  lowest type left first, each from a random one of the three gates (`0xF3C84`, `random(2)`, wave-targets-spec.md S2), with behaviour
   profile 9 (looks for targets, keeps 8 tiles, fires, vehicle mission type 4); a type-9 UFO gets
   profile 10, the Overspawn drop, half the time (random(100) > 50). Each gets 20 legs, flight
   radius 50 around the centre of the city and no escort (`0x6DAA0`); the stock is not lowered.
