@@ -241,3 +241,68 @@ hotel's is 8, so upper class civilians appear only in hotels.
 class could appear anywhere and androids were among them. Fixed on 2026-12-25 (branch
 `feat/e2e-misc`): `BattleMap::pickCivilianType` picks by `Building::investment` (OpenApoc's copy
 of +0xCC, set from the function in `Building::initBuilding`) as above.
+
+## 10. Who takes part in an alien dimension battle (confidence: high)
+
+In an alien building (UFO2P `0xACDC0`, alien dimension branch) the city program adds the X-COM
+agents (`0xAD4E0`), then the aliens and Greys of `0xAEAB0`:
+
+- **Aliens.** The counts come from the building function's row of the table at `0x130500`
+  (14 counts per function, 0x38 bytes a row, rows 0-9 the alien functions from the Incubator to
+  the Dimension Gate Generator); OpenApoc extracts them as the building's `preset_crew`. The
+  species are taken **from the last to the first** (species 13 down to 0, unit type species +
+  34), each while the battle has fewer than 60 units and fewer than 36 aliens. All are owned by
+  the aliens, placement group 1, except in the Spawning Chamber (alien function 1), where the
+  Multiworm eggs (species 0) and the Queenspawn (species 11) are group 2.
+- **Greys.** Only in the Food Chamber (alien function 2): units / 4 + random(units / 2) Greys
+  (unit type 15), units being the number of units in the battle so far, each added while the
+  battle has fewer than 60 units. They are owned by the civilian organisation and are group 2.
+  No other alien building has civilians.
+- **Placement in the Spawning Chamber** (TACP `0xA4E20`, used by the block list `0xA4BA0`, the
+  pick `0xA4CD0` and the trial placement `0xA3B60`). In an alien building battle in the Spawning
+  Chamber (`0x1ED2F4` = 1, scenario kind `0x1ED2CC` = 1, building function `0x1ED2F0` = 1), a
+  group 2 unit of tactical type 1 (the egg) takes only blocks of priority 1, and one of type 12
+  (the Queenspawn) only blocks of priority 4 (the tactical type is the unit type's word at
+  UFO2P `0xF3F38`, 1 for type 34 and 12 for type 45). For these the block test of `0xA51D0` is
+  skipped, every eligible block weighs the same, and the Queenspawn's trial placement scans
+  from the block's corner every time instead of from a random tile. The `40SPAWN` map has one
+  civilian block of priority 4 (the Queenspawn's room) and two of priority 1 (the egg rooms).
+
+**OpenApoc.** Three differences, fixed on 2026-12-25 (branch `feat/e2e-misc`):
+
+- Every alien building got the civilian organisation's guard count of Greys (its alien guard
+  types). Now only the Food Chamber gets Greys, by the rule above
+  (`BattleMap::getAlienDimensionGreys`).
+- The aliens were taken in the forward species order. Now `pickBattleAliens` takes them in
+  reverse for an alien dimension battle.
+- The eggs and the Queenspawn were put on fixed tiles (the extractor gave the Spawning Chamber's
+  first sector a list of spawn tiles, and set its civilian blocks of priority 4 and 1 to 0). Now
+  the extractor keeps those blocks, the eggs and the Queenspawn are group 2 and take the blocks
+  of priority 1 and 4 by the rule above. In OpenApoc a large unit stands by the far corner of its
+  four tiles, so the Queenspawn's scan starts one tile in from the block's corner, which puts its
+  four tiles in the block's corner.
+
+OpenApoc keeps two things of its own here:
+
+- The eggs and the Queenspawn are never taken along as another unit's squadmates (OpenApoc's
+  placement first puts a unit's squadmates in the same block or its neighbours). The original's
+  squadmate loop checks only the side, the squad (unit +0x26) and that the unit is unplaced. The
+  city program writes no squad for aliens (record +0x22 stays -1, copied to +0x26 at TACP
+  `0x14FF3`), so if nothing in between gives the aliens squads, every alien would count as a
+  squadmate of every other and the Queenspawn would go along with the first large alien. OpenApoc
+  gives aliens squads of its own (three to six by unit order, `BattleMap::fillSquads`), which made
+  the Queenspawn follow a Megaspawn out of its room; see Open questions.
+- The trial placement of the original accepts an egg's or the Queenspawn's block even when no
+  spot is found in it; OpenApoc requires a spot (the rooms are large enough for this not to
+  matter).
+
+## Open questions
+
+- **Alien squads at placement.** Does anything between loading the battle (TACP `0x14F6F`) and
+  the placement (`0xA43B0`, called at `0x107D6`) give aliens squad numbers? If not, the
+  original's squadmate rule puts the units of each side into one cluster around the first one
+  placed, and OpenApoc's alien squads differ from it in every battle with aliens.
+- **Reinforcement maps.** The extractor raises the priority of every player block of priority 0
+  to 1 in the maps with alien reinforcements (the alien dimension maps), and OpenApoc's map
+  builder then sets the player blocks that do not touch an open map edge to 0. Not compared with
+  the original.

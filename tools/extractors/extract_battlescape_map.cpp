@@ -287,24 +287,6 @@ void InitialGameStateExtractor::extractBattlescapeMapFromPath(GameState &state,
 			s->occurrence_min = sdata.occurrence_min;
 			s->occurrence_max = sdata.occurrence_max;
 			s->sectorTilesName = tilesName;
-			if (tilesName == "40spawn_01")
-			{
-				s->spawnLocations[{&state, "AGENTTYPE_QUEENSPAWN"}].push_back({22, 15, 2});
-				for (int x = 23; x < 28; x++)
-				{
-					for (int y = 13; y < 18; y++)
-					{
-						s->spawnLocations[{&state, "AGENTTYPE_MULTIWORM_EGG"}].push_back({x, y, 2});
-					}
-				}
-				for (int x = 16; x < 21; x++)
-				{
-					for (int y = 12; y < 18; y++)
-					{
-						s->spawnLocations[{&state, "AGENTTYPE_MULTIWORM_EGG"}].push_back({x, y, 2});
-					}
-				}
-			}
 			m->sectors[secID] = s;
 		} while (baseMap && ++groundCounter < 16);
 	}
@@ -501,14 +483,9 @@ InitialGameStateExtractor::extractMapSectors(GameState &state, const UString &ma
 									}
 									break;
 								case SPAWN_TYPE_CIVILIAN:
+									// The Spawning Chamber's eggs and Queenspawn are placed here
+									// (doc/battle-maps-spec.md section 10)
 									los_block->spawn_type = SpawnType::Civilian;
-									// Prevent civ spawn on spawn map, this was used to spawn queen
-									if (mapRootName == "40spawn" &&
-									    (los_block->spawn_priority == 4 ||
-									     los_block->spawn_priority == 1))
-									{
-										los_block->spawn_priority = 0;
-									}
 									break;
 								// TacEdit (map editor from vanilla creators) allows values up to 8,
 								// but

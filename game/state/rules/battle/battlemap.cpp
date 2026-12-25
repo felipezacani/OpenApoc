@@ -159,6 +159,17 @@ StateRef<AgentType> BattleMap::pickCivilianType(GameState &state, StateRef<Build
 	return {&state, classes[c][randBoundsInclusive(state.rng, 0, 5)]};
 }
 
+int BattleMap::getAlienDimensionGreys(GameState &state, StateRef<Building> building, int units)
+{
+	// UFO2P 0xAEAB0: in the Food Chamber, units / 4 + random(units / 2) Greys
+	if (!building || !building->function ||
+	    building->function.id != "BUILDINGFUNCTION_FOOD_CHAMBER")
+	{
+		return 0;
+	}
+	return units / 4 + randBoundsInclusive(state.rng, 0, units / 2);
+}
+
 const Vec3<int> *BattleMap::getOriginalSize(int nonCivilians, int civilians) const
 {
 	if (sizes_by_unit_count.size() < 3)
@@ -171,7 +182,8 @@ const Vec3<int> *BattleMap::getOriginalSize(int nonCivilians, int civilians) con
 
 std::list<StateRef<AgentType>>
 BattleMap::pickBattleAliens(GameState &state, const std::map<StateRef<AgentType>, int> &aliens,
-                            StateRef<Building> building, int unitsAlready, float multiplier)
+                            StateRef<Building> building, int unitsAlready, float multiplier,
+                            bool reverseOrder)
 {
 	// Species by species in the original's order, while the battle has fewer than 60 units and
 	// fewer than 36 aliens. Aliens taken from a building leave it; the rest stay
@@ -202,6 +214,10 @@ BattleMap::pickBattleAliens(GameState &state, const std::map<StateRef<AgentType>
 		{
 			order.push_back(c.first);
 		}
+	}
+	if (reverseOrder)
+	{
+		order.reverse();
 	}
 	std::list<StateRef<AgentType>> picked;
 	int units = unitsAlready;
@@ -330,6 +346,8 @@ sp<Battle> BattleMap::createBattle(GameState &state, StateRef<Organisation> oppo
 	// Civilians by the original's rule (alien missions), or a fixed number given by the caller
 	bool addCivilians = false;
 	int fixedCivilians = -1;
+	// A battle in the alien dimension
+	bool alienDimension = false;
 
 	const float hostilesMultiplier = config().getFloat("OpenApoc.Cheat.HostilesMultiplier");
 
@@ -383,20 +401,13 @@ sp<Battle> BattleMap::createBattle(GameState &state, StateRef<Organisation> oppo
 			{
 				// Raid Aliens mission
 
+				// The agents and the building's aliens, then Greys in the Food Chamber
+				// (UFO2P 0xAEAB0, doc/battle-maps-spec.md section 10)
 				if (!aliens)
 				{
 					aliens = &building->preset_crew;
 				}
-
-				// Civilians will not be actually added if there is no spawn points for them
-				int numCivs = civilians ? *civilians : state.getCivilian()->getGuardCount(state);
-				numCivs = std::min(numCivs, MAX_UNITS_PER_SIDE);
-				for (int i = 0; i < numCivs; i++)
-				{
-					otherParticipants.emplace_back(
-					    state.getCivilian(),
-					    pickRandom(state.rng, state.getCivilian()->guard_types_alien));
-				}
+				alienDimension = true;
 
 				missionType = Battle::MissionType::RaidAliens;
 			}
@@ -474,11 +485,23 @@ sp<Battle> BattleMap::createBattle(GameState &state, StateRef<Organisation> oppo
 		auto alienOrg = state.getAliens();
 		for (auto &species :
 		     pickBattleAliens(state, *aliens, aliensFromBuilding ? building : StateRef<Building>(),
-		                      (int)player_agents.size(), hostilesMultiplier))
+		                      (int)player_agents.size(), hostilesMultiplier, alienDimension))
 		{
 			auto agent = state.agent_generator.createAgent(state, alienOrg, species);
 			agent->applyDifficultyScaling(state);
 			player_agents.push_back(agent);
+		}
+	}
+
+	if (alienDimension)
+	{
+		const int numGreys =
+		    civilians ? *civilians
+		              : getAlienDimensionGreys(state, building, (int)player_agents.size());
+		StateRef<AgentType> grey = {&state, "AGENTTYPE_ALIEN_GREY"};
+		for (int i = 0; i < numGreys; i++)
+		{
+			otherParticipants.emplace_back(state.getCivilian(), grey);
 		}
 	}
 
