@@ -535,7 +535,7 @@ void checkLauncher(Rig &r)
 	arm(state, *r.alien);
 }
 
-// C: the target choice keeps the automatic target while the side sees it within 25
+// C: a unit holding cover keeps its automatic target while its side sees it within 25
 void checkKeepTarget(Rig &r)
 {
 	reset(r);
@@ -562,10 +562,16 @@ void checkKeepTarget(Rig &r)
 	see(r);
 	if (hidden)
 	{
+		check(!UnitAIBehavior::chooseTarget(*r.state, u),
+		      "out of cover the automatic target out of sight is dropped");
+		u.coverTarget = u.position;
+		u.coverTimer = 2;
 		check(UnitAIBehavior::chooseTarget(*r.state, u) == r.alien,
-		      "an automatic target seen by the side within 25 is kept");
+		      "holding cover, the automatic target seen by the side within 25 is kept");
 		u.autoTarget.clear();
-		check(!UnitAIBehavior::chooseTarget(*r.state, u), "without it there is no target");
+		check(!UnitAIBehavior::chooseTarget(*r.state, u), "without one there is no target");
+		u.coverTimer = 0;
+		u.coverTarget = {-1, -1, -1};
 	}
 	r.alien->setPosition(*r.state, saved);
 }

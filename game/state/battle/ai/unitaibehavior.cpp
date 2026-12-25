@@ -1036,9 +1036,10 @@ sp<BattleUnit> UnitAIBehavior::chooseTarget(GameState &state, BattleUnit &u,
 		best = v.shared_from_this();
 		bestScore = score;
 	}
-	// With none, the automatic target is kept while the side still sees it within 25
-	// (0x68371..0x683AD)
-	if (!best && !u.autoTarget.id.empty())
+	// With none, a unit holding its cover tile keeps its automatic target while its side still
+	// sees it within 25 (0x6828C..0x682DF, 0x68371..0x683AD)
+	if (!best && !u.autoTarget.id.empty() && u.coverTimer > 0 &&
+	    (Vec3<int>)u.position == u.coverTarget)
 	{
 		auto it = state.current_battle->units.find(u.autoTarget.id);
 		if (it != state.current_battle->units.end())
