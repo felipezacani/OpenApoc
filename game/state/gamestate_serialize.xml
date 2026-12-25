@@ -72,6 +72,7 @@
     <member type="Section">equipment_sets</member>
     <member type="Section">building_functions</member>
     <member>messages</member>
+    <member>cityMessages</member>
     <member>baseIndex</member>
     <member>difficulty</member>
     <member>fundingTerminated</member>
@@ -728,6 +729,7 @@
     <member>ticksWithoutSeenAction</member>
     <member>lastSeenActionLocation</member>
     <member>turnEndAllowed</member>
+    <member>lowMoraleProcessed</member>
     <member>interruptQueue</member>
     <member>interruptUnits</member>
     <member>skirmish</member>
@@ -2128,6 +2130,7 @@
     <name>AIAction</name>
     <member>type</member>
     <member>targetUnit</member>
+    <member>targetLocation</member>
     <member>item</member>
     <member>weaponStatus</member>
     <member>psiEnergySnapshot</member>
