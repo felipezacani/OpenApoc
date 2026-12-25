@@ -28,6 +28,7 @@
 #include "game/state/tilemap/tileobject_vehicle.h"
 #include "library/strings_format.h"
 #include <glm/glm.hpp>
+#include <limits>
 
 namespace OpenApoc
 {
@@ -2516,14 +2517,17 @@ void VehicleMission::start(GameState &state, Vehicle &v)
 					LogInfo("Vehicle mission {0}: Infiltrating from {{{1},{2},{3}}}", name, pos.x,
 					        pos.y, pos.z);
 
-					// If arrived to a location above building, deposit aliens or subvert
-					// FIXME: Handle subversion
+					// If arrived to a location above building, deposit aliens or attack the base.
+					// The attack-base UFO hovers for a second, with the infiltration beam over a
+					// known base and its own effect elsewhere (doc/wave-targets-spec.md 2.3)
 					if (subvert)
 					{
-						auto doodad = v.city->placeDoodad(
-						    StateRef<DoodadType>{&state, "DOODAD_11_SUBVERSION_BIG"},
+						const bool knownBase = b->base && b->base->knownToAliens;
+						v.city->placeDoodad(
+						    StateRef<DoodadType>{&state, knownBase ? "DOODAD_14_INFILTRATION_BIG"
+						                                           : "DOODAD_11_SUBVERSION_BIG"},
 						    v.tileObject->getPosition() - Vec3<float>{0, 0, 0.5f});
-						v.addMission(state, VehicleMission::snooze(state, v, doodad->lifetime));
+						v.addMission(state, VehicleMission::snooze(state, v, TICKS_PER_SECOND));
 					}
 					else
 					{
@@ -2538,12 +2542,19 @@ void VehicleMission::start(GameState &state, Vehicle &v)
 				// Played deposit animation fully, place aliens in building and retreat
 				case 1:
 				{
-					// Deposit aliens or subvert
+					// The attack-base UFO starts a base defence at a known base and makes any
+					// other base it finds known; it never deposits, infiltrates or fires
+					// (doc/wave-targets-spec.md 2.3)
 					if (subvert)
 					{
-						if (randBoundsExclusive(state.rng, 0, 100) < state.micronoidRainChance)
+						auto base = targetBuilding->base;
+						if (base && base->knownToAliens)
 						{
-							targetBuilding->owner->infiltrationValue = 200;
+							base->startDefence(state, v.owner, getBaseAttackers(state, *v.type));
+						}
+						else if (base)
+						{
+							base->knownToAliens = true;
 						}
 					}
 					else
@@ -2552,18 +2563,8 @@ void VehicleMission::start(GameState &state, Vehicle &v)
 						{
 							// Nothing is deposited into a base building: the UFO's deposit crew
 							// attacks the base (doc/first-infestation-spec.md section 4)
-							if (targetBuilding->base->building->currentAgents.empty())
-							{
-								// Destroy empty base (the original's rule here is not known)
-								targetBuilding->base->die(state, false);
-							}
-							else
-							{
-								auto event = new GameDefenseEvent(GameEventType::DefendTheBase,
-								                                  targetBuilding->base, v.owner);
-								event->attackers = getBaseAttackers(state, *v.type);
-								fw().pushEvent(event);
-							}
+							targetBuilding->base->startDefence(state, v.owner,
+							                                   getBaseAttackers(state, *v.type));
 						}
 						else
 						{
@@ -3117,7 +3118,7 @@ StateRef<Building> VehicleMission::pickInfiltrationTarget(GameState &state, cons
 	int bestScore = -1;
 	const int x = static_cast<int>(v.position.x);
 	const int y = static_cast<int>(v.position.y);
-	for (auto &b : v.city->buildings)
+	for (auto b : v.city->buildings)
 	{
 		const auto centre = b->getOriginalCentre();
 		const int dx = std::abs(centre.x - x);
@@ -3126,16 +3127,59 @@ StateRef<Building> VehicleMission::pickInfiltrationTarget(GameState &state, cons
 		{
 			continue;
 		}
-		if (!b->isAtLeastTenPercentIntact())
+		// The destroyed test only for a building that would win (it removes the aliens of a
+		// destroyed one, doc/wave-targets-spec.md 6)
+		const int score = randBoundsInclusive(state.rng, 0, 100);
+		if ((best && score <= bestScore) || b->checkDestroyed())
+		{
+			continue;
+		}
+		bestScore = score;
+		best = b;
+	}
+	return best;
+}
+
+StateRef<Building> VehicleMission::pickBaseAttackTarget(GameState &state, const Vehicle &v)
+{
+	// One UFO of each wave goes for a base the aliens know about: from a random slot on, the
+	// first base that is known
+	if (!state.alienWaveTookKnownBase)
+	{
+		const auto slots = Base::slots(state);
+		const int start = randBoundsInclusive(state.rng, 0, Base::MAX_PLAYER_BASES - 1);
+		for (int i = 0; i < Base::MAX_PLAYER_BASES; i++)
+		{
+			auto it = slots.find((start + i) % Base::MAX_PLAYER_BASES);
+			if (it != slots.end() && it->second->knownToAliens)
+			{
+				state.alienWaveTookKnownBase = true;
+				return it->second->building;
+			}
+		}
+	}
+	// The others, and all when no base is known: a random building anywhere in the city whose
+	// owner the aliens are neither allied with nor hold and that is not destroyed; each gets
+	// random(100), the first highest above 0 wins. None: any building
+	StateRef<Building> best;
+	int bestScore = 0;
+	for (auto b : v.city->buildings)
+	{
+		if (!b->owner || state.getAliens()->getRelationTo(b->owner) >= 75.0f || b->owner->takenOver)
 		{
 			continue;
 		}
 		const int score = randBoundsInclusive(state.rng, 0, 100);
-		if (score > bestScore)
+		if (score > bestScore && !b->checkDestroyed())
 		{
 			bestScore = score;
 			best = b;
 		}
+	}
+	if (!best && !v.city->buildings.empty())
+	{
+		best =
+		    v.city->buildings[randBoundsInclusive(state.rng, 0, (int)v.city->buildings.size() - 1)];
 	}
 	return best;
 }
@@ -3143,9 +3187,28 @@ StateRef<Building> VehicleMission::pickInfiltrationTarget(GameState &state, cons
 bool VehicleMission::acquireTargetBuilding(GameState &state, Vehicle &v)
 {
 	// Chosen right after the UFO leaves its dimension gate, from the gate's position
-	if (type == MissionType::InfiltrateSubvert && !subvert)
+	if (type == MissionType::InfiltrateSubvert)
 	{
-		targetBuilding = pickInfiltrationTarget(state, v);
+		targetBuilding =
+		    subvert ? pickBaseAttackTarget(state, v) : pickInfiltrationTarget(state, v);
+		return (bool)targetBuilding;
+	}
+	// An alien attack UFO goes for the building scored for the gate it came out of
+	// (doc/wave-targets-spec.md 3.2)
+	if (v.owner == state.getAliens() && !v.city->portals.empty())
+	{
+		unsigned gate = 0;
+		float nearest = std::numeric_limits<float>::max();
+		for (unsigned i = 0; i < v.city->portals.size(); i++)
+		{
+			const float distance = glm::length(v.city->portals[i]->position - v.position);
+			if (distance < nearest)
+			{
+				nearest = distance;
+				gate = i;
+			}
+		}
+		targetBuilding = state.alienAttackTarget(*v.city, gate);
 		return (bool)targetBuilding;
 	}
 	std::list<StateRef<Building>> availableBuildings;

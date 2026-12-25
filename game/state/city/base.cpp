@@ -15,9 +15,11 @@
 #include "game/state/rules/city/scenerytiletype.h"
 #include "game/state/rules/city/vammotype.h"
 #include "game/state/rules/city/vequipmenttype.h"
+#include "game/state/shared/agent.h"
 #include "game/state/shared/organisation.h"
 #include "library/strings_format.h"
 #include <algorithm>
+#include <climits>
 #include <random>
 
 namespace OpenApoc
@@ -60,6 +62,13 @@ template <> const UString &StateObject<Base>::getId(const GameState &state, cons
 
 Base::Base(GameState &state, StateRef<Building> building) : building(building)
 {
+	// The lowest free slot (`0x67550`)
+	const auto used = slots(state);
+	slot = 0;
+	while (used.find(slot) != used.end())
+	{
+		slot++;
+	}
 	corridors = std::vector<std::vector<bool>>(SIZE, std::vector<bool>(SIZE, false));
 	for (auto &rect : building->base_layout->baseCorridors)
 	{
@@ -197,6 +206,73 @@ void Base::die(GameState &state, bool collapse)
 	{
 		state.current_base = {&state, state.player_bases.begin()->first};
 	}
+}
+
+bool Base::hasDefenders() const
+{
+	// Anyone in the building, of any role; in a craft parked there, agents only
+	if (!building->currentAgents.empty())
+	{
+		return true;
+	}
+	for (auto &v : building->currentVehicles)
+	{
+		for (auto &a : v->currentAgents)
+		{
+			if (a->type->role == AgentType::Role::Soldier)
+			{
+				return true;
+			}
+		}
+	}
+	return false;
+}
+
+bool Base::startDefence(GameState &state, StateRef<Organisation> attacker,
+                        const std::map<StateRef<AgentType>, int> &attackers)
+{
+	if (!hasDefenders())
+	{
+		die(state, false);
+		return false;
+	}
+	auto event =
+	    new GameDefenseEvent(GameEventType::DefendTheBase, {&state, shared_from_this()}, attacker);
+	event->attackers = attackers;
+	fw().pushEvent(event);
+	return true;
+}
+
+std::map<int, StateRef<Base>> Base::slots(GameState &state)
+{
+	std::map<int, StateRef<Base>> used;
+	// Bases from saves made before the slots get the lowest free ones in the order they were
+	// founded
+	std::vector<std::pair<int, StateRef<Base>>> unassigned;
+	for (auto &b : state.player_bases)
+	{
+		if (b.second->slot >= 0)
+		{
+			used[b.second->slot] = {&state, b.first};
+			continue;
+		}
+		const auto number = b.first.substr(getPrefix().size());
+		unassigned.emplace_back(Strings::isInteger(number) ? Strings::toInteger(number) : INT_MAX,
+		                        StateRef<Base>{&state, b.first});
+	}
+	std::stable_sort(unassigned.begin(), unassigned.end(),
+	                 [](const auto &a, const auto &b) { return a.first < b.first; });
+	int next = 0;
+	for (auto &b : unassigned)
+	{
+		while (used.find(next) != used.end())
+		{
+			next++;
+		}
+		b.second->slot = next;
+		used[next] = b.second;
+	}
+	return used;
 }
 
 int Base::getPurchasePrice(const Building &building)
