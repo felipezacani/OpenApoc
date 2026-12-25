@@ -37,8 +37,9 @@ void check(bool condition, const UString &what)
 	}
 }
 
-// A new game with a real-time raid on the first building with a battle map
-sp<GameState> startBattle()
+// A new game with a real-time raid on the first building with a battle map. The random numbers
+// are seeded so that the map does not depend on the clock (OpenApoc.NewFeature.SeedRng)
+sp<GameState> startBattle(uint64_t seed = 1)
 {
 	auto state = mksp<GameState>();
 	if (!state->loadGame(commonName) || !state->loadGame(gamestateName))
@@ -46,7 +47,9 @@ sp<GameState> startBattle()
 		LogError("Failed to load the game state");
 		exit(EXIT_FAILURE);
 	}
+	config().set("OpenApoc.NewFeature.SeedRng", false);
 	state->startGame();
+	state->rng.seed(seed);
 	state->initState();
 	state->fillPlayerStartingProperty();
 	state->fillOrgStartingProperty();
@@ -257,14 +260,12 @@ bool open(GameState &state, Vec3<int> p)
 	return tile->getCanStand() && !tile->getUnitIfPresent(true, true);
 }
 
-void checkBattle()
+// Two aliens in a row from a soldier, 3 and 6 tiles away in sight of it, with a cover tile for
+// the soldier to go to in turn-based play. Not every battle map has such a spot
+bool placeAliens(sp<GameState> state, sp<BattleUnit> &soldier, sp<BattleUnit> near,
+                 sp<BattleUnit> far)
 {
-	auto state = startBattle();
 	auto &battle = *state->current_battle;
-	auto soldier = unitOf(*state, state->getPlayer(), 0);
-	auto near = unitOf(*state, state->getAliens(), 0);
-	auto far = unitOf(*state, state->getAliens(), 1);
-	// A row from the soldier with open tiles 3 and 6 away in sight of it
 	bool placed = false;
 	for (auto &e : battle.units)
 	{
@@ -301,11 +302,29 @@ void checkBattle()
 			}
 		}
 	}
+	return placed;
+}
+
+void checkBattle()
+{
+	// The first seeded map with a spot for the aliens
+	sp<GameState> state;
+	sp<BattleUnit> soldier, near, far;
+	bool placed = false;
+	for (uint64_t seed = 1; seed <= 10 && !placed; seed++)
+	{
+		state = startBattle(seed);
+		soldier = unitOf(*state, state->getPlayer(), 0);
+		near = unitOf(*state, state->getAliens(), 0);
+		far = unitOf(*state, state->getAliens(), 1);
+		placed = placeAliens(state, soldier, near, far);
+	}
 	check(placed, "two aliens placed in sight of a soldier with a cover tile");
 	if (!placed)
 	{
 		return;
 	}
+	auto &battle = *state->current_battle;
 	setUp(*soldier);
 	battle.visibleUnits[soldier->owner].clear();
 	soldier->targetUnit.clear();
