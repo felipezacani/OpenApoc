@@ -1362,6 +1362,12 @@ bool BattleMapPart::isAlive() const
 	return true;
 }
 
+bool BattleMapPart::isOpenDoorWithoutPart() const
+{
+	// An opened door that has an open part keeps its closed type in alternative_type
+	return door && door->open && !alternative_type;
+}
+
 void BattleMapPart::queueCollapse(unsigned additionalDelay)
 {
 	ticksUntilCollapse = TICKS_MULTIPLIER + additionalDelay;
