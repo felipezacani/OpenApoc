@@ -200,8 +200,9 @@ sp<VoxelSlice> DataImpl::loadVoxelSlice(const UString &path)
 		auto splitString = split(path, ":");
 		// "LOFTEMPS:DATFILE:TABFILE:INDEX"
 		//  or
-		// "LOFTEMPS:DATFILE:TABFILE:INDEX:X:Y"
-		if (splitString.size() != 4)
+		// "LOFTEMPS:DATFILE:TABFILE:INDEX:X:Y" - the 24x24 window of the slice whose top left
+		// corner is at (X, Y); voxels outside the slice are empty
+		if (splitString.size() != 4 && splitString.size() != 6)
 		{
 			LogError("Invalid LOFTEMPS string \"{0}\"", path);
 			return nullptr;
@@ -234,6 +235,20 @@ sp<VoxelSlice> DataImpl::loadVoxelSlice(const UString &path)
 		if (!slice)
 		{
 			LogError("Invalid idx {0}", idx);
+		}
+		else if (splitString.size() == 6)
+		{
+			const Vec2<int> origin = {Strings::toInteger(splitString[4]),
+			                          Strings::toInteger(splitString[5])};
+			auto window = mksp<VoxelSlice>(Vec2<int>{24, 24});
+			for (int y = 0; y < 24; y++)
+			{
+				for (int x = 0; x < 24; x++)
+				{
+					window->setBit({x, y}, slice->getBit(origin + Vec2<int>{x, y}));
+				}
+			}
+			slice = window;
 		}
 	}
 	else
