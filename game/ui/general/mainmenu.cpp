@@ -8,6 +8,7 @@
 #include "framework/framework.h"
 #include "framework/jukebox.h"
 #include "framework/keycodes.h"
+#include "framework/logger.h"
 #include "framework/options.h"
 #include "framework/sound.h"
 #include "game/ui/arena/arena.h"
@@ -17,13 +18,15 @@
 #include "game/ui/general/messagebox.h"
 #include "game/ui/general/savemenu.h"
 #include "game/ui/tileview/cityview.h"
+#include "library/strings.h"
 #include "library/strings_format.h"
 #include "version.h"
 
 namespace OpenApoc
 {
 
-MainMenu::MainMenu() : Stage(), mainmenuform(ui().getForm("mainmenu"))
+MainMenu::MainMenu(bool startArena)
+    : Stage(), mainmenuform(ui().getForm("mainmenu")), startArena(startArena)
 {
 	auto versionLabel = mainmenuform->findControlTyped<Label>("VERSION_LABEL");
 	// The original's picture is used, so the label names the program running it
@@ -46,6 +49,24 @@ void MainMenu::updateSoundButton()
 void MainMenu::begin()
 {
 	fw().jukebox->play(JukeBox::PlayList::City);
+	// A test arena asked for on the command line (doc/test-arenas.md). The settings note below
+	// waits for the main menu the arena goes back to.
+	if (startArena)
+	{
+		startArena = false;
+		const auto arena = to_lower(Options::arenaOption.get());
+		if (arena == "ground" || arena == "vehicle")
+		{
+			fw().stageQueueCommand(
+			    {StageCmd::Command::PUSH,
+			     createArena(arena == "ground" ? ArenaType::Ground : ArenaType::Vehicle)});
+			return;
+		}
+		if (!arena.empty())
+		{
+			LogWarning("Unknown arena \"{0}\": use ground or vehicle", Options::arenaOption.get());
+		}
+	}
 	// Told once, after settings from an older OpenApoc were brought up to date
 	const auto changed = Options::takeSettingsUpgradeChanges();
 	if (!changed.empty())
@@ -120,16 +141,6 @@ void MainMenu::eventOccurred(Event *e)
 			    SoundBackend::Gain::Global,
 			    mute ? 0.0f : static_cast<float>(Options::audioGlobalGainOption.get()) / 20.0f);
 			updateSoundButton();
-			return;
-		}
-		if (e->forms().RaisedBy->Name == "BUTTON_GROUND_ARENA")
-		{
-			fw().stageQueueCommand({StageCmd::Command::PUSH, createArena(ArenaType::Ground)});
-			return;
-		}
-		if (e->forms().RaisedBy->Name == "BUTTON_VEHICLE_ARENA")
-		{
-			fw().stageQueueCommand({StageCmd::Command::PUSH, createArena(ArenaType::Vehicle)});
 			return;
 		}
 		if (e->forms().RaisedBy->Name == "BUTTON_QUIT")

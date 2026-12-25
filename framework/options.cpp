@@ -181,6 +181,7 @@ void dumpOptionsToLog()
 
 	dumpOption(skipIntroOption);
 	dumpOption(loadGameOption);
+	dumpOption(arenaOption);
 
 	dumpOption(modList);
 	dumpOption(modPath);
@@ -559,6 +560,8 @@ ConfigOptionString battleAIDirOption("Game.BattleAI", "Directory",
 
 ConfigOptionBool skipIntroOption("Game", "SkipIntro", tr("Skip intro video"), false);
 ConfigOptionString loadGameOption("Game", "Load", tr("Path to save game to load at startup"), "");
+ConfigOptionString arenaOption("Game", "Arena",
+                               tr("Test arena to start at startup: ground or vehicle"), "");
 
 ConfigOptionString modList("Game", "Mods",
                            tr("A colon-separated list of mods to load (relative to mod directory)"),

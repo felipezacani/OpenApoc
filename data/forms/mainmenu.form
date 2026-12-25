@@ -51,18 +51,8 @@
 				<image/>
 			</graphicbutton>
 			<!-- OpenApoc's own entries -->
-			<textbutton id="BUTTON_GROUND_ARENA" text="Ground Combat Arena">
-				<position x="163" y="300"/>
-				<size width="150" height="26"/>
-				<font>smalfont</font>
-			</textbutton>
-			<textbutton id="BUTTON_VEHICLE_ARENA" text="Vehicle Combat Arena">
-				<position x="327" y="300"/>
-				<size width="150" height="26"/>
-				<font>smalfont</font>
-			</textbutton>
 			<textbutton id="BUTTON_CREDITS" text="Credits">
-				<position x="245" y="334"/>
+				<position x="245" y="300"/>
 				<size width="150" height="26"/>
 				<font>smalfont</font>
 			</textbutton>
@@ -72,7 +62,7 @@
 				<font>smalfont</font>
 			</textbutton>
 			<textbutton id="BUTTON_DEBUG" text="Debug Menu" visible="N">
-				<position x="245" y="368"/>
+				<position x="245" y="334"/>
 				<size width="150" height="26"/>
 				<font>smalfont</font>
 			</textbutton>

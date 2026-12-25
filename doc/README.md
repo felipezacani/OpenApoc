@@ -63,7 +63,7 @@ workspace.
 
 | File | Covers |
 |---|---|
-| [test-arenas.md](test-arenas.md) | The ground and vehicle combat arenas on the main menu, the `data/arena.json` format, and OpenApoc details found while building them |
+| [test-arenas.md](test-arenas.md) | The ground and vehicle combat arenas (Debug Menu, or `--Game.Arena` on the command line), the `data/arena.json` format, and OpenApoc details found while building them |
 
 ## Reverse engineering
 

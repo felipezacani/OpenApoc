@@ -1,8 +1,17 @@
 # Test arenas
 
-Two buttons on the main menu start a fight straight away, for checking how a unit, weapon, vehicle
-or piece of equipment behaves in combat. Each arena builds a fresh game (the difficulty from the
-file), fights, and goes back to the main menu. Nothing is saved, scored or learned.
+Two test arenas start a fight straight away, for checking how a unit, weapon, vehicle or piece of
+equipment behaves in combat. Each arena builds a fresh game (the difficulty from the file),
+fights, and goes back to the main menu. Nothing is saved, scored or learned.
+
+Starting one:
+
+- **Debug Menu**: press **D** on the main menu (debug builds also show a "Debug Menu" button),
+  then **Ground Combat Arena** or **Vehicle Combat Arena**.
+- **Command line**: `--Game.Arena=ground` or `--Game.Arena=vehicle` starts the arena as soon as
+  the main menu first appears (add `--Game.SkipIntro=1` to skip the intro video). The option is
+  not written to the settings file, so it applies to that run only. Any other value logs a
+  warning and stays on the main menu.
 
 - **Ground Combat Arena**: two squads in a closed room of 24 x 24 tiles with three floor levels
   (`37base` tiles, the alien building set): the ground floor with low cover and pillars, a

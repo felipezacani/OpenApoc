@@ -163,6 +163,7 @@ extern ConfigOptionString battleAIDirOption;
 
 extern ConfigOptionBool skipIntroOption;
 extern ConfigOptionString loadGameOption;
+extern ConfigOptionString arenaOption;
 
 extern ConfigOptionString modList;
 extern ConfigOptionString modPath;

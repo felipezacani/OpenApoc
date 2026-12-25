@@ -92,7 +92,7 @@ void BootUp::update()
 	else
 	{
 		nextScreen = mksp<LoadingScreen>(nullptr, std::move(loadTask),
-		                                 []() -> sp<Stage> { return mksp<MainMenu>(); });
+		                                 []() -> sp<Stage> { return mksp<MainMenu>(true); });
 	}
 
 	fw().stageQueueCommand(

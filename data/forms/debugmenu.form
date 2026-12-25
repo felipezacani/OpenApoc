@@ -24,6 +24,16 @@
           <size width="300" height="32"/>
           <font>smalfont</font>
         </textbutton>
+        <textbutton id="BUTTON_GROUND_ARENA" text="Ground Combat Arena">
+          <position x="centre" y="164"/>
+          <size width="300" height="32"/>
+          <font>smalfont</font>
+        </textbutton>
+        <textbutton id="BUTTON_VEHICLE_ARENA" text="Vehicle Combat Arena">
+          <position x="centre" y="204"/>
+          <size width="300" height="32"/>
+          <font>smalfont</font>
+        </textbutton>
         <textbutton id="BUTTON_QUIT" text="Quit">
           <position x="centre" y="440"/>
           <size width="300" height="32"/>

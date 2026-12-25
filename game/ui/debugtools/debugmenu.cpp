@@ -7,6 +7,7 @@
 #include "framework/image.h"
 #include "framework/keycodes.h"
 #include "framework/renderer.h"
+#include "game/ui/arena/arena.h"
 #include "game/ui/debugtools/formpreview.h"
 #include "game/ui/debugtools/imagepreview.h"
 #include "library/sp.h"
@@ -58,6 +59,15 @@ void DebugMenu::eventOccurred(Event *e)
 		else if (e->forms().RaisedBy->Name == "BUTTON_IMAGEPREVIEW")
 		{
 			fw().stageQueueCommand({StageCmd::Command::PUSH, mksp<ImagePreview>()});
+		}
+		// The test arenas (doc/test-arenas.md); each goes back to the main menu when it ends
+		else if (e->forms().RaisedBy->Name == "BUTTON_GROUND_ARENA")
+		{
+			fw().stageQueueCommand({StageCmd::Command::PUSH, createArena(ArenaType::Ground)});
+		}
+		else if (e->forms().RaisedBy->Name == "BUTTON_VEHICLE_ARENA")
+		{
+			fw().stageQueueCommand({StageCmd::Command::PUSH, createArena(ArenaType::Vehicle)});
 		}
 	}
 }

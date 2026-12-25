@@ -12,11 +12,13 @@ class MainMenu : public Stage
 {
   private:
 	sp<Form> mainmenuform;
+	// Start the test arena named by the Game.Arena option when shown (the first menu after boot)
+	bool startArena = false;
 
 	void updateSoundButton();
 
   public:
-	MainMenu();
+	explicit MainMenu(bool startArena = false);
 	~MainMenu() override;
 	// Stage control
 	void begin() override;
