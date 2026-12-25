@@ -218,6 +218,9 @@ class VehicleMission
 	bool acquireTargetBuilding(GameState &state, Vehicle &v);
 	// Original game's infiltration target choice (doc/first-infestation-spec.md section 4)
 	static StateRef<Building> pickInfiltrationTarget(GameState &state, const Vehicle &v);
+	// Original game's target choice for the attack-base UFOs, OpenApoc's Subversion
+	// (doc/wave-targets-spec.md 2.2)
+	static StateRef<Building> pickBaseAttackTarget(GameState &state, const Vehicle &v);
 	// An infiltrating UFO of this type deposits its aliens (doc/first-infestation-spec.md 4)
 	static void depositAliens(GameState &state, Building &building, const VehicleType &type);
 	// Aliens a UFO of this type attacks an X-COM base with (doc/first-infestation-spec.md 4)
