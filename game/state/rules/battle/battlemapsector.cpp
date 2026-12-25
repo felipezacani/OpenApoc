@@ -17,12 +17,23 @@ bool BattleMapSector::LineOfSightBlock::contains(Vec3<float> position)
 	       position.x < end.x && position.y < end.y && position.z < end.z;
 }
 
+Vec3<int> BattleMapSector::LineOfSightBlock::getRevealTarget() const
+{
+	if (target.x >= 0)
+	{
+		return target;
+	}
+	// Where 89% of the original's targets are
+	return {(start.x + end.x - 1) / 2, (start.y + end.y - 1) / 2, start.z};
+}
+
 sp<BattleMapSector::LineOfSightBlock> BattleMapSector::LineOfSightBlock::clone(Vec3<int> shift)
 {
 	auto b = mksp<BattleMapSector::LineOfSightBlock>();
 
 	b->start = start + shift;
 	b->end = end + shift;
+	b->target = target.x >= 0 ? target + shift : target;
 
 	b->ai_patrol_priority = ai_patrol_priority;
 	b->ai_target_priority = ai_target_priority;
