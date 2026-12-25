@@ -219,3 +219,25 @@ keeps the base map's spawn types and priorities (the enemy blocks still marked a
 containment), and a base defence is deployed as the original does, with the groups above and no
 block test. OpenApoc's own deployment, used only when the original's places no X-COM unit, puts
 the defenders in the civilian blocks and the attackers in the player blocks.
+
+## 9. Civilians' types (confidence: high)
+
+The civilians of a building battle (UFO2P `0xAF130`, owner the civilian organisation, group 2)
+are all of one class, chosen by the building's investment value (building record +0xCC):
+
+- 8 or more: the upper class (unit types 16-21);
+- 4 to 7: the middle class (types 22-27, OpenApoc's `AGENTTYPE_CIVILIAN_*`);
+- below 4: the lower class (types 28-33).
+
+Each civilian is then type 16 + 6 x class + random(5), so any of the class's six types with the
+same chance. Androids are never among them.
+
+The building's +0xCC is copied from its function's investment value (function table `0xDEF1C`,
+12 bytes per function, byte +8) when the city is set up (`0x15096`); the only other write is in
+what looks like a debug edit dialog (`0x24F00`). The functions' values are 0 to 8, and only the
+hotel's is 8, so upper class civilians appear only in hotels.
+
+**OpenApoc.** Civilians were drawn from the civilian organisation's human guard types, so any
+class could appear anywhere and androids were among them. Fixed on 2026-12-25 (branch
+`feat/e2e-misc`): `BattleMap::pickCivilianType` picks by `Building::investment` (OpenApoc's copy
+of +0xCC, set from the function in `Building::initBuilding`) as above.

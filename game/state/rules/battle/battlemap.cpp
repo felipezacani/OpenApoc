@@ -141,6 +141,24 @@ int BattleMap::getCivilianCount(GameState &state, StateRef<Building> building, i
 	return std::min(MAX_CIVILIANS_IN_BATTLE, otherUnits * CIVILIAN_PERCENT[index] / 100);
 }
 
+StateRef<AgentType> BattleMap::pickCivilianType(GameState &state, StateRef<Building> building)
+{
+	// UFO2P 0xAF130 (doc/battle-maps-spec.md section 9): the class comes from the building's
+	// investment value (its +0xCC): 8 and up the upper class, 4 and up the middle class, else the
+	// lower class; then one of the class's six types at random
+	static const std::vector<UString> classes[3] = {
+	    {"AGENTTYPE_UPPER_CLASS_FEMALE", "AGENTTYPE_UPPER_CLASS_FEMALE_1",
+	     "AGENTTYPE_UPPER_CLASS_FEMALE_2", "AGENTTYPE_UPPER_CLASS_MALE",
+	     "AGENTTYPE_UPPER_CLASS_MALE_1", "AGENTTYPE_UPPER_CLASS_MALE_2"},
+	    {"AGENTTYPE_CIVILIAN_FEMALE", "AGENTTYPE_CIVILIAN_FEMALE_1", "AGENTTYPE_CIVILIAN_FEMALE_2",
+	     "AGENTTYPE_CIVILIAN_MALE", "AGENTTYPE_CIVILIAN_MALE_1", "AGENTTYPE_CIVILIAN_MALE_2"},
+	    {"AGENTTYPE_LOWER_CLASS_MALE", "AGENTTYPE_LOWER_CLASS_MALE_1",
+	     "AGENTTYPE_LOWER_CLASS_MALE_2", "AGENTTYPE_LOWER_CLASS_FEMALE",
+	     "AGENTTYPE_LOWER_CLASS_FEMALE_1", "AGENTTYPE_LOWER_CLASS_FEMALE_2"}};
+	const int c = building->investment >= 8 ? 0 : (building->investment >= 4 ? 1 : 2);
+	return {&state, classes[c][randBoundsInclusive(state.rng, 0, 5)]};
+}
+
 const Vec3<int> *BattleMap::getOriginalSize(int nonCivilians, int civilians) const
 {
 	if (sizes_by_unit_count.size() < 3)
@@ -482,9 +500,8 @@ sp<Battle> BattleMap::createBattle(GameState &state, StateRef<Organisation> oppo
 		                        : getCivilianCount(state, building, (int)player_agents.size());
 		for (int i = 0; i < numCivs && (int)player_agents.size() < MAX_UNITS_IN_BATTLE; i++)
 		{
-			auto agent = state.agent_generator.createAgent(
-			    state, state.getCivilian(),
-			    pickRandom(state.rng, state.getCivilian()->guard_types_human));
+			auto agent = state.agent_generator.createAgent(state, state.getCivilian(),
+			                                               pickCivilianType(state, building));
 			agent->applyDifficultyScaling(state);
 			player_agents.push_back(agent);
 		}
