@@ -482,6 +482,22 @@ void Organisation::updateMissions(GameState &state)
 			m.execute(state, state.current_city, currentOrg);
 		}
 	}
+	// Only a crashed, sliding or falling vehicle can be recovered
+	// (VehicleMission::canRecoverVehicle): there is rarely one, so look for those first instead of
+	// testing every vehicle for every idle rescue craft
+	std::vector<StateRef<Vehicle>> victims;
+	for (auto &v : state.vehicles)
+	{
+		if (!v.second->isDead() && (v.second->crashed || v.second->sliding || v.second->falling) &&
+		    !v.second->carriedByVehicle)
+		{
+			victims.emplace_back(&state, v.first);
+		}
+	}
+	if (victims.empty())
+	{
+		return;
+	}
 	// Find all idle rescue-capable craft
 	std::vector<StateRef<Vehicle>> rescueTransports;
 	for (auto &v : state.vehicles)
@@ -514,28 +530,27 @@ void Organisation::updateMissions(GameState &state)
 	{
 		StateRef<Vehicle> target;
 		// Rescue owned
-		for (auto &v : state.vehicles)
+		for (auto &v : victims)
 		{
-			if (v.second->city == rescueTransport->city && v.second->owner.id == id &&
-			    claimedVictims.find(v.first) == claimedVictims.end() &&
-			    VehicleMission::canRecoverVehicle(state, *rescueTransport, *v.second))
+			if (v->city == rescueTransport->city && v->owner.id == id &&
+			    claimedVictims.find(v.id) == claimedVictims.end() &&
+			    VehicleMission::canRecoverVehicle(state, *rescueTransport, *v))
 			{
-				target = {&state, v.first};
+				target = v;
 				break;
 			}
 		}
 		// Rescue allies but not aliens
 		if (!target)
 		{
-			for (auto &v : state.vehicles)
+			for (auto &v : victims)
 			{
-				if (v.second->city == rescueTransport->city &&
-				    v.second->owner != state.getAliens() && v.second->owner.id != id &&
-				    isRelatedTo(v.second->owner) == Relation::Allied &&
-				    claimedVictims.find(v.first) == claimedVictims.end() &&
-				    VehicleMission::canRecoverVehicle(state, *rescueTransport, *v.second))
+				if (v->city == rescueTransport->city && v->owner != state.getAliens() &&
+				    v->owner.id != id && isRelatedTo(v->owner) == Relation::Allied &&
+				    claimedVictims.find(v.id) == claimedVictims.end() &&
+				    VehicleMission::canRecoverVehicle(state, *rescueTransport, *v))
 				{
-					target = {&state, v.first};
+					target = v;
 					break;
 				}
 			}
