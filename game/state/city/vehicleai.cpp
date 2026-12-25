@@ -611,9 +611,9 @@ StateRef<Building> VehicleAI::alienTargetBuilding(GameState &state, const City &
 	size_t index = randBoundsInclusive(state.rng, 0, (int)buildings.size() - 1);
 	for (size_t i = 0; i < buildings.size(); i++, index = (index + 1) % buildings.size())
 	{
-		auto &b = buildings[index];
+		auto b = buildings[index];
 		if (state.getAliens()->getRelationTo(b->owner) < 75.0f && !b->owner->takenOver &&
-		    b->isAtLeastTenPercentIntact())
+		    !b->checkDestroyed())
 		{
 			return b;
 		}
@@ -628,7 +628,7 @@ void VehicleAI::noBuildingPartLeft(GameState &state, Vehicle &v)
 	{
 		return;
 	}
-	if (target->isAtLeastTenPercentIntact() &&
+	if (!target->checkDestroyed() &&
 	    (v.getAIProfile(state).missionType == 4 || randBoundsInclusive(state.rng, 0, 100) >= 25))
 	{
 		return;
@@ -1843,7 +1843,7 @@ StateRef<Building> VehicleAI::overspawnBuilding(GameState &state, const Vehicle 
 	{
 		auto &b = buildings[(first + i) % count];
 		if (b->owner && aliens->getRelationTo(b->owner) < 75 && !b->owner->takenOver &&
-		    b->isAtLeastTenPercentIntact())
+		    !b->checkDestroyed())
 		{
 			return b;
 		}
