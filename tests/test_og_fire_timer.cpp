@@ -8,6 +8,7 @@
 #include "game/state/battle/battleunit.h"
 #include "game/state/city/building.h"
 #include "game/state/city/city.h"
+#include "game/state/city/research.h"
 #include "game/state/city/vehicle.h"
 #include "game/state/gamestate.h"
 #include "game/state/rules/aequipmenttype.h"
@@ -476,6 +477,64 @@ void checkCyclingAI(Rig &r)
 	             shots.size()));
 }
 
+// A weapon of the given type with a full load in the right hand and nothing in the left
+sp<AEquipment> armWith(GameState &state, BattleUnit &u, const UString &weapon, const UString &ammo)
+{
+	auto equipment = u.agent->equipment;
+	for (auto &e : equipment)
+	{
+		if (e->equippedSlotType == EquipmentSlotType::LeftHand ||
+		    e->equippedSlotType == EquipmentSlotType::RightHand)
+		{
+			u.agent->removeEquipment(state, e);
+		}
+	}
+	auto gun =
+	    u.agent->addEquipmentByType(state, {&state, weapon}, EquipmentSlotType::RightHand, false);
+	auto clip = mksp<AEquipment>();
+	clip->type = {&state, ammo};
+	clip->ammo = clip->type->max_ammo;
+	gun->loadAmmo(state, clip);
+	return gun;
+}
+
+// C: a Brainsucker Launcher takes only units a brainsucker can take, and only in the aliens' hands
+void checkLauncher(Rig &r)
+{
+	reset(r);
+	auto &state = *r.state;
+	auto launcher = armWith(state, *r.alien, "AEQUIPMENTTYPE_BRAINSUCKER_LAUNCHER",
+	                        "AEQUIPMENTTYPE_BRAINSUCKER_POD");
+	check(launcher->canFire(state), "the alien can fire the launcher");
+	r.alien->autoTarget.clear();
+	check(UnitAIBehavior::chooseTarget(state, *r.alien) == r.soldier,
+	      "an alien with a launcher takes a human");
+	auto type = r.soldier->agent->type;
+	const bool immune = type->immuneToBrainsuckers;
+	type->immuneToBrainsuckers = true;
+	check(!UnitAIBehavior::chooseTarget(state, *r.alien),
+	      "an alien with a launcher skips a unit immune to brainsuckers");
+	type->immuneToBrainsuckers = immune;
+
+	for (auto &topic : launcher->type->research_dependency.topics)
+	{
+		state.research.topics[topic.id]->forceComplete();
+	}
+	auto pod = state.agent_equipment["AEQUIPMENTTYPE_BRAINSUCKER_POD"];
+	for (auto &topic : pod->research_dependency.topics)
+	{
+		state.research.topics[topic.id]->forceComplete();
+	}
+	auto own = armWith(state, *r.soldier, "AEQUIPMENTTYPE_BRAINSUCKER_LAUNCHER",
+	                   "AEQUIPMENTTYPE_BRAINSUCKER_POD");
+	check(own->canFire(state), "the soldier can fire the researched launcher");
+	r.soldier->autoTarget.clear();
+	check(!UnitAIBehavior::chooseTarget(state, *r.soldier),
+	      "a launcher in the player's hands takes no automatic target");
+	r.gun = arm(state, *r.soldier);
+	arm(state, *r.alien);
+}
+
 // C: the target choice keeps the automatic target while the side sees it within 25
 void checkKeepTarget(Rig &r)
 {
@@ -540,6 +599,7 @@ int main(int argc, char **argv)
 	checkNoShot(r);
 	checkTurnBased(r);
 	checkCyclingAI(r);
+	checkLauncher(r);
 	checkKeepTarget(r);
 
 	if (failed)
