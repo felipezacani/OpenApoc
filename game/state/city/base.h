@@ -11,6 +11,7 @@
 namespace OpenApoc
 {
 
+class AgentType;
 class Building;
 class Facility;
 class GameState;
@@ -31,6 +32,12 @@ class Base : public StateObject<Base>, public std::enable_shared_from_this<Base>
 	std::map<UString, unsigned> inventoryVehicleAmmo;
 	UString name;
 	StateRef<Building> building;
+	// The aliens know about this base: an attack-base UFO can come for it
+	// (doc/wave-targets-spec.md 2.1)
+	bool knownToAliens = false;
+	// The original's base slot, 0..15: a new base takes the lowest free one. The attack-base
+	// UFO's search starts at a random slot (doc/wave-targets-spec.md 2.2)
+	int slot = -1;
 
 	Base() = default;
 
@@ -74,6 +81,16 @@ class Base : public StateObject<Base>, public std::enable_shared_from_this<Base>
 	void transferVehicle(GameState &state, StateRef<Vehicle> vehicle);
 
 	void die(GameState &state, bool collapse);
+
+	// Someone is there to fight a base defence: a person in the building, or an agent in a craft
+	// parked there (doc/wave-targets-spec.md 2.3, `0xB3B30`)
+	bool hasDefenders() const;
+	// An attack on the base (`0xACB00`, kind 5): with nobody to defend it the base is lost at
+	// once, otherwise the base defence starts. False when the base was lost
+	bool startDefence(GameState &state, StateRef<Organisation> attacker,
+	                  const std::map<StateRef<AgentType>, int> &attackers = {});
+	// The base slots in use, the lowest free one first given to bases without one
+	static std::map<int, StateRef<Base>> slots(GameState &state);
 
 	sp<Facility> getFacility(Vec2<int> pos) const;
 	void startingBase(GameState &state);

@@ -46,7 +46,6 @@
     <member>previousWeekIncome</member>
     <member>fundingAdjustment</member>
     <member>fundingCut</member>
-    <member>micronoidRainChance</member>
     <member>objectIdCount</member>
     <member type="Section">city_common_image_list</member>
     <member type="Section">city_common_sample_list</member>
@@ -605,6 +604,8 @@
     <member>inventoryVehicleAmmo</member>
     <member>name</member>
     <member>building</member>
+    <member>knownToAliens</member>
+    <member>slot</member>
   </object>
   <object>
     <name>Facility</name>
