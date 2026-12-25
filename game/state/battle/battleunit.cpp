@@ -2056,9 +2056,10 @@ void BattleUnit::applyDamageDirect(GameState &state, int damage, bool generateFa
 		                : GameEventType::AgentInjured;
 	}
 
-	// Generate fatal wounds
-	if (generateFatalWounds && damage > agent->current_stats.health / 8 &&
-	    randBoundsExclusive(state.rng, 0, 100) < 100 * damage / agent->current_stats.health)
+	// The wound decided by the hit (0x5FA90): one on the part, except on the legs of a humanoid
+	// whose movement speed is already down to 1
+	if (generateFatalWounds && !isDead() &&
+	    (agent->type->bodyKind >= 2 || fatalWoundPart != BodyPart::Legs || getMovementSpeed() > 1))
 	{
 		addFatalWound(fatalWoundPart);
 		eventType = GameEventType::AgentCriticallyWounded;
@@ -2188,6 +2189,9 @@ bool BattleUnit::applyDamage(GameState &state, int power, StateRef<DamageType> d
 	auto armor = agent->getArmor(bodyPart);
 	int armorValue = 0;
 	StateRef<DamageModifier> damageModifier;
+	// Natural armour wears like worn armour, except for the humanoids that wear armour
+	// (body kind 0, doc/damage-spec.md step 4)
+	bool naturalArmorWears = false;
 	if (armor)
 	{
 		armorValue = armor->armor;
@@ -2198,6 +2202,7 @@ bool BattleUnit::applyDamage(GameState &state, int power, StateRef<DamageType> d
 		armorValue =
 		    std::max(0, agent->getNaturalArmor(state, bodyPart) - naturalArmorLoss[bodyPart]);
 		damageModifier = agent->type->damage_modifier;
+		naturalArmorWears = agent->type->bodyKind != 0;
 	}
 
 	if (damageType->effectType == DamageType::EffectType::Psionic)
@@ -2222,18 +2227,25 @@ bool BattleUnit::applyDamage(GameState &state, int power, StateRef<DamageType> d
 	}
 
 	// Smoke, fire and stun damage does not damage armor.
-	// Worn armor loses damage x 3 / its armor value on every hit, whether or not the hit gets
-	// through, so sustained fire wears it down (the original's damage routine)
-	if (damageType->dealsArmorDamage() && armor && armorValue > 0)
+	// Worn and natural armour lose damage x 3 / the armour value on every hit, whether or not the
+	// hit gets through, so sustained fire wears them down (the original's damage routine)
+	if (damageType->dealsArmorDamage() && armorValue > 0)
 	{
 		const int armorDamage = damage * 3 / armorValue;
-		if (armorDamage < armorValue)
+		if (armor)
 		{
-			armor->armor -= armorDamage;
+			if (armorDamage < armorValue)
+			{
+				armor->armor -= armorDamage;
+			}
+			else
+			{
+				agent->removeEquipment(state, armor);
+			}
 		}
-		else
+		else if (naturalArmorWears)
 		{
-			agent->removeEquipment(state, armor);
+			naturalArmorLoss[bodyPart] += std::min(armorDamage, armorValue);
 		}
 	}
 
@@ -2241,6 +2253,11 @@ bool BattleUnit::applyDamage(GameState &state, int power, StateRef<DamageType> d
 	if (!damageType->ignoresArmorValue())
 	{
 		damage -= armorValue;
+		// What gets through worn armour is scaled by the unit's own damage modifier (0x5F553)
+		if (armor && damage > 0 && damageType->effectType != DamageType::EffectType::Stun)
+		{
+			damage = damageType->dealDamage(damage, agent->type->damage_modifier);
+		}
 	}
 
 	if (this->owner == state.getPlayer())
@@ -2256,6 +2273,22 @@ bool BattleUnit::applyDamage(GameState &state, int power, StateRef<DamageType> d
 	if (damage <= 0)
 	{
 		return false;
+	}
+
+	// A hit over max health / 8 may wound a body part that has no wound yet, by the damage before
+	// the cap (0x5F5A8..0x5F5F5, doc/aim-and-cap-spec.md B.4)
+	const int maxHealth = agent->current_stats.health;
+	const bool wound = damageType->dealsFatalWounds() && damage > maxHealth / 8 &&
+	                   randBoundsInclusive(state.rng, 0, 100) < 100 * damage / maxHealth &&
+	                   (!fatalWounds.count(bodyPart) || fatalWounds.at(bodyPart) == 0);
+
+	// A hit on the legs or an arm of a humanoid takes at most a third of its max health; stun is
+	// never capped (0x5F5F7..0x5F627, doc/aim-and-cap-spec.md B)
+	if (!damageType->dealsStunDamage() && agent->type->bodyKind < 2 &&
+	    (bodyPart == BodyPart::Legs || bodyPart == BodyPart::LeftArm ||
+	     bodyPart == BodyPart::RightArm))
+	{
+		damage = std::min(damage, maxHealth / 3);
 	}
 
 	if (state.current_battle && state.current_battle->originalAI)
@@ -2280,8 +2313,8 @@ bool BattleUnit::applyDamage(GameState &state, int power, StateRef<DamageType> d
 	                         damageType.id == "DAMAGETYPE_EXPLOSIVE" ||
 	                         damageType.id == "DAMAGETYPE_ARMOR_PIERCING" ||
 	                         damageType.id == "DAMAGETYPE_FALLING_OBJECT";
-	applyDamageDirect(state, damage, damageType->dealsFatalWounds(), bodyPart,
-	                  damageType->dealsStunDamage() ? power : 0, attacker, popperBlast);
+	applyDamageDirect(state, damage, wound, bodyPart, damageType->dealsStunDamage() ? power : 0,
+	                  attacker, popperBlast);
 
 	return false;
 }
@@ -2907,6 +2940,14 @@ Vec3<int> BattleUnit::getBerserkTarget(GameState &state, bool sameLevel)
 	target.y = std::clamp(target.y, 0, size.y - 1);
 	target.z = std::clamp(target.z, 0, size.z - 1);
 	return target;
+}
+
+void BattleUnit::applyFallDamage(GameState &state, int damage)
+{
+	// The landing passes the damage as it is (not rolled) to the damage routine for body part 1,
+	// the body (0x856B9..0x856C8), so the limb cap does not apply
+	applyDamage(state, damage, {&state, "DAMAGETYPE_FALLING_OBJECT"}, BodyPart::Body,
+	            DamageSource::Hazard);
 }
 
 sp<BattleUnit> BattleUnit::getLowMoraleTarget(GameState &state)
@@ -3713,14 +3754,13 @@ void BattleUnit::updateMovementFalling(GameState &state, unsigned int &moveTicks
 			}
 			resetGoal();
 			velocity = {0.0f, 0.0f, 0.0f};
-			// Fall damage to the legs as a falling object, through armour; brainsuckers take
+			// Fall damage to the body as a falling object, through armour; brainsuckers take
 			// none (doc/battle-rules-spec.md 8)
 			const int fallDamage = getFallDamage(fallStartZ - position.z);
 			fallStartZ = position.z;
 			if (fallDamage > 0 && !agent->isBrainsucker)
 			{
-				applyDamage(state, fallDamage, {&state, "DAMAGETYPE_FALLING_OBJECT"},
-				            BodyPart::Legs, DamageSource::Impact);
+				applyFallDamage(state, fallDamage);
 			}
 		}
 	}

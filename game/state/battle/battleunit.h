@@ -824,6 +824,8 @@ class BattleUnit : public StateObject<BattleUnit>, public std::enable_shared_fro
 	bool applyDamage(GameState &state, int power, StateRef<DamageType> damageType,
 	                 BodyPart bodyPart, DamageSource source,
 	                 StateRef<BattleUnit> attacker = nullptr);
+	// The damage of a fall when the unit lands (doc/battle-rules-spec.md 8)
+	void applyFallDamage(GameState &state, int damage);
 	// Apply damage directly (after all calculations)
 	void applyDamageDirect(GameState &state, int damage, bool generateFatalWounds,
 	                       BodyPart fatalWoundPart, int stunPower,
