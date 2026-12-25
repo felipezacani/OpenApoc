@@ -137,6 +137,10 @@ which is the way to check filters on this Mac (screen capture of the window come
 
 ## 5. Recommended order
 
+> **Decided 2026-12-25:** the SDL3 GPU renderer comes first, so that the steps below are
+> written once, for it. Plan: [sdl-gpu-renderer-plan.md](sdl-gpu-renderer-plan.md).
+> The order below was the first proposal, kept for reference.
+
 1. **Presentation pass** (small). The final copy becomes a `Renderer::present` step in both
    renderers, with nearest / linear / sharp bilinear and integer scaling, behind
    `Framework.Screen.Filter`. Always draw off-screen. Measure the frame time.

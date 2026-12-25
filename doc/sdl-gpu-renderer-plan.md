@@ -1,0 +1,506 @@
+# SDL3 GPU renderer: plan
+
+Written 2026-12-25, after the renderer review in [graphics-evaluation.md](graphics-evaluation.md).
+Decision: build a renderer on SDL3's GPU API first, before any filter work, so that filters,
+high-DPI output and shader presets are written once, for it. This document is the plan for that
+renderer only. Filters and the rest come after it (section 9).
+
+The one rule above all others: **players must not see any change.** Same picture, same
+behaviour, at least the same speed. The work is ordered so that a regression is caught by a test
+before anyone has to see it.
+
+## 1. Goal, scope and ground rules
+
+**Goal.** A third renderer, `SDL_GPU`, built on SDL3's GPU API: Metal on macOS, Vulkan on Linux and
+Windows. It draws exactly what today's renderers draw, and becomes the default once it has proven
+that. The two OpenGL renderers stay, as an automatic fallback.
+
+**In scope:** the renderer, the small framework changes it needs, the test harness that proves it,
+a GPU test job in CI, and documentation.
+
+**Not in scope:**
+- filters, high-DPI, shader presets, in-game display options (section 9);
+- Direct3D 12 (section 7);
+- removing the OpenGL renderers;
+- any change to game code or to how the game looks.
+
+**Ground rules.**
+1. **Safety net first.** The comparison tests are written and pass on today's renderers before the
+   new renderer has a single line.
+2. **Today's output is the reference.** `SDL_GPU` must match `GLES_3_0`, which is what Linux and
+   Windows players get. On macOS it must also match `GL_2_0` wherever `GL_2_0` and `GLES_3_0` agree.
+   Where those two already differ, the difference is measured and written down in phase 1, and
+   `SDL_GPU` follows `GLES_3_0`.
+3. **Opt-in until proven.** `SDL_GPU` is chosen only with `--Framework.Renderers=SDL_GPU` until every
+   gate in sections 5 and 6 has passed. Only then does it go first in the default list.
+4. **Always a fallback.** If no GPU device can be made (an old GPU, no Vulkan driver, a VM), the game
+   starts on OpenGL exactly as today.
+5. **Every commit builds and passes** the normal tests and the GPU suite. Work happens on a local
+   branch per phase. Each phase is merged to fork master at its gate, not before.
+6. **No game code changes.** The `Renderer` interface grows by two small things (section 3.7). The
+   game's 300-odd draw calls stay as they are.
+
+## 2. The contract: what today's renderers do
+
+The new renderer has to reproduce all of this. It was read from
+`framework/render/gles30_v2/ogles_3_0_renderer_v2.cpp` (GLES), `framework/render/gl20/ogl_2_0_renderer.cpp`
+(GL2) and their callers. Each item gets at least one conformance case (section 4.1).
+
+| Area | Behaviour today |
+|---|---|
+| **Blending** | Always on. Colour: `src.rgb * src.a + dst.rgb * (1 - src.a)`. Alpha: `src.a * src.a + dst.a * dst.a`, from `BlendFuncSeparate(SRC_ALPHA, ONE_MINUS_SRC_ALPHA, SRC_ALPHA, DST_ALPHA)` in both renderers. The alpha rule is unusual and matters for anything drawn into a transparent surface and drawn again (the form controls' cached surfaces). Copy it exactly. |
+| **Paletted images** | 8-bit indices, looked up in a 256 x 1 palette texture in the shader. GLES **discards index 0**. GL2 instead blends palette colour 0, which is `(0,0,0,0)`. The two give the same result over alpha 0 or 1. The original's palettes are opaque except index 0. PNG palettes can carry alpha. |
+| **Palette changes** | `setPalette` ends the current batch. A palette is uploaded once. The game forces a new upload by clearing `rendererPrivateData` (city day/night palettes, `citytileview.cpp` 1077). A null palette is allowed. |
+| **Images** | Never change after their first draw: the lock classes do no re-upload. New pictures, such as video frames and minimaps, are new images. GLES packs images up to 256 x 256 into 4096 x 4096 texture-array sheets with `stb_rect_pack` (R8 integer for paletted, RGBA8 for RGB). Bigger ones are single textures. |
+| **Scalers** | `Nearest` for paletted images, always: GLES uses `texelFetch` and GL2 logs an error on `Linear`. `Linear` or `Nearest` for RGB images and surfaces, as asked. `draw()` and `drawTinted()` are `Nearest`. `drawScaled` defaults to `Linear`. |
+| **Rotation** | `drawRotated(image, centre, position, angle)` rotates about `centre`. RGB images and surfaces use linear filtering, paletted ones nearest (GLES). GL2 draws no rotated paletted images; it logs "Unsupported image type". The loading screen's spinner uses rotation (`loadingscreen.cpp` 119). |
+| **Tint** | Multiplies the image colour, alpha included. |
+| **Rectangles** | `drawFilledRect` is one quad. `drawRect` is four filled rectangles growing inwards, with the corner layout described in both renderers. |
+| **Lines** | GL lines drawn with `LineWidth(thickness)`. GLES adds `+0.5` to both ends. Lines wider than 1 depend on the driver today: core profiles allow only width 1. |
+| **Clear** | Clears the whole current surface to a colour, alpha included. |
+| **Surfaces** | RGBA8 render targets. **Their contents last across frames**: the city map's surface is redrawn only when the city updates, and form controls cache text in surfaces for many frames. Drawing a surface that was never drawn into gives undefined contents; GLES logs a warning. |
+| **Draw order** | Strictly the order of the calls. GLES batches sprites, and ends the batch before any other kind of draw and on every palette or surface change. |
+| **Default surface** | Window size. Framework draws the frame into it, or into `scaleSurface` and then scales that across it with `drawScaled(..., Linear)` (`framework.cpp` 300-332). |
+| **Read-back** | `readBack()` of the default surface gives a top-down RGBA image. It is used by the PrintScreen screenshot (`framework.cpp` 409-445). |
+| **Threads** | Images and palettes may be destroyed on any thread: GL objects go into a locked list and are deleted on the render thread at the next `flush`. Images can outlive the renderer: `renderer_dead` makes their destructors do nothing. |
+| **Frame** | `flush()`, `newFrame()` (GLES logs its batch statistics there), then `SDL_GL_SwapWindow` in the framework. `SwapInterval` sets vsync. `TargetFPS` limits frames in the framework. |
+
+## 3. Design
+
+### 3.1 Files
+
+- `framework/render/sdlgpu/sdlgpu_renderer.cpp`: the renderer.
+- `framework/render/sdlgpu/shaders/*.vert|*.frag`: shader sources, Vulkan GLSL 450.
+- `framework/render/sdlgpu/shaders_compiled/*.h`: compiled shaders, generated and committed.
+- `tools/shaders/compile_shaders.sh`: regenerates them with pinned tool versions.
+- `framework/renderer_interface.h`: factory changes (3.7).
+- `framework/framework.cpp`: window and renderer start-up, and present (3.7).
+
+### 3.2 Device and window
+
+- `SDL_CreateGPUDevice(SPIRV | MSL, debug, nullptr)`. Debug mode turns on the Vulkan validation
+  layer or Metal's checks. It is on in `DEBUG_RENDERER` builds and in the GPU test job. SDL picks
+  Metal or Vulkan by itself; `SDL_HINT_GPU_DRIVER` can force one for tests.
+- The window is created **without** `SDL_WINDOW_OPENGL` and claimed with
+  `SDL_ClaimWindowForGPUDevice`.
+- **Checked on this Mac (2026-12-25 spike):**
+  - SDL 3.4.20 offers Metal and Vulkan; Metal is picked.
+  - Claiming works on a window with or without the OpenGL flag.
+  - R8 integer and R8 unorm texture arrays can be sampled; RGBA8 can be a render target.
+  - The swapchain is B8G8R8A8, with vsync and immediate present (no mailbox).
+  - **Once a window has been claimed, no OpenGL context can be made on it, even after it is
+    released.** So the fallback to OpenGL has to destroy the window and make a new one with the
+    OpenGL flag (3.7).
+- Present mode: `SwapInterval` 0 → immediate if supported, otherwise vsync. Any other value →
+  vsync. Two frames in flight, SDL's default.
+
+### 3.3 Frame structure
+
+- The **default surface is an off-screen RGBA8 texture** of the window size (the "back buffer").
+  Everything draws into it. At the end of the frame a present pass draws it onto the swapchain
+  texture with a full-screen triangle.
+- Why a back buffer:
+  - the default surface works like every other surface, with no Y-flip and the same blending;
+  - screenshots read the same RGBA texture;
+  - the present pass is where filters go later (section 9);
+  - when the window is minimised and there is no swapchain texture, the frame is still drawn and
+    only the present is skipped.
+- **Two command buffers per frame.** The upload buffer holds one copy pass with every texture
+  upload and all the frame's vertex and instance data. The draw buffer holds the render passes.
+  - The upload buffer is submitted first, so everything a draw uses is on the GPU before the draw
+    runs.
+  - This is safe because images never change after their first upload (section 2).
+  - It means a render pass never has to be broken off for an upload. That matters on Apple's
+    tile-based GPUs, where restarting a pass costs memory bandwidth.
+- The swapchain texture is acquired only at present time, so the CPU doesn't wait on the GPU while
+  the game draws.
+
+### 3.4 Drawing and batching
+
+- **One ordered draw list.** Each call adds a draw, or extends the last one when it is compatible:
+  same pipeline, same texture or sheet page, same palette, same target. Nothing is ever reordered.
+- Pipelines (all with the blend state from section 2):
+  - sprite: instanced quads from sheet pages, paletted or RGB;
+  - textured: one quad with rotation, paletted, RGB or surface, nearest or linear;
+  - coloured: rectangles and lines;
+  - present.
+- **Render passes.**
+  - A pass starts at the first draw after `setSurface` or `clear`, and ends at the next surface
+    change, `clear`, read-back or present.
+  - The load operation is:
+    - `LOAD` for a surface that already has contents;
+    - `CLEAR` to `(0,0,0,0)` for a surface drawn into for the first time, which also makes
+      "undefined contents" predictable;
+    - `CLEAR` with the colour asked for on `clear()`.
+  - The store operation is always `STORE`, because surface contents must last (section 2).
+- **Textures.**
+  - Sheet pages: 4096 x 4096 two-dimensional arrays, packed with the same `stb_rect_pack` rules and
+    limits as GLES. R8 integer pages are read with `texelFetch` (the GLES path, ported line for
+    line); RGBA8 pages hold RGB images.
+  - Palettes: 256 x 1 RGBA8.
+  - Images over 256 x 256: their own texture.
+  - Surfaces: RGBA8 with colour-target and sampler use.
+- **Shader maths is ported 1:1** from the GLES shaders: the same coordinate formulas, the same
+  `texelFetch` maths, the same discard of index 0. Exact matching depends on this. The only change
+  is the Y-flip, which SDL's GPU API doesn't need.
+- **Lines.**
+  - Thickness 1: SDL's line-list primitive, which is closest to a GL line.
+  - Thicker: a quad of that width along the line. That is what a wide GL line draws where the
+    driver supports wide lines; where it doesn't (core profiles, so this Mac on GL2), wide lines are
+    drawn 1 pixel wide today.
+  - The cases will show the remaining differences. The only lines in the game are the city
+    strategy view's target lines and debug overlays.
+
+### 3.5 Streaming data and read-back
+
+- Vertex and instance data goes into per-frame transfer-buffer chunks (4 MiB, more chunks as
+  needed), mapped with `cycle = true` so data still in use by the GPU is never overwritten.
+- Each draw records its chunk and offset. The copy commands go into the upload command buffer.
+- `readBack()`:
+  1. submits both command buffers;
+  2. downloads the texture into a transfer buffer;
+  3. waits on a fence;
+  4. returns a top-down `RGBImage`.
+  
+  Only screenshots and tests use it, so blocking is fine.
+
+### 3.6 Resource lifetime
+
+- Every GPU object hangs off `rendererPrivateData`, as today.
+- Destructors put the object on a locked release list. The render thread releases them at the next
+  present. SDL frees a released texture only once the GPU is done with it, but its release
+  functions don't say they are thread-safe, so they are only called on the render thread.
+- `renderer_dead` works as in the GL renderers: after the device is gone, destructors do nothing.
+- Debug builds keep live counts (textures, sheet pages, buffers, transfer chunks) and log them every
+  60 seconds and at shutdown, for the soak test (4.7).
+
+### 3.7 Framework changes (phase 2, made before the new renderer exists)
+
+1. `RendererFactory` gains:
+   - `bool needsGLContext()`: true for the two GL factories;
+   - `create(SDL_Window *)`, because the GPU renderer must claim the window.
+2. `Renderer` gains `present()`. The GL renderers call `SDL_GL_SwapWindow` there, moved from
+   `Framework::run`. The GPU renderer runs its present pass and submits.
+3. `displayInitialise` goes through `Framework.Renderers` in order. For each renderer it:
+   1. makes a window with the flags that renderer needs, or reuses the current window if it was
+      never claimed and its flags fit;
+   2. creates the GL context with today's code, if the renderer needs one;
+   3. calls `create`;
+   4. on failure, destroys the context and window and goes on to the next renderer.
+   
+   The window code itself (size, display, fullscreen) is moved into a function, not changed.
+4. `displayShutdown` destroys the renderer, then the context if there is one, then the window.
+
+With the default list unchanged (`GLES_3_0:GL_2_0`), behaviour is identical to today. Phase 2's
+gate checks that.
+
+### 3.8 Shaders and tools
+
+- **Sources in Vulkan GLSL 450.** It is the same family as the project's existing shaders. It is
+  also the language of libretro's "slang" filter presets, which matters for presets later.
+- **Compiled offline:**
+  - glslang (Homebrew `glslang`, 16.7.0 now) turns GLSL into SPIR-V for Vulkan;
+  - SDL_shadercross (zlib licence; built from source at a pinned tag, because it isn't packaged)
+    turns SPIR-V into Metal source with the resource numbering SDL's Metal back end expects;
+  - `spirv-val` checks the SPIR-V.
+- **The output is committed** as C++ headers, so a normal build needs no shader tools on any
+  platform. `tools/shaders/compile_shaders.sh` regenerates them.
+- The CI GPU job compiles the sources again and fails if they don't compile or validate. It does
+  not compare the bytes, because compiler versions can change them harmlessly.
+- Every shader file records its source, the tool versions used, and that it is our own work.
+
+### 3.9 Build
+
+- CMake option `OPENAPOC_SDL_GPU`, default `ON`. It is turned off only for an SDL3 older than 3.2,
+  which has no GPU API (CI builds SDL 3.4.22; Homebrew has 3.4.20).
+- The `RENDERERS` default stays `GLES_3_0:GL_2_0` until phase 5. Then it becomes
+  `SDL_GPU:GLES_3_0:GL_2_0`.
+
+## 4. The safety net
+
+### 4.1 Conformance suite (`tests/render/test_render_conformance.cpp`)
+
+A program that opens a window with the renderer it is given (`--Framework.Renderers=…`). It runs
+a fixed list of cases, each drawing into its own 128 x 128 surface (some into the default surface),
+reads each one back, and writes `<case>.png`. Its images are built in code, so no game data is
+needed. About 60 cases:
+
+| Group | Cases |
+|---|---|
+| Paletted | draw at whole and fractional positions; index 0 over transparent, opaque and half-alpha destinations; a palette with alpha; palette swapped between draws and inside a batch; palette re-uploaded after `rendererPrivateData` is cleared; null palette then set |
+| RGB | draw; half-alpha pixels over each destination kind; tint with and without alpha |
+| Scaling | up and down, nearest and linear, for RGB and surfaces; linear asked for on a paletted image; odd sizes |
+| Rotation | 0, 45, 90 and 180 degrees about different centres, for paletted, RGB and surfaces |
+| Sizes and batching | an image over 256 (single-texture path); more than 16,384 sprites in one batch; enough distinct images to spill onto a second and third sheet page; mixed packed and unpacked images in one batch |
+| Shapes | filled rectangles with alpha; `drawRect` thickness 1 and 3; lines thickness 1, 2 and 5, horizontal, vertical and diagonal, at whole and fractional positions |
+| Surfaces | nested bindings three deep; a surface drawn into on two frames (contents kept); a surface drawn without ever being drawn into; a surface drawn onto another surface; clear with alpha; cached text through `forms`-style surfaces |
+| Order | sprite, rectangle, sprite, line, sprite in one frame (order kept across batch breaks) |
+| Lifetime | images and palettes destroyed on a worker thread during a frame; an image destroyed after the renderer |
+| Default surface | the framework's scale pass (`scaleSurface` drawn linear onto the default surface); read-back orientation |
+
+### 4.2 Scene suite (`tests/render/render_scenes.cpp`)
+
+A program that loads the real game data and the minimal CD (CI already downloads it). It creates
+stages directly, runs a fixed number of `update()` calls and one `render()` with no frame limiter,
+and reads back the frame. The same game state goes into every run: fixed seed, fixed tick count,
+and no wall-clock time. The two stages that use the clock are handled separately: videos are
+decoded to a fixed frame number, and the city switch screen is not captured.
+
+About 20 scenes:
+- main menu;
+- loading screen (rotation);
+- intro video at frames 1, 100 and 400;
+- city at day 1 and at night (palette change);
+- city strategy view (lines, flashing palette);
+- base screen;
+- research;
+- Ufopaedia;
+- vehicle equip and agent equip screens (their own palettes);
+- message box, tooltip and cursor over the city;
+- the vehicle combat arena after 200 ticks (explosions, projectiles);
+- the ground combat arena after 200 ticks (fire, smoke, units);
+- battle strategy view;
+- an alien dimension city;
+- each scale setting (100%, 75%, 50%, auto) on the city scene.
+
+**Determinism gate:** each scene run twice on the same renderer must give identical files. A
+scene that fails this is fixed (for example by pinning the time source) before it counts.
+
+### 4.3 Comparison (`tests/render/image_compare.cpp`)
+
+- Compares two PNG folders case by case.
+- **Exact match by default.**
+- A case may declare a tolerance in the case list, with a reason:
+  - a maximum difference per channel (1 for linear filtering and blended alpha, where GPUs round
+    differently);
+  - a maximum number of differing pixels (lines).
+- It writes a diff image and a summary table, and fails on any case over its tolerance or missing.
+- C++ with lodepng (already in `dependencies/`), so `ctest` needs no Python.
+
+### 4.4 Where it runs
+
+- **CI, new job "GPU"** on Ubuntu 24.04:
+  - Xvfb, Mesa llvmpipe for `GLES_3_0` and `GL_2_0`, Mesa lavapipe for `SDL_GPU` on Vulkan, and the
+    Vulkan validation layer;
+  - runs the conformance and scene suites on all three renderers and compares `SDL_GPU` with
+    `GLES_3_0`, and `GL_2_0` with `GLES_3_0`, the second only against the recorded list of known
+    differences;
+  - **any validation-layer message fails the job;**
+  - runs on every push, so a later change that breaks the GPU renderer is caught too. The
+    existing headless job is unchanged.
+- **Locally on the Mac:** both suites on `GL_2_0` and `SDL_GPU` (Metal, with `MTL_DEBUG_LAYER=1`),
+  compared the same way. An arm64 Linux container with Mesa runs the CI job's comparison locally,
+  including `GLES_3_0`, which this Mac can't run natively.
+- `ctest` label `gpu`. It is skipped when no display is available, so the normal `ctest -j3` stays
+  as it is.
+
+### 4.5 Known differences between today's renderers
+
+Phase 1 runs both suites on `GL_2_0` and `GLES_3_0` and writes every difference into this document
+(section 8), with its cause. Examples expected from reading the code:
+- rotated paletted images (missing on GL2);
+- index 0 over half-alpha destinations;
+- wide lines.
+
+These are the only differences allowed when comparing `SDL_GPU` with `GL_2_0` on the Mac. Where
+`SDL_GPU` follows `GLES_3_0` and GL2 was wrong (the spinner), Mac players get a fix, and it is
+listed.
+
+### 4.6 Performance
+
+- A debug option, `Framework.FrameTimeLog`, logs CPU frame time (average and 99th percentile)
+  every 600 frames. With Metal or Vulkan timestamps it also logs GPU time.
+- Measured on:
+  - the busiest ground arena, at the original's map size, with smoke and fire;
+  - the city at the widest view with traffic;
+  - the base screen (a light scene).
+- **Gates:**
+  - Mac: `SDL_GPU` at least as fast as `GL_2_0` in every scene. A large gain is expected, since GL2
+    makes one draw call per sprite.
+  - A real Linux or Windows GPU, when one is available: within 5% of `GLES_3_0` or better.
+  - lavapipe numbers are not used for this.
+- GPU memory: sheet pages and surfaces logged at shutdown, compared with GLES.
+
+### 4.7 Soak and leaks
+
+Two 30-minute runs on `SDL_GPU`, with resource counts logged every 60 seconds:
+- the city at the fastest speed, through two day and night cycles;
+- an arena battle restarted repeatedly.
+
+Gate: counts flat after warm-up, no growth in transfer chunks, no validation messages, and memory
+use flat in Activity Monitor or `footprint`.
+
+### 4.8 Sanitizers
+
+One local AddressSanitizer + UndefinedBehaviorSanitizer build. It runs both suites and a 10-minute
+city run on `SDL_GPU`. Any report fails the phase.
+
+### 4.9 Manual checklist (phase 4, on this Mac; on Windows when available)
+
+- Intro and every video.
+- New game.
+- City at every speed for one game day.
+- Base: build, buy, research, manufacture.
+- Interception with explosions.
+- One tactical mission, start to finish: smoke, fire, darkness, psionics, the end screen.
+- An alien dimension mission.
+- Saving and loading.
+- Fullscreen, borderless and windowed modes.
+- Minimise and restore, mid-battle.
+- Moving the window to the other display.
+- A screenshot.
+- Each scale setting.
+- `SwapInterval` 0 and 1.
+- Quitting from every stage.
+- Starting with `--Framework.Renderers=SDL_GPU:GL_2_0` and with the GPU forced to fail
+  (`SDL_HINT_GPU_DRIVER=none`), to see the fallback.
+
+Results are written into section 8.
+
+## 5. Phases
+
+Each phase lists its steps and its gate. A phase is merged to fork master only when its gate has
+passed, and the result is recorded in section 8.
+
+### Phase 0: spike and tools (no game change)
+
+1. Spike program in scratch (part done 2026-12-25, see 3.2):
+   - render an R8 integer texture-array sprite with a palette, using the exact blend state, into an
+     RGBA8 texture;
+   - read it back;
+   - present it;
+   - on Metal here, and on Vulkan under lavapipe in a Linux container.
+2. Install glslang (Homebrew). Build SDL_shadercross at a pinned tag in a tools folder outside the
+   repo. Write `tools/shaders/compile_shaders.sh` and check it produces Metal source that SDL
+   accepts.
+3. Build the Mesa container image used for the local CI-equivalent run.
+
+**Gate:** the spike's read-back image is correct on both Metal and lavapipe, and the tool chain
+works from a clean checkout.
+
+### Phase 1: safety net on today's renderers
+
+1. Conformance suite (4.1), comparator (4.3), scene suite (4.2) and the frame-time log (4.6).
+2. CI GPU job (4.4), first with `GLES_3_0` and `GL_2_0` only.
+3. Record the known `GL_2_0` / `GLES_3_0` differences (4.5) and the baseline performance numbers.
+
+**Gate:**
+- both suites deterministic;
+- CI GPU job green;
+- known differences recorded with causes;
+- normal `ctest` unchanged.
+
+### Phase 2: framework seam (no visible change)
+
+1. Factory and `present()` changes, `displayInitialise` / `displayShutdown` (3.7).
+2. A stub `SDL_GPU` factory that always fails, to exercise the fallback path (window recreated, GL
+   started).
+
+**Gate:**
+- both suites give the **same files as before phase 2** on `GLES_3_0` (CI) and `GL_2_0` (Mac);
+- normal `ctest` passes;
+- the fallback is visible in the log and the game runs;
+- a manual launch shows no difference.
+
+### Phase 3: the renderer, area by area
+
+Each step turns its conformance cases green on Metal (Mac) and lavapipe (CI) before the next step
+starts. The CI job compares `SDL_GPU` from step 1 on; cases not yet supported are listed as
+expected failures and must be cleared by the end of the phase.
+
+1. Device, back buffer, present pass, `clear`, filled rectangles, `drawRect`, read-back.
+2. Single-texture draws: RGB, paletted and surface, with tint, both scalers and rotation; palettes
+   and palette re-upload; surfaces with kept contents and nested bindings.
+3. Sprite sheets and batching (port of the sheet packing), the ordered draw list, the upload
+   command buffer and the streaming chunks.
+4. Lines.
+5. Resource lifetime: release list, `renderer_dead`, live counts.
+6. Debug mode and validation clean-up.
+
+**Gate:**
+- every conformance case matches `GLES_3_0` within its declared tolerance on lavapipe, and matches
+  `GL_2_0` on Metal apart from the recorded known differences;
+- no validation messages on either;
+- the code is reviewed (`/code-review` at high effort) and its findings fixed.
+
+### Phase 4: the whole game
+
+1. Scene suite on `SDL_GPU` against both references.
+2. Performance (4.6), soak (4.7), sanitizers (4.8).
+3. Manual checklist (4.9).
+4. Fix everything found. Every fix gets a conformance case or scene, so it stays fixed.
+
+**Gate:**
+- every scene identical, or within a tolerance explained in section 8;
+- performance gates met;
+- soak flat;
+- sanitizers clean;
+- checklist passed.
+
+### Phase 5: default
+
+1. Default list `SDL_GPU:GLES_3_0:GL_2_0`. The log says which back end is in use (Metal or
+   Vulkan) and why a fallback happened.
+2. Documentation:
+   - a new `doc/renderers.md`: the three renderers, how to choose one, fallback, troubleshooting,
+     and how to run the GPU suites;
+   - README and `doc/README.md` rows;
+   - DEVELOPMENT.md: the shader tools.
+3. An upstream candidate entry in `doc/upstream-pr-candidates.md`. Upstream PRs are held back as
+   usual.
+4. **You play a normal session on it before anything is pushed.**
+
+**Gate:** your play session finds nothing; then push.
+
+## 6. Risks
+
+| Risk | What could happen | Guard |
+|---|---|---|
+| Pixel differences at fractional positions | Sprites a pixel off in places | Shader maths ported 1:1; fractional-position cases; exact comparison |
+| Blending rounding | Alpha edges off by 1 | Per-case tolerance of 1, only where blending is tested; scenes still exact or explained |
+| Surface contents lost between frames | Blank text or a blank city map | `STORE` always, `LOAD` after the first pass; the two-frame surface case; city and form scenes |
+| Draw order changed by batching | UI under the map, cursor under windows | Batches only merge consecutive draws; order case; every scene |
+| Uploads and draws out of order | Garbage textures for one frame | Upload command buffer submitted first; images immutable (contract); first-frame cases |
+| Thread-unsafe release | Rare crashes on exit or loading | Release only on the render thread; worker-thread case; sanitizer run |
+| Fallback broken | Game won't start on old machines | Stub factory in phase 2; forced-failure checklist item; CI runs `GL_2_0` on its own |
+| Validation errors hidden on one back end | Works on the Mac, fails on Windows | Vulkan validation in CI (lavapipe); Metal checks locally; Windows checklist when available |
+| Shader tools change output | Shaders fail on one back end | Compiled shaders committed; tool versions pinned and recorded; CI re-compiles and validates |
+| Present and vsync differences | Tearing, or a different frame rate | `SwapInterval` mapping checked on the checklist; the framework's frame limiter unchanged |
+| Minimise and display changes | Crash on minimise or display move | No swapchain texture → present skipped; checklist items |
+| Older SDL3 | Build failure | CMake option; GL renderers unaffected |
+| Lavapipe isn't real hardware | CI passes, a real GPU differs | Mac Metal runs on real hardware; Windows and Linux hardware checklist before relying on them |
+| Review size | Hard to review, bugs slip through | One area per commit, each with its cases; a code review at the phase 3 gate |
+
+## 7. Decisions
+
+**Taken, with reasons:**
+- **Vulkan GLSL sources, compiled offline, output committed:** no new tools for players or for
+  normal builds, and the same language as future presets.
+- **SPIR-V and Metal only for now.** Windows uses Vulkan, and falls back to OpenGL without a Vulkan
+  driver. Direct3D 12 (DXIL through the DirectX shader compiler) can be added when there is a
+  Windows machine to test on, since it can't be checked from here.
+- **`GLES_3_0` is the reference**, and `SDL_GPU` follows it where GL2 differs.
+- **The OpenGL renderers stay** as fallback; when to remove them is left for later.
+
+**To confirm before starting:**
+- Installing glslang through Homebrew and building SDL_shadercross from source outside the repo
+  (phase 0).
+- A new CI job (GPU) on the fork's GitHub Actions. It adds a few minutes per push.
+
+## 8. Results log
+
+Filled in as the work goes: known differences (4.5), baseline and final performance numbers,
+tolerances granted and why, checklist results, and each phase's gate result with its commit.
+
+*(empty)*
+
+## 9. After this plan
+
+In the order from [graphics-evaluation.md](graphics-evaluation.md) section 5, now written for
+`SDL_GPU` only, with the OpenGL renderers keeping today's plain copy:
+1. Present pass filters: nearest, linear, sharp bilinear, integer scaling.
+2. High-DPI output.
+3. Shader presets in the slang style from `data/shaders/`, single pass then chains, with licence
+   checks.
+4. In-game display options.
+5. Direct3D 12, map-only effects and zoom.

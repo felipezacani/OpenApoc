@@ -65,6 +65,7 @@ workspace.
 |---|---|
 | [test-arenas.md](test-arenas.md) | The ground and vehicle combat arenas (Debug Menu, or `--Game.Arena` on the command line), the `data/arena.json` format, and OpenApoc details found while building them |
 | [graphics-evaluation.md](graphics-evaluation.md) | How a frame is drawn (the two OpenGL renderers, palettes, scaling), and what shader filters, high-DPI output and similar improvements would take |
+| [sdl-gpu-renderer-plan.md](sdl-gpu-renderer-plan.md) | Plan for a renderer on SDL3's GPU API (Metal, Vulkan): the contract it must keep, its design, the regression safety net, phases with gates, risks |
 
 ## Reverse engineering
 
