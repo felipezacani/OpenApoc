@@ -235,3 +235,68 @@ Fixed: only the cells with a basement tile are marked.
   ground's). **Fixed** by the units lane (commit 722ae130): the extractor reads them into
   `BattleMapPartType::aimOffset` and `BattleUnit::getTileAimPosition` aims there
   (doc/battle-rules-spec.md section 5); it is the same field.
+
+## 12. Unit hit shapes (confidence: high; prone facing: medium)
+
+- The original hits units through flat shapes in `tacdata/unitloft.dat` and `.tab` (loaded at
+  TACP `0x14769`..`0x14782`), not through `loftemps.dat`, the map parts' file. Same format: width,
+  height, then rows of 32-bit words, top bit first; 22 entries.
+- A shape is stood up over the unit's body, from its feet to its stance height (both included),
+  and centred on the unit's position, the centre of its footprint (doc/battle-vision-spec.md 4).
+- The shape index (unit +0x108) starts as the agent type's (+0x3E) and is set again by `0x4F470`
+  at every stance change and step:
+
+| Kind | Shape |
+|---|---|
+| humanoids (human 0, anthropod 6, skeletoid 7, 14 and up), not lying down | 5 |
+| humanoids lying down | 11 + facing (see below) |
+| multiworm egg (1), chrysalis (5) | 11 + 2 x (facing / 2) |
+| brainsucker 2, hyperworm 4, spitter 8, popper 9, micronoid 13 | 3 |
+| multiworm (3) coiled (1x1) | 5 |
+| multiworm stretched | 11 + facing (see below) |
+| megaspawn 10, psimorph 11 | 20 |
+| queenspawn 12 | 21 |
+
+- Shapes: 3 a disc 9 wide (61 voxels), 4 a disc 11 wide (97), 5 a disc 13 wide (137), 10 a disc
+  23 wide (421); 11 to 18 a body lying down, about 37 long and 12 wide, in a 48x48 frame (14 and
+  18 in 24x48), turning clockwise in eighths; 19 a disc 33 wide (861), 20 a solid disc 41 wide in a
+  48x48 frame (1313), 21 a disc 48 wide (1871). A large unit is therefore a solid disc over its
+  four tiles, the same from every side.
+- Stance height: the agent type's height (+0x3C: humans 32, grey 24, egg 18, brainsucker 10,
+  multiworm 16, hyperworm 10, chrysalis 20, popper 16, micronoid 8, the large units 70) standing,
+  18/32 of it kneeling, 6/32 lying down.
+- **Original bug, not copied (prone facing):** shape 11 + f is the body of facing f + 1: for a
+  unit lying north-east (facing 1) the original takes 12, which lies east-west; for south-east
+  (3) it takes 14, which lies north-south; for north-west (7) it takes 18, head north. Nothing
+  in the code turns the facing, and the footprint (`0x4DAA0`, `0x1C410`) does follow the facing,
+  so the original's body lies one eighth off its own footprint. The fork takes
+  11 + ((f + 7) mod 8): north 18, north-east 11, east 12, south-east 13, south 14 and so on, the
+  body along its footprint. The orientation was read from the bitmaps.
+- The agent types' starting index (+0x3E: humans 5, egg 10, brainsucker 3, multiworm 10,
+  hyperworm 4, chrysalis 10, spitter, popper and micronoid 5, megaspawn and psimorph 19,
+  queenspawn 20) holds only until a unit's first stance change or step. The fork always uses the
+  `0x4F470` table, the state every unit is in once it has moved.
+
+**OpenApoc.** The extractor built the bodies from `loftemps.dat` indices: humans a 22-wide disc
+(392 voxels a slice, three times the original's), small aliens the map parts' discs 3, 4 and 5,
+worms, eggs and chrysalises a 5-wide log along y that never turned, and a large unit's eight cells
+from logs 19, 10, 98 and 102 by facing (a Megaspawn was two thin slabs 24 apart, hit far less often
+from the side than from the front, #1713). Heights were the stance height + 4, kneeling the
+height - 10 + 4, prone 16 + 4. Fixed (`extractAgentBodyTypes`):
+
+- the shapes of the table above from `unitloft.dat`, a 24x24 window for each tile of the
+  footprint (`LOFTEMPS:dat:tab:index:x:y`, the window form of `Data::loadVoxelSlice`), the shape
+  centred on the footprint; large units shape 20 (queenspawn 21) for every facing, cut into their
+  four tiles and two levels;
+- the body from the feet to the stance height, both included: humans 32 standing, 18 kneeling, 6
+  lying down; kinds that cannot stand (multiworm, chrysalis) keep their full height in OpenApoc's
+  "kneeling" and "prone"; downed units keep OpenApoc's 8 (16 for the large ones), the dead have no
+  body;
+- the egg and the chrysalis keep OpenApoc's footprints (1x1, and the chrysalis the prone one);
+  where the shape is larger than the footprint, the window around the centre is used.
+- Not changed: `AgentBodyType::height` (OpenApoc's heights + 4, used for the tile bounds, drawing
+  and passability) and `muzzleZPosition` (the muzzle, doc/battle-vision-spec.md 4.2).
+
+Open questions: the original's size of an egg and a chrysalis (`0x4DAA0` leaves them as created)
+and the stance height and shape of an unconscious unit were not traced. The base turrets'
+bodies (`data/common_patch`, OpenApoc's own) still use `loftemps.dat`.
