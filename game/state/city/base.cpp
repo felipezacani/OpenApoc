@@ -152,6 +152,7 @@ void Base::die(GameState &state, bool collapse)
 	auto lostBuilding = building;
 	building->base.clear();
 	building->owner = state.getGovernment();
+	state.updateOrganisationBuildings();
 	building.clear();
 
 	state.player_bases.erase(thisId);

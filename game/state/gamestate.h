@@ -302,6 +302,9 @@ class GameState : public std::enable_shared_from_this<GameState>
 	// - there are any projectiles on the current map
 	bool canTurbo() const;
 
+	// Remakes every organisation's list of buildings from the buildings' owners, in the order
+	// City::initCity makes it when a game is loaded; call it after a building changes hands
+	void updateOrganisationBuildings();
 	// Immediately remove all dead objects.
 	void cleanUpDeathNote();
 	// Update progress
