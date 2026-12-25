@@ -2239,13 +2239,7 @@ bool BattleUnit::handleCollision(GameState &state, Collision &c)
 		}
 		else
 		{
-			// Stray shots of destroyed ammunition have no firer (explosions-and-hazards-spec 5.1)
-			if (projectile->firerUnit)
-			{
-				state.current_battle->giveInterruptChanceToUnit(
-				    state, {&state, id}, {&state, id},
-				    projectile->firerUnit->agent->getReactionValue());
-			}
+			// The unit fired at had its chance to react when the shot was fired
 			notifyHit(position - glm::normalize(projectile->velocity) * 1.41f);
 			if (projectile->firerUnit)
 			{
@@ -4366,8 +4360,15 @@ void BattleUnit::updateFiring(GameState &state, sp<AEquipment> &weaponLeft,
 					}
 				}
 				else if (realTime || spendTU(state, getAttackCost(state, *firingWeapon, targetTile),
-				                             false, false, true))
+				                             false, false, false))
 				{
+					if (!realTime)
+					{
+						state.current_battle->giveInterruptChanceToUnits(
+						    state, {&state, id}, agent->getReactionValue(),
+						    targetingMode == TargetingMode::Unit ? targetUnit
+						                                         : StateRef<BattleUnit>());
+					}
 					// Can fire and can afford firing, FIRE!
 					firingWeapon->fire(state, targetPosAdjusted,
 					                   targetingMode == TargetingMode::Unit ? targetUnit : nullptr);

@@ -333,8 +333,9 @@ class Battle : public std::enable_shared_from_this<Battle>
 	// End current org's turn
 	void endTurn(GameState &state);
 	// Give interrupt chance to hostile units that see this unit
-	void giveInterruptChanceToUnits(GameState &state, StateRef<BattleUnit> giver,
-	                                int reactionValue);
+	// Units whose side has seen the giver get a chance, and so does the unit it acts on
+	void giveInterruptChanceToUnits(GameState &state, StateRef<BattleUnit> giver, int reactionValue,
+	                                StateRef<BattleUnit> target = {});
 	// Give interrupt chance to a unit
 	void giveInterruptChanceToUnit(GameState &state, StateRef<BattleUnit> giver,
 	                               StateRef<BattleUnit> receiver, int reactionValue);

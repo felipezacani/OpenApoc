@@ -2150,3 +2150,27 @@ its own. Upstream's hostility bands are `x < -50` (the fork's organisations work
   pr/og-morale-check.
 - **Depends on:** pr/og-morale-check, pr/og-morale-states.
 - **Status:** candidate, not opened.
+
+## Upstream PR #1812 (Jarskih, turn-based rules) compared with the fork
+
+Opened upstream 2026-12-24 by another author. It covers ground the fork's units and morale lanes
+already changed, so **no rival candidate** is opened for those rules. What #1812 changes and where
+the fork stands (the PR's addresses are the v1.0 disc `TACP.EXE`; the fork's specs use GOG):
+
+| #1812 rule | Fork |
+|---|---|
+| Sides not to move start the battle with a quarter of their TUs | **Taken** (was missing): `Battle::initBattle`; checked in both builds (v1.0 `0xB8C50`, GOG `0xB6E50`); battle-rules-spec.md 3.6 |
+| A unit that is shot at reacts to the shooter | **Taken, the original's way**: the unit fired at gets its chance when the shot is fired (`giveInterruptChanceToUnits` target), not when it is hit; battle-behaviour-spec.md 1 |
+| `Options.Misc.AutoExecute` runs remaining orders at end of turn | **Taken** (the fork stored the option but never read it) |
+| A click on the map takes back control during end of turn | Not taken: not traced in the original (the PR says so too) |
+| Costs a share of full TUs, at least 1; stance 10% a step; fire cost F x 1/2/4 quarter percent | Already in the fork (battle-rules-spec.md 3.2, 3.3) |
+| Turn-based morale check (30, roll 0-40, +10 calm, +20 broken), kind of panic | Already in the fork (morale-spec.md 3, 4) |
+| Stamina back in proportion to the TUs left | Already in the fork (`getTurnStaminaRecovery`) |
+| Wounds bleed 4 times a round | Already in the fork (`TICKS_SIMULATED_PER_TB_ROUND`, wounds-spec.md 1) |
+| Psi: 22 upkeeps at once, panic -4 morale a step, controlled victim's TUs in proportion | **Different in the fork**: the GOG build runs 400 ticks of link steps between rounds (about 21), panic -8 a step, and a side change halves the TUs (morale-spec.md 5, 6) |
+| Medikit +5 health per wound, capped, in turn-based play | **Different in the fork**: GOG's turn-based medikit gives no health (wounds-spec.md 3). The PR's address `0xA5498` (v1.0) is the real-time healing routine, where the fork already caps +5 |
+| `enemiesThatSeenUsBefore` fix, 1/8 cry chance | Not applicable: the fork's battle AI and cries were rewritten (battle-ai-spec.md, music-spec.md) |
+
+Fork commit: "Turn-based battle start, shot reactions and auto-execute as in the original".
+Test: tests/test_og_tb_start.cpp. If comments are left on #1812, the psi and medikit rows are the
+points to raise (ask the user first).

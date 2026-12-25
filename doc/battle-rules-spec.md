@@ -164,6 +164,15 @@ than 10 TU wraps round to about 250 TU. OpenApoc keeps the floor of 10.
 **OpenApoc** used the same formula with a floor of 8 and no leg wound effect. The body kind is
 extracted as `AgentType::bodyKind` (X-COM's own agent types, filled in by hand, are kind 0).
 
+**The first turn.** When a turn-based battle starts, the round routine (`0xB6E50`, called with 0;
+v1.0 `0xB8C50`) sets every unit's current TUs (+0x5A) to a quarter of its TUs for the turn (+0x59,
+integer division) before the first side's turn starts, and that side's units then get their full
+TUs (`0xB9920`). The sides still waiting are caught with a quarter, so their reaction values
+(section "Who reacts" in [battle-behaviour-spec.md](battle-behaviour-spec.md)) are low in the first
+round. **OpenApoc** gave every unit its full TUs; the fork now applies the quarter in
+`Battle::initBattle` (first run only, not on a loaded game). Found by comparing with upstream
+PR #1812.
+
 ### 3.7 "Not enough TU's" messages
 
 When the charge for one of these orders fails (`0xBADA0`, reserves counted), and the unit is the

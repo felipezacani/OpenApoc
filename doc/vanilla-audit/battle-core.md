@@ -61,7 +61,7 @@ Conventions used below:
 | 32 | Speed settings pause / slow / normal / double (step 0/1/2/4) | correct | - | - | high |
 | 33 | Battle starts paused in real time | correct | - | - | medium |
 | 34 | Pause during hidden movement and out-of-turn activity (spacebar / button) | missing | medium | S | medium |
-| 35 | "Execute remaining movement orders" prompt, auto-execute option | correct | - | - | high |
+| 35 | "Execute remaining movement orders" prompt, auto-execute option | prompt correct; the option was stored but never read, **fixed** (end of turn carries the orders out without asking) | - | - | high |
 | 36 | Hidden movement screen | correct | - | - | high |
 | 37 | "No active units. End of turn." at turn start | not checked in OpenApoc | low | S | medium |
 | 38 | Grenade priming in turn-based play (now / end of turn / turns) | correct | - | - | high |

@@ -1479,6 +1479,7 @@ void BattleView::update()
 		if (endTurnRequested && !unitPendingConfirmation &&
 		    battle.ticksWithoutAction >= TICKS_TRY_END_TURN)
 		{
+			bool ordersExecuted = false;
 			for (auto &u : battle.units)
 			{
 				if (u.second->owner != battle.currentActiveOrganisation ||
@@ -1489,14 +1490,21 @@ void BattleView::update()
 				{
 					continue;
 				}
-				unitPendingConfirmation = u.second;
 				battle.notifyAction();
-				unitsSkipped.insert(unitPendingConfirmation);
+				unitsSkipped.insert(u.second);
+				// "Auto-execute remaining orders" carries them out without asking
+				if (config().getBool("Options.Misc.AutoExecute"))
+				{
+					u.second->missions.pop_front();
+					ordersExecuted = true;
+					break;
+				}
+				unitPendingConfirmation = u.second;
 				this->zoomAt(unitPendingConfirmation->position);
 				fw().stageQueueCommand({StageCmd::Command::PUSH, executePlanPopup});
 				break;
 			}
-			if (!unitPendingConfirmation)
+			if (!unitPendingConfirmation && !ordersExecuted)
 			{
 				battle.turnEndAllowed = true;
 				endTurnRequested = false;

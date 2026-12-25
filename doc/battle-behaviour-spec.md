@@ -27,7 +27,9 @@ of the side whose turn it is. The actor's value is reactions (+0x6D) x TUs (+0x5
 The units are tried in turn, last record first; the loop stops when the actor dies.
 
 **Fork:** `Battle::giveInterruptChanceToUnits` gives the chance to every unit whose side has seen
-the actor (OpenApoc required the unit itself to see it, and on tile entry added a "mutual
+the actor, and to the unit fired at even when its side has not (it still needs the line of sight
+of section 2 to do anything; before, OpenApoc gave the hit unit a chance against itself, which the
+hostility check always refused) (OpenApoc required the unit itself to see it, and on tile entry added a "mutual
 surprise" rule of its own; both removed); `Battle::giveInterruptChanceToUnit` adds the conscious,
 hostility and `Battle::canAffordReaction` checks; `Battle::addExplosion` gives every unit a chance
 against the explosion's owner. OpenApoc's reaction value is the same formula

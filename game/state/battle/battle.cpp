@@ -245,6 +245,15 @@ void Battle::initBattle(GameState &state, bool first)
 	if (state.current_battle->mode == Battle::Mode::TurnBased)
 	{
 		state.current_battle->beginTurn(state);
+		// Before the first turn every unit has a quarter of its TUs; the side whose turn it is
+		// then gets its full TUs (doc/battle-rules-spec.md 3.6)
+		for (auto &u : units)
+		{
+			if (u.second->owner != currentActiveOrganisation)
+			{
+				u.second->agent->modified_stats.time_units = u.second->initialTU / 4;
+			}
+		}
 	}
 	// Maybe this battle has no enemies
 	checkMissionEnd(state, false);
@@ -2811,16 +2820,18 @@ void Battle::endTurn(GameState &state)
 }
 
 void Battle::giveInterruptChanceToUnits(GameState &state, StateRef<BattleUnit> giver,
-                                        int reactionValue)
+                                        int reactionValue, StateRef<BattleUnit> target)
 {
 	if (mode != Mode::TurnBased)
 	{
 		return;
 	}
-	// Units whose side has seen the actor get a chance (doc/battle-behaviour-spec.md 1)
+	// Units whose side has seen the actor get a chance, and so does the unit it fires at, seen
+	// or not (doc/battle-behaviour-spec.md 1)
 	for (auto &u : units)
 	{
-		if (visibleUnits[u.second->owner].find(giver) != visibleUnits[u.second->owner].end())
+		if (visibleUnits[u.second->owner].find(giver) != visibleUnits[u.second->owner].end() ||
+		    (target && target->id == u.first))
 		{
 			giveInterruptChanceToUnit(state, giver, {&state, u.second->id}, reactionValue);
 		}
