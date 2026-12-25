@@ -64,6 +64,7 @@ workspace.
 | File | Covers |
 |---|---|
 | [test-arenas.md](test-arenas.md) | The ground and vehicle combat arenas (Debug Menu, or `--Game.Arena` on the command line), the `data/arena.json` format, and OpenApoc details found while building them |
+| [graphics-evaluation.md](graphics-evaluation.md) | How a frame is drawn (the two OpenGL renderers, palettes, scaling), and what shader filters, high-DPI output and similar improvements would take |
 
 ## Reverse engineering
 
