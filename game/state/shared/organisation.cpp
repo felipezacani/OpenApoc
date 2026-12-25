@@ -1333,8 +1333,9 @@ void Organisation::RecurringMission::execute(GameState &state, StateRef<City> ci
 		liner->setMission(state, VehicleMission::gotoBuilding(state, *liner));
 		return;
 	}
-	// Compile list of matching buildings with vehicles
-	std::map<sp<Building>, std::list<StateRef<Vehicle>>> availableVehicles;
+	// Compile list of matching buildings with vehicles, in id order so that a loaded game picks
+	// as the uninterrupted one does
+	std::map<StateRef<Building>, std::list<StateRef<Vehicle>>> availableVehicles;
 	for (auto &b : owner->buildings)
 	{
 		if (b->city != city)
@@ -1356,14 +1357,14 @@ void Organisation::RecurringMission::execute(GameState &state, StateRef<City> ci
 		// None available to take mission
 		return;
 	}
-	std::list<sp<Building>> buildingsRandomizer;
+	std::list<StateRef<Building>> sourcesRandomizer;
 	// Try pick one that has enough vehicles
 	int maxSeenCount = 0;
 	for (auto &e : availableVehicles)
 	{
 		if ((int)e.second.size() >= count)
 		{
-			buildingsRandomizer.push_back(e.first);
+			sourcesRandomizer.push_back(e.first);
 		}
 		else if (maxSeenCount < (int)e.second.size())
 		{
@@ -1371,18 +1372,18 @@ void Organisation::RecurringMission::execute(GameState &state, StateRef<City> ci
 		}
 	}
 	// Pick one with highest count
-	if (buildingsRandomizer.empty())
+	if (sourcesRandomizer.empty())
 	{
 		count = maxSeenCount;
 		for (auto &e : availableVehicles)
 		{
 			if ((int)e.second.size() == maxSeenCount)
 			{
-				buildingsRandomizer.push_back(e.first);
+				sourcesRandomizer.push_back(e.first);
 			}
 		}
 	}
-	auto sourceBuilding = pickRandom(state.rng, buildingsRandomizer);
+	auto sourceBuilding = pickRandom(state.rng, sourcesRandomizer);
 
 	// Special case
 	if (pattern.target == Organisation::MissionPattern::Target::DepartToSpace)
@@ -1394,10 +1395,10 @@ void Organisation::RecurringMission::execute(GameState &state, StateRef<City> ci
 	}
 
 	// Pick destination building
-	buildingsRandomizer.clear();
+	std::list<sp<Building>> buildingsRandomizer;
 	for (auto &b : city->buildings)
 	{
-		if (b.getSp() == sourceBuilding)
+		if (b == sourceBuilding)
 		{
 			continue;
 		}
@@ -1457,8 +1458,7 @@ void Organisation::RecurringMission::execute(GameState &state, StateRef<City> ci
 		if (destBuilding->owner != owner)
 		{
 			v->addMission(state, VehicleMission::snooze(state, *v, 10 * TICKS_PER_SECOND), true);
-			v->addMission(state, VehicleMission::gotoBuilding(state, *v, {&state, sourceBuilding}),
-			              true);
+			v->addMission(state, VehicleMission::gotoBuilding(state, *v, sourceBuilding), true);
 		}
 	}
 	return;
