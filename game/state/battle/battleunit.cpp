@@ -789,8 +789,22 @@ void BattleUnit::refreshUnitVision(GameState &state, bool forceBlind,
 	visibleUnits.clear();
 	visibleEnemies.clear();
 
+	// A unit outside the map (seen once in a Senate battle, cause not found) sees nothing rather
+	// than stopping the game (doc/end-to-end-gaps.md, R5)
+	const auto &mapSize = battle.size;
+	const bool outsideMap = position.x < 0 || position.y < 0 || position.z < 0 ||
+	                        position.x >= mapSize.x || position.y >= mapSize.y ||
+	                        position.z >= mapSize.z;
+	if (outsideMap)
+	{
+		LogError("Unit {0} ({1}) at {2} is outside the map {3}: falling {4}, launched {5}, "
+		         "movement {6}, body {7}",
+		         id, agent->type.id, position, mapSize, falling, launched,
+		         (int)current_movement_state, (int)current_body_state);
+	}
+
 	// Vision is actually updated only if conscious, otherwise we clear visible units and that's it
-	if (isConscious())
+	if (isConscious() && !outsideMap)
 	{
 		if (!targetUnit)
 		{

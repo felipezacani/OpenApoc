@@ -1138,6 +1138,13 @@ std::list<Vec3<int>> City::findShortestPath(Vec3<int> origin, Vec3<int> destinat
 {
 	int originID = getRoadSegmentID(origin);
 	int destinationID = getRoadSegmentID(destination);
+	// Off the road network (a ground vehicle chasing a target in the air, or knocked off the
+	// road): no road leads there
+	if (originID < 0 || destinationID < 0 || originID >= (int)roadSegments.size() ||
+	    destinationID >= (int)roadSegments.size())
+	{
+		return {origin};
+	}
 	auto &originSeg = roadSegments[originID];
 
 	//

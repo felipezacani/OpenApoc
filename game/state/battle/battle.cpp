@@ -2269,6 +2269,13 @@ void Battle::updateTBEnd(GameState &state)
 
 int Battle::getLosBlockID(int x, int y, int z) const
 {
+	if (x < 0 || y < 0 || z < 0 || x >= size.x || y >= size.y || z >= size.z)
+	{
+		LogError("Line of sight block asked for outside the map at {0},{1},{2}", x, y, z);
+		x = glm::clamp(x, 0, size.x - 1);
+		y = glm::clamp(y, 0, size.y - 1);
+		z = glm::clamp(z, 0, size.z - 1);
+	}
 	return tileToLosBlock.at(z * size.x * size.y + y * size.x + x);
 }
 

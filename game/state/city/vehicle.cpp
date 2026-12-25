@@ -3133,9 +3133,11 @@ Vehicle::addMission(GameState &state, VehicleMission mission, bool toBack)
 			}
 			break;
 	}
+	// A craft inside a dimension gate has no place on the map: new orders wait until it comes out
 	if (!toBack && !canPlaceInFront && !missions.empty() &&
 	    (missions.front().type == VehicleMission::MissionType::Land ||
-	     missions.front().type == VehicleMission::MissionType::TakeOff))
+	     missions.front().type == VehicleMission::MissionType::TakeOff ||
+	     missions.front().type == VehicleMission::MissionType::ArriveFromDimensionGate))
 	{
 		return missions.emplace(++missions.begin(), mission);
 	}
@@ -3227,7 +3229,8 @@ bool Vehicle::clearMissions(GameState &state, bool forced)
 	for (auto it = missions.begin(); it != missions.end();)
 	{
 		if (((*it).type == VehicleMission::MissionType::Land ||
-		     (*it).type == VehicleMission::MissionType::TakeOff) &&
+		     (*it).type == VehicleMission::MissionType::TakeOff ||
+		     (*it).type == VehicleMission::MissionType::ArriveFromDimensionGate) &&
 		    !forced)
 		{
 			it++;

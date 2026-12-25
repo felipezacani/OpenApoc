@@ -2174,3 +2174,53 @@ the fork stands (the PR's addresses are the v1.0 disc `TACP.EXE`; the fork's spe
 Fork commit: "Turn-based battle start, shot reactions and auto-execute as in the original".
 Test: tests/test_og_tb_start.cpp. If comments are left on #1812, the psi and medikit rows are the
 points to raise (ask the user first).
+
+## Crashes and hangs found by the end-to-end runs (2026-12-25)
+
+From [end-to-end-gaps.md](end-to-end-gaps.md). Each is in code the fork shares with upstream,
+so each is a candidate on its own; none depends on another.
+
+### pr/support-relink-loop: Re-linking map part supports always ends
+
+- **Fork commits:** "Fix a battle hang, gate order crashes, an off-road route crash and a lost battle result"
+- **Scope:** `SupportedMapPart::attemptReLinkSupports` stops when the set repeats one of the last
+  two passes, 1000 passes at most.
+- **Test:** tests/test_og_support_relink.cpp (stand-in parts, no game data needed).
+- **Upstream code:** same loop.
+- **Status:** candidate, not opened.
+
+### pr/gate-craft-orders: Orders to a craft inside a dimension gate wait until it comes out
+
+- **Fork commits:** as above.
+- **Scope:** `Vehicle::clearMissions` keeps `ArriveFromDimensionGate`, `addMission` queues behind
+  it as behind a landing or take-off; the arrival skips its default flight when an order waits.
+- **Test:** tests/test_og_gate_orders.cpp (`checkOrder`).
+- **Upstream code:** same; the fork's arrival also sends craft to the raid target
+  (city-rules-spec.md 11), so the hunk there differs.
+- **Status:** candidate, not opened.
+
+### pr/offroad-route: No road route from or to a tile off the road network
+
+- **Fork commits:** as above.
+- **Scope:** `City::findShortestPath` returns the origin when either road segment ID is negative.
+- **Test:** tests/test_og_gate_orders.cpp (`checkOffRoad`).
+- **Upstream code:** same.
+- **Status:** candidate, not opened.
+
+### pr/battle-result-midnight: A battle that crosses midnight keeps its result
+
+- **Fork commits:** as above.
+- **Scope:** `CityView::update` compares with the battle's first day after a battle and does not
+  switch city in that frame (`dayEndedAfterBattle` carries a real midnight to the next frame).
+- **Test:** none (needs the city screen).
+- **Upstream code:** upstream switches only on a day change, same comparison.
+- **Status:** candidate, not opened.
+
+### pr/unit-outside-map: A unit outside the map does not stop the battle
+
+- **Fork commits:** as above.
+- **Scope:** `BattleUnit::refreshUnitVision` skips a unit outside the map with an error that names
+  it; `Battle::getLosBlockID` clamps and logs.
+- **Test:** none (the cause was not reproduced).
+- **Upstream code:** same.
+- **Status:** candidate, not opened.

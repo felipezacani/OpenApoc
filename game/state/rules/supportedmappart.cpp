@@ -1,4 +1,5 @@
 #include "game/state/rules/supportedmappart.h"
+#include "framework/logger.h"
 #include "game/state/battle/battlemappart.h"
 #include "game/state/tilemap/tileobject_battlemappart.h"
 
@@ -32,7 +33,14 @@ void SupportedMapPart::attemptReLinkSupports(sp<std::set<SupportedMapPart *>> cu
 	// (in every iteration we add new unsupported items and remove those now supported)
 	// (we do this as long as list keeps being changed)
 	// (in the end we're left with map parts that are no longer supported and will fall)
+	// A part that finds no support stays in the set and is tried again in every pass. A part it
+	// supported can cling to it again and be put back in the next pass, so the set can repeat for
+	// ever (seen in Maintenance Factory battles). When the set repeats, re-linking ends: what is
+	// left falls, and when it does, the parts it held up look for support again.
 	bool listChanged;
+	int passes = 0;
+	const int MAX_PASSES = 1000;
+	std::set<SupportedMapPart *> setTwoPassesAgo;
 	do
 	{
 #ifdef MAP_PART_LINK_DEBUG_OUTPUT
@@ -51,6 +59,7 @@ void SupportedMapPart::attemptReLinkSupports(sp<std::set<SupportedMapPart *>> cu
 		auto lastSet = currentSet;
 		currentSet = mksp<std::set<SupportedMapPart *>>();
 		listChanged = false;
+		passes++;
 		for (auto &curSetPart : *lastSet)
 		{
 			// Step 1: Maybe this part was rescued by other part linking through it in this
@@ -175,6 +184,18 @@ void SupportedMapPart::attemptReLinkSupports(sp<std::set<SupportedMapPart *>> cu
 #ifdef MAP_PART_LINK_DEBUG_OUTPUT
 		log += format("\n");
 #endif
+		// The set repeats when a failing part and a part clinging to it take turns
+		if (listChanged && (*currentSet == *lastSet || *currentSet == setTwoPassesAgo))
+		{
+			listChanged = false;
+		}
+		setTwoPassesAgo = *lastSet;
+		if (listChanged && passes >= MAX_PASSES)
+		{
+			LogWarning("Support re-link stopped after {0} passes, {1} parts left to fall", passes,
+			           (int)currentSet->size());
+			listChanged = false;
+		}
 	} while (listChanged);
 
 #ifdef MAP_PART_LINK_DEBUG_OUTPUT

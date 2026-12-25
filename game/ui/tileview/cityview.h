@@ -86,6 +86,8 @@ class CityView : public CityTileView
 	bool vanillaControls = false;
 
 	bool drawCity = true;
+	// Midnight passed in the frame a battle's result came in: the switch waits a frame
+	bool dayEndedAfterBattle = false;
 	sp<Surface> surface;
 
 	std::vector<sp<Image>> debugLabelsOK;

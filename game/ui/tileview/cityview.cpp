@@ -2082,7 +2082,11 @@ void CityView::update()
 	fw().jukebox->request(state->getCityMusic());
 
 	unsigned int ticks = 0;
-	int day = state->gameTime.getDay();
+	// The first update after a battle winds the clock back to when the battle began, and posts
+	// the battle's result: the day to compare with is the battle's first, and the city must not
+	// switch in that frame, or the result would be lost (doc/end-to-end-gaps.md)
+	const bool afterBattle = state->gameTimeBeforeBattle.getTicks() != 0;
+	int day = afterBattle ? state->gameTimeBeforeBattle.getDay() : state->gameTime.getDay();
 	bool turbo = false;
 	switch (this->updateSpeed)
 	{
@@ -2142,7 +2146,8 @@ void CityView::update()
 
 	// Switch dimensions
 	bool switchDimension = false;
-	const bool dayEnded = day != state->gameTime.getDay();
+	const bool dayEnded = day != state->gameTime.getDay() || (dayEndedAfterBattle && !afterBattle);
+	dayEndedAfterBattle = afterBattle && day != state->gameTime.getDay();
 	// Switch dimension if new day in city and vehicles in alien dimension; the alien dimension
 	// always ends at midnight (doc/game-sequence-spec.md 4)
 	if (dayEnded)
@@ -2180,6 +2185,10 @@ void CityView::update()
 		{
 			switchDimension = false;
 		}
+	}
+	if (afterBattle)
+	{
+		switchDimension = false;
 	}
 	if (DEBUG_FORCE_ALIEN_DIMENSION ? state->current_city.id != "CITYMAP_ALIEN" : switchDimension)
 	{

@@ -2603,6 +2603,12 @@ void VehicleMission::start(GameState &state, Vehicle &v)
 						return;
 					}
 					v.leaveDimensionGate(state);
+					// An order given while in the gate is carried out instead
+					if (v.missions.size() > 1 && &v.missions.front() == this)
+					{
+						missionCounter++;
+						return;
+					}
 					// The player's craft flies home, or in the alien dimension to the building
 					// open to a raid (doc/city-rules-spec.md 11)
 					if (v.city.id == "CITYMAP_HUMAN" && v.owner == state.getPlayer())
