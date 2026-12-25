@@ -19,10 +19,11 @@ campaign went from a new game to `GameWon`. All 8 UFO crash maps, 8 kinds of hum
 and ended with loot, score and the right after-battle event. Saves made in the city or mid-battle
 load and play on.
 
-What remained was a few crashes and hangs and one bug that can lose a battle's result, all fixed
-on 2026-12-25, and some differences from the original, now settled by reverse engineering but not
-yet implemented (wave targets and base attacks, the firing timer, the limb damage cap) or checked
-on the fork with proposed fixes (engine bugs).
+What remained was a few crashes and hangs and one bug that can lose a battle's result, and a
+set of differences from the original. All were fixed on 2026-12-25: the crashes and the midnight
+bug first, then the differences, settled by reverse engineering and implemented (wave targets and
+base attacks, the firing timer and "no shot", the limb damage cap and the damage rules, the engine
+bugs, and the smaller items below). What is still open is listed in each item and in the specs.
 
 ## Crashes and hangs (seen in runs)
 
@@ -64,11 +65,19 @@ on the fork with proposed fixes (engine bugs).
    known when aliens move into its building (5% per alien moved, hourly and after a battle) or when
    a code-8 UFO arrives at it; one code-8 UFO per wave goes for a known base and starts a base
    defence there, the others pick a random building and mark any base in it as known; none of
-   them infiltrates. Not implemented yet.
+   them infiltrates. **Fixed** (`865631f1`, `85e0ad55`, `4dbbcaf9`): `Base::knownToAliens`
+   (saved) and the base slots; one code-8 UFO per wave goes for a known base, the others mark
+   bases known; no infiltration, `micronoidRainChance` removed; the empty-base rule counts agents
+   in craft parked there; an organisation's raid on a base starts at the next minute
+   (`69021d78`). Test: test_og_wave_targets.
 2. **Attack waves (code 5)** pick buildings by OpenApoc's rule; the original scores one building
    per gate when the wave is chosen (`200 - distance - relation + random(100)`, so X-COM's bases,
    at relation -100, are favoured), with a bug that carries the best score from gate to gate
-   ([wave-targets-spec.md](wave-targets-spec.md) 3). Not implemented yet.
+   ([wave-targets-spec.md](wave-targets-spec.md) 3). **Fixed** (`4dbbcaf9`): each gate's
+   building is scored when the wave is chosen, before the gates move; the carry-over bug is not
+   copied. Still different: the per-gate targets are not saved (the original saves them), so a
+   game loaded while a wave is coming out scores again from the gates' new places. Test:
+   test_og_wave_targets.
 3. **AI units that aim and do not fire.** A firing gun restarts its delay whenever its fire mode
    changes (aequipment.cpp:583-597), and the AI cycles fire modes, "no shot" included. This may
    explain the first mission's anthropod that aimed but never fired (README "Battle AI").
@@ -77,12 +86,18 @@ on the fork with proposed fixes (engine bugs).
    shot (from the mode then), by an attack order (interval - 6) and by a new automatic target
    (`(100 - reactions) / 3`); "no shot" stops firing at once, even an attack in progress. The
    fork's restart, its timer reset when firing stops, and its cease fire that does not stop a
-   running attack all differ. Not implemented yet.
+   running attack all differ. **Fixed** (`6f6a3eb5`, `3044673a`, `a9985981`): per-hand timers on
+   the unit, never restarted by a mode change; priming on orders; the new-target delay (gun,
+   grenade and popper hands); "no shot" stops firing at once, an order fires once as a snap shot;
+   turn-based reactions fire at once. Test: test_og_fire_timer (an AI anthropod that cycles fire
+   modes fires).
 4. **No damage cap.** The original caps a hit on three body parts of humanoid units at max
    health / 3 ([damage-spec.md](damage-spec.md)); OpenApoc has none, so soldiers die to single
    hits more often. **Settled** in [aim-and-cap-spec.md](aim-and-cap-spec.md) B: legs and both
    arms (not body or head) of body kinds 0 and 1, after armour and the unit's damage modifier,
-   after the wound roll, stun damage excluded. Not implemented yet.
+   after the wound roll, stun damage excluded. **Fixed** (`79577b5d`): the cap; a wound only on
+   a part with none yet; natural armour wears on every hit; the unit's own damage modifier after
+   worn armour; falls hit the body with their exact damage. Test: test_og_limb_cap.
 5. **Engine bugs reported upstream, not checked on the fork**, the likeliest way a single battle
    becomes unwinnable: UFO doors and grav lifts, an impassable lift, a teleporter to the wrong
    floor (#1351, #633, #1696, #1558), and line-of-sight and shooting errors (#356, #1348, #1713,
@@ -96,46 +111,63 @@ on the fork with proposed fixes (engine bugs).
    #1800 (no taxi lands on a roofed pad; upstream PR #1801 was closed unmerged, its check picks
    exactly the roofed pads). #1558 probably still happens (a unit can step down from a lift tile
    into one with no lift); #356 is partly fixed (unit sight follows the original, revealing the
-   map is still OpenApoc's block method); #633 did not reproduce. Proposed fixes and their risks:
-   see "Engine bugs" below.
+   map is still OpenApoc's block method); #633 did not reproduce. **Fixed** the original's way
+   (2026-12-25), see "Engine bugs" below.
 
-## Engine bugs: proposed fixes
+## Engine bugs: how they were fixed
 
-| Issue | Fix | Risk | Original known? |
+Each fix follows the original's code (GOG build); the specs give the addresses.
+
+| Issue | What the original does, and the fix | Commit | Spec, test |
 |---|---|---|---|
-| #1800 roofed pads | PR #1801's check (vehiclemission.cpp:2194), drop the "above the pad" block | low | partly (the original looks for a standing pad) |
-| #1351 UFO doors | Extractor: link the closed door record with no alternative to the open one in the same table (tools/extractors/extract_battlescape_map_parts.cpp:83-87); data must be extracted again | low | no |
-| #1696 lift floor | Ignore ground-type floors in lift tiles (narrower than upstream PR #1697, which would also open Office lift tiles shared with full-height features) | low | no (PR argues from the map data) |
-| #1558 lift step down | Refuse a step straight down from a lift tile into a tile with no lift (battleunitmission.cpp:387-406) | medium | no: reverse engineering first |
-| #1348 UFO wall sight | Move the collision point back towards the eye before the block test, drop the last tile when the ray hit a map part (battleunit.cpp:654, 712) | medium: needs a visual check | no |
-| #1713, #1403 aim point | Aim at and test the line to each occupied cell of the target, first clear one wins (hasLineToUnit, battleunit.cpp:1140 and the aim sites) | medium: the AI uses the same calls | no |
+| #1351 UFO doors | Opening a door puts its open part in the wall slot, and a door with none leaves the slot empty: no sprite, sight, fire or hazard slot while open | `06f7a86c` | [battle-maps-spec.md](battle-maps-spec.md) 8, test_og_ufo_doors |
+| #1696 lift floor, #1558 lift step down | A step straight up or down where both tiles hold a lift part ignores floors and features; off a lift into a tile without one, a walker is refused and a flyer only passes with no floor or feature | `bf55b0cb` | [battle-maps-spec.md](battle-maps-spec.md) 9, test_og_lift_column |
+| #1348, #356 map reveal | Each unseen block is tried by a ray to its target tile from the map data, in the view cone (all round at the start); every tile the ray enters reveals its block, except a tile whose wall or ground stops it on entry; a seen unit reveals its block | `0ae4fd2f` | [battle-vision-spec.md](battle-vision-spec.md) 4, test_og_map_reveal |
+| #1713, #1403, #1448, #1353 aim and line of fire | Shots aim at the unit's eye; the first thing the line meets decides (the target or a unit of its side overlapping it: clear; anything else: blocked); body shapes from UNITLOFT | `0a0305f1`, `3d0b30e5`, `99b48940`, `fa6b9ae8` | [battle-vision-spec.md](battle-vision-spec.md) 5, [extracted-data-spec.md](extracted-data-spec.md) 12, test_og_unit_shapes, test_og_aim_large_unit, test_og_aim_body_first |
+| #1800 covered pads | The original picks a covered pad and its craft hovers beside it (original bug, not copied): a pad with scenery above is skipped (PR #1801's check) | `4172bc5f` | [city-rules-spec.md](city-rules-spec.md) 14, test_og_covered_landing_pad |
+| #633 Bomber grav lift | Did not reproduce; no change | | |
+
+Still open (in the specs): the door part swap happens at the end of the animation (the original
+swaps at the start); the reveal runs at every vision refresh and for every side (the original
+every 1.5 s, for the player); the height on stairs (#1705), eggs' and chrysalises' footprints and
+the eye shift by held item (`0x240C0`) are not traced.
 
 ## Smaller items
 
-- **No autosave or quicksave.** The save types exist, but nothing calls
-  `SaveManager::specialSaveGame` (savemanager.cpp:239). The original has neither; with the crashes
-  above, a crash loses progress since the last manual save.
-- **Battle screen:** "Review briefing" has no handler (data/forms/battle/battle.form:78); the
-  Alien Detector, Structure Probe and Vortex Analyzer do nothing in battle
-  (battleview.cpp:2765-2775).
-- **Save/load:** battle AI memory is not saved (known, harmless); the city message log is lost
-  when loading a save made in battle; panic can run twice after loading a mid-turn save;
-  `AIAction::targetLocation` is not in gamestate_serialize.xml. A loaded game drifts from the
-  uninterrupted one within 2 game hours (vehicle positions), so some runtime state is not saved.
-- **Rules still different** (from the specs): alien natural armour wears only from Entropy; three
-  experience rules (accuracy, bravery, speed gains, [combat-experience-spec.md](combat-experience-spec.md));
-  base defence unit placement; the engine's automatic-fire target choice (players auto-fire at
-  chrysalises and eggs); who takes part in alien dimension battles (`0xAEAB0`); civilian types
-  in building battles.
-- **Options:** an existing settings file keeps OpenApoc's old rule options until "Reset to
-  defaults" is pressed in More Options.
-- **Noise:** a new game logs 52 "Base::destroyFacility ... OutOfBounds" warnings; after the last
-  base is lost, city updates without turbo slow down (`Organisation::updateMissions`,
-  organisation.cpp:487-536; the real game shows the end screen first).
-- **Not seen in runs:** no UFO was shot down in any run, even with interceptors sent; worth
-  checking in play before assuming it works.
-- **Flaky test:** `test_og_behaviour`'s "two aliens placed in sight of a soldier with a cover
-  tile" depends on the random map and fails now and then.
+All fixed or settled on 2026-12-25:
+
+- **Autosave:** added as the `OpenApoc.NewFeature.Autosave` extra, off by default (the original
+  has none): at the start of each city day and of each battle, one slot (`b0e70bcc`,
+  test_og_autosave). No quicksave key.
+- **Battle screen:** "Review briefing" pauses a real-time battle and shows the briefing again, as
+  the original does (`9d444762`, test_og_review_briefing). The Alien Detector, Structure Probe and
+  Vortex Analyzer do nothing in the original's battle either (their item types are never tested
+  there); no change ([briefings-and-front-end-spec.md](briefings-and-front-end-spec.md) 4).
+- **Save/load:** the city message log, the turn's low-morale flag and `AIAction::targetLocation`
+  are saved (`6ee4ca9a`, test_og_save_fields). The drift after loading came from organisation
+  state, not vehicles: the organisations' building lists went stale and a recurring mission chose
+  its source building by memory address (`9f560e3f`, `b9543b74`, test_og_org_buildings,
+  test_og_org_mission_order; no divergence in a week on 4 seeds). The battle AI's per-battle
+  state is saved with a battle, as the original's tactical save does (`e01cdff6`,
+  test_og_battle_ai_save).
+- **Rules:** natural armour wear and the automatic-fire target choice (`6f6a3eb5`,
+  `79577b5d`; the original also fires at chrysalises and eggs, so #777 and #778 would be extras);
+  the experience rules and the reaction counter (`fd4a2861`, test_og_combat_experience); base
+  defence placement (`a09f78a7`, test_og_base_defence_deployment); who takes part in alien
+  dimension battles (`cdbe2a84`, test_og_alien_dimension_units); civilian types (`7e140526`,
+  test_og_civilian_types).
+- **Options:** a settings file from an older OpenApoc has the options whose default changed to
+  the original's reset once, and the main menu says so once (`c1c637ce`,
+  test_og_settings_upgrade).
+- **Noise:** the 52 warnings at a new game came from placing the starting facilities in the wrong
+  order; they are placed as the original does (`95a7e083`, test_og_starting_base). The game-over
+  path does stop city updates; `Organisation::updateMissions` was slow in normal play too and is
+  now cheap (`19bbcfe4`, test_og_rescue_dispatch).
+- **UFOs shot down:** the chain works (an interceptor downs a UFO, the wreck lands and can be
+  recovered); the harness's craft and steps were the reason none was seen (`275ea9f4`,
+  test_og_ufo_intercept).
+- **Flaky tests:** `test_og_behaviour` and `test_og_tb_start` seeded the map from the clock; they
+  now use fixed seeds (`e553efc4`, `e722bbb4`).
 
 ## Not covered
 
@@ -145,16 +177,9 @@ play, difficulty above 0, and real-time pacing. These need a play test on screen
 
 ## Docs out of date
 
-Found in the sweep, to correct:
-
-- README "Battle AI": panic and berserk are no longer OpenApoc's (the morale lane replaced them).
-- README "Vehicle AI": acceleration and the Overspawn are in.
-- README: the after-battle cost D is applied (battle.cpp:4046); map sector placement and the
-  UFO stock question are settled; the empty-base attack rule is known (game-sequence-spec.md 9).
-- game-sequence-plan.md: music fades, walk sounds and cry timing, "days in service" and the
-  "Building under attack" cooldown are done.
-- vanilla-audit/known-issues.md: fall damage and instant vehicle reload are fixed.
-- city.cpp:399: the alien gate FIXME is stale.
+The items found in the sweep were corrected on 2026-12-25: the README's Battle AI, Vehicle AI and
+known-differences entries, game-sequence-plan.md, vanilla-audit/known-issues.md and the stale
+FIXME in city.cpp.
 
 ## How it was checked
 

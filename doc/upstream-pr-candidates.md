@@ -2224,3 +2224,147 @@ so each is a candidate on its own; none depends on another.
 - **Test:** none (the cause was not reproduced).
 - **Upstream code:** same.
 - **Status:** candidate, not opened.
+
+## Original rules and fixes from the end-to-end work (2026-12-25)
+
+Implemented in five lanes, merged on fork master (merges `36d1f9cb`, `469ae9a7`, `f18b8697`,
+`f57e0fb7`, `359b92d8`). Most depend on fork work that upstream does not have; each entry says
+which.
+
+### pr/og-known-bases: Bases known to the aliens and the attack-base wave
+
+- **Fork commits:** `865631f1`, `85e0ad55`, the code-8 part of `4dbbcaf9`.
+- **Scope:** `Base::knownToAliens` and `slot` (saved), `Base::startDefence` / `hasDefenders`,
+  `Building::checkDestroyed`, the movement rolls, the code-8 target and arrival, removal of
+  `micronoidRainChance`.
+- **Spec:** [wave-targets-spec.md](wave-targets-spec.md) 2, S1.
+- **Test:** tests/test_og_wave_targets.cpp (needs a TEST_LIST entry upstream).
+- **Upstream code:** vehiclemission.cpp `InfiltrateSubvert`, building.cpp, base.cpp.
+- **Depends on:** the fork's infiltration and deposit work (first-infestation plan 2.3),
+  `pickInfiltrationTarget`.
+- **Status:** candidate, not opened.
+
+### pr/og-gate-attack-targets: Attack waves score a building per gate
+
+- **Fork commits:** the gate part of `4dbbcaf9`.
+- **Scope:** `GameState::scoreAlienAttackTarget` / `alienAttackTarget`, scored at wave choice
+  before the gates move; the original's carry-over bug is not copied.
+- **Spec:** [wave-targets-spec.md](wave-targets-spec.md) 3. **Test:** test_og_wave_targets
+  (`checkGateTargets`).
+- **Depends on:** pr/og-gate-placement and the all-out attack (#1810), for the invasion split.
+- **Status:** candidate, not opened.
+
+### pr/og-base-raid-queue: Organisation raids on a base start at the next minute
+
+- **Fork commits:** `69021d78`.
+- **Spec:** [organisations-spec.md](organisations-spec.md) 1.2. **Test:** test_og_wave_targets
+  (`checkRaid`).
+- **Depends on:** pr/og-known-bases (`startDefence`) and the fork's raid planner (`119bc98d`).
+- **Status:** candidate, not opened.
+
+### pr/og-fire-timer: Per-hand fire timers, "no shot" and the automatic target
+
+- **Fork commits:** `6f6a3eb5`, `cd4f2c47`, `3044673a`, `a9985981`, the doc part of `387101b0`.
+- **Scope:** fire timers on the unit (never restarted by a mode change), priming, the new-target
+  delay, "no shot" as in the original, the fire mode radio group, the target choice fixes.
+- **Spec:** [aim-and-cap-spec.md](aim-and-cap-spec.md) A, C. **Tests:** test_og_fire_timer,
+  test_og_fire_rate.
+- **Upstream code:** aequipment.*, battleunit.*, battleview.cpp, unitaidefault.cpp,
+  gamestate_serialize.xml.
+- **Depends on:** the fork's UnitAIBehavior, BattleAIOriginal and fire-rate fix.
+- **Status:** candidate, not opened.
+
+### pr/og-limb-cap-wounds: Limb cap, one wound per part, natural armour wear
+
+- **Fork commits:** `79577b5d`, the doc part of `387101b0`.
+- **Scope:** the max health / 3 limb cap, one wound per part, natural armour wear, the unit's own
+  modifier after armour, falls on the body.
+- **Spec:** [aim-and-cap-spec.md](aim-and-cap-spec.md) B, D, [damage-spec.md](damage-spec.md).
+  **Test:** test_og_limb_cap.
+- **Depends on:** the fork's armour wear fix (2026-12-03) and fall damage.
+- **Status:** candidate, not opened.
+
+### pr/ufo-doors-empty-open: An open door with no open part leaves an empty doorway (#1351)
+
+- **Fork commits:** `06f7a86c`. **Spec:** [battle-maps-spec.md](battle-maps-spec.md) 8.
+  **Test:** test_og_ufo_doors. **Upstream code:** battlemappart.*, tileobject_battlemappart.cpp,
+  battlehazard.cpp. **Depends on:** nothing. **Status:** candidate, not opened.
+
+### pr/lift-column: Lift steps follow the original's lift column rule (#1696, #1558)
+
+- **Fork commits:** `bf55b0cb`. **Spec:** [battle-maps-spec.md](battle-maps-spec.md) 9.
+  **Test:** test_og_lift_column. **Upstream code:** battleunitmission.cpp. **Depends on:**
+  nothing; compare with upstream PR #1697. **Status:** candidate, not opened.
+
+### pr/covered-landing-pad: Craft skip a landing pad with something built over it (#1800)
+
+- **Fork commits:** `4172bc5f` (PR #1801's approach, its test extended).
+  **Spec:** [city-rules-spec.md](city-rules-spec.md) 14. **Test:** test_og_covered_landing_pad.
+  **Depends on:** nothing; overlaps upstream PR #1801. **Status:** candidate, not opened.
+
+### pr/map-reveal: The original's map reveal (#1348, #356)
+
+- **Fork commits:** `0ae4fd2f`. **Scope:** the block target tile in the extractor and state,
+  `hitOnTileEntry`, the terrain pass, block reveal for seen units, the all-round look at the
+  start. **Spec:** [battle-vision-spec.md](battle-vision-spec.md) 4. **Test:**
+  test_og_map_reveal. **Depends on:** the fork's view cone and sight distance (battle-vision-spec
+  1-2). **Status:** candidate, not opened.
+
+### pr/unit-hit-shapes and pr/aim-eye-line-of-fire: Hit shapes, aim point, line of fire (#1713, #1403)
+
+- **Fork commits:** `0a0305f1`, `3d0b30e5` (shapes from UNITLOFT); `99b48940`, `fa6b9ae8` (aim at
+  the eye, the first thing met decides). **Spec:** [extracted-data-spec.md](extracted-data-spec.md)
+  12, [battle-vision-spec.md](battle-vision-spec.md) 5. **Tests:** test_og_unit_shapes,
+  test_og_aim_large_unit, test_og_aim_body_first. **Depends on:** the second needs the first and
+  the fork's `getEyeHeight`. **Status:** candidate, not opened.
+
+### pr/og-combat-experience: Experience gains as in the original
+
+- **Fork commits:** `fd4a2861`, `29b2f2a7`. **Spec:** [combat-experience-spec.md](combat-experience-spec.md).
+  **Test:** test_og_combat_experience. **Depends on:** pr/og-fire-timer (`setAutoTarget`).
+  **Status:** candidate, not opened.
+
+### pr/og-base-defence-deployment, pr/og-civilian-types, pr/og-alien-dimension-units
+
+- **Fork commits:** `a09f78a7` (base defence placement, extractor base spawn blocks),
+  `7e140526` (`BattleMap::pickCivilianType`), `cdbe2a84` (Greys, species order, Spawning Chamber
+  placement, the 40spawn extractor hacks removed).
+- **Spec:** [battle-maps-spec.md](battle-maps-spec.md) 10, 11, 12. **Tests:**
+  test_og_base_defence_deployment, test_og_civilian_types, test_og_alien_dimension_units.
+- **Depends on:** the fork's `initialUnitSpawnOriginal` and `pickBattleAliens` (civilian types:
+  nothing).
+- **Status:** candidate, not opened.
+
+### pr/og-review-briefing: The battle's "Review briefing" button
+
+- **Fork commits:** `9d444762`. **Spec:** [briefings-and-front-end-spec.md](briefings-and-front-end-spec.md)
+  1. **Test:** test_og_review_briefing. **Depends on:** the fork's briefing texts and chooser
+  (`3dd6ff41`). **Status:** candidate, not opened.
+
+### pr/og-save-fields, pr/og-org-building-lists, pr/og-battle-ai-save: Saves
+
+- **Fork commits:** `6ee4ca9a` (city log, low-morale flag, `AIAction::targetLocation`);
+  `9f560e3f`, `b9543b74` (organisation building lists, mission source by id); `e01cdff6` (the
+  battle AI's state).
+- **Tests:** test_og_save_fields; test_og_org_buildings, test_og_org_mission_order;
+  test_og_battle_ai_save.
+- **Depends on:** nothing for the first two (the `Base::die` hunk needs the fork's base loss
+  work); the AI save needs the fork's battle AI (upstream PR #1740).
+- **Status:** candidate, not opened.
+
+### pr/og-starting-base, pr/og-rescue-dispatch-cost
+
+- **Fork commits:** `95a7e083` (starting facilities in the original's order, [bases-spec.md](bases-spec.md)
+  8, test_og_starting_base); `19bbcfe4` (`Organisation::updateMissions` cost,
+  test_og_rescue_dispatch, which uses the fork's RescueWreckTowing option).
+- **Depends on:** nothing (adapt the second test upstream).
+- **Status:** candidate, not opened.
+
+### pr/og-autosave: Autosave, off by default
+
+- **Fork commits:** `b0e70bcc`. **Spec:** [openapoc-extras.md](openapoc-extras.md). **Test:**
+  test_og_autosave. **Depends on:** the fork's options pattern. **Status:** candidate, not opened.
+
+Not candidates: the settings upgrade (`c1c637ce`, fork only: upstream never changed these
+defaults), the UFO intercept test (`275ea9f4`, fork city rules), the seeded tests (`e553efc4`,
+`e722bbb4`, fork tests).

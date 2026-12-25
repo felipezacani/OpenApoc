@@ -682,7 +682,11 @@ Most important first. "Bug" marks OpenApoc code that does not do what it means t
 27. **Corrected (2026-12-25).** Subversion UFOs are not idle: `micronoidRainChance` is set per difficulty
     (10-60, data/difficulty*_patch), and a hit sets the target owner's infiltration to 200. The
     original's code-8 waves attack a known X-COM base instead ([end-to-end-gaps.md](end-to-end-gaps.md)).
-28. No autosave or quicksave although the save types exist.
+    **Fixed (2026-12-25, `4dbbcaf9`):** code-8 waves now attack known bases
+    ([wave-targets-spec.md](wave-targets-spec.md)); `micronoidRainChance` is removed.
+28. No autosave or quicksave although the save types exist. **Done (2026-12-25, `b0e70bcc`):** an
+    autosave as the `OpenApoc.NewFeature.Autosave` extra, off by default (the original has none);
+    no quicksave key.
 29. **Not a difference.** The main menu's Options button does nothing. (It is commented out of
     the form, so it is never shown, and the original's main menu has no Options entry.)
 30. **Fixed (28a95ac9).** Bug: the weekly finance screen never showed after the funding screen

@@ -16,14 +16,15 @@ only in the fork-only `ATVUFOMission` and in options that are not about play).
 ## How a player gets these defaults
 
 - A new install gets them: the defaults are in `framework/options.cpp`.
-- **An existing settings file keeps its values.** OpenApoc writes every option shown in the More
-  Options screen into the settings file when that screen is closed, so anyone who ever opened it
-  keeps the old OpenApoc settings. To get the original's rules back, press **Reset to defaults** in
-  More Options (it resets every option on that screen, but not the mouse grab), or delete the
-  `[OpenApoc.NewFeature]` and `[OpenApoc.Mod]` sections from `settings.conf` (by default in
+- **An existing settings file from an older OpenApoc is brought up to date once.** The options
+  whose default changed to the original's are reset (unless given on the command line), the file
+  is marked with `Framework.SettingsVersion = 1`, and the main menu says how many were turned off
+  (the list goes to the log). Options turned back on after that stay on (`Options::upgradeSettings`,
+  test_og_settings_upgrade). **Reset to defaults** in More Options still resets every option on
+  that screen, but not the mouse grab. The settings file is `settings.conf`, by default in
   OpenApoc's preferences folder, for example `~/Library/Application Support/OpenApoc/OpenApoc/` on
   macOS, `~/.local/share/OpenApoc/OpenApoc/` on Linux, `%APPDATA%\OpenApoc\OpenApoc\` on Windows;
-  next to the program when a `portable.txt` file is there).
+  next to the program when a `portable.txt` file is there.
 - The button replaced the "vanilla mode" switch that was planned in `moreoptions.cpp` (a TODO with
   an unused list): with the original's rules as the defaults, resetting to the defaults is the
   vanilla mode.

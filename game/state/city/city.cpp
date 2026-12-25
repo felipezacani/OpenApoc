@@ -396,9 +396,6 @@ void City::generatePortals(GameState &state)
 		}
 		else
 		{
-			// FIXME: Implement portals in alien city staying where they are
-			// and starting where they should (Need to be linked to portals in human city)
-
 			// The original's new game (UFO2P 0x6EB10): anywhere on the 100 x 100 map, levels 2 to
 			// 8, drawn again until the box around it is free (OpenApoc adds 20 to x and y and 1
 			// to z)

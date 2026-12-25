@@ -25,7 +25,7 @@ workspace.
 | [screens-and-periodic-steps-spec.md](screens-and-periodic-steps-spec.md) | Companion of game-sequence-spec.md: how the city program draws text, the end, city switch and takeover screens, score category 7, healing, training and repair, and how music groups are chosen in the city and in battle |
 | [music-spec.md](music-spec.md) | The original's music groups, how it changes group and picks tracks, and its alien, explosion and button sounds |
 | [vanilla-gaps.md](vanilla-gaps.md) | What OpenApoc lacked to play like the original, across bases, the city, battle rules and effects, maps, agents, the Ufopaedia and the extracted data: the 30 most noticeable gaps ranked with the commit that fixed each, the rest by area, and the decisions. Full findings in [vanilla-audit/](vanilla-audit/), the second audit in [vanilla-audit/second-audit.md](vanilla-audit/second-audit.md) |
-| [end-to-end-gaps.md](end-to-end-gaps.md) | What stands between New Game and the end of a campaign (2026-12-25): crashes and hangs seen in headless campaign runs, a bug that can lose a battle's result, subversion waves and base attacks, smaller items, what was not covered |
+| [end-to-end-gaps.md](end-to-end-gaps.md) | What stood between New Game and the end of a campaign (2026-12-25), all fixed that day: crashes and hangs seen in headless campaign runs, a bug that can lose a battle's result, wave targets and base attacks, the firing timer and damage rules, engine bugs, smaller items, what was not covered |
 | [wave-targets-spec.md](wave-targets-spec.md) | How each kind of UFO in an incursion wave picks its target (per-gate attack building, known X-COM bases, infiltration), what it does on arrival and when it leaves |
 | [aim-and-cap-spec.md](aim-and-cap-spec.md) | The real-time firing timer and fire mode changes ("no shot"), and the cap of max health / 3 on hits to the limbs |
 | [briefings-and-front-end-spec.md](briefings-and-front-end-spec.md) | Companion of game-sequence-spec.md: the 23 battle briefings and how the kind is chosen, the main and difficulty menus, the loading picture, the battle options, message and save screens, and the per-map palettes (unused) |
@@ -91,7 +91,7 @@ Found while writing the specs; not fixed yet unless marked **Fixed** (with the p
   building with an intact tile; it now follows the original (`VehicleMission::pickInfiltrationTarget`,
   chosen right after the UFO leaves the gate). Remaining approximation: "10% intact" counts building
   tiles (`Building::isAtLeastTenPercentIntact`), where the original sums structure points. Attack
-  and subversion targets still use OpenApoc's old rule (plan Phase 3).
+  and attack-base targets: **fixed** (2026-12-25, [wave-targets-spec.md](wave-targets-spec.md)).
 - **Fixed (plan step 2.6).** Hourly movement: the original needs at least 3 aliens moving, uses one
   shared bonus roll for all species, picks among the first 15 intact buildings within +/-14 tiles,
   and gives the +20 bonus when the owner of the building the aliens leave is taken over or Allied
@@ -108,8 +108,9 @@ Found while writing the specs; not fixed yet unless marked **Fixed** (with the p
   caps each count at 100 and runs movement after each species; OpenApoc added everything at once,
   uncapped, and ran movement once. On the player's base building the original deposits nothing
   and starts a base defence; OpenApoc deposited and then started the defence. Both now follow the
-  original (`VehicleMission::depositAliens`). An empty base is still destroyed, as before: the
-  original's rule for that case is not known.
+  original (`VehicleMission::depositAliens`). With nobody to defend it (nobody in the building, no
+  agent in a craft parked there) the base is lost at once, as in the original
+  (`Base::startDefence`).
 - **Fixed (plan step 2.3).** Base defence started by a UFO: the original's attackers are the UFO
   type's deposit crew without eggs, chrysalises and queenspawn (10 aliens for a Scout), and the
   building's aliens are left alone. OpenApoc fought the building's whole alien count; it now passes
@@ -117,8 +118,9 @@ Found while writing the specs; not fixed yet unless marked **Fixed** (with the p
 - Aliens moving into the player's base building: the original adds them and may mark the base as
   known to the aliens (`random(100) < 5 x moved`), which makes it a target for later attack UFOs.
   It never starts a base defence. **Base defence part fixed (plan step 2.6):** OpenApoc no longer
-  starts a base defence (or destroys an empty base) on such a move. The "known base" flag comes
-  with the attack-base mission (plan Phase 3).
+  starts a base defence (or destroys an empty base) on such a move. **Known flag fixed
+  (2026-12-25):** such a move, and the after-battle move, may mark the base known
+  (`Base::knownToAliens`).
 - **Fixed (plan step 2.5).** Hourly order: the original grows aliens in every building, then moves
   them, and only while the human city is the one being played. OpenApoc moved first, then grew,
   building by building, in every city.
@@ -132,9 +134,9 @@ Found while writing the specs; not fixed yet unless marked **Fixed** (with the p
   back anywhere, after any battle, and after a battle at a human-city building it moves every
   alien left there to one neighbouring building, whatever the result, and clears the building's
   detection state (`Building::moveAllAliensAway`). OpenApoc put survivors back into the building
-  and retreated aliens into the closest building. Still open: the original also charges the
-  owner 50 x D funds and a relation drop for a battle value D that is not identified yet;
-  OpenApoc's post-battle relation handling was not changed.
+  and retreated aliens into the closest building. The original also charges the owner 50 x D
+  funds for the battle value D; that is applied too ([organisations-spec.md](organisations-spec.md)
+  2, `Battle::exitBattle`).
 - **Fixed (plan step 2.7).** Battle spawn from a building: the original converts micronoids,
   spawns species by species in its order while there are fewer than 60 units and 36 aliens, and
   leaves the rest in the building. OpenApoc emptied the building and spawned up to 36 in agent-type
@@ -198,15 +200,12 @@ Not fixed yet (also listed in the plan's Phase 3):
 - OpenApoc has no overspawn alien type, so the original's species 12 is skipped wherever species are
   iterated (`AgentType::getAlienSpeciesOrder`). No first-mission rule involves overspawns.
 - The alert screen does not show the species the detection reported.
-- Attack and subversion UFOs still choose targets by OpenApoc's own rules (Overspawn waves follow
-  the original since vehicle AI step 18), and there is
-  no "known to the aliens" flag on bases (spec 10). In the original the waves OpenApoc calls
-  Subversion (code 8) are attacks on an X-COM base the aliens know about, not subversion; Attack
-  waves (code 5) go for a building chosen per gate (spec 3).
-- An X-COM base attacked while empty is still destroyed (the original's rule is unknown).
-- The battle value D (owner's funds and relation after a battle, spec 11) is not applied.
+- Attack waves (code 5) and the attack-base waves OpenApoc calls Subversion (code 8) pick targets
+  as in the original (fixed 2026-12-25, [wave-targets-spec.md](wave-targets-spec.md)).
+  Differences left: the per-gate targets are not saved (a game loaded mid-launch scores again
+  from the gates' current places), and the hover point over the target is OpenApoc's.
 - Alien UFO stock: OpenApoc uses the UFOs physically present in the alien city, the original a
-  counter; whether a returning UFO counts again in the original is not known.
+  counter; a returning UFO goes back into the stock in both (vanilla-audit/second-audit.md C10).
 - Battle deployment (`Battle::initialUnitSpawnOriginal`) follows the original, with these
   approximations:
   - the original's per-block neighbour lists are not extracted; blocks that touch are used;
@@ -215,16 +214,16 @@ Not fixed yet (also listed in the plan's Phase 3):
   - with more than four attacking sides the original also uses map corners; OpenApoc never has
     more than one;
   - if no X-COM unit fits, the original calls the battle off; OpenApoc falls back to its own
-    placement;
-  - base defence still uses OpenApoc's own placement.
-- Civilians in a building battle are counted as the original does, but their agent types are
-  OpenApoc's random picks (the original's rule, GOG 0xAF130, picks types by a class index; not
-  analysed).
-- Alien-dimension building battles still use OpenApoc's own rules for who takes part
-  (the original's are in GOG 0xAEAB0, not analysed).
-- The map generator fills the original's size with OpenApoc's own sector placement; if that fails
-  it falls back to OpenApoc's old size steps. The original's sector placement (GOG 0xB1820,
-  0xB1AE0) was not analysed.
+    placement.
+  Base defence is placed as the original does too (fixed 2026-12-25): defenders in the base
+  map's civilian blocks, attackers in its player blocks.
+- Civilians in a building battle are counted and typed as the original does (class by the
+  building's investment value, fixed 2026-12-25).
+- Alien-dimension battles follow the original's participants (GOG 0xAEAB0) and the Spawning
+  Chamber's egg and Queenspawn blocks (TACP 0xA4E20); the eggs and Queenspawn are never taken
+  along as squadmates, because OpenApoc's alien squads are its own.
+- Battle projectiles fly about twice the original's range (OpenApoc ages them by Euclidean voxel
+  distance, the original by step cost; combat-experience-spec.md side finding).
 
 Open questions that still need reverse engineering are listed at the end of each spec.
 
@@ -287,25 +286,24 @@ grading and learning that carries over between battles and games. What still dif
     agent's psi energy; the cost and upkeep figures are the original's table. As in the
     pre-release beta, the psionic layer runs in turn-based play too, on the side's own turn (the
     release runs it in real time only).
-- **Fire mode changes and OpenApoc's firing delay** (open, seen in play 2026-12-02: in the first
-  mission an anthropod stopped and aimed at the soldiers but never fired). The AI sets the fire
-  mode through squad settings (3 - behaviour) and unit actions 108/109, which cycle through "no
-  shot" (OpenApoc's cease fire). In OpenApoc a gun that is firing restarts its delay
-  (`fire_delay / mode`, the full delay for aimed) whenever the unit's fire mode changes
-  (`AEquipment::update`), so a unit whose mode keeps changing may never shoot; with "no shot" it
-  does not shoot at all. Not confirmed which happened: the log does not record fire mode changes.
-  Whether the original restarts its aim on a mode change is not analysed. The original's pause
-  after an order (below) holds back only turning, not firing, so it does not explain this.
+- **Fire mode changes and OpenApoc's firing delay.** **Fixed (2026-12-25).** The original never
+  touches a hand's fire timer on a mode change; the fork restarted it, so an AI unit cycling modes
+  (actions 108/109) aimed and never fired (seen in the first mission, 2026-12-02). Timers now
+  follow the original ([aim-and-cap-spec.md](aim-and-cap-spec.md) A). Fire mode buttons are one
+  choice as in the original; a unit in cease fire does not raise its weapon at new enemies on its
+  own; the fork's mouse (right click focus, left click continuous attack) and its 9-tick retry
+  delay are kept.
 - **Pause after an order**: as in the beta, a move or attack order starts a pause of
   (behaviour + 1) x 40 ticks during which the unit does not turn on its own (`UnitAIDefault`
   turning to an attacker, or to an enemy it cannot fire at). The release adds 20 ticks. Only the
   AI's own orders start it; the original pauses the player's units too, sets it only when the unit
   is in contact, and never lets a unit under individual control make those turns at all.
-- **Morale**: panic and berserk are still OpenApoc's `UnitAILowMorale`, not the original's moves
-  (spec section 8, "Morale state"). OpenApoc's movement AI (patrols, cover, fallback, pursuit,
-  retreat) is removed.
-- **Per-battle AI state is not saved**: loading a battle in progress starts the AI with an empty
-  memory and no running orders.
+- **Morale**: the morale states and their moves follow the original
+  ([morale-spec.md](morale-spec.md) 8); `UnitAILowMorale` only fires between morale checks.
+  OpenApoc's movement AI (patrols, cover, fallback, pursuit, retreat) is removed.
+- **Per-battle AI state is saved** with a battle, as the original's tactical save does
+  (2026-12-25, [battle-ai-spec.md](battle-ai-spec.md) "Saving in a battle"); the block graph and
+  any pass under way are rebuilt on load.
 - **What the AI learns persists**, as in the pre-release beta and as the manual describes (players
   exchanging AI files): experiences and weapon tables live in `experiences.txt` and `weapons.txt`
   in the battle AI directory (option `Game.BattleAI.Directory`, default `./battleai`), are read
@@ -373,7 +371,8 @@ grading and learning that carries over between battles and games. What still dif
   every 500 ticks; quitting the game during a battle loses them. The model is marked for
   rebuilding after every battle that graded anything (the original also requires single player
   and no `DEMO` switch); the rebuild itself runs at the start of the next battle.
-- **Fire mode order** (no shot, auto, snap, aimed) rests on spec open question 9.
+- **Fire mode values** (0 no shot, 1 auto, 2 snap, 3 aimed) are confirmed by the panel's buttons
+  ([aim-and-cap-spec.md](aim-and-cap-spec.md) A.6).
 - **Repeatability**: with a fixed seed (`tests/test_battle_ai.cpp`) two runs of the same raid still
   differ (number of decisions, item actions, units moved). The AI's own containers are ordered by
   id, so the cause is elsewhere in the battle code (not investigated); it makes a given fight hard
@@ -385,8 +384,10 @@ grading and learning that carries over between battles and games. What still dif
   only on hits that get through. Before, a soldier in full Megapol armour could not be hurt by the
   Megapol laser sniper gun or the M4000, so a brainsucked soldier left the first mission
   unwinnable.
-- Still different: the unit's own damage modifier after armour, natural armour wear, shield
-  collapse, the max health / 3 cap. See the spec's "Comparison with OpenApoc".
+- **Fixed (2026-12-25).** The unit's own damage modifier after armour, natural armour wear, the
+  max health / 3 limb cap and one wound per part from hits
+  ([aim-and-cap-spec.md](aim-and-cap-spec.md) B, D). Still different: shield collapse (on
+  purpose). See the spec's "Comparison with OpenApoc".
 
 ### City view (see city-view-spec.md)
 
@@ -443,11 +444,11 @@ bases never launch by themselves. Organisation vehicle raids send two armed flye
 the target ten times and go home.
 Taxis, transports,
 civilian cars and the Blazer bike act Evasive, the original's default for them.
-No group-mode shared target (OpenApoc has no group leader). Speed changes take effect at the next
-tile (no acceleration model). An attacking road vehicle that is not re-planning stops at the keep
+No group-mode shared target (OpenApoc has no group leader). Speed changes follow the original's
+acceleration (`Vehicle::updateSpeed`). An attacking road vehicle that is not re-planning stops at the keep
 distance and faces its target (OpenApoc's). Point defence picks the
 nearest hostile guided missile at each decision and fires half its flight time ahead, with the
-original's coarse scatter. The main gap: no Overspawn.
+original's coarse scatter.
 
 OpenApoc-only: turbo (the 5-minute speed) is still blocked by any fight or shot that involves
 X-COM or the aliens, but not by fights between organisations, which the original's AI makes
@@ -533,6 +534,14 @@ can be discussed):
   section 10).
 - Battle: the turn-based motion scanner's centre, one tile off in the original.
   [battle-rules-spec.md](battle-rules-spec.md).
+- Found on 2026-12-25: the attack waves' best score carried from one gate to the next
+  ([wave-targets-spec.md](wave-targets-spec.md) 3.1); a craft picking a landing pad with
+  something built over it and hovering beside it ([city-rules-spec.md](city-rules-spec.md) 14);
+  speed experience lost to a working copy that is never saved
+  ([combat-experience-spec.md](combat-experience-spec.md)); the stretched multiworm's hit shape
+  one eighth of a turn off its facing, and a reveal ray revealing a feature's tile only in some
+  directions ([battle-vision-spec.md](battle-vision-spec.md) 4, 5); the 2x2 starting facility
+  test with no bounds check ([bases-spec.md](bases-spec.md) 8).
 
 **Kept from OpenApoc:**
 
@@ -544,5 +553,11 @@ can be discussed):
   has one pace setting); an explosive's reach for the line-of-fire check is damage / depletion
   rather than the original's fill through the map; cover tiles are worked out when needed rather
   than in a background cycle; stance changes and order following stay with OpenApoc's missions.
+- Found on 2026-12-25 ([battle-vision-spec.md](battle-vision-spec.md) 4, 5): the map reveal runs
+  at every vision refresh and for every side (the original every 1.5 s, for the player); a
+  multiworm or chrysalis is aimed at at its full height (with the stance height the aim point
+  fell into the floor).
+- Autosave (`OpenApoc.NewFeature.Autosave`, off by default): the original has none
+  ([openapoc-extras.md](openapoc-extras.md)).
 - Two unused fields stay in saves: `BattleUnit::moraleStateTicksRemaining` and
   `AgentType::spreadHazardMinPower` / `spreadHazardMaxPower`.

@@ -507,7 +507,8 @@ Milestones 5-9 are independent of each other after 3.
   recovery stay on, because the original pauses for them as cargo (type 9). Not done: the
   collapse form of "destroyed by" (OpenApoc does not know the cause), "Building under attack"
   only for craft on an attack order (it is raised for any hostile hit, in the human city), its
-  cooldown (1,080 of the original's ticks; the unit is not settled), and the alien specimen cargo
+  cooldown (1,080 of the original's ticks; the unit is not settled; since done: a 30-second
+  cooldown, in the human city only, `Building::underAttack`), and the alien specimen cargo
   forms. Low fuel uses OpenApoc's fuel units, one a little under 5 minutes of flight; the
   original burns engine power / `[0xE7320]` every 5 minutes (rate not compared). "Vehicle
   Repaired" comes with milestone 6's repair step.
@@ -518,8 +519,8 @@ Milestones 5-9 are independent of each other after 3.
   were already settled in `doc/screens-and-periodic-steps-spec.md` 5, so step 2 needed no new
   reverse engineering. Facility construction (step 4) already matched: daily countdown, pop-up and
   pause. Organisations' vehicles are no longer repaired, as in the original (they replace losses
-  by purchases, milestone 7). Not done: the "days in service" counter (OpenApoc has no service
-  record screen); the stat-growth cheat now scales training progress. The original counts as an
+  by purchases, milestone 7). The "days in service" counter was added later
+  (`Agent::getDaysInService`, [agent-screens-spec.md](agent-screens-spec.md)); the stat-growth cheat now scales training progress. The original counts as an
   occupant only staff whose +0x23 is clear (meaning unknown); OpenApoc counts every assigned
   agent.
 
@@ -543,5 +544,6 @@ Milestones 5-9 are independent of each other after 3.
 - 2026-12-23: Milestone 9 done: music groups, switching and track choice (e9194594); the alien
   cries and deaths from the original's table, the Stun Grapple's STUNGRND and BUTTNDRP for buttons
   (05302d33). The Psimorph attack sound turned out never to be played by the original
-  (music-spec.md 3). Not done: music fades; walk sounds and cry timing were not traced. Upstream:
+  (music-spec.md 3). Music fades, walk sounds and cry timing were done later
+  ([music-spec.md](music-spec.md)). Upstream:
   #1808 (music) and #1809 (sounds).
