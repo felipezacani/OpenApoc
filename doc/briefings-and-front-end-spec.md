@@ -322,6 +322,30 @@ in a running battle; the turn-based part-turn count was not compared.
 **Confidence/open:** high for which screen uses which file, the titles, the layout above and the
 priming panel. OpenApoc's battle options screen keeps its own layout.
 
+### Alien Detector, Structure Probe, Vortex Analyzer (read 2026-12-25)
+
+These three have no use in the battle program. Every place TACP reads an item's general type (the
+general item table at `0x2B2E70`, 12 bytes an entry, the type in byte +0xA; entry 14 the Structure
+Probe with type 2, 15 the Vortex Analyser with type 3, 22 the Alien Detector with type 7) tests
+other values only:
+
+- the hand-item click (`0x3CC24` and `0x3CE9A`): 6 opens the psi panel, 9 the teleport, 12 the
+  medikit; anything else does nothing;
+- the status line (`0xBC7D7`, `0xBC9DF`): 1, 9 and 12;
+- the motion scanner (`0xA1081`, type 1), the multi-tracker (`0xA1561`, 4), the mind shield
+  (`0x65BF2`, `0x65C61`, 5), the mind bender (`0x8887D`, 6), the teleporter (`0x93B1C`,
+  `0x90B36`, `0x937F1`, 9), the disruptor shield (type 8, several places) and the cloaking
+  field (`0x8E2EE`, 10);
+- the AI's list of the general types a unit holds (`0x89839`, flags at `0x3057F4` + 4 x type) is
+  read for types 1, 5, 6, 8, 9, 10 and 12 only.
+
+So in battle they are carried, dropped, picked up and recovered like loot, and nothing else.
+The city program's copy of the table (UFO2P `0x13A624`) is never read for the type byte either;
+what the city does with these items (if anything) was not part of this check.
+
+**OpenApoc** does the same (`BattleView` and `BattleUnit::useItem` list them as items that do
+nothing), so nothing was changed.
+
 ## 5. Per-map battle palettes
 
 - **TACP does not load `MAPS/xx/MAPUNITS/PALETTE.PAL` during play.** Its only reference to
