@@ -221,7 +221,10 @@ void checkTarget(GameState &state, BattleUnit &shooter, const sp<BattleUnit> &ta
 
 void checkBodyFirst()
 {
-	auto state = prepare(4242);
+	// The seed picks the map's layout: this one gives cases of all three kinds. The new game
+	// draws from the same generator before the battle (the starting base among others), so a
+	// change there can call for another seed
+	auto state = prepare(8);
 	if (!startBattle(*state, "BATTLEMAP_28slums",
 	                 {{"AGENTTYPE_ANTHROPOD", 2}, {"AGENTTYPE_MULTIWORM", 1}}))
 	{
