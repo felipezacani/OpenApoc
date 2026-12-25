@@ -235,7 +235,7 @@ foreach(SRC ${OG_TESTS})
 	target_link_libraries(${TEST} OpenApoc_Library OpenApoc_Framework
 			OpenApoc_GameState)
 	# The tests of screen drawing need the game UI
-	if ("${TEST}" STREQUAL "test_og_base_minimap")
+	if ("${TEST}" STREQUAL "test_og_base_minimap" OR "${TEST}" STREQUAL "test_og_review_briefing")
 		target_link_libraries(${TEST} OpenApoc_GameUI)
 	endif()
 	target_compile_definitions(${TEST} PRIVATE -DUNIT_TEST)

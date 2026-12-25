@@ -120,6 +120,20 @@ name at +0xC0 (UFO2P copies it from the base record, `0xD9430 + 0x2BE*base`).
   battle view.
 - Review briefing (tooltip 36/85, handler `0xA7000`, from the battle screen): the same screen
   (index from the scenario), one OK button at (561,432)-(610,481) bound to ENTER; ESCAPE also closes.
+  Read again on 2026-12-25: the button does nothing in a multiplayer battle (`0x1B7BAC`). In real
+  time (`0x27A0EA` = 0) it first sets the game speed (`0xE6C24`) to 0, so the battle is paused
+  while the screen shows and stays paused after it; in turn-based play the speed is left alone.
+  The OK button's pictures are `TACBUT.PCK` images 44 and 47 (the icon set's offsets +0xB0 and
+  +0xBC, `0xA709E`/`0xA70B0`; the set is `TACBUT.PCK`/`.TAB`, loaded at `0x148CB`/`0x148DA`).
+  The screen is drawn with the scenario's date and time, those of the battle's start.
+
+**Fixed (2026-12-25, branch `feat/e2e-misc`):** OpenApoc's "Review briefing" button had no
+handler. It now opens the briefing again (`BattleBriefing(state)`): the battle's briefing,
+chosen again from the battle (mission type, building and, for a base defence, the attacker:
+the Aliens if they take part), the date and time the battle was set up
+(`gameTimeBeforeBattle`), and one OK button (`TACBUT` 44/47 at the original's place), closed by
+ENTER or ESCAPE. In real time the battle is paused first. OpenApoc has no multiplayer battle;
+its hotseat battles show the review too.
 
 **Fixed (3dd6ff41):** the extractor reads both groups from `TACP.EXE` (v1.0 offsets 0x2E0523 and
 0x2E2256, identical to GOG's), `BattleBriefing` chooses the index as above and lays the screen out
