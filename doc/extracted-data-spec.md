@@ -242,7 +242,8 @@ Fixed: only the cells with a basement tile are marked.
   TACP `0x14769`..`0x14782`), not through `loftemps.dat`, the map parts' file. Same format: width,
   height, then rows of 32-bit words, top bit first; 22 entries.
 - A shape is stood up over the unit's body, from its feet to its stance height (both included),
-  and centred on the unit's position, the centre of its footprint (doc/battle-vision-spec.md 4).
+  and centred on the unit's position, the centre of its footprint (doc/battle-vision-spec.md,
+  "Aiming at a unit and the line of fire").
 - The shape index (unit +0x108) starts as the agent type's (+0x3E) and is set again by `0x4F470`
   at every stance change and step:
 
@@ -295,7 +296,8 @@ height - 10 + 4, prone 16 + 4. Fixed (`extractAgentBodyTypes`):
 - the egg and the chrysalis keep OpenApoc's footprints (1x1, and the chrysalis the prone one);
   where the shape is larger than the footprint, the window around the centre is used.
 - Not changed: `AgentBodyType::height` (OpenApoc's heights + 4, used for the tile bounds, drawing
-  and passability) and `muzzleZPosition` (the muzzle, doc/battle-vision-spec.md 4.2).
+  and passability) and `muzzleZPosition` (the muzzle; doc/battle-vision-spec.md, "Aiming at a
+  unit and the line of fire").
 
 Open questions: the original's size of an egg and a chrysalis (`0x4DAA0` leaves them as created)
 and the stance height and shape of an unconscious unit were not traced. The base turrets'

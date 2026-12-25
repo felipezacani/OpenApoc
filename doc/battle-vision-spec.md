@@ -155,3 +155,83 @@ Open questions:
 - How the turn-based counter `0x27A0F0` advances during each side's turn was not traced.
 - The original's AI reads the block target tile too (`0x1F557`, `0x47B00`..`0x48350`, `0x69405`);
   the fork's `findLosBlockCenter` makes its own point. Not compared.
+
+## 5. Aiming at a unit and the line of fire
+
+Upstream issues #1713 (large units hard to hit from the side), #1403 and #1448 (worms in doorways
+or by walls cannot be shot), #1353 and #1705 (units on or under stairs cannot be shot).
+
+### 5.1 The original (TACP_GOG)
+
+- Every shot at a unit goes through one routine (`0x615A0`), from the firing step `0x60C00` (the
+  ordered target, the automatic and reaction target and the focus target, real time and
+  turn-based alike) and the berserk routines (`0xBDC30`, `0xBFF00`). Fire at a spot is `0x62190`.
+- The aim point is the target's eye, the same point the sight ray of section 2 ends on: the
+  unit's position (x, y) and its z plus 4/5 of its stance height (+0xCE).
+- A unit's position is the centre of its footprint (`0x1C410`, footprint sizes from `0x4DAA0`):
+  the middle of its tile for a small unit, the corner its four tiles share for a large one, the
+  boundary between its two tiles for one lying down. Its z is the level plus the height of the
+  tile's feature, or of its ground when there is no feature (`0x4C1D0`), so a unit on stairs
+  stands at the stair's height and its eye rises with it.
+- The stance height is the type's height (agent type +0x3C) standing, 18/32 of it kneeling and
+  6/32 of it lying down. Only humanoids change stance; the other kinds keep their full height.
+- The line of fire (`0x5B6E0`) walks from the shooter's muzzle to the aim point and tests every
+  second voxel. The first thing it meets decides:
+  - a unit (every unit with health except the shooter) is met when the point is within its body:
+    z from its feet to its stance height, both included, and (x, y) on a set voxel of its hit
+    shape (doc/extracted-data-spec.md, "Unit hit shapes");
+  - a map part is met on a set voxel of its LOS voxel map, or of its LOF voxel map when the
+    payload's damage type is incendiary (2) or explosive (4);
+  - the line is clear when it meets the target, or a unit of the target's organisation whose box
+    overlaps the target's (`0x50050`), or when it reaches the aim point without meeting
+    anything;
+  - it is blocked by any map part and by any other unit, friend or foe.
+- So map voxels between the surface of the target's body and its eye do not matter: a target
+  whose eye is inside a stair, a door frame or a wall it stands against is still clear when the
+  line meets its body first.
+- The routine tests the line twice before a shot, to the aim point and to the led point (real
+  time); the other callers (`0x69C30`, which steps aside to get a line of fire, `0x69750`,
+  `0x6A730`, `0x6AD60`, `0x6CFA0`, `0x8DDA0`, `0xBD6B0`) use the same start and end points.
+- Each step of a projectile (`0x5CDD0`) tests units the same way (stance height and hit shape)
+  and map parts by their LOF voxel maps.
+
+### 5.2 Fork
+
+- `TileObjectBattleUnit::getVoxelCentrePosition` is the eye: the footprint centre (x, y) and the
+  unit's z (stairs included) plus `BattleUnit::getEyeHeight`. A multiworm or a chrysalis (kinds
+  that cannot stand) uses its full height: OpenApoc's "kneeling" and "prone" are its names for
+  coiled and stretched, and the original never changes their stance. OpenApoc aimed at half the
+  body's height (a human 18 above its feet instead of 25, a Megaspawn 37 instead of 56). Every
+  shot at a unit uses this point (`startAttacking`, `canAttackUnit`, `hasLineToUnit`,
+  `updateAttacking`), as do the projectiles that track a unit. An attack ordered on a downed or
+  friendly unit, which becomes an attack on its tile, now takes the tile the unit stands in.
+- `BattleUnit::hasLineToUnit` and `hasLineToPosition` give the original's verdict with one
+  `TileMap::findCollision` over map parts and units: the first thing met decides, by the rules
+  above, with the LOS or LOF voxel maps by the payload in the right hand (else the left).
+  OpenApoc had refused the line when any map voxel lay on the whole segment, used the LOF maps
+  always, and let hostile units through. Hostile units in the way now block, as in the original;
+  the led point (`updateFiring`) is tested with the target as the target.
+- The units' bodies are the original's hit shapes and stance heights
+  (doc/extracted-data-spec.md, "Unit hit shapes"), for the line of fire and for the projectiles
+  alike. OpenApoc pulled the end point 0.75 tiles back for large units, which got caught in the
+  ground; removed for the line of fire.
+- OpenApoc's own, kept unchanged: the sight-only variant (`hasLineToUnit(unit, true)`, map parts
+  by their LOS maps, units ignored, with the 0.75-tile pull-back for large units) used for
+  psionics and by the AI; and the brainsucker rule (a unit met first that carries a brainsucker
+  on its head does not block).
+- Not changed here: the muzzle (OpenApoc's stance height above the feet, where the original adds
+  a per-weapon and per-facing offset from table `0x2818BE` to the eye, `0x240C0`), the lead and
+  the spread (`Battle::accuracyAlgorithmBattle`, the original's `0x64050` model). The fork tests
+  every voxel of the line, the original every second.
+
+### 5.3 Open questions
+
+- A shot from below at a unit on stairs is blocked in the original too when the stair or the
+  floor above is in the way; not checked against the maps.
+- Whether the fork's z on stairs equals the original's (level plus the feature's or ground's
+  height byte); #1705 (a brainsucker on stairs shown on the wrong level) could not be settled
+  without the save.
+- A worm lying across a doorway, behind the door jamb, still has no line of fire from straight in
+  front: its eye (the boundary between its two tiles) is behind the jamb and the line meets the
+  jamb first. That is the original's rule; the checker's doorway runs show 10 of 32 and 33 of 76
+  cases clear, as before.

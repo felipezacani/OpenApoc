@@ -467,12 +467,15 @@ class BattleUnit : public StateObject<BattleUnit>, public std::enable_shared_fro
 	// Checks whether target unit is in range, and clear LOF exists to it
 	WeaponStatus canAttackUnit(GameState &state, sp<BattleUnit> unit, sp<AEquipment> rightHand,
 	                           sp<AEquipment> leftHand = nullptr);
-	// Clear LOF means no friendly fire and no map part in between
-	// Clear LOS means nothing in between
+	// Clear LOF: the first thing met on the line from the muzzle to the target's eye is the
+	// target (or a unit of its side overlapping it), as in the original
+	// Clear LOS (OpenApoc's sight-only variant): no map part in between
 	bool hasLineToUnit(const sp<BattleUnit> unit, bool useLOS = false) const;
-	// Clear LOF means no friendly fire and no map part in between
-	// Clear LOS means nothing in between
-	bool hasLineToPosition(Vec3<float> targetPosition, bool useLOS = false) const;
+	// Clear LOF: no map part and no unit in between, except targetUnit (or a unit of its side
+	// overlapping it), as in the original
+	// Clear LOS (OpenApoc's sight-only variant): no map part in between
+	bool hasLineToPosition(Vec3<float> targetPosition, bool useLOS = false,
+	                       const sp<BattleUnit> targetUnit = nullptr) const;
 
 	// Psi
 	// Get chance of psi attack to succeed
