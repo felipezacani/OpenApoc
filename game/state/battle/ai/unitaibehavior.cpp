@@ -888,7 +888,7 @@ UnitAIBehavior::FireLine UnitAIBehavior::getFireLine(GameState &state, BattleUni
 		if (e && e->type->type == AEquipmentType::Type::Weapon)
 		{
 			aim = std::max(0, 100 - e->getAccuracy(u.current_body_state, u.current_movement_state,
-			                                       u.fire_aiming_mode));
+			                                       u.getFireMode()));
 			break;
 		}
 	}
@@ -962,7 +962,7 @@ bool UnitAIBehavior::canFireAt(GameState &state, BattleUnit &u, BattleUnit &targ
 		{
 			continue;
 		}
-		const int c = e->getFireCost(u.fire_aiming_mode, u.agent->current_stats.time_units);
+		const int c = e->getFireCost(u.getFireMode(), u.agent->current_stats.time_units);
 		if (c <= u.agent->modified_stats.time_units &&
 		    explosiveAllowed(state, u, *e, target.position))
 		{
@@ -986,22 +986,23 @@ sp<BattleUnit> UnitAIBehavior::chooseTarget(GameState &state, BattleUnit &u,
                                             const BattleUnit *orderTarget)
 {
 	// 0x67B60: the enemies its side sees within 150, scored by eye distance with bonuses; the
-	// best one in line of sight
+	// best one in line of sight. The weapon is the first usable one, right hand first (0x614C0);
+	// the choice is made without one too, with no explosive test
 	sp<AEquipment> weapon;
 	for (auto &e : {u.agent->rightHandItem, u.agent->leftHandItem})
 	{
-		if (e && e->type->type == AEquipmentType::Type::Weapon)
+		if (e && e->canFire(state))
 		{
 			weapon = e;
 			break;
 		}
 	}
-	if (!weapon)
-	{
-		return nullptr;
-	}
-	auto payload = weapon->getPayloadType();
+	auto payload = weapon ? weapon->getPayloadType() : nullptr;
 	const bool explosive = payload && payload->explosion_depletion_rate != 0;
+	// A Brainsucker Launcher (general item 45) only takes hosts a brainsucker can take, and only
+	// in the aliens' hands (0x67D1A..0x67D47, 0x6BEE0)
+	const bool launcher = weapon && weapon->type.id == "AEQUIPMENTTYPE_BRAINSUCKER_LAUNCHER";
+	StateRef<DamageType> brainsucker = {&state, "DAMAGETYPE_BRAINSUCKER"};
 	auto eye = fine(u.position);
 	eye.z = eyeZ(u);
 	const bool alien = u.owner == state.getAliens();
@@ -1011,6 +1012,8 @@ sp<BattleUnit> UnitAIBehavior::chooseTarget(GameState &state, BattleUnit &u,
 	{
 		auto &v = *e.second;
 		if (&v == &u || !v.isConscious() || (alien && v.brainSucker) ||
+		    (launcher && (!alien || v.agent->type->immuneToBrainsuckers ||
+		                  brainsucker->dealDamage(100, v.agent->type->damage_modifier) == 0)) ||
 		    u.owner->isRelatedTo(v.owner) != Organisation::Relation::Hostile ||
 		    !seenBySide(state, u.owner, v) || tileDistance(u.position, v.position) >= 150)
 		{
@@ -1032,6 +1035,21 @@ sp<BattleUnit> UnitAIBehavior::chooseTarget(GameState &state, BattleUnit &u,
 		}
 		best = v.shared_from_this();
 		bestScore = score;
+	}
+	// With none, the automatic target is kept while the side still sees it within 25
+	// (0x68371..0x683AD)
+	if (!best && !u.autoTarget.id.empty())
+	{
+		auto it = state.current_battle->units.find(u.autoTarget.id);
+		if (it != state.current_battle->units.end())
+		{
+			auto &t = it->second;
+			if (t->isConscious() && !t->retreated && seenBySide(state, u.owner, *t) &&
+			    tileDistance(u.position, t->position) < 25)
+			{
+				return t;
+			}
+		}
 	}
 	return best;
 }
@@ -1177,6 +1195,7 @@ std::tuple<AIDecision, bool> UnitAIBehavior::think(GameState &state, BattleUnit 
 	// Firing (0xBD6B0) at the engine's target choice
 	int fireCost = 0;
 	auto target = chooseTarget(state, u);
+	u.setAutoTarget(state, target);
 	const bool canFire = u.fire_permission_mode != BattleUnit::FirePermissionMode::CeaseFire &&
 	                     target && canFireAt(state, u, *target, &fireCost);
 	const int choice = reactionChoice(behaviourOf(u), canFire, canMove,

@@ -62,13 +62,11 @@ void checkFireRate()
 	                                                       {WeaponAimingMode::Aimed, 2 * f}};
 	for (auto &m : originalUnits)
 	{
-		weapon->startFiring(m.first, false);
+		const unsigned int interval = weapon->getFireInterval(m.first);
 		const unsigned int want = m.second * TICKS_MULTIPLIER;
-		check(weapon->weapon_fire_ticks_remaining == want,
-		      format("mode {0}: {1} ticks between shots, the original's {2}", (int)m.first,
-		             weapon->weapon_fire_ticks_remaining, want));
-		LogInfo("mode {0}: {1} shots a minute", (int)m.first,
-		        60 * TICKS_PER_SECOND / weapon->weapon_fire_ticks_remaining);
+		check(interval == want, format("mode {0}: {1} ticks between shots, the original's {2}",
+		                               (int)m.first, interval, want));
+		LogInfo("mode {0}: {1} shots a minute", (int)m.first, 60 * TICKS_PER_SECOND / interval);
 	}
 }
 

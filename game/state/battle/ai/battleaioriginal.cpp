@@ -2101,7 +2101,7 @@ bool BattleAIOriginal::unitInputs(GameState &state, BattleUnit &u, int group,
 		{
 			error = std::min(error, std::max(1, 100 - e->getAccuracy(u.current_body_state,
 			                                                         u.current_movement_state,
-			                                                         u.fire_aiming_mode)));
+			                                                         u.getFireMode())));
 		}
 	}
 	in[11] = error;
@@ -2254,7 +2254,7 @@ void BattleAIOriginal::executeUnit(GameState &state, BattleUnit &u, int action, 
 				{
 					const int error = std::max(1, 100 - e->getAccuracy(u.current_body_state,
 					                                                   u.current_movement_state,
-					                                                   u.fire_aiming_mode));
+					                                                   u.getFireMode()));
 					range = std::max(range, 500 / error);
 				}
 			}
@@ -3180,9 +3180,9 @@ bool BattleAIOriginal::valueItem(GameState &state, BattleUnit &u, ItemOption &o)
 					{
 						vk = vk * p->range / dd;
 					}
-					const int error = std::max(1, 100 - e.getAccuracy(u.current_body_state,
-					                                                  u.current_movement_state,
-					                                                  u.fire_aiming_mode));
+					const int error =
+					    std::max(1, 100 - e.getAccuracy(u.current_body_state,
+					                                    u.current_movement_state, u.getFireMode()));
 					vk = 2.0f * vk / (dd * error / 24000.0f + 1.0f);
 				}
 				const bool loaded = builtIn || e.payloadType == p;
@@ -3452,7 +3452,7 @@ void BattleAIOriginal::actOnItem(GameState &state, BattleUnit &u, const ItemOpti
 			return;
 		}
 		const auto status = u.canAttackUnit(state, it->second);
-		if (status != WeaponStatus::NotFiring && u.startAttacking(state, o.holder, status))
+		if (status != WeaponStatus::NotFiring && u.orderAttack(state, o.holder, status))
 		{
 			startPause(u);
 			itemActions++;
@@ -3519,7 +3519,7 @@ void BattleAIOriginal::actOnItem(GameState &state, BattleUnit &u, const ItemOpti
 		{
 			const auto status = e == u.agent->rightHandItem ? WeaponStatus::FiringRightHand
 			                                                : WeaponStatus::FiringLeftHand;
-			if (u.startAttacking(state, o.target, status))
+			if (u.orderAttack(state, o.target, status))
 			{
 				itemActions++;
 			}

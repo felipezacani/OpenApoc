@@ -365,25 +365,11 @@ BattleView::BattleView(sp<GameState> gameState)
 	    ->addCallback(FormEventType::MouseClick,
 	                  [this](Event *)
 	                  {
-		                  bool at_will = false;
+		                  // The four fire mode buttons are one choice, as in the original's
+		                  // panel (0xA6820..0xA68B0): "no shot" stays set until a mode is chosen
 		                  for (auto &u : this->battle.battleViewSelectedUnits)
 		                  {
-			                  if (u->fire_permission_mode == BattleUnit::FirePermissionMode::AtWill)
-			                  {
-				                  at_will = true;
-			                  }
-		                  }
-		                  for (auto &u : this->battle.battleViewSelectedUnits)
-		                  {
-			                  if (at_will)
-			                  {
-				                  u->setFirePermissionMode(
-				                      BattleUnit::FirePermissionMode::CeaseFire);
-			                  }
-			                  else
-			                  {
-				                  u->setFirePermissionMode(BattleUnit::FirePermissionMode::AtWill);
-			                  }
+			                  u->setFirePermissionMode(BattleUnit::FirePermissionMode::CeaseFire);
 		                  }
 	                  });
 	baseForm->findControl("BUTTON_AIMED")
@@ -393,6 +379,7 @@ BattleView::BattleView(sp<GameState> gameState)
 		                  for (auto &u : this->battle.battleViewSelectedUnits)
 		                  {
 			                  u->setWeaponAimingMode(WeaponAimingMode::Aimed);
+			                  u->setFirePermissionMode(BattleUnit::FirePermissionMode::AtWill);
 		                  }
 	                  });
 	baseForm->findControl("BUTTON_SNAP")
@@ -402,6 +389,7 @@ BattleView::BattleView(sp<GameState> gameState)
 		                  for (auto &u : this->battle.battleViewSelectedUnits)
 		                  {
 			                  u->setWeaponAimingMode(WeaponAimingMode::Snap);
+			                  u->setFirePermissionMode(BattleUnit::FirePermissionMode::AtWill);
 		                  }
 	                  });
 	baseForm->findControl("BUTTON_AUTO")
@@ -411,6 +399,7 @@ BattleView::BattleView(sp<GameState> gameState)
 		                  for (auto &u : this->battle.battleViewSelectedUnits)
 		                  {
 			                  u->setWeaponAimingMode(WeaponAimingMode::Auto);
+			                  u->setFirePermissionMode(BattleUnit::FirePermissionMode::AtWill);
 		                  }
 	                  });
 	baseForm->findControl("BUTTON_KNEEL")
@@ -2085,18 +2074,7 @@ void BattleView::updateSoldierButtons()
 	bool reserve_kneel_unset = false;
 	for (auto &u : battle.battleViewSelectedUnits)
 	{
-		switch (u->fire_aiming_mode)
-		{
-			case WeaponAimingMode::Aimed:
-				aimed = true;
-				break;
-			case WeaponAimingMode::Snap:
-				snap = true;
-				break;
-			case WeaponAimingMode::Auto:
-				auto_fire = true;
-				break;
-		}
+		// In "no shot" none of the three modes is chosen
 		if (u->fire_permission_mode == BattleUnit::FirePermissionMode::CeaseFire)
 		{
 			cease_fire = true;
@@ -2104,6 +2082,18 @@ void BattleView::updateSoldierButtons()
 		else
 		{
 			at_will = true;
+			switch (u->fire_aiming_mode)
+			{
+				case WeaponAimingMode::Aimed:
+					aimed = true;
+					break;
+				case WeaponAimingMode::Snap:
+					snap = true;
+					break;
+				case WeaponAimingMode::Auto:
+					auto_fire = true;
+					break;
+			}
 		}
 		switch (u->behavior_mode)
 		{
@@ -2948,13 +2938,13 @@ void BattleView::orderFire(Vec3<int> target, WeaponStatus status, bool modifier)
 	bool atGround = modifier || !config().getBool("OpenApoc.NewFeature.AllowForceFiringParallel");
 	for (auto &unit : battle.battleViewSelectedUnits)
 	{
-		unit->startAttacking(*state, target, status, atGround);
+		unit->orderAttack(*state, target, status, atGround);
 	}
 }
 
 void BattleView::orderFire(StateRef<BattleUnit> shooter, Vec3<int> target, WeaponStatus status)
 {
-	shooter->startAttacking(*state, target, status);
+	shooter->orderAttack(*state, target, status);
 }
 
 void BattleView::orderFire(StateRef<BattleUnit> u, WeaponStatus status, bool forced)
@@ -2970,7 +2960,7 @@ void BattleView::orderFire(StateRef<BattleUnit> u, WeaponStatus status, bool for
 		{
 			if (unit->hasLineToUnit(u))
 			{
-				unit->startAttacking(*state, u, status);
+				unit->orderAttack(*state, u, status);
 			}
 			else
 			{
@@ -2990,7 +2980,7 @@ void BattleView::orderFire(StateRef<BattleUnit> u, WeaponStatus status, bool for
 		auto unit = battle.battleViewSelectedUnits.front();
 		if (unit->hasLineToUnit(u))
 		{
-			unit->startAttacking(*state, u, status);
+			unit->orderAttack(*state, u, status);
 		}
 		else
 		{

@@ -193,8 +193,10 @@ std::tuple<AIDecision, bool> UnitAIDefault::think(GameState &state, BattleUnit &
 						    !hadFocus) // In TB having focusUnit means we can only attack him
 						{
 							// The engine's target choice (0x67B60, doc/battle-behaviour-spec.md
-							// 5); the unit fires when it can attack that one
+							// 5); the unit fires when it can attack that one. A new target
+							// delays the hands (doc/aim-and-cap-spec.md A.1.7)
 							auto choice = UnitAIBehavior::chooseTarget(state, u);
+							u.setAutoTarget(state, choice);
 							if (choice)
 							{
 								weaponStatus = u.canAttackUnit(state, choice);
@@ -206,9 +208,10 @@ std::tuple<AIDecision, bool> UnitAIDefault::think(GameState &state, BattleUnit &
 						}
 					}
 
-					// Attack if we can
+					// Attack if we can; the focus too becomes the automatic target
 					if (targetEnemy)
 					{
+						u.setAutoTarget(state, targetEnemy);
 						action = mksp<AIAction>();
 						action->type = AIAction::Type::AttackWeaponUnit;
 						action->targetUnit = targetEnemy;

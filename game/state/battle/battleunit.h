@@ -228,6 +228,14 @@ class BattleUnit : public StateObject<BattleUnit>, public std::enable_shared_fro
 	std::list<StateRef<BattleUnit>> focusedByUnits;
 	// Ticks until we check if target is still valid, turn to it etc.
 	unsigned int ticksUntillNextTargetCheck = 0;
+	// The fire timers of the two hands (the original's +0x250 right, +0x252 left), in ticks. They
+	// run down all the time and a hand can fire only at 0 (doc/aim-and-cap-spec.md A.1)
+	unsigned int fireTicksRight = 0;
+	unsigned int fireTicksLeft = 0;
+	// The engine's automatic target (+0x258): the last unit its target choice gave the unit
+	StateRef<BattleUnit> autoTarget;
+	// An attack order that fires once is pending (+0x28E, +0x29E); it fires even in "no shot"
+	bool shotOrdered = false;
 
 	// Psi
 
@@ -458,8 +466,22 @@ class BattleUnit : public StateObject<BattleUnit>, public std::enable_shared_fro
 	// Start attacking a tile
 	bool startAttacking(GameState &state, Vec3<int> tile,
 	                    WeaponStatus status = WeaponStatus::FiringBothHands, bool atGround = false);
+	// An attack order (the original's commands 6 and 12): primes the fire timers in real time
+	// when the weapon is down, and fires once even in "no shot" (doc/aim-and-cap-spec.md A.1.6,
+	// A.3)
+	bool orderAttack(GameState &state, StateRef<BattleUnit> unit,
+	                 WeaponStatus status = WeaponStatus::FiringBothHands);
+	bool orderAttack(GameState &state, Vec3<int> tile,
+	                 WeaponStatus status = WeaponStatus::FiringBothHands, bool atGround = false);
 	// Cease attacking
 	void stopAttacking();
+	// The fire mode the shots use: "no shot" (cease fire) fires one-shot orders as snap shots
+	WeaponAimingMode getFireMode() const;
+	// A hand's fire timer
+	unsigned int &fireTicks(EquipmentSlotType hand);
+	// The engine's target choice gave the unit this target, or none; a new one delays the hands
+	// (doc/aim-and-cap-spec.md A.1.7)
+	void setAutoTarget(GameState &state, sp<BattleUnit> target);
 	// Returns which hands can be used for an attack (or none if attack cannot be made)
 	// Checks whether target unit is in range, and clear LOF exists to it
 	WeaponStatus canAttackUnit(GameState &state, sp<BattleUnit> unit);
@@ -979,6 +1001,10 @@ class BattleUnit : public StateObject<BattleUnit>, public std::enable_shared_fro
 
 	// Start attacking (inner function which initialises everything regardless of target)
 	bool startAttacking(GameState &state, WeaponStatus status);
+	// Whether a hand may fire now: its timer is 0, or the unit is reacting in turn-based play
+	bool fireHandReady(GameState &state, EquipmentSlotType hand);
+	// Prime the fire timers of an attack order (doc/aim-and-cap-spec.md A.1.6)
+	void primeFireTicks();
 	// Start psi (internal function which actually does the attack)
 	bool startAttackPsiInternal(GameState &state, StateRef<BattleUnit> target, PsiStatus status,
 	                            StateRef<AEquipmentType> item);

@@ -211,9 +211,6 @@
     <member>triggerRange</member>
     <member>triggerType</member>
     <member>recharge_ticks_accumulated</member>
-    <member>readyToFire</member>
-    <member>weapon_fire_ticks_remaining</member>
-    <member>aimingMode</member>
     <member>inUse</member>
     <member>battleScanner</member>
   </object>
@@ -894,6 +891,10 @@
     <member>focusUnit</member>
     <member>focusedByUnits</member>
     <member>ticksUntillNextTargetCheck</member>
+    <member>fireTicksRight</member>
+    <member>fireTicksLeft</member>
+    <member>autoTarget</member>
+    <member>shotOrdered</member>
     <member>psiStatus</member>
     <member>psiTarget</member>
     <member>psiItem</member>

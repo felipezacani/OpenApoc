@@ -961,7 +961,7 @@ int BattleUnit::getAttackCost(GameState &state, AEquipment &item, Vec3<int> tile
 	}
 
 	// Step 3: Actual cost to fire the weapon
-	totalCost += item.getFireCost(fire_aiming_mode, initialTU);
+	totalCost += item.getFireCost(getFireMode(), initialTU);
 
 	return totalCost;
 }
@@ -1105,12 +1105,126 @@ bool BattleUnit::startAttacking(GameState &state, Vec3<int> tile, WeaponStatus s
 	return true;
 }
 
+bool BattleUnit::orderAttack(GameState &state, StateRef<BattleUnit> unit, WeaponStatus status)
+{
+	// In real time an order primes the hands when the weapon is not up and no order is pending
+	// (0x64770, called by commands 6 and 12)
+	const bool prime = state.current_battle->mode == Battle::Mode::RealTime &&
+	                   target_hand_state == HandState::AtEase && !shotOrdered;
+	if (!startAttacking(state, unit, status))
+	{
+		return false;
+	}
+	if (prime)
+	{
+		primeFireTicks();
+	}
+	shotOrdered = true;
+	return true;
+}
+
+bool BattleUnit::orderAttack(GameState &state, Vec3<int> tile, WeaponStatus status, bool atGround)
+{
+	const bool prime = state.current_battle->mode == Battle::Mode::RealTime &&
+	                   target_hand_state == HandState::AtEase && !shotOrdered;
+	if (!startAttacking(state, tile, status, atGround))
+	{
+		return false;
+	}
+	if (prime)
+	{
+		primeFireTicks();
+	}
+	shotOrdered = true;
+	return true;
+}
+
+void BattleUnit::primeFireTicks()
+{
+	// Each hand holding a loaded weapon waits the interval of the fire mode less 6 of the
+	// original's time units, whatever it waited before
+	for (auto hand : {EquipmentSlotType::RightHand, EquipmentSlotType::LeftHand})
+	{
+		auto weapon = agent->getFirstItemInSlot(hand);
+		if (!weapon || weapon->type->type != AEquipmentType::Type::Weapon || weapon->ammo <= 0)
+		{
+			continue;
+		}
+		const unsigned int interval = weapon->getFireInterval(getFireMode());
+		const unsigned int early = 6 * TICKS_MULTIPLIER;
+		fireTicks(hand) = interval > early ? interval - early : 0;
+	}
+}
+
 void BattleUnit::stopAttacking()
 {
 	weaponStatus = WeaponStatus::NotFiring;
 	targetingMode = TargetingMode::NoTarget;
 	targetUnit.clear();
 	ticksUntillNextTargetCheck = 0;
+	shotOrdered = false;
+}
+
+WeaponAimingMode BattleUnit::getFireMode() const
+{
+	// The original's "no shot" mode is priced, aimed and timed as a snap shot (0x61588, 0x63DDA,
+	// 0x61EDC)
+	return fire_permission_mode == FirePermissionMode::CeaseFire ? WeaponAimingMode::Snap
+	                                                             : fire_aiming_mode;
+}
+
+unsigned int &BattleUnit::fireTicks(EquipmentSlotType hand)
+{
+	return hand == EquipmentSlotType::LeftHand ? fireTicksLeft : fireTicksRight;
+}
+
+bool BattleUnit::fireHandReady(GameState &state, EquipmentSlotType hand)
+{
+	// A turn-based reaction fires at once (0xBDC30 calls the fire routine directly)
+	auto &battle = *state.current_battle;
+	return fireTicks(hand) == 0 ||
+	       (battle.mode == Battle::Mode::TurnBased && owner != battle.currentActiveOrganisation);
+}
+
+void BattleUnit::setAutoTarget(GameState &state, sp<BattleUnit> target)
+{
+	if (!target)
+	{
+		autoTarget.clear();
+		return;
+	}
+	if (autoTarget.id == target->id)
+	{
+		return;
+	}
+	autoTarget = {&state, target->id};
+	// A new target (0x680A8..0x681FC): each hand holding a weapon waits at least
+	// (100 - reactions) / 3 of the original's time units, half that for auto fire and twice for
+	// aimed shots
+	int delay = (100 - agent->modified_stats.reactions) / 3;
+	switch (getFireMode())
+	{
+		case WeaponAimingMode::Auto:
+			delay /= 2;
+			break;
+		case WeaponAimingMode::Aimed:
+			delay *= 2;
+			break;
+		default:
+			break;
+	}
+	if (delay <= 0)
+	{
+		return;
+	}
+	for (auto hand : {EquipmentSlotType::RightHand, EquipmentSlotType::LeftHand})
+	{
+		auto weapon = agent->getFirstItemInSlot(hand);
+		if (weapon && weapon->type->type == AEquipmentType::Type::Weapon)
+		{
+			fireTicks(hand) = std::max(fireTicks(hand), (unsigned int)delay * TICKS_MULTIPLIER);
+		}
+	}
 }
 
 WeaponStatus BattleUnit::canAttackUnit(GameState &state, sp<BattleUnit> unit)
@@ -2328,6 +2442,13 @@ void BattleUnit::update(GameState &state, unsigned int ticks)
 		item->update(state, ticks);
 	}
 
+	// The hands' fire timers run down all the time while the unit is conscious (0x63560)
+	if (isConscious())
+	{
+		fireTicksRight = fireTicksRight > ticks ? fireTicksRight - ticks : 0;
+		fireTicksLeft = fireTicksLeft > ticks ? fireTicksLeft - ticks : 0;
+	}
+
 	// Update Missions
 	if (!this->missions.empty())
 		this->missions.front()->update(state, *this, ticks);
@@ -2791,7 +2912,9 @@ Vec3<int> BattleUnit::getBerserkTarget(GameState &state, bool sameLevel)
 sp<BattleUnit> BattleUnit::getLowMoraleTarget(GameState &state)
 {
 	// The engine's target choice (0x67B60, doc/battle-behaviour-spec.md 5)
-	return UnitAIBehavior::chooseTarget(state, *this);
+	auto target = UnitAIBehavior::chooseTarget(state, *this);
+	setAutoTarget(state, target);
+	return target;
 }
 
 void BattleUnit::actLowMoraleTurnBased(GameState &state)
@@ -4115,15 +4238,17 @@ bool BattleUnit::updateAttackingRunCanFireChecks(GameState &state, unsigned int 
 	// Even if it's not time we must check if ready weapons can fire
 	else
 	{
-		if (weaponRight && weaponRight->readyToFire && !weaponRight->canFire(state, targetPosition))
+		if (weaponRight && fireHandReady(state, EquipmentSlotType::RightHand) &&
+		    !weaponRight->canFire(state, targetPosition))
 		{
 			// Introduce small delay so we're not re-checking every frame
-			weaponRight->weapon_fire_ticks_remaining += WEAPON_MISFIRE_DELAY_TICKS;
+			fireTicksRight += WEAPON_MISFIRE_DELAY_TICKS;
 			weaponRight = nullptr;
 		}
-		if (weaponLeft && weaponLeft->readyToFire && !weaponLeft->canFire(state, targetPosition))
+		if (weaponLeft && fireHandReady(state, EquipmentSlotType::LeftHand) &&
+		    !weaponLeft->canFire(state, targetPosition))
 		{
-			weaponLeft->weapon_fire_ticks_remaining += WEAPON_MISFIRE_DELAY_TICKS;
+			fireTicksLeft += WEAPON_MISFIRE_DELAY_TICKS;
 			weaponLeft = nullptr;
 		}
 	}
@@ -4293,32 +4418,35 @@ void BattleUnit::updateFiring(GameState &state, sp<AEquipment> &weaponLeft,
 		beginHandStateChange(HandState::Aiming);
 	}
 
-	// Should we begin fire delay countdown?
-	if (target_hand_state == HandState::Aiming)
+	// "No shot" fires nothing but a pending one-shot order, from the moment it is set; in real
+	// time the unit keeps its weapon up at a target unit while its side sees it
+	// (0x60C27..0x60C4D, doc/aim-and-cap-spec.md A.3)
+	if (fire_permission_mode == FirePermissionMode::CeaseFire && !shotOrdered)
 	{
-		if (weaponRight && !weaponRight->isFiring())
+		auto &seen = state.current_battle->visibleEnemies[owner];
+		if (!realTime || targetingMode != TargetingMode::Unit ||
+		    seen.find(targetUnit) == seen.end())
 		{
-			weaponRight->startFiring(fire_aiming_mode, !realTime);
+			stopAttacking();
 		}
-		if (weaponLeft && !weaponLeft->isFiring())
-		{
-			weaponLeft->startFiring(fire_aiming_mode, !realTime);
-		}
+		return;
 	}
 
-	// Is a gun ready to fire now?
+	// Is a gun ready to fire now? A hand fires when its timer has run out
 	bool weaponFired = false;
 	if (firing_animation_ticks_remaining == 0 && target_hand_state == HandState::Aiming)
 	{
 		sp<AEquipment> firingWeapon = nullptr;
-		if (weaponRight && weaponRight->readyToFire)
+		auto firingHand = EquipmentSlotType::RightHand;
+		if (weaponRight && fireHandReady(state, EquipmentSlotType::RightHand))
 		{
 			firingWeapon = weaponRight;
 			weaponRight = nullptr;
 		}
-		else if (weaponLeft && weaponLeft->readyToFire)
+		else if (weaponLeft && fireHandReady(state, EquipmentSlotType::LeftHand))
 		{
 			firingWeapon = weaponLeft;
+			firingHand = EquipmentSlotType::LeftHand;
 			weaponLeft = nullptr;
 		}
 		// Weapon ready to fire: check if facing the right way
@@ -4383,9 +4511,13 @@ void BattleUnit::updateFiring(GameState &state, sp<AEquipment> &weaponLeft,
 						    targetingMode == TargetingMode::Unit ? targetUnit
 						                                         : StateRef<BattleUnit>());
 					}
-					// Can fire and can afford firing, FIRE!
+					// Can fire and can afford firing, FIRE! The hand then waits the interval of
+					// the fire mode of this shot (0x61EDC), taken before a reload changes the clip
+					const unsigned int interval = firingWeapon->getFireInterval(getFireMode());
 					firingWeapon->fire(state, targetPosAdjusted,
 					                   targetingMode == TargetingMode::Unit ? targetUnit : nullptr);
+					fireTicks(firingHand) = interval;
+					shotOrdered = false;
 					exertion = true;
 					if (agent->type->inventory)
 					{
