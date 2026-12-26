@@ -349,8 +349,16 @@ These rules answer the open questions of sections 4 and 5. What the fork does no
     marks. Its knowledge of deaths comes from the bodies seen, not from the tiles revealed at
     the moment of death.
   - Test: `test_og_sight_jobs`.
-- **Not done:** the chrysalis's facing and the way it lies (6.3), a large unit's height on
-  stairs, the max of ground and feature heights (6.2).
+- **Chrysalis** (6.3): the way it lies now comes from its unit number (the number in its id, as
+  for the sight schedule): odd along x, facing west; even along y. Test: `test_og_unit_eye`.
+  - Not followed: the even one faces south, not north. Its look exists for south only, and as
+    its body lies behind its facing, facing north would also move it to the other neighbouring
+    tile. It never moves, turns or attacks, so the facing changes nothing in play.
+- **Kept on purpose** (6.2), as likely original shortcuts:
+  - A large unit stands at the height of the highest of its four tiles. The original reads only
+    its lowest-x, lowest-y tile, so on a step it would sink into or float above the others.
+  - A tile's height is the higher of its ground and feature. The original takes the feature's
+    when there is one, which would put a unit below the floor where a feature is lower.
 
 ### 6.6 Still open
 

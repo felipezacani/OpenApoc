@@ -133,7 +133,12 @@ Fixed 2026-12-26 ([battle-vision-spec.md](battle-vision-spec.md) 6.7): the eye a
 unit's real height (stairs, mid-step), its footprint's middle and shifted by the held weapon; the
 map revealed for the player only, every 1.5 s of a sight clock that stands still in turn-based
 play while nothing goes on; the AI's knowledge of bodies and items from its own units' sightings.
-Still open there: the chrysalis's facing and a large unit's height on stairs (6.3, 6.2).
+The chrysalis now lies as in the original (its facing aside), and the two stair height rules
+are kept on purpose (6.7).
+
+The city simulation hang found on 2026-12-26 (two runs stuck for 40 hours, a Rescue Transport
+restarting its trip forever) did not come back on 2026-12-26: six 8-week games (four seeds) ran to
+the end with a stall watchdog. It was most likely fixed by the vehicle AI work in between.
 
 Also fixed 2026-12-26, found by the battle runs: a jump coming down in a long update went on below
 its goal (once below the map, z -1.09), and a move ordered to a tile outside the map crashed in

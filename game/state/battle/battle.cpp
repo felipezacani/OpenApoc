@@ -1726,6 +1726,12 @@ sp<BattleUnit> Battle::placeUnit(GameState &state, StateRef<Agent> agent)
 	unit->cloakTicksAccumulated = CLOAK_TICKS_REQUIRED_UNIT;
 	unit->initCryTimer(state);
 	unit->position = {-1.0, -1.0, -1.0};
+	// A chrysalis lies along x with an odd unit number and along y with an even one, as in the
+	// original (doc/battle-vision-spec.md 6.3); its two looks are the two ways it lies
+	if (agent->type.id == "AGENTTYPE_CHRYSALIS" && agent->type->appearance_count == 2)
+	{
+		agent->appearance = unit->sightSlot() % 2 == 1 ? 1 : 0;
+	}
 	units[id] = unit;
 	unit->init(state);
 	return unit;

@@ -1,4 +1,5 @@
-// The eye a unit sees and fires from, as in the original (doc/battle-vision-spec.md 6.1, 6.2)
+// The eye a unit sees and fires from, as in the original (doc/battle-vision-spec.md 6.1, 6.2),
+// and the way a chrysalis lies (6.3)
 #include "framework/configfile.h"
 #include "framework/framework.h"
 #include "framework/logger.h"
@@ -13,6 +14,7 @@
 #include "game/state/rules/aequipmenttype.h"
 #include "game/state/rules/agenttype.h"
 #include "game/state/rules/battle/battlemap.h"
+#include "game/state/rules/battle/battleunitanimationpack.h"
 #include "game/state/shared/aequipment.h"
 #include "game/state/shared/agent.h"
 #include "game/state/shared/organisation.h"
@@ -182,6 +184,39 @@ void checkEye(GameState &state)
 
 } // namespace
 
+// A chrysalis lies along x (facing west) with an odd unit number, along y with an even one
+void checkChrysalis(GameState &state)
+{
+	auto &battle = *state.current_battle;
+	const StateRef<AgentType> type = {&state, "AGENTTYPE_CHRYSALIS"};
+	// A battle loads the animations of the kinds in it at its start; this one had no chrysalis
+	for (auto &ap : type->animation_packs)
+	{
+		const auto name = BattleUnitAnimationPack::getNameFromID(ap.id);
+		auto pack = mksp<BattleUnitAnimationPack>();
+		check(pack->loadAnimationPack(state,
+		                              BattleUnitAnimationPack::getAnimationPackPath() + "/" + name),
+		      format("animation pack {0} loads", name));
+		state.battle_unit_animation_packs[ap.id] = pack;
+	}
+	const Vec3<float> where = {battle.size.x / 2 + 0.5f, battle.size.y / 2 + 0.5f, 1.0f};
+	for (int i = 0; i < 2; i++)
+	{
+		auto u = battle.spawnUnit(state, state.getAliens(), type,
+		                          where + Vec3<float>{3.0f * i, 0.0f, 0.0f}, {0, 0},
+		                          BodyState::Prone, BodyState::Prone);
+		// The unit's number is the one in its id (BATTLEUNIT_N)
+		const bool odd = (u->id.back() - '0') % 2 == 1;
+		check(u->agent->appearance == (odd ? 1 : 0),
+		      format("chrysalis {0} has look {1}", u->id, u->agent->appearance));
+		check(u->facing == (odd ? Vec2<int>{-1, 0} : Vec2<int>{0, 1}),
+		      format("chrysalis {0} faces {1}", u->id, u->facing));
+		auto size = u->agent->type->bodyType->size.at(BodyState::Prone).at(u->facing);
+		check(odd ? (size.x == 2 && size.y == 1) : (size.x == 1 && size.y == 2),
+		      format("chrysalis {0} lies {1}x{2}", u->id, size.x, size.y));
+	}
+}
+
 int main(int argc, char **argv)
 {
 	config().addPositionalArgument("common", "Common gamestate to load");
@@ -203,6 +238,7 @@ int main(int argc, char **argv)
 
 	auto state = startBattle();
 	checkEye(*state);
+	checkChrysalis(*state);
 
 	if (failed)
 	{
