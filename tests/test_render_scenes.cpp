@@ -37,6 +37,8 @@
 #include "game/state/city/base.h"
 #include "game/state/gamestate.h"
 #include "game/state/gametime.h"
+#include "game/state/tilemap/tilemap.h"
+#include "game/state/tilemap/tileobject.h"
 #include "game/ui/arena/arena.h"
 #include "game/ui/base/basescreen.h"
 #include "game/ui/base/researchscreen.h"
@@ -55,6 +57,7 @@
 #include <chrono>
 #include <fstream>
 #include <functional>
+#include <glm/geometric.hpp>
 #include <future>
 #include <iostream>
 #include <map>
@@ -163,6 +166,73 @@ void updates(unsigned int count)
 		fw().stageGetCurrent()->update();
 		fw().processStageCommands();
 	}
+}
+
+// Every object owned by a tile of the map
+std::vector<sp<TileObject>> mapObjects(TileMap &map)
+{
+	std::vector<sp<TileObject>> objects;
+	for (int z = 0; z < map.size.z; z++)
+		for (int y = 0; y < map.size.y; y++)
+			for (int x = 0; x < map.size.x; x++)
+				for (auto &o : map.getTile(x, y, z)->ownedObjects)
+					objects.push_back(o);
+	return objects;
+}
+
+// Frame interpolation (doc/frame-interpolation-plan.md 5): runs one update, then checks every
+// object in the map. Drawn at alpha 1 it is where it is; at alpha 0, where its centre was before
+// the update (unless it jumped: newly placed, or a long step); at 0.5, half way. Some must move.
+bool checkDrawnBetweenUpdates(const UString &name)
+{
+	auto view = std::dynamic_pointer_cast<TileView>(fw().stageGetCurrent());
+	if (!view)
+	{
+		LogError("{0}: not a tile view", name);
+		return false;
+	}
+	std::map<sp<TileObject>, Vec3<float>> before;
+	for (auto &o : mapObjects(view->getMap()))
+		before[o] = o->getCenter();
+	updates(1);
+	int interpolated = 0;
+	int failed = 0;
+	for (auto &o : mapObjects(view->getMap()))
+	{
+		fw().setFrameAlpha(0.0f);
+		const Vec3<float> atStart = o->getDrawnCenter();
+		fw().setFrameAlpha(0.5f);
+		const Vec3<float> atHalf = o->getDrawnCenter();
+		fw().setFrameAlpha(1.0f);
+		const Vec3<float> atEnd = o->getDrawnCenter();
+		const Vec3<float> now = o->getCenter();
+		auto it = before.find(o);
+		bool ok = atEnd == now && glm::length(atHalf - (atStart + atEnd) / 2.0f) < 1e-4f;
+		if (atStart != atEnd)
+		{
+			interpolated++;
+			// Shadows keep their drops from roofs instant
+			Vec3<float> was = it == before.end() ? now : it->second;
+			if (o->getType() == TileObject::Type::Shadow)
+				was.z = atStart.z;
+			ok = ok && it != before.end() && glm::length(atStart - was) < 1e-4f;
+		}
+		if (!ok)
+		{
+			if (failed++ < 5)
+				LogError("{0}: object type {1} drawn at {2}, {3}, {4} (alpha 0, 0.5, 1); centre "
+				         "{5} now, {6} before",
+				         name, (int)o->getType(), atStart, atHalf, atEnd, now,
+				         it == before.end() ? now : it->second);
+		}
+	}
+	LogInfo("{0}: {1} objects drawn between updates, {2} wrong", name, interpolated, failed);
+	if (interpolated == 0)
+	{
+		LogError("{0}: nothing moved", name);
+		return false;
+	}
+	return failed == 0;
 }
 
 // Updates until the current stage is no longer a loading screen (its task finished)
@@ -427,6 +497,63 @@ std::vector<Scene> buildScenes()
 		    if (!waitForLoading())
 			    return false;
 		    updates(200);
+		    return true;
+	    });
+	// Frame interpolation: the arena drawn half way between two updates
+	add("vehicle_arena_half",
+	    []()
+	    {
+		    show(createArena(ArenaType::Vehicle));
+		    if (!waitForLoading())
+			    return false;
+		    updates(200);
+		    auto view = std::dynamic_pointer_cast<TileView>(fw().stageGetCurrent());
+		    if (!view)
+			    return false;
+		    // Jumps are drawn at once: a step over 4 tiles, and a craft placed in the map
+		    for (auto &o : mapObjects(view->getMap()))
+		    {
+			    if (o->getType() != TileObject::Type::Vehicle)
+				    continue;
+			    TileMap &map = view->getMap();
+			    const Vec3<float> place = o->getPosition();
+			    const Vec3<float> away = place + Vec3<float>{place.x < 50 ? 6.0f : -6.0f, 0, 0};
+			    map.updateCount++;
+			    o->setPosition(away);
+			    fw().setFrameAlpha(0.0f);
+			    const bool jumped = o->getDrawnOffset() == Vec3<float>{0, 0, 0};
+			    map.updateCount++;
+			    o->setPosition(place + (away - place) * 0.9f);
+			    const bool slid = o->getDrawnOffset() != Vec3<float>{0, 0, 0};
+			    o->removeFromMap();
+			    map.updateCount++;
+			    o->setPosition(place);
+			    const bool placed = o->getDrawnOffset() == Vec3<float>{0, 0, 0};
+			    fw().setFrameAlpha(1.0f);
+			    if (!jumped || !slid || !placed)
+			    {
+				    LogError("vehicle_arena_half: jump drawn at once {0}, short step slides {1}, "
+				             "placed drawn at once {2}",
+				             jumped, slid, placed);
+				    return false;
+			    }
+			    break;
+		    }
+		    if (!checkDrawnBetweenUpdates("vehicle_arena_half"))
+			    return false;
+		    fw().setFrameAlpha(0.5f);
+		    return true;
+	    });
+	add("ground_arena_half",
+	    []()
+	    {
+		    show(createArena(ArenaType::Ground));
+		    if (!waitForLoading())
+			    return false;
+		    updates(200);
+		    if (!checkDrawnBetweenUpdates("ground_arena_half"))
+			    return false;
+		    fw().setFrameAlpha(0.5f);
 		    return true;
 	    });
 	add("ground_arena",

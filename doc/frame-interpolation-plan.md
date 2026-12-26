@@ -186,3 +186,33 @@ option, with the renderer's high-DPI work.
   144/144.
 - Until phase 3, a followed unit or craft is drawn at its update position while the camera slides,
   so it can shake by up to a step against the map.
+
+### Phase 3 (2026-12-26): objects
+
+- `TileObject::setPosition` remembers the place it was given last and, at the first move of each
+  update, where the object was at the end of the update before (`drawnFrom`). `TileMap` counts
+  the view's updates (`updateCount`, raised at the top of `CityView::update` and
+  `BattleView::update`). `TileObject::getDrawnOffset()` is the step back from its place times
+  `1 - alpha`, for an object moved in the latest update; `getDrawnCenter()` adds it to the
+  centre. Nothing is copied per update: an object pays only when it moves.
+- **Breaks in motion:** an object placed in the map from outside it (spawned, out of a building,
+  a new battle or a loaded game) starts where it is; a step over 4 tiles in one update (teleports,
+  crafts carried or dropped) is drawn at once; a shadow's drop from a roof to the ground (z) is
+  instant, and only its ground position slides. Measured largest steps in one update in the
+  arenas: projectiles 0.22 tiles, craft 0.09, falling scenery 0.87, items 0.4, shadows 4 (all of
+  it z). City speeds above 1 make steps longer; past 4 tiles they snap, as they jump anyway.
+- Drawn with it: every object in the city and battle maps (iso and strategy), craft brackets,
+  target lines and strategy icons (city), unit face icons, selection arrows, health bars, focus
+  arrows, enemy lines and brackets (battle). Projectile trails move with their head. Agents
+  walking in the city and portals are not tile objects and stay at their update place; debug
+  overlays too.
+- Draw order still comes from the owning tile in the current state; an object is never more than
+  one update's movement (well under a tile) from it.
+- Scenes `vehicle_arena_half` and `ground_arena_half` (normal suite, both renderers): after one
+  update, every object in the map is checked: drawn at alpha 1 it is where it is, at 0 where its
+  centre was before the update, at 0.5 half way (16 objects drawn between updates in the vehicle
+  arena, 12 in the ground arena, none wrong). The vehicle scene also checks that a 6-tile step and
+  a craft newly placed are drawn at once and a short step slides. The picture is drawn at 0.5 and
+  matches between renderers. Broken on purpose (alpha in place of `1 - alpha`), both fail.
+- Live, option on, both arenas at 120 Hz and uncapped: no errors, 60 updates a second, frames
+  8.33 ms on average (the compositor's pace), worst 9.3 ms.

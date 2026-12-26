@@ -48,6 +48,12 @@ class TileObject : public std::enable_shared_from_this<TileObject>
 	// Vector from object position to object center
 	virtual Vec3<float> getCenterOffset() const { return {0.0f, 0.0f, 0.0f}; }
 	virtual Vec3<float> getCenter() const { return getPosition() + getCenterOffset(); };
+	// How far from its place this object is drawn, in tiles: with Framework.FrameInterpolation, an
+	// object moved in the map's latest update is drawn between its place before that update and
+	// its place now, by the frame's alpha. Zero without the option, or for an object that did not
+	// move, was just placed, or jumped.
+	Vec3<float> getDrawnOffset() const;
+	Vec3<float> getDrawnCenter() const { return getCenter() + getDrawnOffset(); }
 
 	// Used to calculate draw order
 	virtual float getZOrder() const { return getCenter().z + (float)getType() / 1000.0f; }
@@ -112,6 +118,12 @@ class TileObject : public std::enable_shared_from_this<TileObject>
 	virtual void setBounds(Vec3<float> bounds);
 
 	UString name;
+
+	// For getDrawnOffset: the place given to setPosition last, the place at the end of the update
+	// before the one it moved in, and that update (TileMap::updateCount)
+	Vec3<float> lastPosition = {0.0f, 0.0f, 0.0f};
+	Vec3<float> drawnFrom = {0.0f, 0.0f, 0.0f};
+	unsigned int movedInUpdate = 0;
 
   private:
 };

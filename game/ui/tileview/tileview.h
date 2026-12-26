@@ -77,6 +77,7 @@ class TileView : public Stage, public TileTransform
 	// alpha; centerPos itself without Framework.FrameInterpolation
 	Vec3<float> getDrawnCenter() const;
 	Vec2<int> getScreenOffset() const;
+	TileMap &getMap() { return map; }
 	virtual void setScreenCenterTile(Vec2<float> center);
 	virtual void setScreenCenterTile(Vec3<float> center);
 	virtual void setScreenCenterTile(Vec2<int> center)

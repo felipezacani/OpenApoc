@@ -27,6 +27,16 @@
 
 namespace OpenApoc
 {
+
+namespace
+{
+// Where a vehicle is drawn: between its last two updates with Framework.FrameInterpolation
+Vec3<float> drawnPosition(const Vehicle &v)
+{
+	return v.tileObject ? v.position + v.tileObject->getDrawnOffset() : v.position;
+}
+} // namespace
+
 CityTileView::CityTileView(TileMap &map, Vec3<int> isoTileSize, Vec2<int> stratTileSize,
                            TileViewMode initialMode, Vec3<float> screenCenterTile,
                            GameState &gameState)
@@ -384,7 +394,7 @@ void CityTileView::render()
 								// makes a moving object hop a pixel back and forth against
 								// the map and its selection brackets
 								Vec2<float> pos =
-								    glm::floor(tileToOffsetScreenCoords(obj->getCenter()));
+								    glm::floor(tileToOffsetScreenCoords(obj->getDrawnCenter()));
 								bool visible = true;
 
 								switch (obj->getType())
@@ -547,9 +557,9 @@ void CityTileView::render()
 				{
 					continue;
 				}
-				auto imagePos =
-				    (Vec2<int>)glm::floor(glm::floor(tileToOffsetScreenCoords(obj->getPosition())) -
-				                          obj->type->image_offset);
+				auto imagePos = (Vec2<int>)glm::floor(
+				    glm::floor(tileToOffsetScreenCoords(drawnPosition(*obj))) -
+				    obj->type->image_offset);
 				Vec2<int> topLeft =
 				    imagePos + Vec2<int>{(int)image->bounds.p0.x - 1, (int)image->bounds.p0.y - 2};
 				Vec2<int> bottomRight =
@@ -600,7 +610,7 @@ void CityTileView::render()
 								bool friendly = false;
 								bool hostile = false;
 								auto &obj = tile->drawnObjects[layer][obj_id];
-								Vec2<float> pos = tileToOffsetScreenCoords(obj->getCenter());
+								Vec2<float> pos = tileToOffsetScreenCoords(obj->getDrawnCenter());
 
 								switch (obj->getType())
 								{
@@ -770,16 +780,18 @@ void CityTileView::render()
 							if (!m.targetVehicle)
 								break;
 							vehiclesUnderAttack.insert(m.targetVehicle);
-							targetLocationsToDraw.emplace_back(m.targetVehicle->position,
-							                                   v.second->position, false, true);
+							targetLocationsToDraw.emplace_back(drawnPosition(*m.targetVehicle),
+							                                   drawnPosition(*v.second), false,
+							                                   true);
 							break;
 						}
 						case VehicleMission::MissionType::FollowVehicle:
 						{
 							if (!m.targetVehicle)
 								break;
-							targetLocationsToDraw.emplace_back(m.targetVehicle->position,
-							                                   v.second->position, false, false);
+							targetLocationsToDraw.emplace_back(drawnPosition(*m.targetVehicle),
+							                                   drawnPosition(*v.second), false,
+							                                   false);
 							break;
 						}
 						case VehicleMission::MissionType::AttackBuilding:
@@ -799,7 +811,7 @@ void CityTileView::render()
 								targetLocationsToDraw.emplace_back(
 								    (Vec3<float>)m.currentPlannedPath.back() +
 								        Vec3<float>{0.5f, 0.5f, 0.0f},
-								    v.second->position, true, false);
+								    drawnPosition(*v.second), true, false);
 							}
 							break;
 						}
@@ -810,9 +822,9 @@ void CityTileView::render()
 						case VehicleMission::MissionType::Teleport:
 						case VehicleMission::MissionType::DepartToSpace:
 						{
-							targetLocationsToDraw.emplace_back((Vec3<float>)m.targetLocation +
-							                                       Vec3<float>{0.5f, 0.5f, 0.0f},
-							                                   v.second->position, true, false);
+							targetLocationsToDraw.emplace_back(
+							    (Vec3<float>)m.targetLocation + Vec3<float>{0.5f, 0.5f, 0.0f},
+							    drawnPosition(*v.second), true, false);
 							break;
 						}
 						case VehicleMission::MissionType::Snooze:
@@ -887,7 +899,7 @@ void CityTileView::render()
 			for (auto &obj : vehiclesToDraw)
 			{
 				auto vehicle = std::get<0>(obj);
-				Vec2<float> pos = tileToOffsetScreenCoords(vehicle->position);
+				Vec2<float> pos = tileToOffsetScreenCoords(drawnPosition(*vehicle));
 				if (vehicle->tileObject)
 				{
 					vehicle->tileObject->draw(r, *this, pos, this->viewMode, true, 0,

@@ -1,4 +1,5 @@
 #include "game/state/tilemap/tileobject.h"
+#include "framework/framework.h"
 #include "framework/logger.h"
 #include "framework/renderer.h"
 #include "game/state/tilemap/tilemap.h"
@@ -33,6 +34,27 @@ void TileObject::drawTinted(Renderer &r, sp<Image> sprite, Vec2<float> position,
 	{
 		r.drawTinted(sprite, position, COLOUR_BLACK);
 	}
+}
+
+Vec3<float> TileObject::getDrawnOffset() const
+{
+	// Longer steps in one update are jumps (teleports, a craft carried or dropped), drawn at once
+	constexpr float MAX_DRAWN_STEP = 4.0f;
+	if (!this->owningTile || this->movedInUpdate != map.updateCount)
+	{
+		return {0.0f, 0.0f, 0.0f};
+	}
+	Vec3<float> step = this->drawnFrom - this->lastPosition;
+	if (this->type == Type::Shadow)
+	{
+		// A shadow drops from a roof to the ground at once, as its owner passes the edge
+		step.z = 0.0f;
+	}
+	if (glm::length(step) > MAX_DRAWN_STEP)
+	{
+		return {0.0f, 0.0f, 0.0f};
+	}
+	return step * (1.0f - fw().frameAlpha());
 }
 
 void TileObject::removeFromMap()
@@ -104,6 +126,19 @@ void TileObject::setPosition(Vec3<float> newPosition)
 		newPosition.z = clamp(newPosition.z, 0.0f, map.size.z - 0.1f);
 		LogWarning("Clamped object to {0}", newPosition);
 	}
+	// Placed in the map, an object is drawn from its place at the end of the last update; just
+	// placed (spawned, out of a building, a new battle), it starts where it is
+	if (!this->owningTile)
+	{
+		this->drawnFrom = newPosition;
+	}
+	else if (this->movedInUpdate != map.updateCount)
+	{
+		this->drawnFrom = this->lastPosition;
+	}
+	this->movedInUpdate = map.updateCount;
+	this->lastPosition = newPosition;
+
 	this->removeFromMap();
 
 	this->owningTile = map.getTile(newPosition);

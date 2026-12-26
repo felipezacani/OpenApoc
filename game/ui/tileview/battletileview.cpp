@@ -32,6 +32,17 @@
 
 namespace OpenApoc
 {
+
+namespace
+{
+// How far from its place a unit is drawn: between its last two updates with
+// Framework.FrameInterpolation (TileObject::getDrawnOffset)
+Vec3<float> drawnOffset(const BattleUnit &u)
+{
+	return u.tileObject ? u.tileObject->getDrawnOffset() : Vec3<float>{0.0f, 0.0f, 0.0f};
+}
+} // namespace
+
 void BattleTileView::updateHiddenBar()
 {
 	hiddenBarTicksAccumulated = 0;
@@ -749,7 +760,7 @@ void BattleTileView::render()
 											{
 												unitFaceIconPos =
 												    tileToOffsetScreenCoords(
-												        u->getPosition() +
+												        u->getPosition() + drawnOffset(*u) +
 												        Vec3<float>{0.0f, 0.0f,
 												                    (u->getCurrentHeight() - 4.0f) *
 												                        1.5f / 40.0f}) +
@@ -820,7 +831,7 @@ void BattleTileView::render()
 									default:
 										break;
 								}
-								Vec2<float> pos = tileToOffsetScreenCoords(obj->getCenter());
+								Vec2<float> pos = tileToOffsetScreenCoords(obj->getDrawnCenter());
 								obj->draw(r, *this, pos, this->viewMode,
 								          revealWholeMap || objectVisible, currentLevel, friendly,
 								          hostile);
@@ -1012,7 +1023,7 @@ void BattleTileView::render()
 												{
 													unitFaceIconPos =
 													    tileToOffsetScreenCoords(
-													        u->getPosition() +
+													        u->getPosition() + drawnOffset(*u) +
 													        Vec3<float>{
 													            0.0f, 0.0f,
 													            (u->getCurrentHeight() - 4.0f) *
@@ -1090,7 +1101,8 @@ void BattleTileView::render()
 								}
 								if (draw)
 								{
-									Vec2<float> pos = tileToOffsetScreenCoords(obj->getCenter());
+									Vec2<float> pos =
+									    tileToOffsetScreenCoords(obj->getDrawnCenter());
 									obj->draw(r, *this, pos, this->viewMode,
 									          revealWholeMap || objectVisible, currentLevel,
 									          friendly, hostile);
@@ -1146,7 +1158,7 @@ void BattleTileView::render()
 
 				Vec2<float> pos =
 				    tileToOffsetScreenCoords(
-				        obj.first->getPosition() +
+				        obj.first->getPosition() + drawnOffset(*obj.first) +
 				        Vec3<float>{0.0f, 0.0f,
 				                    (obj.first->getCurrentHeight() - 4.0f) * 1.5f / 40.0f}) +
 				    offset;
@@ -1197,7 +1209,7 @@ void BattleTileView::render()
 						continue;
 					}
 					Vec2<float> pos = tileToOffsetScreenCoords(
-					    u.second->getPosition() +
+					    u.second->getPosition() + drawnOffset(*u.second) +
 					    Vec3<float>{0.0f, 0.0f,
 					                (u.second->getCurrentHeight() - 4.0f) * 1.5f / 40.0f});
 
@@ -1211,7 +1223,7 @@ void BattleTileView::render()
 
 					for (auto &t : u.second->visibleEnemies)
 					{
-						auto tarPos = tileToOffsetScreenCoords(t->getPosition());
+						auto tarPos = tileToOffsetScreenCoords(t->getPosition() + drawnOffset(*t));
 						auto tarVec = tarPos - pos;
 						tarVec *= 0.75f;
 						r.drawLine(pos, pos + tarVec, this->strategyViewBoxColour,
@@ -1243,7 +1255,7 @@ void BattleTileView::render()
 				for (auto &obj : unitsToDrawFocusArrows)
 				{
 					float largeOffset = obj.second ? 2.0f : 1.0f;
-					Vec2<float> pos = tileToOffsetScreenCoords(obj.first->getCenter());
+					Vec2<float> pos = tileToOffsetScreenCoords(obj.first->getDrawnCenter());
 
 					r.draw(battle.common_image_list->focusArrows[0],
 					       pos - imgOffset + largeOffset * offset1 + offset * offsetd14);
@@ -1449,7 +1461,7 @@ void BattleTileView::render()
 									default:
 										break;
 								}
-								Vec2<float> pos = tileToOffsetScreenCoords(obj->getCenter());
+								Vec2<float> pos = tileToOffsetScreenCoords(obj->getDrawnCenter());
 								obj->draw(r, *this, pos, this->viewMode,
 								          revealWholeMap || objectVisible, currentLevel);
 							}
@@ -1548,7 +1560,7 @@ void BattleTileView::render()
 			for (auto &obj : unitsToDraw)
 			{
 				auto unit = std::get<0>(obj);
-				Vec2<float> pos = tileToOffsetScreenCoords(unit->getCenter());
+				Vec2<float> pos = tileToOffsetScreenCoords(unit->getDrawnCenter());
 				unit->draw(r, *this, pos, this->viewMode, std::get<1>(obj), std::get<2>(obj),
 				           std::get<3>(obj), std::get<4>(obj));
 				// Draw unit selection brackets
@@ -1562,7 +1574,7 @@ void BattleTileView::render()
 			}
 			for (auto &obj : itemsToDraw)
 			{
-				Vec2<float> pos = tileToOffsetScreenCoords(std::get<0>(obj)->getCenter());
+				Vec2<float> pos = tileToOffsetScreenCoords(std::get<0>(obj)->getDrawnCenter());
 				std::get<0>(obj)->draw(r, *this, pos, this->viewMode, std::get<1>(obj),
 				                       std::get<2>(obj));
 			}

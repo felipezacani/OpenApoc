@@ -86,6 +86,9 @@ class TileMap
 
   public:
 	const static int MAX_ITERATION_LIMIT_DIRECT_FOR_BATTLE = 1000;
+	// Counts the view's updates: objects moved in the latest one are drawn between their place
+	// before it and their place now (Framework.FrameInterpolation, doc/frame-interpolation-plan.md)
+	unsigned int updateCount = 0;
 	const bool isTileInBounds(int x, int y, int z) const
 	{
 		if (x < 0 || x >= size.x)

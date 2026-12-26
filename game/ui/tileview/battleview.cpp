@@ -1418,6 +1418,8 @@ void BattleView::setSelectedTab(sp<Form> tabPtr)
 
 void BattleView::update()
 {
+	// Moves from here on belong to this update (TileObject::getDrawnOffset)
+	map.updateCount++;
 	bool realTime = battle.mode == Battle::Mode::RealTime;
 
 	// Parent update

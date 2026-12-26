@@ -2094,6 +2094,8 @@ void CityView::render()
 
 void CityView::update()
 {
+	// Moves from here on belong to this update (TileObject::getDrawnOffset)
+	map.updateCount++;
 	// The original chooses the music group on every pass of its city loop
 	fw().jukebox->request(state->getCityMusic());
 
