@@ -5,6 +5,7 @@
 #include "framework/data.h"
 #include "framework/event.h"
 #include "framework/filesystem.h"
+#include "framework/fixedstep.h"
 #include "framework/image.h"
 #include "framework/jukebox.h"
 #include "framework/logger_file.h"
@@ -56,6 +57,10 @@ class FrameworkPrivate
   private:
 	friend class Framework;
 	bool quitProgram;
+	// How far the frame being drawn is from the last update towards the next (FixedStep)
+	float frameAlpha = 1.0f;
+	// Updates run before the frame being drawn (1 without FixedStep)
+	unsigned int updatesThisFrame = 1;
 
 	SDL_DisplayMode screenMode;
 	SDL_Window *window;
@@ -261,8 +266,17 @@ void Framework::run(sp<Stage> initialStage)
 	size_t frame = 0;
 	LogInfo("Program loop started");
 
+	// Framework.FrameInterpolation: 60 updates a second whatever the frame rate, and TargetFPS
+	// caps drawing only (doc/frame-interpolation-plan.md). Without it, one update a frame, so
+	// TargetFPS is the game speed.
+	const bool interpolate = Options::frameInterpolation.get();
+	const int targetFPS = Options::targetFPS.get();
+	const bool paced = targetFPS > 0;
 	auto target_frame_duration =
-	    std::chrono::duration<int64_t, std::micro>(1000000 / Options::targetFPS.get());
+	    std::chrono::duration<int64_t, std::micro>(paced ? 1000000 / targetFPS : 0);
+	FixedStep fixedStep;
+	auto last_frame_time = std::chrono::steady_clock::now();
+	unsigned int updatesSinceLog = 0;
 
 	p->ProgramStages.push(initialStage);
 
@@ -280,7 +294,7 @@ void Framework::run(sp<Stage> initialStage)
 	while (!p->quitProgram)
 	{
 		auto frame_time_now = std::chrono::steady_clock::now();
-		if (expected_frame_time > frame_time_now)
+		if (paced && expected_frame_time > frame_time_now)
 		{
 			auto time_to_sleep = expected_frame_time - frame_time_now;
 			auto time_to_sleep_us =
@@ -292,7 +306,7 @@ void Framework::run(sp<Stage> initialStage)
 		expected_frame_time += target_frame_duration;
 		frame++;
 
-		if (!frame_time_limited_warning_shown &&
+		if (paced && !frame_time_limited_warning_shown &&
 		    frame_time_now > expected_frame_time + 5 * target_frame_duration)
 		{
 			frame_time_limited_warning_shown = true;
@@ -305,9 +319,24 @@ void Framework::run(sp<Stage> initialStage)
 		{
 			break;
 		}
+		if (interpolate)
+		{
+			const int updates = fixedStep.advance(frame_time_now - last_frame_time);
+			for (int i = 0; i < updates && !p->ProgramStages.isEmpty(); i++)
+			{
+				p->ProgramStages.current()->update();
+				processStageCommands();
+			}
+			updatesSinceLog += updates;
+			p->frameAlpha = fixedStep.alpha();
+			p->updatesThisFrame = updates;
+		}
+		else
 		{
 			p->ProgramStages.current()->update();
+			updatesSinceLog++;
 		}
+		last_frame_time = frame_time_now;
 
 		processStageCommands();
 
@@ -327,10 +356,11 @@ void Framework::run(sp<Stage> initialStage)
 					total += t;
 				std::sort(frameTimesMs.begin(), frameTimesMs.end());
 				LogInfo("Frame time over 600 frames: average {0:.2f} ms, 99th percentile {1:.2f} "
-				        "ms, worst {2:.2f} ms ({3})",
+				        "ms, worst {2:.2f} ms, {3} updates ({4})",
 				        total / frameTimesMs.size(), frameTimesMs[593], frameTimesMs.back(),
-				        renderer->getName());
+				        updatesSinceLog, renderer->getName());
 				frameTimesMs.clear();
+				updatesSinceLog = 0;
 			}
 		}
 		if (frameCount && frame == frameCount)
@@ -340,6 +370,10 @@ void Framework::run(sp<Stage> initialStage)
 		}
 	}
 }
+
+float Framework::frameAlpha() const { return p->frameAlpha; }
+
+unsigned int Framework::updatesThisFrame() const { return p->updatesThisFrame; }
 
 bool Framework::renderFrame()
 {

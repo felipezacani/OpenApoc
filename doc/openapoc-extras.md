@@ -593,3 +593,9 @@ Off by default and left off: `NoScrollSounds`, `SkipTurboMovement` (speed), `Iso
 `LeftClickIconEquip`, `SingleSquadSelect` (the last three are controls, not checked against the
 original). `SeedRng` (on) seeds the random generator from the clock at a new game; tests switch it
 off.
+
+`Framework.FrameInterpolation` (off): the game updates 60 times a second whatever the frame rate,
+and `Framework.TargetFPS` then caps drawing only (0 = no cap). The original runs its own fixed
+rate; today OpenApoc's game speed follows the frame rate, so 60 is the only right setting without
+this option. It is the base of smooth motion at 120 Hz and above
+([frame-interpolation-plan.md](frame-interpolation-plan.md)).

@@ -135,3 +135,32 @@ option, with the renderer's high-DPI work.
 | Stutter when updates and frames beat against each other (for example 60 updates on a 144 Hz display) | That is what interpolation smooths out; checked in the pacing logs |
 | Old GL 2.0 renderer too slow for 120 Hz on the Mac | Needs the SDL GPU renderer; the option still works on GL, at whatever rate it reaches |
 | The extra redraw of the city map every frame costs time | Measured in phase 3; the city map is drawn by the batched renderer |
+
+## 8. Results log
+
+### Phase 1 (2026-12-26): loop
+
+- `framework/fixedstep.h`: `FixedStep` turns each frame's real time into a number of updates
+  (60 a second, at most 4 in a frame, the rest dropped) and an alpha. One update is 16666666 ns,
+  1/60 s rounded down, so that frame times in whole nanoseconds add up to it (at 16666667, two
+  120 Hz frames of 8333333 ns never made an update); it runs 2.4 parts per million fast.
+- `Framework.FrameInterpolation` (off by default): `Framework::run` reads events once a frame,
+  runs `FixedStep`'s updates (stage commands after each), stores the alpha
+  (`Framework::frameAlpha()`), then draws. `TargetFPS` caps drawing only; 0 is no cap (it used to
+  divide by zero). Off, the loop is as before. The frame-time log also counts updates.
+- **Counters advanced while drawing:** eleven animation counters counted draws, not updates: the
+  battle's icon animations (healing, low morale, psionics, selection frame, target and waypoint
+  icons, focus), the hidden-display bar, the turn-based pause icon, and the city's selection
+  frame and alien portal. At 120 Hz they would have run twice as fast. They now advance by
+  `Framework::updatesThisFrame()`: the updates run before this frame, always 1 with the option
+  off (and in the scene suite), so nothing changes there. The path preview and attack cost
+  delays count in `update()` already. Found by searching every `render`/`draw` body for counters.
+- `tests/test_fixed_step.cpp`: 60 updates a real second at 30, 60, 120, 144 and 240 Hz; at
+  120 Hz updates alternate with draw-only frames at alpha 0.5; two updates a frame at 30 Hz; a
+  half-second stall runs four updates and drops the rest; time going backwards adds nothing.
+- Gate, the vehicle arena for 1800 frames with `FrameTimeLog`:
+  - option on, drawing at 30 Hz: 3599 updates (2 a frame); 60 Hz: 1799 (1 a frame); 120 Hz: 902
+    (1 every 2 frames). That is 60 updates a real second each time, so the same game speed.
+  - option off at 120 Hz: 1800 updates, 1 a frame, double speed, as before.
+  - Normal `ctest` 144/144; the scene suite identical apart from the build version on the main
+    menu.

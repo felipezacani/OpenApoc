@@ -1367,7 +1367,7 @@ void BattleView::render()
 	if (battle.mode == Battle::Mode::TurnBased)
 	{
 		int PAUSE_ICON_BLINK_TIME = 30;
-		pauseIconTimer++;
+		pauseIconTimer += fw().updatesThisFrame();
 		pauseIconTimer %= PAUSE_ICON_BLINK_TIME * 2;
 		if (updateSpeed == BattleUpdateSpeed::Pause && pauseIconTimer > PAUSE_ICON_BLINK_TIME)
 		{

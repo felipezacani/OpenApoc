@@ -91,6 +91,13 @@ class Framework
 	// Draws one frame of the current stage (with the tooltip, the cursor and the scale pass) into
 	// the default surface, ready to present. False if there is no stage to draw.
 	bool renderFrame();
+	// With Framework.FrameInterpolation, how far the frame being drawn is from the last update
+	// towards the next: 0 to just under 1. Otherwise 1 (the last update)
+	float frameAlpha() const;
+	// Updates run before the frame being drawn: 1 without Framework.FrameInterpolation, and 0 or
+	// more with it. Animations counted while drawing advance by this, so they keep the game's pace
+	// at any frame rate.
+	unsigned int updatesThisFrame() const;
 
 	ApocCursor &getCursor();
 

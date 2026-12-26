@@ -52,6 +52,7 @@ void dumpOptionsToLog()
 	dumpOption(frameLimit);
 	dumpOption(swapInterval);
 	dumpOption(frameTimeLog);
+	dumpOption(frameInterpolation);
 
 	dumpOption(autoScrollOption);
 	dumpOption(actionMusicOption);
@@ -255,6 +256,11 @@ ConfigOptionInt swapInterval("Framework", "SwapInterval",
 ConfigOptionBool frameTimeLog("Framework", "FrameTimeLog",
                               tr("Log frame times every 600 frames (for measuring renderers)"),
                               false);
+ConfigOptionBool frameInterpolation(
+    "Framework", "FrameInterpolation",
+    tr("Update the game 60 times a second whatever the frame rate; TargetFPS then caps drawing "
+       "only (0 = no cap)"),
+    false);
 
 ConfigOptionBool autoScrollOption("Options.Misc", "AutoScroll", tr("Enable scrolling with mouse"),
                                   true);

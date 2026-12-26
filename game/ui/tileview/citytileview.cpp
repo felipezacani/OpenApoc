@@ -306,11 +306,12 @@ void CityTileView::render()
 	Renderer &r = *fw().renderer;
 	r.clear();
 
-	// Rotate Icons
+	// Rotate Icons, with the game's updates rather than frames drawn
 	{
-		selectionFrameTicksAccumulated++;
+		const unsigned int steps = fw().updatesThisFrame();
+		selectionFrameTicksAccumulated += steps;
 		selectionFrameTicksAccumulated %= 2 * SELECTION_FRAME_ANIMATION_DELAY;
-		portalImageTicksAccumulated++;
+		portalImageTicksAccumulated += steps;
 		portalImageTicksAccumulated %=
 		    state.city_common_image_list->portalStrategic.size() * PORTAL_FRAME_ANIMATION_DELAY;
 	}

@@ -418,9 +418,12 @@ void BattleTileView::render()
 	r.clear();
 	r.setPalette(this->pal);
 
+	// Animation counters advance with the game's updates, not with frames drawn
+	const unsigned int steps = fw().updatesThisFrame();
+
 	if (hideDisplay)
 	{
-		hiddenBarTicksAccumulated++;
+		hiddenBarTicksAccumulated += steps;
 		if (hiddenBarTicksAccumulated > 10)
 		{
 			updateHiddenBar();
@@ -431,17 +434,17 @@ void BattleTileView::render()
 
 	// Rotate Icons
 	{
-		healingIconTicksAccumulated++;
+		healingIconTicksAccumulated += steps;
 		healingIconTicksAccumulated %= 2 * HEALING_ICON_ANIMATION_DELAY;
-		lowMoraleIconTicksAccumulated++;
+		lowMoraleIconTicksAccumulated += steps;
 		lowMoraleIconTicksAccumulated %= 2 * LOWMORALE_ICON_ANIMATION_DELAY;
-		psiIconTicksAccumulated++;
+		psiIconTicksAccumulated += steps;
 		psiIconTicksAccumulated %= 2 * PSI_ICON_ANIMATION_DELAY;
-		selectionFrameTicksAccumulated++;
+		selectionFrameTicksAccumulated += steps;
 		selectionFrameTicksAccumulated %= 2 * SELECTION_FRAME_ANIMATION_DELAY;
-		iconAnimationTicksAccumulated++;
+		iconAnimationTicksAccumulated += steps;
 		iconAnimationTicksAccumulated %= targetLocationIcons.size() * TARGET_ICONS_ANIMATION_DELAY;
-		focusAnimationTicksAccumulated++;
+		focusAnimationTicksAccumulated += steps;
 		focusAnimationTicksAccumulated %=
 		    (2 * FOCUS_ICONS_ANIMATION_FRAMES - 2) * FOCUS_ICONS_ANIMATION_DELAY;
 	}
