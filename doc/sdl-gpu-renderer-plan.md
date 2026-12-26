@@ -93,6 +93,9 @@ The new renderer has to reproduce all of this. It was read from
     OpenGL flag (3.7).
 - Present mode: `SwapInterval` 0 → immediate if supported, otherwise vsync. Any other value →
   vsync. Two frames in flight, SDL's default.
+- Nothing in the renderer assumes 60 frames a second. Smooth motion
+  ([frame-interpolation-plan.md](frame-interpolation-plan.md)) will draw at the display's rate
+  (120 Hz and above), so frame pacing is checked at 120 Hz too (4.6).
 
 ### 3.3 Frame structure
 
@@ -319,6 +322,10 @@ listed.
     makes one draw call per sprite.
   - A real Linux or Windows GPU, when one is available: within 5% of `GLES_3_0` or better.
   - lavapipe numbers are not used for this.
+  - Also recorded, not a gate yet: whether `SDL_GPU` stays within 8.3 ms (120 frames a second) in
+    the busiest scenes on this Mac, with `TargetFPS=120` and `SwapInterval=0`. Smooth motion needs
+    that budget. While the game still runs one update per frame, this run plays at double speed.
+    That's fine for measuring.
 - GPU memory: sheet pages and surfaces logged at shutdown, compared with GLES.
 
 ### 4.7 Soak and leaks
@@ -496,11 +503,17 @@ tolerances granted and why, checklist results, and each phase's gate result with
 
 ## 9. After this plan
 
-In the order from [graphics-evaluation.md](graphics-evaluation.md) section 5, now written for
-`SDL_GPU` only, with the OpenGL renderers keeping today's plain copy:
-1. Present pass filters: nearest, linear, sharp bilinear, integer scaling.
-2. High-DPI output.
-3. Shader presets in the slang style from `data/shaders/`, single pass then chains, with licence
+In this order:
+1. **Smooth motion at 60, 120 Hz and above**: fixed 60 Hz updates with interpolated drawing at the
+   display rate. Plan: [frame-interpolation-plan.md](frame-interpolation-plan.md). It is mostly
+   framework and tile-view work and runs on every renderer, but reaching 120 Hz on macOS needs
+   `SDL_GPU`.
+2. Present pass filters: nearest, linear, sharp bilinear, integer scaling.
+3. High-DPI output, and sub-pixel placement of moving objects when the picture is scaled up.
+4. Shader presets in the slang style from `data/shaders/`, single pass then chains, with licence
    checks.
-4. In-game display options.
-5. Direct3D 12, map-only effects and zoom.
+5. In-game display options, including the smooth-motion option and the frame-rate cap.
+6. Direct3D 12, map-only effects and zoom.
+
+Items 2 to 6 are from [graphics-evaluation.md](graphics-evaluation.md) section 5. They are written
+for `SDL_GPU` only; the OpenGL renderers keep today's plain copy.
