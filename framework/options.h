@@ -30,6 +30,7 @@ extern ConfigOptionBool mouseCaptureOption;
 extern ConfigOptionInt frameLimit;
 extern ConfigOptionInt targetFPS;
 extern ConfigOptionInt swapInterval;
+extern ConfigOptionBool frameTimeLog;
 
 extern ConfigOptionBool autoScrollOption;
 extern ConfigOptionBool actionMusicOption;

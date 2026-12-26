@@ -51,6 +51,7 @@ void dumpOptionsToLog()
 	dumpOption(targetFPS);
 	dumpOption(frameLimit);
 	dumpOption(swapInterval);
+	dumpOption(frameTimeLog);
 
 	dumpOption(autoScrollOption);
 	dumpOption(actionMusicOption);
@@ -251,6 +252,9 @@ ConfigOptionInt frameLimit("Framework", "FrameLimit",
                            tr("Quit after this many frames - 0 = unlimited"), 0);
 ConfigOptionInt swapInterval("Framework", "SwapInterval",
                              tr("Swap interval (0 = tear, 1 = wait for vsync"), 0);
+ConfigOptionBool frameTimeLog("Framework", "FrameTimeLog",
+                              tr("Log frame times every 600 frames (for measuring renderers)"),
+                              false);
 
 ConfigOptionBool autoScrollOption("Options.Misc", "AutoScroll", tr("Enable scrolling with mouse"),
                                   true);

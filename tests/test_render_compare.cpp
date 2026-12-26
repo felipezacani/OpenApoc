@@ -12,6 +12,9 @@
 //   <pair> <case> <reason...>
 // Lines whose pair equals --pair are reported, but do not fail the comparison. Lines starting
 // with # are comments.
+//
+// --ignore-alpha compares colour only. Use it for whole frames read from the default surface:
+// the window shows colour, so its alpha is never seen (renderers leave different alpha there).
 
 #include "dependencies/lodepng/lodepng.h"
 #include <algorithm>
@@ -51,6 +54,7 @@ int main(int argc, char **argv)
 {
 	std::vector<std::string> positional;
 	std::string allowFile, pair;
+	bool ignoreAlpha = false;
 	for (int i = 1; i < argc; i++)
 	{
 		std::string a = argv[i];
@@ -58,13 +62,15 @@ int main(int argc, char **argv)
 			allowFile = argv[++i];
 		else if (a == "--pair" && i + 1 < argc)
 			pair = argv[++i];
+		else if (a == "--ignore-alpha")
+			ignoreAlpha = true;
 		else
 			positional.push_back(a);
 	}
 	if (positional.size() != 2)
 	{
 		std::cerr << "usage: test_render_compare <reference dir> <checked dir> [--allow <file> "
-		             "--pair <name>]\n";
+		             "--pair <name>] [--ignore-alpha]\n";
 		return EXIT_FAILURE;
 	}
 	const std::string refDir = positional[0], testDir = positional[1];
@@ -142,7 +148,7 @@ int main(int argc, char **argv)
 		for (size_t px = 0; px < ref.rgba.size(); px += 4)
 		{
 			int d = 0;
-			for (int ch = 0; ch < 4; ch++)
+			for (int ch = 0; ch < (ignoreAlpha ? 3 : 4); ch++)
 				d = std::max(d, std::abs(int(ref.rgba[px + ch]) - int(test.rgba[px + ch])));
 			maxDelta = std::max(maxDelta, d);
 			if (d > 0)

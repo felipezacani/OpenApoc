@@ -253,6 +253,10 @@ endforeach()
 add_executable(test_render_conformance test_render_conformance.cpp)
 target_link_libraries(test_render_conformance OpenApoc_Library OpenApoc_Framework)
 target_compile_definitions(test_render_conformance PRIVATE -DUNIT_TEST)
+add_executable(test_render_scenes test_render_scenes.cpp)
+target_link_libraries(test_render_scenes OpenApoc_Library OpenApoc_Framework OpenApoc_GameState
+		OpenApoc_GameUI)
+target_compile_definitions(test_render_scenes PRIVATE -DUNIT_TEST)
 add_executable(test_render_compare test_render_compare.cpp)
 target_link_libraries(test_render_compare OpenApoc_LibLodepng)
 target_include_directories(test_render_compare PRIVATE ${CMAKE_SOURCE_DIR})
@@ -285,6 +289,60 @@ if (OPENAPOC_GPU_TESTS)
 					--pair ${RENDERER}:${OPENAPOC_GPU_TEST_REFERENCE})
 			set_tests_properties(render_compare_${RENDERER} PROPERTIES LABELS gpu
 					FIXTURES_REQUIRED "render_${RENDERER};render_${OPENAPOC_GPU_TEST_REFERENCE}")
+		endif()
+	endforeach()
+endif()
+
+# The scene captures need the full CD and the extracted mods, which CI's minimal CD lacks. Scenes
+# are only comparable between renderers on the same platform: the game's own random numbers come
+# out differently with another C++ library.
+option(OPENAPOC_GPU_SCENE_TESTS "Register the renderer scene tests (needs the full CD)" OFF)
+if (OPENAPOC_GPU_TESTS AND OPENAPOC_GPU_SCENE_TESTS)
+	foreach(RENDERER ${OPENAPOC_GPU_TEST_RENDERERS})
+		set(OUT ${CMAKE_BINARY_DIR}/render/scenes/${RENDERER})
+		file(MAKE_DIRECTORY ${OUT})
+		add_test(NAME render_scenes_${RENDERER} COMMAND test_render_scenes ${OUT}
+				--Framework.Renderers=${RENDERER} --Framework.CD=${CD_PATH}
+				--Framework.Data=${CMAKE_SOURCE_DIR}/data --Game.ModPath=${CMAKE_SOURCE_DIR}/data/mods
+				--Config.File=${OUT}/settings.conf --Framework.Screen.Width=1280
+				--Framework.Screen.Height=720 --Framework.Screen.Mode=windowed
+				--Framework.Screen.ScaleX=100 --Framework.Screen.ScaleY=100
+				--Framework.Screen.AutoScale=0 --Framework.Audio.Mute=1 --Logger.dialogLevel=0
+				--OpenApoc.NewFeature.SeedRng=0)
+		set_tests_properties(render_scenes_${RENDERER} PROPERTIES LABELS gpu
+				FIXTURES_SETUP render_scenes_${RENDERER} ENVIRONMENT "SDL_ASSERT=abort")
+		# A 75% display scale sends the whole frame through the linear scale pass
+		set(OUT ${CMAKE_BINARY_DIR}/render/scenes_scaled/${RENDERER})
+		file(MAKE_DIRECTORY ${OUT})
+		add_test(NAME render_scenes_scaled_${RENDERER} COMMAND test_render_scenes ${OUT}
+				main_menu,city --Framework.Renderers=${RENDERER} --Framework.CD=${CD_PATH}
+				--Framework.Data=${CMAKE_SOURCE_DIR}/data --Game.ModPath=${CMAKE_SOURCE_DIR}/data/mods
+				--Config.File=${OUT}/settings.conf --Framework.Screen.Width=1280
+				--Framework.Screen.Height=720 --Framework.Screen.Mode=windowed
+				--Framework.Screen.ScaleX=75 --Framework.Screen.ScaleY=75
+				--Framework.Screen.AutoScale=0 --Framework.Audio.Mute=1 --Logger.dialogLevel=0
+				--OpenApoc.NewFeature.SeedRng=0)
+		set_tests_properties(render_scenes_scaled_${RENDERER} PROPERTIES LABELS gpu
+				FIXTURES_SETUP render_scenes_${RENDERER} ENVIRONMENT "SDL_ASSERT=abort")
+	endforeach()
+	foreach(RENDERER ${OPENAPOC_GPU_TEST_RENDERERS})
+		if (NOT "${RENDERER}" STREQUAL "${OPENAPOC_GPU_TEST_REFERENCE}")
+			add_test(NAME render_scenes_compare_${RENDERER} COMMAND test_render_compare
+					${CMAKE_BINARY_DIR}/render/scenes/${OPENAPOC_GPU_TEST_REFERENCE}
+					${CMAKE_BINARY_DIR}/render/scenes/${RENDERER} --ignore-alpha
+					--allow ${CMAKE_CURRENT_SOURCE_DIR}/render_known_differences.txt
+					--pair ${RENDERER}:${OPENAPOC_GPU_TEST_REFERENCE})
+			set_tests_properties(render_scenes_compare_${RENDERER} PROPERTIES LABELS gpu
+					FIXTURES_REQUIRED
+					"render_scenes_${RENDERER};render_scenes_${OPENAPOC_GPU_TEST_REFERENCE}")
+			add_test(NAME render_scenes_scaled_compare_${RENDERER} COMMAND test_render_compare
+					${CMAKE_BINARY_DIR}/render/scenes_scaled/${OPENAPOC_GPU_TEST_REFERENCE}
+					${CMAKE_BINARY_DIR}/render/scenes_scaled/${RENDERER} --ignore-alpha
+					--allow ${CMAKE_CURRENT_SOURCE_DIR}/render_known_differences.txt
+					--pair ${RENDERER}:${OPENAPOC_GPU_TEST_REFERENCE})
+			set_tests_properties(render_scenes_scaled_compare_${RENDERER} PROPERTIES LABELS gpu
+					FIXTURES_REQUIRED
+					"render_scenes_${RENDERER};render_scenes_${OPENAPOC_GPU_TEST_REFERENCE}")
 		endif()
 	endforeach()
 endif()

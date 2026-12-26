@@ -271,6 +271,12 @@ void Framework::run(sp<Stage> initialStage)
 
 	bool frame_time_limited_warning_shown = false;
 
+	// Framework.FrameTimeLog: the time from the start of each frame to its present, logged as
+	// average, 99th percentile and worst every 600 frames. Vsync waits count, so measure with
+	// SwapInterval=0.
+	const bool logFrameTimes = Options::frameTimeLog.get();
+	std::vector<float> frameTimesMs;
+
 	while (!p->quitProgram)
 	{
 		auto frame_time_now = std::chrono::steady_clock::now();
@@ -305,29 +311,26 @@ void Framework::run(sp<Stage> initialStage)
 
 		processStageCommands();
 
-		auto surface = p->scaleSurface ? p->scaleSurface : p->defaultSurface;
-		RendererSurfaceBinding b(*this->renderer, surface);
+		if (renderFrame())
 		{
-			this->renderer->clear();
+			SDL_GL_SwapWindow(p->window);
 		}
-		if (!p->ProgramStages.isEmpty())
+		if (logFrameTimes)
 		{
-			p->ProgramStages.current()->render();
-			if (p->toolTipImage)
+			frameTimesMs.push_back(std::chrono::duration<float, std::milli>(
+			                           std::chrono::steady_clock::now() - frame_time_now)
+			                           .count());
+			if (frameTimesMs.size() == 600)
 			{
-				renderer->draw(p->toolTipImage, p->toolTipPosition);
-			}
-			this->cursor->render();
-			if (p->scaleSurface)
-			{
-				RendererSurfaceBinding scaleBind(*this->renderer, p->defaultSurface);
-				this->renderer->clear();
-				this->renderer->drawScaled(p->scaleSurface, {0, 0}, p->windowSize);
-			}
-			{
-				this->renderer->flush();
-				this->renderer->newFrame();
-				SDL_GL_SwapWindow(p->window);
+				float total = 0;
+				for (auto t : frameTimesMs)
+					total += t;
+				std::sort(frameTimesMs.begin(), frameTimesMs.end());
+				LogInfo("Frame time over 600 frames: average {0:.2f} ms, 99th percentile {1:.2f} "
+				        "ms, worst {2:.2f} ms ({3})",
+				        total / frameTimesMs.size(), frameTimesMs[593], frameTimesMs.back(),
+				        renderer->getName());
+				frameTimesMs.clear();
 			}
 		}
 		if (frameCount && frame == frameCount)
@@ -336,6 +339,34 @@ void Framework::run(sp<Stage> initialStage)
 			p->quitProgram = true;
 		}
 	}
+}
+
+bool Framework::renderFrame()
+{
+	auto surface = p->scaleSurface ? p->scaleSurface : p->defaultSurface;
+	RendererSurfaceBinding b(*this->renderer, surface);
+	{
+		this->renderer->clear();
+	}
+	if (p->ProgramStages.isEmpty())
+	{
+		return false;
+	}
+	p->ProgramStages.current()->render();
+	if (p->toolTipImage)
+	{
+		renderer->draw(p->toolTipImage, p->toolTipPosition);
+	}
+	this->cursor->render();
+	if (p->scaleSurface)
+	{
+		RendererSurfaceBinding scaleBind(*this->renderer, p->defaultSurface);
+		this->renderer->clear();
+		this->renderer->drawScaled(p->scaleSurface, {0, 0}, p->windowSize);
+	}
+	this->renderer->flush();
+	this->renderer->newFrame();
+	return true;
 }
 
 void Framework::processStageCommands()

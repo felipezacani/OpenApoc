@@ -26,3 +26,10 @@ GL_2_0:GLES_3_0 lines_1 lines (no half-pixel offset)
 GL_2_0:GLES_3_0 lines_2 lines (no half-pixel offset)
 GL_2_0:GLES_3_0 lines_5 lines (no half-pixel offset)
 GL_2_0:GLES_3_0 draw_order index 0 and lines (a sprite over a half-transparent rectangle, and a line)
+
+# Scenes (test_render_scenes), compared on colour only (--ignore-alpha). Found by looking at each
+# difference picture: every one is a line drawn with drawLine, half a pixel off (see "lines").
+GL_2_0:GLES_3_0 main_menu lines (the buttons' frame lines)
+GL_2_0:GLES_3_0 city_strategy lines (the outline of the iso view on the city map)
+GL_2_0:GLES_3_0 vehicle_equip lines (corner pixels of the equipment slot boxes)
+GL_2_0:GLES_3_0 ground_arena_strategy lines (the outline of the iso view on the battle map)

@@ -7,6 +7,7 @@
 #include "library/sp.h"
 #include "library/strings.h"
 #include "library/vec.h"
+#include <algorithm>
 #include <list>
 #include <map>
 #include <queue>

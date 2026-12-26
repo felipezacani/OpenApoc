@@ -88,6 +88,9 @@ class Framework
 	void stageQueueCommand(const StageCmd &cmd);
 	// Carries out the queued stage commands, including those they queue in turn
 	void processStageCommands();
+	// Draws one frame of the current stage (with the tooltip, the cursor and the scale pass) into
+	// the default surface, ready to present. False if there is no stage to draw.
+	bool renderFrame();
 
 	ApocCursor &getCursor();
 

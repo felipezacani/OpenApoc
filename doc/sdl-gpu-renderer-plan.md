@@ -86,7 +86,10 @@ The new renderer has to reproduce all of this. It was read from
 - **Checked on this Mac (2026-12-25 spike):**
   - SDL 3.4.20 offers Metal and Vulkan; Metal is picked.
   - Claiming works on a window with or without the OpenGL flag.
-  - R8 integer and R8 unorm texture arrays can be sampled; RGBA8 can be a render target.
+  - R8 unorm texture arrays can be sampled; RGBA8 can be a render target.
+  - **Integer formats (R8 uint) can't be sampled.** SDL refuses a texture with both an integer
+    format and sampler use (an assertion), even though `SDL_GPUTextureSupportsFormat` says yes. So
+    paletted pages are R8 unorm (3.4).
   - The swapchain is B8G8R8A8, with vsync and immediate present (no mailbox).
   - **Once a window has been claimed, no OpenGL context can be made on it, even after it is
     released.** So the fallback to OpenGL has to destroy the window and make a new one with the
@@ -138,8 +141,10 @@ The new renderer has to reproduce all of this. It was read from
   - The store operation is always `STORE`, because surface contents must last (section 2).
 - **Textures.**
   - Sheet pages: 4096 x 4096 two-dimensional arrays, packed with the same `stb_rect_pack` rules and
-    limits as GLES. R8 integer pages are read with `texelFetch` (the GLES path, ported line for
-    line); RGBA8 pages hold RGB images.
+    limits as GLES. Paletted pages are R8 unorm, read with `texelFetch` (the GLES path, ported
+    line for line); the shader turns the value back into the index with
+    `uint(round(v * 255.0))`, which is exact for every index because unorm stores n / 255. RGBA8
+    pages hold RGB images.
   - Palettes: 256 x 1 RGBA8.
   - Images over 256 x 256: their own texture.
   - Surfaces: RGBA8 with colour-target and sampler use.
@@ -174,6 +179,11 @@ The new renderer has to reproduce all of this. It was read from
   present. SDL frees a released texture only once the GPU is done with it, but its release
   functions don't say they are thread-safe, so they are only called on the render thread.
 - `renderer_dead` works as in the GL renderers: after the device is gone, destructors do nothing.
+- The renderer also keeps a registry of every GPU object it has made (textures, buffers, transfer
+  buffers, samplers, pipelines). At destruction it waits for the GPU and releases all that are
+  still alive, including those of images that outlive the renderer, before it destroys the
+  device. The Vulkan validation layer reports every object left alive at device destruction
+  (the spike showed it), and those reports fail the CI job.
 - Debug builds keep live counts (textures, sheet pages, buffers, transfer chunks) and log them every
   60 seconds and at shutdown, for the soak test (4.7).
 
@@ -221,7 +231,7 @@ gate checks that.
 
 ## 4. The safety net
 
-### 4.1 Conformance suite (`tests/render/test_render_conformance.cpp`)
+### 4.1 Conformance suite (`tests/test_render_conformance.cpp`)
 
 A program that opens a window with the renderer it is given (`--Framework.Renderers=…`). It runs
 a fixed list of cases, each drawing into its own 128 x 128 surface (some into the default surface),
@@ -241,7 +251,7 @@ needed. About 60 cases:
 | Lifetime | images and palettes destroyed on a worker thread during a frame; an image destroyed after the renderer |
 | Default surface | the framework's scale pass (`scaleSurface` drawn linear onto the default surface); read-back orientation |
 
-### 4.2 Scene suite (`tests/render/render_scenes.cpp`)
+### 4.2 Scene suite (`tests/test_render_scenes.cpp`)
 
 A program that loads the real game data and the minimal CD (CI already downloads it). It creates
 stages directly, runs a fixed number of `update()` calls and one `render()` with no frame limiter,
@@ -269,7 +279,7 @@ About 20 scenes:
 **Determinism gate:** each scene run twice on the same renderer must give identical files. A
 scene that fails this is fixed (for example by pinning the time source) before it counts.
 
-### 4.3 Comparison (`tests/render/image_compare.cpp`)
+### 4.3 Comparison (`tests/test_render_compare.cpp`)
 
 - Compares two PNG folders case by case.
 - **Exact match by default.**
@@ -291,6 +301,11 @@ scene that fails this is fixed (for example by pinning the time source) before i
   - **any validation-layer message fails the job;**
   - runs on every push, so a later change that breaks the GPU renderer is caught too. The
     existing headless job is unchanged.
+  - **As built (phase 1):** CI runs the conformance suite only. The scene suite needs the full CD
+    and the extracted mods, which CI's minimal CD lacks, so it runs locally (Mac, and the Linux
+    container). Scenes are compared only between renderers on the same platform: a new game comes
+    out differently with another C++ library (the first base is in another place), because the
+    standard random distributions differ.
 - **Locally on the Mac:** both suites on `GL_2_0` and `SDL_GPU` (Metal, with `MTL_DEBUG_LAYER=1`),
   compared the same way. An arm64 Linux container with Mesa runs the CI job's comparison locally,
   including `GLES_3_0`, which this Mac can't run natively.
@@ -372,7 +387,7 @@ passed, and the result is recorded in section 8.
 ### Phase 0: spike and tools (no game change)
 
 1. Spike program in scratch (part done 2026-12-25, see 3.2):
-   - render an R8 integer texture-array sprite with a palette, using the exact blend state, into an
+   - render an R8 texture-array sprite with a palette, using the exact blend state, into an
      RGBA8 texture;
    - read it back;
    - present it;
@@ -499,7 +514,71 @@ expected failures and must be cleared by the end of the phase.
 Filled in as the work goes: known differences (4.5), baseline and final performance numbers,
 tolerances granted and why, checklist results, and each phase's gate result with its commit.
 
-*(empty)*
+### Phase 0 (2026-12-25): passed
+
+- Spike (scratch, not in the repo): a paletted R8 texture-array sprite with the game's blend
+  state, drawn into an RGBA8 texture, read back and presented. Metal on this Mac: identical to the
+  expected picture. Vulkan on lavapipe in the Linux container: at most 1 off per channel, and the
+  validation layer silent once every object was released before the device (3.6).
+- Facts found: integer textures can't be sampled (3.2, 3.4); a claimed window can't get an OpenGL
+  context (3.2); no mailbox present mode on Metal.
+- Tools: glslang 16.7, spirv-tools and spirv-cross from Homebrew; SDL_shadercross built from
+  commit 45ffcfb (DXC off) in a tools folder outside the repo. Shaders compiled
+  GLSL → SPIR-V → MSL and SDL accepted both.
+- Container: Ubuntu 24.04 arm64 with Mesa llvmpipe and lavapipe, Xvfb, the Vulkan validation
+  layers, CMake 3.31 and SDL 3.4.22 built from source. It runs `GLES_3_0`, `GL_2_0` and Vulkan.
+
+### Phase 1 (2026-12-25): safety net
+
+**Bugs found in today's renderers and fixed** (commit 4aed6b83):
+- `GL_2_0` read-back asked for more rows than the buffer held (wrong height in `glReadPixels`).
+- `GLES_3_0` read-back read the window, not the surface asked for.
+- `GL_2_0` never restored the previous framebuffer binding after binding a surface.
+
+**Found, not fixed (the GPU renderer must not crash on it):** `GL_2_0` crashes on
+`setPalette(nullptr)`. The game never does it, because `Framework::run` sets a palette before the
+first frame; the test programs do the same.
+
+**Conformance suite:** 47 cases. Each renderer gives byte-identical pictures run after run.
+Tolerances, by kind:
+- rounding (1 per channel): tinted images, RGB over opaque and half-alpha destinations, a palette
+  with alpha, a mixed batch;
+- linear filtering (4 per channel): linear scaling and rotation of RGB images and surfaces, the
+  scale pass;
+- ties (a number of pixels): draws at exactly half a pixel and uneven nearest scaling, where GPUs
+  may pick either neighbour.
+
+**Known differences, `GL_2_0` against `GLES_3_0`** (tests/render_known_differences.txt):
+- index 0: GLES discards it, GL2 draws it as colour 0 (transparent black), which changes the
+  destination's alpha: `pal_over_half_alpha`, the surface cases drawn over content;
+- rotation: GL2 draws no rotated paletted images and no rotated surfaces: `pal_rotated_*`,
+  `surface_rotated` (in the game: the loading screen spinner);
+- lines: GLES offsets lines by half a pixel, GL2 doesn't, and this Mac's core profile draws wide
+  lines 1 pixel wide: `lines_1/2/5`, `draw_order`, and in the scenes the button frames on the main
+  menu, the view outline on both strategy maps and the corners of the vehicle equipment slots.
+
+**Scene suite:** 18 scenes at 1280 x 720, plus the main menu and city at 75% scale: main menu,
+loading screen, three intro video frames, city (300 updates at the fastest speed), city at
+night, the alien dimension, city strategy view, message box over the city, base, research,
+Ufopaedia, vehicle and agent equipment, the vehicle and ground arenas, and the battle strategy
+view. Byte-identical run after run on the Mac and in the container. Whole frames are compared on
+colour only, because the window never shows the default surface's alpha (renderers leave
+different alpha there). The intro frames moved from 1/100/400 to 250/400/700, because the first
+ones are black. Tooltips and the city switch screen are not captured (both depend on the clock).
+
+**Frame-time baseline**, `GL_2_0` on this Mac (Apple Silicon), 1280 x 720, `SwapInterval=0`, no
+frame cap, `Framework.FrameTimeLog=1`, 600-frame windows after the first:
+- ground arena: average 1.35-1.46 ms, 99th percentile 3.6-4.0 ms, worst 4.8 ms;
+- vehicle arena (city): average 0.15-1.16 ms, 99th percentile 0.35-5.8 ms, worst 6.1 ms (the
+  lower numbers are from after the fight, with fewer craft and projectiles).
+Both are well inside 8.3 ms, so 120 frames a second already fits on `GL_2_0` here.
+
+**CI:** new workflow `.github/workflows/gpu.yml` (conformance on `GLES_3_0` and `GL_2_0`,
+compared against the known differences). Dry run in the container with the workflow's exact
+flags and the minimal CD: passed. Making it build on Linux needed two missing includes
+(`<memory>` in the serialisation generator, `<algorithm>` in `vehicletype.h`). The fork's last
+recorded CI runs (2026-12-07) stopped earlier, at configure, on SDL's X11 dependency (fixed
+2026-12-23), and no run is recorded since, so these errors had not been seen.
 
 ## 9. After this plan
 

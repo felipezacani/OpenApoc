@@ -1,0 +1,57 @@
+name: GPU
+
+# Renderer conformance: every renderer draws the same cases (tests/test_render_conformance.cpp) and
+# is compared pixel by pixel with GLES_3_0, allowing only tests/render_known_differences.txt. Runs
+# on Mesa's software drivers (llvmpipe for OpenGL, lavapipe for Vulkan) under Xvfb, so it needs no
+# GPU. See doc/sdl-gpu-renderer-plan.md, section 4.4.
+
+on: [push, pull_request]
+
+jobs:
+  render:
+    runs-on: ubuntu-24.04
+
+    steps:
+    - uses: actions/checkout@main
+      with:
+        submodules: recursive
+
+    - name: Download minimal cd image
+      run: wget http://s2.jonnyh.net/pub/cd_minimal.iso.xz -O $GITHUB_WORKSPACE/data/cd.iso.xz
+
+    - name: Extract minimal cd image
+      run: xz -d $GITHUB_WORKSPACE/data/cd.iso.xz
+
+    - name: Install dependencies
+      run: |
+        sudo apt-get update
+        sudo apt-get install libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxi-dev libxss-dev libxtst-dev libwayland-dev libxkbcommon-dev libegl-dev libgl-dev libasound2-dev libpulse-dev cmake build-essential git libunwind8-dev libvorbis-dev ninja-build gcc-14 g++-14 xvfb xauth mesa-vulkan-drivers libvulkan1 vulkan-validationlayers libgl1-mesa-dri libglx-mesa0
+
+    - name: Build and install SDL3
+      # Ubuntu 24.04 does not package SDL3, so build a release from source
+      env:
+        SDL3_TAG: release-3.4.22
+      run: |
+        git clone --depth 1 --branch ${SDL3_TAG} https://github.com/libsdl-org/SDL.git ${{runner.workspace}}/SDL3
+        cmake -S ${{runner.workspace}}/SDL3 -B ${{runner.workspace}}/SDL3/build -GNinja -DCMAKE_BUILD_TYPE=Release -DSDL_TESTS=OFF -DSDL_EXAMPLES=OFF
+        cmake --build ${{runner.workspace}}/SDL3/build
+        sudo cmake --install ${{runner.workspace}}/SDL3/build
+        sudo ldconfig
+
+    - name: Configure CMake
+      run: CC=gcc-14 CXX=g++-14 cmake -S $GITHUB_WORKSPACE -B ${{runner.workspace}}/build -GNinja -DCMAKE_BUILD_TYPE=Release -DUSE_PCH=ON -DBUILD_LAUNCHER=OFF -DEXTRACT_DATA=OFF -DOPENAPOC_GPU_TESTS=ON
+
+    - name: Build the renderer tests
+      run: cmake --build ${{runner.workspace}}/build --target test_render_conformance test_render_compare
+
+    - name: Run the renderer tests
+      working-directory: ${{runner.workspace}}/build
+      # Errors go to the log only (--Logger.dialogLevel=0 in the tests); any failed case fails the job
+      run: xvfb-run -a -s "-screen 0 1280x720x24" ctest -L gpu --output-on-failure
+
+    - name: Keep the pictures
+      if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: render-conformance
+        path: ${{runner.workspace}}/build/render
