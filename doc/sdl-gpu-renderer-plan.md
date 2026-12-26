@@ -580,10 +580,16 @@ flags and the minimal CD: passed. Making it build on Linux needed two missing in
 recorded CI runs (2026-12-07) stopped earlier, at configure, on SDL's X11 dependency (fixed
 2026-12-23), and no run is recorded since, so these errors had not been seen.
 
-**Found while building phase 2, not yet fixed:** `Framework.SwapInterval` has never had an effect
-with SDL3. `displayInitialise` calls `SDL_GL_SetSwapInterval` before the OpenGL context exists,
-and SDL refuses that ("No OpenGL context has been made current"). The driver's default applies:
-0 (no vsync) on this Mac, so `SwapInterval=1` never turned vsync on.
+**Found while building phase 2, fixed after its gate:** `Framework.SwapInterval` had never had an
+effect with SDL3. `displayInitialise` called `SDL_GL_SetSwapInterval` before the OpenGL context
+existed, and SDL refuses that ("No OpenGL context has been made current"). The driver's default
+applied: 0 (no vsync) on this Mac, so `SwapInterval=1` never turned vsync on. It is now set once
+the context is current, with a warning if the driver refuses the value. The default (0) behaves
+as before here; on a driver whose default is vsync, the default setting now really means no
+vsync, as the option says. With `SwapInterval=1` on this Mac, each swap waits for the display;
+while the display sleeps that wait is long (about a frame a second), and since the game updates
+once per frame, the game crawls too. Measuring vsync pacing at 60 and 120 Hz therefore needs the
+display awake (4.6, 4.9).
 
 ### Phase 2 (2026-12-25): framework seam
 

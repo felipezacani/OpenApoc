@@ -755,8 +755,6 @@ static void setGLAttributes()
 	SDL_GL_SetAttribute(SDL_GL_BLUE_SIZE, 8);
 	SDL_GL_SetAttribute(SDL_GL_ALPHA_SIZE, 8);
 	SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER, 1);
-
-	SDL_GL_SetSwapInterval(Options::swapInterval.get());
 }
 
 // Makes the game's window with the size, display and screen mode from the options, adding
@@ -948,6 +946,12 @@ void Framework::displayInitialise()
 				continue;
 			}
 			SDL_GL_MakeCurrent(p->window, p->context); // for good measure?
+			// Needs the current context: SDL refuses it before
+			if (!SDL_GL_SetSwapInterval(Options::swapInterval.get()))
+			{
+				LogWarning("Cannot set swap interval {0}: {1}", Options::swapInterval.get(),
+				           SDL_GetError());
+			}
 		}
 		Renderer *r = rendererFactory->second->create(p->window);
 		if (!r)
