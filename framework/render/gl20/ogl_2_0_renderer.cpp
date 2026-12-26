@@ -4,6 +4,7 @@
 #include "framework/renderer.h"
 #include "framework/renderer_interface.h"
 #include "library/sp.h"
+#include <algorithm>
 #include <array>
 #include <atomic>
 #include <glm/gtx/rotate_vector.hpp>
@@ -11,6 +12,7 @@
 #include <memory>
 #include <mutex>
 #include <thread>
+#include <vector>
 
 /* Workaround MSVC not liking int64_t being defined here and in allegro */
 #define GLEXT_64_TYPES_DEFINED
@@ -526,16 +528,25 @@ class BindFramebuffer
 {
 	BindFramebuffer(const BindFramebuffer &) = delete;
 
+	GLuint prevID = 0;
+	GLuint id;
+
   public:
-	BindFramebuffer(GLuint id)
+	BindFramebuffer(GLuint id) : id(id)
 	{
-		GLuint prevID;
 		gl20::GetIntegerv(gl20::FRAMEBUFFER_BINDING_EXT, reinterpret_cast<GLint *>(&prevID));
 		if (prevID == id)
 		{
 			return;
 		}
 		gl20::BindFramebufferEXT(gl20::FRAMEBUFFER_EXT, id);
+	}
+	~BindFramebuffer()
+	{
+		if (prevID != id)
+		{
+			gl20::BindFramebufferEXT(gl20::FRAMEBUFFER_EXT, prevID);
+		}
 	}
 };
 
@@ -560,15 +571,25 @@ class FBOData : public RendererImageData
 		BindFramebuffer f(this->fbo);
 
 		RGBImageLock l(img);
-		// Foiled once again by inverted y! Read in each line bottom->top writing top->bottom in the
-		// image
-		uint8_t *imgPos = reinterpret_cast<uint8_t *>(l.getData());
-		unsigned imgStride = size.x * 4;
-		for (int y = 0; y < size.y; y++)
+		const unsigned int width = static_cast<unsigned int>(size.x);
+		const unsigned int height = static_cast<unsigned int>(size.y);
+		const unsigned int stride = width * 4;
+		uint8_t *data = reinterpret_cast<uint8_t *>(l.getData());
+		gl20::PixelStorei(gl20::PACK_ALIGNMENT, 1);
+		gl20::ReadPixels(0, 0, width, height, gl20::RGBA, gl20::UNSIGNED_BYTE, data);
+		// A surface is drawn top row first (flipY is off for it), so its rows are already in image
+		// order. The window's framebuffer is drawn flipped, so its rows are reversed.
+		if (this->fbo == 0)
 		{
-			gl20::ReadPixels(0, size.y - 1 - y, size.x, size.y - y, gl20::RGBA, gl20::UNSIGNED_BYTE,
-			                 imgPos);
-			imgPos += imgStride;
+			std::vector<uint8_t> row(stride);
+			for (unsigned int y = 0; y < height / 2; y++)
+			{
+				uint8_t *top = data + y * stride;
+				uint8_t *bottom = data + (height - 1 - y) * stride;
+				std::copy(top, top + stride, row.begin());
+				std::copy(bottom, bottom + stride, top);
+				std::copy(row.begin(), row.end(), bottom);
+			}
 		}
 
 		return img;

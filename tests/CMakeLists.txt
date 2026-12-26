@@ -244,3 +244,47 @@ foreach(SRC ${OG_TESTS})
 			${CMAKE_SOURCE_DIR}/data/mods/base/base_gamestate
 			--Framework.CD=${CD_PATH} --Framework.Data=${CMAKE_SOURCE_DIR}/data)
 endforeach()
+
+# Renderer conformance (doc/sdl-gpu-renderer-plan.md, section 4). Both programs are always built.
+# Their tests open a window and need a GPU or a software driver, so they are only registered when
+# OPENAPOC_GPU_TESTS is on; they carry the label "gpu". Each renderer in
+# OPENAPOC_GPU_TEST_RENDERERS draws the cases, and every one other than the reference is compared
+# with the reference, allowing only the differences listed in render_known_differences.txt.
+add_executable(test_render_conformance test_render_conformance.cpp)
+target_link_libraries(test_render_conformance OpenApoc_Library OpenApoc_Framework)
+target_compile_definitions(test_render_conformance PRIVATE -DUNIT_TEST)
+add_executable(test_render_compare test_render_compare.cpp)
+target_link_libraries(test_render_compare OpenApoc_LibLodepng)
+target_include_directories(test_render_compare PRIVATE ${CMAKE_SOURCE_DIR})
+
+option(OPENAPOC_GPU_TESTS "Register the renderer tests, which need a display" OFF)
+set(OPENAPOC_GPU_TEST_REFERENCE "GLES_3_0" CACHE STRING "Renderer the others are compared with")
+set(OPENAPOC_GPU_TEST_RENDERERS "GLES_3_0;GL_2_0" CACHE STRING "Renderers the GPU tests run")
+if (OPENAPOC_GPU_TESTS)
+	foreach(RENDERER ${OPENAPOC_GPU_TEST_RENDERERS})
+		set(OUT ${CMAKE_BINARY_DIR}/render/conformance/${RENDERER})
+		file(MAKE_DIRECTORY ${OUT})
+		add_test(NAME render_conformance_${RENDERER} COMMAND test_render_conformance ${OUT}
+				--Framework.Renderers=${RENDERER} --Framework.CD=${CD_PATH}
+				--Framework.Data=${CMAKE_SOURCE_DIR}/data --Config.File=${OUT}/settings.conf
+				--Framework.Screen.Width=1280 --Framework.Screen.Height=720
+				--Framework.Screen.Mode=windowed --Framework.Screen.ScaleX=100
+				--Framework.Screen.ScaleY=100 --Framework.Screen.AutoScale=0
+				--Framework.Audio.Mute=1 --Logger.dialogLevel=0)
+		# Errors go to the log only: no dialog may wait for a click, and an SDL assertion fails
+		# the test instead of asking
+		set_tests_properties(render_conformance_${RENDERER} PROPERTIES LABELS gpu
+				FIXTURES_SETUP render_${RENDERER} ENVIRONMENT "SDL_ASSERT=abort")
+	endforeach()
+	foreach(RENDERER ${OPENAPOC_GPU_TEST_RENDERERS})
+		if (NOT "${RENDERER}" STREQUAL "${OPENAPOC_GPU_TEST_REFERENCE}")
+			add_test(NAME render_compare_${RENDERER} COMMAND test_render_compare
+					${CMAKE_BINARY_DIR}/render/conformance/${OPENAPOC_GPU_TEST_REFERENCE}
+					${CMAKE_BINARY_DIR}/render/conformance/${RENDERER}
+					--allow ${CMAKE_CURRENT_SOURCE_DIR}/render_known_differences.txt
+					--pair ${RENDERER}:${OPENAPOC_GPU_TEST_REFERENCE})
+			set_tests_properties(render_compare_${RENDERER} PROPERTIES LABELS gpu
+					FIXTURES_REQUIRED "render_${RENDERER};render_${OPENAPOC_GPU_TEST_REFERENCE}")
+		endif()
+	endforeach()
+endif()

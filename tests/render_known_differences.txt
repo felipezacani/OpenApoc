@@ -1,0 +1,28 @@
+# Known differences between renderers in the renderer conformance cases (test_render_compare).
+# One per line: <checked renderer>:<reference renderer> <case> <reason>
+# See doc/sdl-gpu-renderer-plan.md, sections 4.5 and 8. Every line needs a reason found in the
+# renderers' code, not a guess.
+
+# GL_2_0 against GLES_3_0. Causes, from the two renderers' code:
+# - index 0: GL_2_0's palette shader does not discard index 0; it blends palette colour 0, which
+#   is transparent black. Colour is unchanged, but the alpha blend (src.a * src.a + dst.a * dst.a)
+#   squares the destination's alpha under every hole: half-transparent areas become a quarter.
+#   GLES_3_0 discards index 0 and leaves the destination alone.
+# - rotation: GL_2_0's drawRotated draws only RGB images ("Unsupported image type" for paletted
+#   images and surfaces). The loading screen's spinner is a rotated image.
+# - lines: GLES_3_0 adds 0.5 to both ends of a line (pixel centres); GL_2_0 does not, so its lines
+#   sit half a pixel up and left and rasterise onto different pixels.
+GL_2_0:GLES_3_0 pal_over_half_alpha index 0 (holes over a half-transparent background)
+GL_2_0:GLES_3_0 surface_draw index 0 (sprite holes over the content surface's half-transparent rectangle)
+GL_2_0:GLES_3_0 surface_scaled_nearest index 0 (same content surface)
+GL_2_0:GLES_3_0 surface_scaled_linear index 0 (same content surface)
+GL_2_0:GLES_3_0 surface_kept_between_frames index 0 (same content surface)
+GL_2_0:GLES_3_0 pal_rotated_0 rotation (rotated paletted images are not drawn)
+GL_2_0:GLES_3_0 pal_rotated_45 rotation (rotated paletted images are not drawn)
+GL_2_0:GLES_3_0 pal_rotated_90 rotation (rotated paletted images are not drawn)
+GL_2_0:GLES_3_0 pal_rotated_180 rotation (rotated paletted images are not drawn)
+GL_2_0:GLES_3_0 surface_rotated rotation (rotated surfaces are not drawn)
+GL_2_0:GLES_3_0 lines_1 lines (no half-pixel offset)
+GL_2_0:GLES_3_0 lines_2 lines (no half-pixel offset)
+GL_2_0:GLES_3_0 lines_5 lines (no half-pixel offset)
+GL_2_0:GLES_3_0 draw_order index 0 and lines (a sprite over a half-transparent rectangle, and a line)

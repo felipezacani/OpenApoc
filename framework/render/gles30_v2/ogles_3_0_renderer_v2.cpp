@@ -10,6 +10,7 @@
 #include <list>
 #include <mutex>
 #include <thread>
+#include <vector>
 
 #define GLESWRAP_GLES3
 #include "framework/render/gles30_v2/gleswrap.h"
@@ -777,7 +778,6 @@ class GLSurface final : public RendererImageData
 	~GLSurface() override;
 	sp<Image> readBack() override
 	{
-		BindFramebuffer b(this->fbo_id);
 		auto img = mksp<RGBImage>(this->size);
 
 		// Reset and pixelStorei args to zero padding to match RGBImage.
@@ -791,17 +791,29 @@ class GLSurface final : public RendererImageData
 		gl->PixelStorei(GL::PACK_ALIGNMENT, 1);
 
 		RGBImageLock l(img);
+		const unsigned int stride = this->size.x * 4;
+		uint8_t *data = reinterpret_cast<uint8_t *>(l.getData());
 
-		// Copy the image a row at a time, as OpenGL specifies framebuffer coords to start at the
-		// bottom, but RGBImage assumes it starts at the top
-		for (unsigned int y = 0; y < this->size.y; y++)
+		// glReadPixels reads from the read framebuffer, which setSurface never binds
+		GL::GLint prevRead = 0;
+		gl->GetIntegerv(GL::READ_FRAMEBUFFER_BINDING, &prevRead);
+		gl->BindFramebuffer(GL::READ_FRAMEBUFFER, this->fbo_id);
+		gl->ReadPixels(0, 0, this->size.x, this->size.y, GL::RGBA, GL::UNSIGNED_BYTE, data);
+		gl->BindFramebuffer(GL::READ_FRAMEBUFFER, static_cast<GL::GLuint>(prevRead));
+
+		// A surface is drawn top row first (flip_y is off for it), so its rows are already in image
+		// order. The window's framebuffer is drawn flipped, so its rows are reversed.
+		if (this->fbo_id == 0)
 		{
-			unsigned int row = this->size.y - y - 1;
-			// Assume 4bpp RGBA8888
-			unsigned int stride = this->size.x * 4;
-			char *linePtr = reinterpret_cast<char *>(l.getData());
-			linePtr += (y * stride);
-			gl->ReadPixels(0, row, size.x, row + 1, GL::RGBA, GL::UNSIGNED_BYTE, linePtr);
+			std::vector<uint8_t> row(stride);
+			for (unsigned int y = 0; y < this->size.y / 2; y++)
+			{
+				uint8_t *top = data + y * stride;
+				uint8_t *bottom = data + (this->size.y - 1 - y) * stride;
+				std::copy(top, top + stride, row.begin());
+				std::copy(bottom, bottom + stride, top);
+				std::copy(row.begin(), row.end(), bottom);
+			}
 		}
 		return img;
 	}
