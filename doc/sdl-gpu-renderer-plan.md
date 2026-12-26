@@ -737,6 +737,19 @@ each with a new game). Memory sampled with `footprint`.
   conformance and scenes identical. GLES is left as it is (it is the reference). `GL_2_0`, which
   has no sheets, kept its GPU memory flat (118 MB) over the same 80 battles.
 
+**Manual checklist** (4.9), the items that need no hands, done:
+- `--Framework.Renderers=SDL_GPU:GL_2_0` with the GPU forced to fail (`SDL_GPU_DRIVER=none`):
+  the log says why (`No SDL GPU device: SDL_HINT_GPU_DRIVER none unsupported!`) and the game runs
+  on `GL_2_0`.
+- `SwapInterval=1` on `SDL_GPU`: vsync present mode, 16.65 ms a frame (99th percentile 16.94),
+  the same as `GL_2_0` with vsync (16.67). The main display here is an external 60 Hz one,
+  mirrored onto the built-in 120 Hz screen; immediate mode had been paced at 120 Hz by the
+  compositor. Vsync at 120 Hz needs the 120 Hz screen as the main display.
+- Still needs you: intro and videos, a new game, the city at every speed, base work, an
+  interception, a tactical mission start to finish, an alien dimension mission, saving and
+  loading, the screen modes, minimise and restore mid-battle, moving the window between
+  displays, a screenshot, each scale setting, and quitting from every stage.
+
 
 In this order:
 1. **Smooth motion at 60, 120 Hz and above**: fixed 60 Hz updates with interpolated drawing at the
