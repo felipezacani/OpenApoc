@@ -129,6 +129,36 @@
 						<size width="270" height="16"/>
 					</label>
 				</checkbox>
+				<checkbox id="INTEGERSCALE_TOGGLE">
+					<tooltip text="Scale the picture by whole numbers only, with black bars round it (SDL_GPU renderer)" font="smallset"/>
+					<position x="311" y="336"/>
+					<size width="270" height="16"/>
+					<image>BUTTON_CHECKBOX_FALSE</image>
+					<imagechecked>BUTTON_CHECKBOX_TRUE</imagechecked>
+					<label text="Whole-number scaling">
+						<position x="24" y="0"/>
+						<font>smalfont</font>
+						<size width="270" height="16"/>
+					</label>
+				</checkbox>
+				<checkbox id="HIGHDPI_TOGGLE">
+					<tooltip text="Use the screen's full pixel density, as on Retina screens (SDL_GPU renderer; after a restart)" font="smallset"/>
+					<position x="311" y="356"/>
+					<size width="270" height="16"/>
+					<image>BUTTON_CHECKBOX_FALSE</image>
+					<imagechecked>BUTTON_CHECKBOX_TRUE</imagechecked>
+					<label text="Full pixel density (after a restart)">
+						<position x="24" y="0"/>
+						<font>smalfont</font>
+						<size width="270" height="16"/>
+					</label>
+				</checkbox>
+				<textbutton text="Scale filter: linear" id="BUTTON_SCALE_FILTER">
+					<tooltip text="How the picture is scaled into the window: linear (smooth), nearest (blocky), sharp (whole pixels, smooth edges) or scanlines (sharp, with dark lines as on an old monitor, at twice the size or more). SDL_GPU renderer" font="smallset"/>
+					<font>smalfont</font>
+					<position x="311" y="376"/>
+					<size width="180" height="20"/>
+				</textbutton>
 				<label id="CITYLIST_NAME">
 					<position x="305" y="70"/>
 					<font>smalfont</font>

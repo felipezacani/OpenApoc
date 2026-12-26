@@ -64,6 +64,8 @@ class Renderer
 		Nearest,
 		// Whole pixels, each blended with its neighbours only along its edges
 		SharpBilinear,
+		// Sharp bilinear with the lower half of each row darkened, like a CRT's scanlines
+		Scanlines,
 	};
 	// Draws the frame at displaySize from now on (the default surface becomes that size) and
 	// scales it into the window when presenting. False if the renderer can't (the OpenGL

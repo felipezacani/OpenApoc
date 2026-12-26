@@ -48,6 +48,7 @@
 #include "game/ui/general/loadingscreen.h"
 #include "game/ui/general/mainmenu.h"
 #include "game/ui/general/messagebox.h"
+#include "game/ui/general/moreoptions.h"
 #include "game/ui/general/transactioncontrol.h"
 #include "game/ui/tileview/cityview.h"
 #include "game/ui/tileview/tileview.h"
@@ -470,6 +471,15 @@ std::vector<Scene> buildScenes()
 		    auto state = newGame();
 		    show(mksp<CityView>(state));
 		    show(mksp<UfopaediaView>(state), StageCmd::Command::PUSH);
+		    updates(5);
+		    return true;
+	    });
+	add("more_options",
+	    []()
+	    {
+		    auto state = newGame();
+		    show(mksp<CityView>(state));
+		    show(mksp<MoreOptions>(state), StageCmd::Command::PUSH);
 		    updates(5);
 		    return true;
 	    });

@@ -64,6 +64,9 @@ class Framework
 	bool isShuttingDown();
 
 	void displayInitialise();
+	// Applies Framework.Screen.ScaleFilter and IntegerScale to the renderer and the mouse (at
+	// once with the SDL_GPU renderer; HighDPI takes a new window, so the next start)
+	void applyPresentOptions();
 	void displayShutdown();
 	int displayGetWidth();
 	int displayGetHeight();

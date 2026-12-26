@@ -1523,9 +1523,15 @@ class SDLGPURenderer final : public Renderer
 				    (float)position.x, (float)position.y, (float)size.x, (float)size.y, 0.0f, 1.0f};
 				SDL_SetGPUViewport(pass, &viewport);
 				// A frame shown at its size, or the nearest filter, takes whole pixels; sharp
-				// bilinear blends them in the shader from a linear sample
+				// bilinear blends them in the shader from a linear sample. Scanlines need each
+				// row at least two window pixels high; below that they are sharp bilinear.
 				const bool sameSize = size == source;
-				const bool sharp = !sameSize && this->presentFilter == PresentFilter::SharpBilinear;
+				const bool scanlines = !sameSize &&
+				                       this->presentFilter == PresentFilter::Scanlines &&
+				                       size.y >= 2 * source.y;
+				const bool sharp =
+				    !sameSize && (this->presentFilter == PresentFilter::SharpBilinear ||
+				                  this->presentFilter == PresentFilter::Scanlines);
 				const bool nearest = sameSize || this->presentFilter == PresentFilter::Nearest;
 				SDL_GPUTextureSamplerBinding binding = {
 				    backBuffer->texture, nearest ? this->nearestSampler : this->linearSampler};
@@ -1533,8 +1539,8 @@ class SDLGPURenderer final : public Renderer
 				                           (float)source.y,
 				                           (float)size.x / std::max(1, source.x),
 				                           (float)size.y / std::max(1, source.y),
-				                           sharp ? 1.0f : 0.0f,
-				                           0.0f,
+				                           scanlines ? 2.0f : (sharp ? 1.0f : 0.0f),
+				                           0.4f,
 				                           0.0f,
 				                           0.0f};
 				SDL_BindGPUGraphicsPipeline(pass, this->presentPipeline);

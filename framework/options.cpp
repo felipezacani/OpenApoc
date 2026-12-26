@@ -247,10 +247,11 @@ ConfigOptionBool screenAutoScale(
     "Framework.Screen", "AutoScale",
     tr("Automatically scale up game viewport for modern screens (overrides ScaleX and ScaleY)"),
     false);
-ConfigOptionString screenScaleFilter(
-    "Framework.Screen", "ScaleFilter",
-    tr("How the picture is scaled into the window (SDL_GPU renderer): {linear,nearest,sharp}"),
-    "linear");
+ConfigOptionString
+    screenScaleFilter("Framework.Screen", "ScaleFilter",
+                      tr("How the picture is scaled into the window (SDL_GPU renderer): "
+                         "{linear,nearest,sharp,scanlines}"),
+                      "linear");
 ConfigOptionBool screenIntegerScale(
     "Framework.Screen", "IntegerScale",
     tr("Scale the picture by whole numbers only, with black bars round it (SDL_GPU renderer)"),

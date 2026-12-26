@@ -12,7 +12,9 @@ failed. The default is `SDL_GPU:GLES_3_0:GL_2_0`.
 
 All three draw the same pictures: `SDL_GPU` matches `GLES_3_0` pixel for pixel in the
 conformance suite, and `GL_2_0` differs only in the ways listed in
-`tests/render_known_differences.txt` (lines, mostly). On this project's Mac, `SDL_GPU` draws the
+`tests/render_known_differences.txt` (a few line pixels, index 0, rotation). Since 2026-12-26
+`GL_2_0` draws lines through pixel centres as the others do; before, every line (the main menu's
+button frames among them) sat half a pixel up and left. On this project's Mac, `SDL_GPU` draws the
 busy screens 2.5 to 6 times faster than `GL_2_0` (doc/sdl-gpu-renderer-plan.md, section 8).
 
 ## Choosing one
@@ -44,15 +46,20 @@ renderers draw it into a surface of that size and scale it into the window with 
 These options act on `SDL_GPU` only, all off by default:
 
 - `Framework.Screen.ScaleFilter`: `linear` (the default, as before), `nearest` (whole pixels,
-  blocky at sizes that are not whole multiples), or `sharp` (sharp bilinear: whole pixels,
-  blended only across the window pixel where two meet; crisp without uneven pixel sizes). A frame
-  shown at its own size always takes whole pixels.
+  blocky at sizes that are not whole multiples), `sharp` (sharp bilinear: whole pixels, blended
+  only across the window pixel where two meet; crisp without uneven pixel sizes), or `scanlines`
+  (sharp, with the lower half of each game pixel row darkened by 40%, like an old monitor; only
+  when each row is at least two window pixels high, otherwise sharp). A frame shown at its own
+  size always takes whole pixels. The scanline shader is OpenApoc's own.
 - `Framework.Screen.IntegerScale=1`: the frame is scaled by the largest whole number that fits
   the window (at least once) and centred, with black bars round it. The mouse follows the shown
   frame.
 - `Framework.Screen.HighDPI=1`: the window uses the display's full pixel density (Retina screens).
   The game keeps its size in window points and the frame is scaled up to the pixels, so with
   `nearest` or `sharp` it is sharp instead of blurred by the system's scaling.
+
+The filter and whole-number scaling can also be set in the game (More Options, right column) and
+apply at once; the pixel density setting there applies at the next start.
 
 For example, pixel-sharp pictures on a Retina Mac: `--Framework.Screen.HighDPI=1
 --Framework.Screen.ScaleFilter=sharp`. A 1280x960 window with `ScaleX` and `ScaleY` at 50 shows
@@ -73,9 +80,6 @@ OpenGL, lavapipe for Vulkan):
 - `ctest -L gpu`. The tests run `SDL_GPU` in debug mode and fail on any validation message.
   For the scaled scenes, `SDL_GPU`'s picture (at the display's size) is scaled to the window's
   in the test with a linear draw, as presenting does.
-- Known: at 960x540 (the scaled scenes), the top and bottom edges of the main menu's Credits and
-  Sound buttons differ between `SDL_GPU` and `GL_2_0` (found 2026-12-26; the same drawn
-  unscaled at that size, so not the scaling; not looked into).
 - `test_present_area` (no display needed, always registered) checks where the frame is shown
   with and without `IntegerScale`.
 - `test_render_scenes --Scenes.Frames=N` times each scene (update, draw, present);

@@ -2294,6 +2294,20 @@ before.
 - **Depends on:** render/sdl-gpu.
 - **Status:** candidate, not opened.
 
+### render/present-options-ui: Scanlines and the display options in the game
+
+- **Scope:** the `scanlines` filter (OpenApoc's own shader), `Framework::applyPresentOptions`,
+  three controls on the More Options screen, the `more_options` render scene.
+- **Depends on:** render/present-scaling.
+- **Status:** candidate, not opened.
+
+### render/gl20-line-centres: GL_2_0 draws lines through pixel centres
+
+- **Scope:** one line in `ogl_2_0_renderer.cpp` (`drawLine` adds 0.5, as GLES_3_0 does); three
+  conformance and one scene entry leave `tests/render_known_differences.txt`.
+- **Depends on:** render/gpu-test-suites for the test; the fix alone stands on its own.
+- **Status:** candidate, not opened.
+
 ## Original rules and fixes from the end-to-end work (2026-12-25)
 
 Implemented in five lanes, merged on fork master (merges `36d1f9cb`, `469ae9a7`, `f18b8697`,

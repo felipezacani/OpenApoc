@@ -605,6 +605,6 @@ its own fixed rate ([frame-interpolation-plan.md](frame-interpolation-plan.md)).
 
 Display options of the `SDL_GPU` renderer, all off by default (the original draws a fixed 640x480
 screen; [renderers.md](renderers.md), "Scaling"): `Framework.Screen.ScaleFilter` (`linear`, the
-default, as before; `nearest`; `sharp`, whole pixels blended only where two meet),
+default, as before; `nearest`; `sharp`, whole pixels blended only where two meet; `scanlines`),
 `Framework.Screen.IntegerScale` (whole-number scaling with black bars) and
 `Framework.Screen.HighDPI` (the display's full pixel density).

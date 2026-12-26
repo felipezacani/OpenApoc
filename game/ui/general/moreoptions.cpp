@@ -4,6 +4,7 @@
 #include "forms/graphicbutton.h"
 #include "forms/label.h"
 #include "forms/listbox.h"
+#include "forms/textbutton.h"
 #include "forms/textedit.h"
 #include "forms/ui.h"
 #include "framework/configfile.h"
@@ -576,6 +577,18 @@ void MoreOptions::begin()
 	// Right side
 	menuform->findControlTyped<CheckBox>("MOUSEGRAB_TOGGLE")
 	    ->setChecked(config().getBool("Framework.MouseCapture"));
+	menuform->findControlTyped<CheckBox>("INTEGERSCALE_TOGGLE")
+	    ->setChecked(config().getBool("Framework.Screen.IntegerScale"));
+	menuform->findControlTyped<CheckBox>("HIGHDPI_TOGGLE")
+	    ->setChecked(config().getBool("Framework.Screen.HighDPI"));
+	scaleFilter = config().getString("Framework.Screen.ScaleFilter");
+	updateScaleFilterButton();
+}
+
+void MoreOptions::updateScaleFilterButton()
+{
+	menuform->findControlTyped<TextButton>("BUTTON_SCALE_FILTER")
+	    ->setText(format("Scale filter: {0}", scaleFilter));
 }
 
 void MoreOptions::resetToDefaults()
@@ -620,6 +633,13 @@ void MoreOptions::finish()
 	config().set("Framework.MouseCapture",
 	             menuform->findControlTyped<CheckBox>("MOUSEGRAB_TOGGLE")->isChecked());
 	fw().setMouseGrab();
+	// The display options: filter and scaling at once, the pixel density at the next start
+	config().set("Framework.Screen.IntegerScale",
+	             menuform->findControlTyped<CheckBox>("INTEGERSCALE_TOGGLE")->isChecked());
+	config().set("Framework.Screen.HighDPI",
+	             menuform->findControlTyped<CheckBox>("HIGHDPI_TOGGLE")->isChecked());
+	config().set("Framework.Screen.ScaleFilter", scaleFilter);
+	fw().applyPresentOptions();
 	saveLists();
 }
 
@@ -646,6 +666,15 @@ void MoreOptions::eventOccurred(Event *e)
 		if (e->forms().RaisedBy->Name == "BUTTON_RESET_DEFAULTS")
 		{
 			resetToDefaults();
+			return;
+		}
+		if (e->forms().RaisedBy->Name == "BUTTON_SCALE_FILTER")
+		{
+			scaleFilter = scaleFilter == "linear"    ? "nearest"
+			              : scaleFilter == "nearest" ? "sharp"
+			              : scaleFilter == "sharp"   ? "scanlines"
+			                                         : "linear";
+			updateScaleFilterButton();
 			return;
 		}
 	}

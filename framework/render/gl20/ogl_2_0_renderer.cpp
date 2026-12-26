@@ -1048,7 +1048,8 @@ class OGL20Renderer : public Renderer
 		if (currentBoundFBO == 0)
 			flipY = true;
 		colourProgram->setUniforms(this->currentSurface->size, flipY, c);
-		Line l(p0, p1, thickness);
+		// Through the pixel centres, as the other renderers draw lines
+		Line l(p0 + Vec2<float>{0.5f, 0.5f}, p1 + Vec2<float>{0.5f, 0.5f}, thickness);
 		l.draw(colourProgram->posLoc);
 	}
 	// These can be called from any thread - e.g. from the Image destructors

@@ -16,6 +16,9 @@ class MoreOptions : public Stage
   private:
 	sp<Form> menuform;
 	sp<GameState> state;
+	// Framework.Screen.ScaleFilter as the screen shows it, saved on leaving
+	UString scaleFilter;
+	void updateScaleFilterButton();
 
 	UString getOptionFullName(const UString &optionSection, const UString &optionName) const;
 

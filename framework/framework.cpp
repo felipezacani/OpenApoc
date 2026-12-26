@@ -1106,6 +1106,17 @@ void Framework::displayInitialise()
 	{
 		p->displaySize = p->windowSize;
 	}
+	applyPresentOptions();
+	this->p->defaultSurface = this->renderer->getDefaultSurface();
+	this->cursor.reset(new ApocCursor(this->data->loadPalette("xcom3/tacdata/tactical.pal")));
+}
+
+void Framework::applyPresentOptions()
+{
+	if (!this->renderer)
+	{
+		return;
+	}
 	p->presentPosition = {0, 0};
 	p->presentSize = p->windowSize;
 
@@ -1118,6 +1129,10 @@ void Framework::displayInitialise()
 	else if (filterName == "sharp")
 	{
 		filter = Renderer::PresentFilter::SharpBilinear;
+	}
+	else if (filterName == "scanlines")
+	{
+		filter = Renderer::PresentFilter::Scanlines;
 	}
 	else if (filterName != "linear")
 	{
@@ -1139,12 +1154,10 @@ void Framework::displayInitialise()
 		LogInfo("Presenting {0} in {1} pixels at {2} of {3}", p->displaySize, size, position,
 		        Vec2<int>{pixelsX, pixelsY});
 	}
-	else if (p->displaySize != p->windowSize)
+	else if (p->displaySize != p->windowSize && !p->scaleSurface)
 	{
 		p->scaleSurface = mksp<Surface>(p->displaySize);
 	}
-	this->p->defaultSurface = this->renderer->getDefaultSurface();
-	this->cursor.reset(new ApocCursor(this->data->loadPalette("xcom3/tacdata/tactical.pal")));
 }
 
 void Framework::displayShutdown()
