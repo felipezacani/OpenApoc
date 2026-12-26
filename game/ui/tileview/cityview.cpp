@@ -4026,6 +4026,13 @@ bool CityView::handleGameStateEvent(Event *e)
 		{
 			baseForm->findControlTyped<Ticker>("NEWS_TICKER")->addMessage(line.text, line.id);
 		}
+	}
+	if (arena)
+	{
+		return true;
+	}
+	if (!gameEvent->message().empty())
+	{
 		switch (gameEvent->type)
 		{
 			case GameEventType::AlienSpotted:

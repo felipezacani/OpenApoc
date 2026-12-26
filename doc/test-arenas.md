@@ -27,6 +27,9 @@ Starting one:
   enemy on the east edge. Every vehicle keeps attacking the nearest vehicle of the other side.
   When one side has nothing left flying or driving, a box says who won; OK goes to the main menu.
 
+Neither arena ever pauses for a game event: messages go to the news ticker only, whatever the
+notification settings say, and the city's reports, research and other screens never open.
+
 The **Sound: On / Off** button in the main menu's bottom-right corner mutes all sound (music and
 effects) without touching the volume levels. The choice is saved in the config file as
 `Framework.Audio.Mute`, so it stays until switched back; `--Framework.Audio.Mute=1` on the command
@@ -100,7 +103,9 @@ their altitude above it.
   `BASE_SKIRMISH` base. Neither exists in the arena, so arena battles skip both, and
   `GameState`'s destructor drops an arena battle instead of finishing it.
 - `CityView` always starts paused (`DEBUG_START_PAUSE` is defined in `cityview.cpp`); the
-  vehicle arena view sets normal speed itself.
+  vehicle arena view sets normal speed itself, and sets `CityView::arena`, which makes
+  `handleGameStateEvent` stop after the ticker. Arena battles skip notification screens through
+  `Battle::arena`.
 - The battle AIs (`BattleAIOriginal`, `AIBlockTactical`, `UnitAIDefault`) skip the player's
   organisation; `Battle::aiControlsPlayer` (not saved) lifts that for arena battles.
 

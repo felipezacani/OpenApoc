@@ -123,6 +123,11 @@ class CityView : public CityTileView
 	void orderAttack(StateRef<Building> building);
 	void orderDisableWeapon(int index, bool disable);
 
+  protected:
+	// A test arena only reports game events in the ticker: it never pauses or opens a screen
+	// for them
+	bool arena = false;
+
   public:
 	CityView(sp<GameState> state);
 	~CityView() override;

@@ -28,8 +28,9 @@ VehicleArenaView::VehicleArenaView(sp<GameState> state, StateRef<Organisation> e
                                    bool aiControlsPlayer)
     : CityView(state), state(state), enemy(enemy), aiControlsPlayer(aiControlsPlayer)
 {
-	// The city view starts paused: the arena fights straight away
+	// The city view starts paused: the arena fights straight away, and never stops for events
 	setUpdateSpeed(CityUpdateSpeed::Speed1);
+	arena = true;
 }
 
 VehicleArenaView::~VehicleArenaView() = default;
