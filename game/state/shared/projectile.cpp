@@ -188,10 +188,12 @@ void Projectile::update(GameState &state, unsigned int ticks)
 	auto newPosition = this->position +
 	                   ((static_cast<float>(ticks) / TICK_SCALE) * this->velocity) / velocityScale;
 
-	// Increase travelled distance; a city projectile ages by the original's step costs
+	// Increase travelled distance by the original's step costs; a battle level is 20 voxels here
+	// and 40 height units in the original (doc/combat-experience-spec.md, projectile range)
 	const bool city = velocityScale == VELOCITY_SCALE_CITY;
-	this->age += city ? cityAge(this->velocity, ticks)
-	                  : glm::length(((float)ticks / TICK_SCALE) * this->velocity);
+	this->age +=
+	    city ? cityAge(this->velocity, ticks)
+	         : cityAge({this->velocity.x, this->velocity.y, this->velocity.z * 2.0f}, ticks);
 
 	// Remove projectile if it's ran out of life or fell off the end of the world
 	auto mapSize = this->tileObject->map.size;

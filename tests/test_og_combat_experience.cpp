@@ -241,24 +241,56 @@ void checkAccrual()
 		return soldier->experience.accuracyHits;
 	};
 	// 12 tiles along x is 288 voxels, 576 steps: 576 / 24 / 8 = 3
-	check(hit(alien, alien, Projectile::Type::Beam, {1.0f, 0.0f, 0.0f}, 288.0f) == 3,
+	check(hit(alien, alien, Projectile::Type::Beam, {1.0f, 0.0f, 0.0f}, 576.0f) == 3,
 	      "a hit after 12 tiles gives 3");
-	check(hit(alien, alien, Projectile::Type::Beam, {1.0f, 0.0f, 0.0f}, 48.0f) == 1,
+	check(hit(alien, alien, Projectile::Type::Beam, {1.0f, 0.0f, 0.0f}, 96.0f) == 1,
 	      "a hit after 2 tiles gives 1");
 	// 12 tiles diagonally: 288 x 3 = 864 steps, 4
-	check(hit(alien, alien, Projectile::Type::Beam, {1.0f, 1.0f, 0.0f}, 288.0f * 1.41421356f) == 4,
+	check(hit(alien, alien, Projectile::Type::Beam, {1.0f, 1.0f, 0.0f}, 864.0f) == 4,
 	      "a diagonal hit after 12 tiles gives 4");
-	check(hit(alien, alien, Projectile::Type::Missile, {1.0f, 0.0f, 0.0f}, 288.0f) == 1,
+	check(hit(alien, alien, Projectile::Type::Missile, {1.0f, 0.0f, 0.0f}, 576.0f) == 1,
 	      "a guided projectile gives a quarter, at least 1");
-	check(hit(alien, alien, Projectile::Type::Missile, {1.0f, 0.0f, 0.0f}, 960.0f) == 2,
+	check(hit(alien, alien, Projectile::Type::Missile, {1.0f, 0.0f, 0.0f}, 1920.0f) == 2,
 	      "a guided projectile after 40 tiles gives 10 / 4 = 2");
-	check(hit(other, alien, Projectile::Type::Beam, {1.0f, 0.0f, 0.0f}, 288.0f) == 0,
+	check(hit(other, alien, Projectile::Type::Beam, {1.0f, 0.0f, 0.0f}, 576.0f) == 0,
 	      "a hit on another unit than the one fired at gives nothing");
-	check(hit(alien, nullptr, Projectile::Type::Beam, {1.0f, 0.0f, 0.0f}, 288.0f) == 0,
+	check(hit(alien, nullptr, Projectile::Type::Beam, {1.0f, 0.0f, 0.0f}, 576.0f) == 0,
 	      "a shot at a tile gives nothing");
 }
 
 // Reaction experience: one per weapon hand for each new target choice (0x68151, 0x681FC)
+void checkFlightAge()
+{
+	// A battle projectile ages by the original's step costs, which its range is compared with: 2 a
+	// voxel along an axis, 1 more for the other horizontal axis, 3 more for height, a level being
+	// 40 height units (20 OpenApoc voxels)
+	auto state = startBattle();
+	const auto size = state->current_battle->map->size;
+	auto fly = [&](Vec3<float> velocity)
+	{
+		const Vec3<float> from = {size.x / 2.0f + 0.5f, size.y / 2.0f + 0.5f, size.z - 0.5f};
+		auto p =
+		    mksp<Projectile>(Projectile::Type::Beam, StateRef<BattleUnit>{}, StateRef<BattleUnit>{},
+		                     Vec3<float>{0.0f, 0.0f, 0.0f}, from, velocity, 0, 1000.0f, 0, 0, 0, 0,
+		                     std::list<sp<Image>>{}, nullptr, StateRef<DoodadType>{},
+		                     StateRef<DamageType>{state.get(), "DAMAGETYPE_STUN"});
+		state->current_battle->map->addObjectToMap(p);
+		state->current_battle->projectiles.insert(p);
+		p->update(*state, TICK_SCALE / 4);
+		return p->age;
+	};
+	auto near = [](float a, float b) { return std::abs(a - b) < 0.01f; };
+	// A quarter of the velocity's length each: 6 voxels along x is 12
+	float age = fly({24.0f, 0.0f, 0.0f});
+	check(near(age, 12.0f), format("6 voxels along x age {0}, expected 12", age));
+	// 6 along x and 6 along y: 12 + 6 = 18
+	age = fly({24.0f, 24.0f, 0.0f});
+	check(near(age, 18.0f), format("6 voxels diagonally age {0}, expected 18", age));
+	// 6 along x and 2.5 down (5 height units): 12 + 15 = 27
+	age = fly({24.0f, 0.0f, -10.0f});
+	check(near(age, 27.0f), format("6 along x and 2.5 down age {0}, expected 27", age));
+}
+
 void checkReactionCounter()
 {
 	auto state = startBattle();
@@ -363,6 +395,7 @@ int main(int argc, char **argv)
 
 	checkGains();
 	checkAccrual();
+	checkFlightAge();
 	checkReactionCounter();
 
 	if (failed)

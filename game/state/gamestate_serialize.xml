@@ -79,6 +79,7 @@
     <member>firstDetection</member>
     <member>nextInvasion</member>
     <member>alienAllOutAttack</member>
+    <member>alienGateTargets</member>
     <member>fuelInPoints</member>
     <member>vehicleSerial</member>
     <member>briefingTexts</member>
@@ -1052,6 +1053,7 @@
     <member>animationFrameCount</member>
     <member>openTicksRemaining</member>
     <member>animationTicksRemaining</member>
+    <member>opening</member>
     <member>doorSound</member>
   </object>
   <object>

@@ -235,3 +235,92 @@ or by walls cannot be shot), #1353 and #1705 (units on or under stairs cannot be
   front: its eye (the boundary between its two tiles) is behind the jamb and the line meets the
   jamb first. That is the original's rule; the checker's doorway runs show 10 of 32 and 33 of 76
   cases clear, as before.
+
+## 6. Settled 2026-12-26: eye shift, muzzle, stairs, reveal and the AI
+
+Read in TACP_GOG. The working notes are in the RE workspace (battle-vision-leftovers-spec.md).
+These rules answer the open questions of sections 4 and 5. None of them is in the fork yet.
+
+### 6.1 The eye shift by the held weapon (`0x240C0`)
+
+- The routine looks at the right hand first. If it holds a weapon (item class 1), that weapon's
+  index picks the offset. Only when the right hand holds no weapon is the left hand tried.
+- The hand that fires does not matter, and the offset is not mirrored for the left hand.
+- The offset (x, y, z, in voxels) comes from a table of 36 weapons by 8 facings (`0x2818BE`) and
+  is added to the eye. Each axis is then clamped into the map.
+- Sight, the terrain pass, firing at a unit or a spot, psionics and the AI's item use all start
+  from this shifted point. The target's end of a ray is never shifted.
+- The table has only four kinds of row (facings north to north-west):
+  - A, pistol-type: Lawpistol, Auto Cannon, Plasma Gun, MiniLauncher, Toxigun.
+    (5,-9,5) (6,-9,5) (9,5,5) (6,9,5) (-5,9,5) (-9,6,5) (-9,-5,5) (-6,-9,5)
+  - B, rifle-type: M4000, Laser Sniper, Heavy Launcher, Stun Grapple, Dimension Destabiliser,
+    Disruptor Gun, Devastator, Power Sword, Brainsucker Launcher, Entropy Launcher, Dimension
+    Missile Launcher.
+    (4,-9,5) (6,-8,5) (9,4,5) (6,8,5) (-4,9,5) (-8,6,5) (-9,-4,5) (-6,-8,5)
+  - C, level with the eye: Tracker Gun, ForceWeb and every alien's built-in weapon.
+    (0,-9,0) (6,-6,0) (9,0,0) (6,6,0) (0,9,0) (-6,6,0) (-9,0,0) (-6,-6,0)
+  - none: grenades, mines, the Boomeroid and the Popper's bomb.
+- So a human holding an A or B gun fires and sees from 30 voxels up standing, 19 kneeling and
+  9 prone. Without a gun the eye is at 25, 14 and 4.
+- **Fork:** the muzzle is the position plus `muzzleZPosition` (32, 22, 16) with no sideways
+  offset, and the eye is not shifted.
+
+### 6.2 Height on stairs (#1705)
+
+- A small unit's height is its level x 40 plus the height of its tile's feature, or of the
+  ground when the tile has no feature (`0x4C1D0`). The value changes in a straight line over a
+  step, from that tile's height to the next one's (`0x1C410`), and is worked out again every
+  tick. A unit in the air is left alone.
+- **Fork:** for a small unit the height on stairs is the same. The edges differ:
+  - the fork takes the higher of ground and feature;
+  - it reads the height as unsigned (the only 255 values are on parts nothing can stand on);
+  - a large unit uses the highest of its four tiles, where the original uses its tile of lowest
+    x and y.
+- **Fork:** `getEyeLocation` and the target end of `calculateVisionToUnit` use the tile's centre
+  and its whole level, so they drop the stair height and the progress through a step. The aim
+  point does use the real height, so a unit on stairs is aimed at higher than it sees or is
+  seen from. This is a likely cause of #1705.
+
+### 6.3 Footprints of eggs and chrysalises
+
+- The footprint routine (`0x4DAA0`) leaves them alone: the footprint comes from the unit record.
+- An egg is 1 x 1 at every facing, as in the fork.
+- A chrysalis is two tiles long. With an odd unit number it faces west and lies along x;
+  with an even one it faces north and lies along y. Its centre is on the line between its tiles.
+- **Fork:** the footprints match, but the fork faces it south, and picks the way it lies by its
+  sprite, not by the unit number.
+
+### 6.4 The turn-based clock (`0x27A0F0`)
+
+- It only ever goes up, by the game speed value, once a frame. Both the main tick and the turn
+  routine's activity loop add to it.
+- The game speed value is 0 while nothing happens, so the clock stands still then. The scan
+  level and the 1.5-second jobs move only while something is going on, in either side's turn.
+- **Fork:** the battle time, and so the scan level, keeps running in turn-based play while
+  nothing happens.
+
+### 6.5 The reveal is the player's alone; what the AI reads instead
+
+- The original keeps revealed blocks per organisation, but only the viewing side's are ever
+  written. The terrain pass returns at once for a unit of any other side (checked: `0x74050`
+  compares the unit's owner with the viewing organisation first).
+- The AI never reads revealed tiles. Where the fork's AI does (`battleaioriginal.cpp`), the
+  original uses:
+  - **A body seen** (`0x72AE0`): once a second, for every unit of every side, a body of another
+    side within 1200, in the cone and in the line of sight makes that side remember the unit as
+    dead.
+  - **Items** (`0x74790`): once a second, for every unit of every side, an item on its tile or
+    within 1200, in the cone and in the line of sight sets that side's "seen" flag on the item.
+    The flag is never cleared. It decides which dropped explosives the AI will set off
+    (`0x8C480`, together with the unit's own line of sight) and which items it picks up
+    (`0x89230`).
+- **Fork:** the reveal runs for every side, at every vision refresh. The AI's body, explosive
+  and pick-up choices read those revealed tiles.
+
+### 6.6 Still open
+
+- Whether other code resets an item's seen flag when it is picked up or dropped again: there are
+  five other writers and one clear, not traced.
+- Which of the game-speed writers run during a player unit's own turn-based action.
+- Whether `0x27A0F0` is saved with the battle.
+- How a destroyed part is held in the map cell, which decides the height left after it.

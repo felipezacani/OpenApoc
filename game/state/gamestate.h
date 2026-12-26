@@ -147,6 +147,9 @@ class GameState : public std::enable_shared_from_this<GameState>
 	// Set by winning the Control Chamber: the next incursion is the aliens' all-out attack
 	// (doc/organisations-spec.md 10.1)
 	bool alienAllOutAttack = false;
+	// The attack building chosen for each gate of the human city when the last wave with an
+	// attack slot came (`0xD5072`, saved as in the original; doc/wave-targets-spec.md 3.1)
+	std::vector<StateRef<Building>> alienGateTargets;
 	// Engines hold fuel in points, 1000 to a unit of stores (doc/city-rules-spec.md 1); older
 	// saves held units and are converted on load
 	bool fuelInPoints = false;
@@ -375,11 +378,10 @@ class GameState : public std::enable_shared_from_this<GameState>
 
 	// Following members are not serialized
 	bool newGame = false;
-	// As in the original, not saved (doc/wave-targets-spec.md 2.2, 3.1): an attack-base UFO of the
-	// current wave has taken a known base (`0xF3C80`); the attack building chosen for each gate
-	// of the human city when the wave came (`0xD5072`); the queued raid on a base (`0x127798`)
+	// As in the original, not saved (doc/wave-targets-spec.md 2.2, doc/organisations-spec.md): an
+	// attack-base UFO of the current wave has taken a known base (`0xF3C80`); the queued raid on
+	// a base (`0x127798`)
 	bool alienWaveTookKnownBase = false;
-	std::vector<StateRef<Building>> alienGateTargets;
 	StateRef<Building> queuedBaseRaidBuilding;
 	StateRef<Organisation> queuedBaseRaidAttacker;
 	uint64_t queuedBaseRaidTicks = 0;

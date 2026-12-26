@@ -50,6 +50,7 @@ const UString &StateObject<BattleDoor>::getId(const GameState &state, const sp<B
 void BattleDoor::setDoorState(GameState &state, bool open)
 {
 	animationTicksRemaining = 0;
+	opening = false;
 	this->open = open;
 	for (auto &s : mapParts)
 	{
@@ -104,8 +105,17 @@ void BattleDoor::update(GameState &state, unsigned int ticks)
 		{
 			animationTicksRemaining -= (int)ticks;
 		}
+		else if (opening)
+		{
+			// Open; the time it stays open starts now
+			animationTicksRemaining = 0;
+			opening = false;
+			openTicksRemaining = TICKS_TO_STAY_OPEN;
+		}
 		else
 		{
+			// Closed at the end of the closing animation (or, in a game saved while a door
+			// opened the old way, open at the end of the opening one)
 			setDoorState(state, !open);
 		}
 	}
@@ -156,10 +166,13 @@ void BattleDoor::update(GameState &state, unsigned int ticks)
 		playDoorSound();
 	}
 
-	// Start opening door if need to
+	// Start opening door if need to: the open part goes in at once and the animation plays over
+	// it (`0x4E1A0`)
 	if (!open && animationTicksRemaining == 0 && shouldStayOpen)
 	{
+		setDoorState(state, true);
 		animationTicksRemaining = animationFrameCount * TICKS_PER_FRAME_MAP_PART;
+		opening = animationTicksRemaining > 0;
 		playDoorSound();
 	}
 }
@@ -168,7 +181,7 @@ int BattleDoor::getAnimationFrame()
 {
 	if (animationTicksRemaining == 0)
 		return -1;
-	if (open)
+	if (open && !opening)
 		return (animationTicksRemaining + TICKS_PER_FRAME_MAP_PART - 1) / TICKS_PER_FRAME_MAP_PART -
 		       1;
 	else

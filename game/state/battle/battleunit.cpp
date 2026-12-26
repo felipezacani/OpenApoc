@@ -3661,14 +3661,11 @@ void BattleUnit::updateMovementFalling(GameState &state, unsigned int &moveTicks
 			newPosition.y = glm::clamp(newPosition.y, 1.0f, mapSize.y - 0.01f);
 			newPosition.z = glm::clamp(newPosition.z, 0.0f, mapSize.z - 1.01f);
 		}
-		// Fell below 0???
-		if (newPosition.z < 0 && !tileObject->map.getTile(newPosition))
+		// The bottom of the map holds a unit that falls through a hole in the lowest level
+		if (newPosition.z < 0.0f)
 		{
-			LogError("Unit at {0} {1} fell off the end of the world!?", newPosition.x,
-			         newPosition.y);
-			die(state, nullptr, false);
-			destroyed = true;
-			return;
+			newPosition.z = 0.0f;
+			landedOnFloor = true;
 		}
 		// Jump goal reached
 		if (launched)
@@ -3957,11 +3954,16 @@ void BattleUnit::updateMovementJumping(GameState &state, unsigned int &moveTicks
 		float distance = glm::length(targetVectorXY);
 		float velocityXY;
 		float velocityZ;
-		calculateVelocityForJump(distance, position.z - goalPosition.z, velocityXY, velocityZ,
+		// The jump takes at least the time of half a tile: a unit almost over its goal would
+		// otherwise need a huge upward speed to rise to it in no time, and flew far above the map
+		const float timedDistance = std::max(distance, 0.5f);
+		calculateVelocityForJump(timedDistance, position.z - goalPosition.z, velocityXY, velocityZ,
 		                         distance > 1.0f);
+		velocityXY *= distance / timedDistance;
+		const Vec3<float> direction =
+		    distance > 0.0f ? targetVectorXY / distance : Vec3<float>{0.0f, 0.0f, 0.0f};
 		velocity =
-		    (glm::normalize(targetVectorXY) * velocityXY + Vec3<float>{0.0f, 0.0f, velocityZ}) *
-		    VELOCITY_SCALE_BATTLE;
+		    (direction * velocityXY + Vec3<float>{0.0f, 0.0f, velocityZ}) * VELOCITY_SCALE_BATTLE;
 	}
 
 	auto jumpTicksRemaining = moveTicksRemaining / (agent->modified_stats.getMovementSpeed() *
@@ -3973,6 +3975,8 @@ void BattleUnit::updateMovementJumping(GameState &state, unsigned int &moveTicks
 		velocity.z -= FALLING_ACCELERATION_UNIT;
 		newPosition += this->velocity / (float)TICK_SCALE / VELOCITY_SCALE_BATTLE;
 	}
+	// The arc of a jump near the top level is cut at the top of the map
+	newPosition.z = std::min(newPosition.z, (float)tileObject->map.size.z - 0.01f);
 	setPosition(state, newPosition);
 }
 
@@ -4493,7 +4497,9 @@ void BattleUnit::updateFiring(GameState &state, sp<AEquipment> &weaponLeft,
 				// Target must be within frontal arc, must have LOF to target
 				if (glm::angle(glm::normalize(targetVector),
 				               glm::normalize(Vec3<float>{facing.x, facing.y, 0})) >= M_PI / 2 ||
-				    !hasLineToPosition(targetPosAdjusted, false, targetUnit))
+				    !hasLineToPosition(targetPosAdjusted, false, targetUnit) ||
+				    (firingWeapon->type->launcher &&
+				     !firingWeapon->canFire(state, targetPosAdjusted)))
 				{
 					// Try firing at unit itself if we can't fire at the leading point
 					targetPosAdjusted = targetPosition;
@@ -4517,6 +4523,12 @@ void BattleUnit::updateFiring(GameState &state, sp<AEquipment> &weaponLeft,
 					{
 						timesTargetMIA = 1;
 					}
+				}
+				else if (firingWeapon->type->launcher &&
+				         !firingWeapon->canFire(state, targetPosAdjusted))
+				{
+					// No throw reaches the target from here (it moved since the shot was
+					// ordered): wait, as for a target out of sight
 				}
 				else if (realTime || spendTU(state, getAttackCost(state, *firingWeapon, targetTile),
 				                             false, false, false))
@@ -5298,21 +5310,9 @@ void BattleUnit::sendAgentEvent(GameState &state, GameEventType type, bool check
 
 int BattleUnit::getAccuracyExperience(const Projectile &projectile)
 {
-	// 0x5D927: the path the projectile has flown, counted as the original's projectile ages: 2 a
-	// step along an axis, 3 a diagonal step, 3 more a step that changes height, with 40 height
-	// units a level (OpenApoc's voxels: 24 a tile across, 20 a level); a guided projectile counts a
-	// quarter; at least 1
-	Vec3<float> path = {0.0f, 0.0f, 0.0f};
-	if (projectile.velocity != Vec3<float>{0.0f, 0.0f, 0.0f})
-	{
-		path = glm::normalize(projectile.velocity) * projectile.age;
-	}
-	const float a = std::abs(path.x);
-	const float b = std::abs(path.y);
-	const float c = std::abs(path.z) * 2.0f;
-	const float high = std::max(a, b);
-	const float low = std::min(a, b);
-	const int steps = (int)(high > c ? 2.0f * high + low + 3.0f * c : 2.0f * c + 3.0f * high + low);
+	// 0x5D927: the projectile's age, which counts the original's step costs
+	// (Projectile::update); a guided projectile counts a quarter; at least 1
+	const int steps = (int)projectile.age;
 	int gain = steps / 24 / 8;
 	if (projectile.type == Projectile::Type::Missile)
 	{

@@ -208,7 +208,9 @@ feature) at `0xE4D60`; 0 is an empty slot. The part records are the four 86-byte
   Nothing is drawn after the animation, and nothing blocks sight, fire, gas or explosions there.
 - **Closing** (`0x4E940`): 60 counts after the animation ends, if the slot still holds the
   alternative (0 for such a door), and nothing stands in the way (`0x4EC30`, else it waits another
-  60), the animation runs backwards and the kept closed part goes back in the slot.
+  60), the animation runs backwards and the kept closed part goes back in the slot when it has
+  run (checked 2026-12-26: the part is put back when the frame count passes below 0). So the
+  doorway is open during both animations.
 - Data: in every UFO tileset the closed doors are left walls 43/44 and right walls 38/39. In
   `51UFO1` to `54UFO4`, `57UFO7` and `58UFO8` their alternative is the open part (left 45, right
   40). In `55UFO5` (the Bomber) and `56UFO6` (the Escort) it is 0, although both tilesets have an
@@ -223,9 +225,11 @@ nothing outside its animation (`TileObjectBattleMapPart::draw`), have no voxels
 (`getVoxelMap`) and be absent for gas, fire and explosions (`BattleHazardMap::getPart`). The data
 is not changed. Test: `test_og_ufo_doors`.
 
-**Not changed:** the original swaps the part when the door starts opening and plays the animation
-over the open state; OpenApoc plays the animation first and swaps at its end, so for the 6 frames
-of the animation an opening door still blocks.
+**Fixed (2026-12-26):** OpenApoc played the opening animation first and swapped the part at its
+end, so for the 6 frames of the animation an opening door still blocked. Now the open part goes
+in (`BattleDoor::setDoorState`) when the door starts to open, the animation plays forwards over it
+(`BattleDoor::opening`, saved), and the time the door stays open starts when it ends, as the
+original's 60 counts do. Closing was already as in the original. Test: `test_og_ufo_doors`.
 
 ## 9. Moving straight up or down: lifts (confidence: high)
 

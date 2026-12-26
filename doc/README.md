@@ -206,8 +206,8 @@ Not fixed yet (also listed in the plan's Phase 3):
 - The alert screen does not show the species the detection reported.
 - Attack waves (code 5) and the attack-base waves OpenApoc calls Subversion (code 8) pick targets
   as in the original (fixed 2026-12-25, [wave-targets-spec.md](wave-targets-spec.md)).
-  Differences left: the per-gate targets are not saved (a game loaded mid-launch scores again
-  from the gates' current places), and the hover point over the target is OpenApoc's.
+  The per-gate targets are saved, as in the original. Difference left: the hover point over the
+  target is OpenApoc's.
 - Alien UFO stock: OpenApoc uses the UFOs physically present in the alien city, the original a
   counter; a returning UFO goes back into the stock in both (vanilla-audit/second-audit.md C10).
 - Battle deployment (`Battle::initialUnitSpawnOriginal`) follows the original, with these
@@ -226,8 +226,6 @@ Not fixed yet (also listed in the plan's Phase 3):
 - Alien-dimension battles follow the original's participants (GOG 0xAEAB0) and the Spawning
   Chamber's egg and Queenspawn blocks (TACP 0xA4E20); the eggs and Queenspawn are never taken
   along as squadmates, because OpenApoc's alien squads are its own.
-- Battle projectiles fly about twice the original's range (OpenApoc ages them by Euclidean voxel
-  distance, the original by step cost; combat-experience-spec.md side finding).
 
 Open questions that still need reverse engineering are listed at the end of each spec.
 

@@ -133,11 +133,8 @@ tests/test_og_combat_experience.cpp.
 | Health | `min(K / 15, 2)` to current and max | same | same |
 | Bravery | `K / (B / 10) > 5`, none at 0 or 100 | `2K > B`, gains at 0 | as the original |
 
-How OpenApoc gets P: a battle projectile's `age` is the length of its path in OpenApoc voxels
-(24 a tile across, 20 a level). `getAccuracyExperience` turns that length along the projectile's
-direction into the three distances, doubles the height one (the original has 40 units a level)
-and applies the step costs above. That is exact for a straight shot; for a guided projectile,
-whose direction changes, it uses the last direction (its result is divided by 4 anyway).
+How OpenApoc gets P: a battle projectile's `age` counts the original's step costs as it flies
+(see the side finding below), so `getAccuracyExperience` uses it directly.
 
 The automatic target (+0x258) the counter compares with is `BattleUnit::autoTarget`, set by
 `BattleUnit::setAutoTarget` after OpenApoc's target choice (`0x67B60`); the counter and the
@@ -152,11 +149,15 @@ still stores its target); OpenApoc's returns early there and keeps the last one.
 ## Side finding: battle projectile range
 
 The flight compares the step-cost age above (about 2 a voxel) with the payload's range `ttl`
-(`0x5E1C6`). OpenApoc's battle projectiles age by their straight length in voxels
-(`Projectile::update`, game/state/shared/projectile.cpp, `glm::length` for the battle; the city
-already uses the step costs, `Projectile::cityAge`), so with the same `ttl` they fly about twice
-as far as the original's. Not changed here (it belongs to the firing code); if battle projectiles
-are given the step-cost age, `getAccuracyExperience` should use the age directly as P.
+(`0x5E1C6`). OpenApoc's battle projectiles aged by their straight length in voxels, so with the
+same `ttl` they flew about twice as far as the original's. **Fixed (2026-12-26):** a battle
+projectile's `age` now counts the step costs, as a city projectile's already did
+(`Projectile::update`, `Projectile::cityAge` with the height doubled: 20 voxels a level here, 40
+height units in the original), and `getAccuracyExperience` takes the age directly as P, which is
+also exact for a guided projectile that turns. The firing range check (`AEquipment::canFire`,
+payload `range` against the straight distance in voxels) is unchanged: every weapon's `ttl` is
+over twice its `range`, so a shot still reaches every target the check allows. Test:
+test_og_combat_experience (`checkFlightAge`).
 
 ## Open questions
 

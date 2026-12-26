@@ -609,6 +609,9 @@ void checkSaveLoad()
 		return;
 	}
 	second->knownToAliens = true;
+	// Two gate targets, one of them none
+	auto gateTarget = state->current_city->buildings.front();
+	state->alienGateTargets = {gateTarget, {}};
 	const UString saveName = "test_og_wave_targets_save";
 	check(state->saveGame(saveName), "saved");
 	auto loaded = mksp<GameState>();
@@ -620,6 +623,9 @@ void checkSaveLoad()
 	      "the first base loads unknown, slot 0");
 	check(loadedSecond && loadedSecond->knownToAliens && loadedSecond->slot == 1,
 	      "the second base loads known, slot 1");
+	check(loaded->alienGateTargets.size() == 2 && loaded->alienGateTargets[0] &&
+	          loaded->alienGateTargets[0].id == gateTarget.id && !loaded->alienGateTargets[1],
+	      "the gate targets load");
 }
 
 } // namespace

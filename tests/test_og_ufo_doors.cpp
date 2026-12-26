@@ -150,6 +150,26 @@ int checkDoors(GameState &state, const UString &mapId)
 			check(sightBlocked(state, mp), "a closed door blocks sight again: " + where);
 			check(BattleHazardMap::getPart(state, pos, slot) == mp,
 			      "the closed door is in the wall's slot again: " + where);
+			// A unit at the door: the open part goes in when the door starts to open and the
+			// animation plays forwards over it; the closed part comes back after the closing
+			// animation
+			auto tile = mp->tileObject->getOwningTile();
+			const int animation = door.animationFrameCount * TICKS_PER_FRAME_MAP_PART;
+			tile->doorOpeningUnitPresent = true;
+			door.update(state, 1);
+			check(door.open && !sightBlocked(state, mp) && door.getAnimationFrame() == 0,
+			      "a door is open from the start of its animation: " + where);
+			door.update(state, animation);
+			check(door.open && door.getAnimationFrame() == -1 &&
+			          door.openTicksRemaining == (int)TICKS_TO_STAY_OPEN,
+			      "it stays open for its time after the animation: " + where);
+			tile->doorOpeningUnitPresent = false;
+			door.update(state, TICKS_TO_STAY_OPEN);
+			check(door.open && door.getAnimationFrame() == door.animationFrameCount - 1,
+			      "it starts to close, still open: " + where);
+			door.update(state, animation);
+			check(!door.open && sightBlocked(state, mp),
+			      "it is closed at the end of the closing animation: " + where);
 			break;
 		}
 	}

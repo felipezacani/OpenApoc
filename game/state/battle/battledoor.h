@@ -30,6 +30,9 @@ class BattleDoor : public StateObject<BattleDoor>, public std::enable_shared_fro
 	int openTicksRemaining = 0;
 	// Amount of ticks until changing to open/closed state
 	int animationTicksRemaining = 0;
+	// The animation is the door opening: the open part is already in place, as the original puts
+	// it there when the door starts to open (doc/battle-maps-spec.md 8)
+	bool opening = false;
 	int getAnimationFrame();
 	sp<Sample> doorSound;
 

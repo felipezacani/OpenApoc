@@ -1267,10 +1267,11 @@ void BattleMapPart::updateFalling(GameState &state, unsigned int ticks)
 
 		if (newPosition.z < 0)
 		{
-			// Do not let the tiles fall through the level 0 regardless of type or collisions
+			// Do not let the tiles fall through the level 0 regardless of type or collisions; a
+			// part over a destroyed ground of the lowest level ends here, as an event of play
 			if (!destroyed)
 			{
-				LogError("Tile at {0}, {1} fell through the ground", position.x, position.y);
+				LogWarning("Tile at {0}, {1} fell through the ground", position.x, position.y);
 			}
 			destroyed = true;
 		}

@@ -2446,6 +2446,24 @@ which.
   **Tests:** test_vehicle_ai, test_city_dimension_gate, test_og_ufo_intercept. **Depends on:** the
   fork's vehicle AI (`VehicleAI`, vehicle-ai-plan.md). **Status:** candidate, not opened.
 
+### pr/og-battle-projectile-range: Battle projectiles fly the original's range
+
+- **Spec:** [combat-experience-spec.md](combat-experience-spec.md), side finding. **Test:**
+  test_og_combat_experience (`checkFlightAge`). **Depends on:** the fork's combat experience rules
+  for `getAccuracyExperience` (the age change alone has none). **Status:** candidate, not opened.
+
+### pr/og-door-open-swap: Doors stop blocking when they start to open
+
+- **Spec:** [battle-maps-spec.md](battle-maps-spec.md) 8. **Test:** test_og_ufo_doors.
+  **Depends on:** the fork's #1351 fix (`isOpenDoorWithoutPart`). **Status:** candidate, not
+  opened.
+
+### pr/fix-unit-jump-bounds: Jumps and falls stay inside the battle map
+
+- **Spec:** [end-to-end-gaps.md](end-to-end-gaps.md) R5. **Test:** test_og_unit_bounds. **Depends
+  on:** nothing (the launcher lead-point fallback and the two quieter logs can go with it).
+  **Status:** candidate, not opened.
+
 Not candidates: the settings upgrade (`c1c637ce`, fork only: upstream never changed these
 defaults), the UFO intercept test (`275ea9f4`, fork city rules), the seeded tests (`e553efc4`,
 `e722bbb4`, fork tests).

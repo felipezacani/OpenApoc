@@ -33,7 +33,7 @@ bugs, and the smaller items below). What is still open is listed in each item an
 | R2 | Crash: ordering a craft waiting inside a gate (between dimensions, no tile object) to go to a building or home | `VehicleMission` goto building, game/state/city/vehiclemission.cpp:2134 and :2158 use `v.tileObject` unchecked; the city's vehicle list shows such craft | always, when done | **fixed**: an arrival from a gate stays first, like a landing or take-off, and the order waits behind it and replaces the default flight when the craft comes out. Test: test_og_gate_orders |
 | R3 | Stuck: the same waiting craft given a gate or location order logs "Take off before pathfinding!" and never leaves the gate | vehiclemission.cpp, take-off check | always, when done | **fixed** with R2 |
 | R4 | Crash: a vehicle off the road network chasing a target; the road segment ID is -1 or -2 and is used as an index | `City::findShortestPath`, game/state/tilemap/pathfinding.cpp:1141, from `VehicleAI::updateChase` (vehicleai.cpp:1555) | once, week 2 of a campaign | **fixed**: a route from or to a tile off the road network finds no road. Test: test_og_gate_orders, `checkOffRoad` |
-| R5 | Abort: `std::out_of_range` from a unit outside the map in a Senate battle | `Battle::getLosBlockID` (battle.cpp:2272), from `BattleUnit::calculateVisionToTerrain`; related logs "fell off the end of the world", "Incorrect tile coordinates 16,6,-1" | once | **guarded**: a unit outside the map sees nothing and an error logs its type, position and state (cause still unknown); `Battle::getLosBlockID` clamps to the map and logs |
+| R5 | Abort: `std::out_of_range` from a unit outside the map in a Senate battle | `Battle::getLosBlockID` (battle.cpp:2272), from `BattleUnit::calculateVisionToTerrain`; related logs "fell off the end of the world", "Incorrect tile coordinates 16,6,-1" | once | **guarded**: a unit outside the map sees nothing and an error logs its type, position and state; `Battle::getLosBlockID` clamps to the map and logs. **Causes found and fixed (2026-12-26)** from the logs of the 2026-12-25 runs: a jump up a level with the goal nearly straight above got a huge upward speed (the flight time shrank with the distance; one soldier rose to level 13 of 7), now timed as at least half a tile; a jump near the top level arced above the map, now cut at the top; a unit falling through a hole in the lowest level went below 0 for one update before landing, now held at 0. Test: test_og_unit_bounds |
 
 ## Bugs found in the code (not yet seen in a run)
 
@@ -75,8 +75,7 @@ bugs, and the smaller items below). What is still open is listed in each item an
    at relation -100, are favoured), with a bug that carries the best score from gate to gate
    ([wave-targets-spec.md](wave-targets-spec.md) 3). **Fixed** (`4dbbcaf9`): each gate's
    building is scored when the wave is chosen, before the gates move; the carry-over bug is not
-   copied. Still different: the per-gate targets are not saved (the original saves them), so a
-   game loaded while a wave is coming out scores again from the gates' new places. Test:
+   copied. The per-gate targets are saved, as the original saves them (2026-12-26). Test:
    test_og_wave_targets.
 3. **AI units that aim and do not fire.** A firing gun restarts its delay whenever its fire mode
    changes (aequipment.cpp:583-597), and the AI cycles fire modes, "no shot" included. This may
@@ -127,10 +126,13 @@ Each fix follows the original's code (GOG build); the specs give the addresses.
 | #1800 covered pads | The original picks a covered pad and its craft hovers beside it (original bug, not copied): a pad with scenery above is skipped (PR #1801's check) | `4172bc5f` | [city-rules-spec.md](city-rules-spec.md) 14, test_og_covered_landing_pad |
 | #633 Bomber grav lift | Did not reproduce; no change | | |
 
-Still open (in the specs): the door part swap happens at the end of the animation (the original
-swaps at the start); the reveal runs at every vision refresh and for every side (the original
-every 1.5 s, for the player); the height on stairs (#1705), eggs' and chrysalises' footprints and
-the eye shift by held item (`0x240C0`) are not traced.
+Fixed 2026-12-26: the door part swap now happens when the door starts to open, as in the
+original ([battle-maps-spec.md](battle-maps-spec.md) 8).
+
+Still open: the reveal runs at every vision refresh and for every side (the original every 1.5 s,
+for the player); the eye shift by held weapon, the stairs height, the footprints and the
+turn-based clock were traced on 2026-12-26 and are listed with the fork's differences in
+[battle-vision-spec.md](battle-vision-spec.md) 6.
 
 ## Smaller items
 
@@ -168,6 +170,21 @@ All fixed or settled on 2026-12-25:
   test_og_ufo_intercept).
 - **Flaky tests:** `test_og_behaviour` and `test_og_tb_start` seeded the map from the clock; they
   now use fixed seeds (`e553efc4`, `e722bbb4`).
+
+## Log noise
+
+- 2026-12-26: `Tile::getCanStand` logged an error each time a large unit's standing was asked on
+  the first row or column, where it cannot fit (240 times at the start of a Dimension Gate
+  Generator battle, from the searches for a free tile); it now answers no quietly, as
+  `Tile::getPassable` does.
+- "Tile at x, y fell through the ground" (about 500 in the 2026-12-25 runs) is a map part
+  falling off the lowest level after its ground there was destroyed; it lands at the bottom of
+  the map and is removed, as intended, so it is now a warning, not an error (errors can open a
+  dialog). Whether the original's falling parts stop there the same way was not checked.
+- "Firing a launcher with no valid trajectory?" (11): the shot at a moving unit aims at a lead
+  point, and a launcher's throw was not checked for it, so the shot was lost after its sound had
+  played. `BattleUnit::updateFiring` now falls back to the unit itself when no throw reaches
+  the lead point, as it already did for a lead point out of the arc or the line of fire.
 
 ## Not covered
 

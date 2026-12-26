@@ -1579,8 +1579,8 @@ StateRef<Building> GameState::alienAttackTarget(const City &city, unsigned gate)
 	{
 		return alienGateTargets[gate];
 	}
-	// Not scored for this wave (a game loaded while its UFOs were still in the gates): scored
-	// from where the gate is now
+	// Not scored (a game saved before the targets were saved, loaded while a wave's UFOs were
+	// still in the gates): scored from where the gate is now
 	if (gate >= city.portals.size())
 	{
 		return {};

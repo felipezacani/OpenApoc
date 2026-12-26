@@ -257,9 +257,10 @@ dimension gate (vehiclemission.cpp:3196-3212; the fork's UFOs come out of the ga
 picked, so the nearest gate is that gate). Test `test_og_wave_targets` (`checkGateTargets`).
 
 Remaining differences:
-- The per-gate array is not saved (the original saves `0xD5072`). A game loaded while a wave's
-  attack UFOs are still in the gates scores the building from where the gate is at that moment
-  (gamestate.cpp:1560-1574). This keeps the save format change to the Base record.
+- Fixed 2026-12-26: the per-gate array is saved, as the original saves `0xD5072`
+  (`GameState::alienGateTargets`). Only a save from before then, loaded while a wave's attack
+  UFOs are still in the gates, scores the building from where the gate is at that moment
+  (`GameState::alienAttackTarget`). Test `test_og_wave_targets` (`checkSaveLoad`).
 - If no building scores above 0 the entry is the city's first building, as in the original
   (building 0); this needs every eligible building far from every gate and liked by the aliens.
 - Bombard retarget when no building qualifies: the fork's UFO gives up at once
