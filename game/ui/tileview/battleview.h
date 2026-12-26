@@ -242,6 +242,7 @@ class BattleView : public BattleTileView
 	void eventOccurred(Event *e) override;
 	bool handleKeyDown(Event *e);
 	void handleMouseScroll(Event *e);
+	bool wheelChangesLevel() const override;
 	bool handleKeyUp(Event *e);
 	bool handleMouseDown(Event *e);
 	bool handleGameStateEvent(Event *e);

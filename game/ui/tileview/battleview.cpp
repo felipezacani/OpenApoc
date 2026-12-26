@@ -84,6 +84,7 @@ BattleView::BattleView(sp<GameState> gameState)
       battle(*state->current_battle), followAgent(false),
       selectionState(BattleSelectionState::Normal)
 {
+	zoomable = true;
 	motionScannerDirectionIcons.push_back(
 	    fw().data->loadImage(format("PCK:xcom3/tacdata/icons.pck:xcom3/tacdata/"
 	                                "icons.tab:{0}:xcom3/tacdata/tactical.pal",
@@ -1340,7 +1341,15 @@ void BattleView::resume()
 
 void BattleView::render()
 {
-	BattleTileView::render();
+	if (hideDisplay)
+	{
+		// The bar shown in the place of the map is a screen of its own
+		BattleTileView::render();
+	}
+	else
+	{
+		renderZoomed([this]() { BattleTileView::render(); });
+	}
 	if (hideDisplay)
 	{
 		return;
@@ -3101,9 +3110,9 @@ void BattleView::eventOccurred(Event *e)
 			// Offset by 4 since ingame 4 is the typical height of the ground, and game displays
 			// cursor
 			// on top of the ground
-			setSelectedTilePosition(screenToTileCoords(
-			    Vec2<float>((float)e->mouse().X, (float)e->mouse().Y + 4) - screenOffset,
-			    (float)getZLevel() - 1.0f));
+			setSelectedTilePosition(screenToTileCoords(viewPosition(e->mouse().X, e->mouse().Y) +
+			                                               Vec2<float>{0, 4} - screenOffset,
+			                                           (float)getZLevel() - 1.0f));
 			// do not return, pass on to allow scrolling
 			break;
 		}
@@ -3673,9 +3682,15 @@ bool BattleView::handleKeyDown(Event *e)
 	return false;
 }
 
+bool BattleView::wheelChangesLevel() const
+{
+	return config().getBool("OpenApoc.NewFeature.BattlescapeVertScroll");
+}
+
 void BattleView::handleMouseScroll(Event *e)
 {
-	if (config().getBool("OpenApoc.NewFeature.BattlescapeVertScroll"))
+	// With Ctrl held the wheel zooms (TileView)
+	if (wheelChangesLevel() && !modifierLCtrl && !modifierRCtrl)
 	{
 		int wheelDelta = e->mouse().WheelVertical;
 		if (wheelDelta > 0)
@@ -3732,7 +3747,7 @@ bool BattleView::handleMouseDown(Event *e)
 	{
 		Vec2<float> screenOffset = {getScreenOffset().x, getScreenOffset().y};
 		auto clickTile =
-		    screenToTileCoords(Vec2<float>{e->mouse().X, e->mouse().Y} - screenOffset, 0.0f);
+		    screenToTileCoords(viewPosition(e->mouse().X, e->mouse().Y) - screenOffset, 0.0f);
 		setScreenCenterTile(Vec2<float>{clickTile.x, clickTile.y});
 		return true;
 	}

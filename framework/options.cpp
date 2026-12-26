@@ -273,7 +273,7 @@ ConfigOptionInt
 ConfigOptionInt frameLimit("Framework", "FrameLimit",
                            tr("Quit after this many frames - 0 = unlimited"), 0);
 ConfigOptionInt swapInterval("Framework", "SwapInterval",
-                             tr("Swap interval (0 = tear, 1 = wait for vsync"), 0);
+                             tr("Swap interval (0 = tear, 1 = wait for vsync)"), 1);
 ConfigOptionBool frameTimeLog("Framework", "FrameTimeLog",
                               tr("Log frame times every 600 frames (for measuring renderers)"),
                               false);
@@ -281,7 +281,7 @@ ConfigOptionBool frameInterpolation(
     "Framework", "FrameInterpolation",
     tr("Update the game 60 times a second whatever the frame rate, and draw between updates at "
        "the display's refresh rate; TargetFPS then caps drawing only"),
-    false);
+    true);
 
 ConfigOptionBool autoScrollOption("Options.Misc", "AutoScroll", tr("Enable scrolling with mouse"),
                                   true);

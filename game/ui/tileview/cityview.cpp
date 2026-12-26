@@ -1200,6 +1200,7 @@ CityView::CityView(sp<GameState> state)
       lastSpeed(CityUpdateSpeed::Pause), state(state), followVehicle(true),
       selectionState(CitySelectionState::Normal)
 {
+	zoomable = true;
 	weaponType.resize(3);
 	weaponDisabled.resize(3, false);
 	weaponAmmo.resize(3, -1);
@@ -1938,12 +1939,14 @@ void CityView::refreshBaseView()
 
 void CityView::render()
 {
-	if (!this->surface)
+	updateViewSize();
+	const Vec2<unsigned int> displaySize = fw().displayGetSize();
+	if (!this->surface || this->surface->size != displaySize)
 	{
 		this->drawCity = true;
-		this->surface = mksp<Surface>(fw().displayGetSize());
+		this->surface = mksp<Surface>(displaySize);
 	}
-	if (this->getScreenOffset() != this->drawnCityOffset)
+	if (this->getScreenOffset() != this->drawnCityOffset || this->zoom != this->drawnZoom)
 	{
 		this->drawCity = true;
 	}
@@ -1952,115 +1955,127 @@ void CityView::render()
 	{
 		this->drawCity = false;
 		this->drawnCityOffset = this->getScreenOffset();
+		this->drawnZoom = this->zoom;
 		RendererSurfaceBinding b(*fw().renderer, this->surface);
 
-		CityTileView::render();
-		if (DEBUG_SHOW_VEHICLE_PATH || DEBUG_SHOW_VEHICLE_TARGETS)
-		{
-			static const Colour groundColor = {255, 255, 64, 255};
-			static const Colour flyingColor = {64, 255, 255, 255};
-			static const Colour targetXCOMColor = {0, 255, 0, 255};
-			static const Colour targetOtherColor = {255, 0, 0, 255};
-			static const Colour targetMutualColor = {255, 240, 0, 255};
-			for (auto &pair : state->vehicles)
-			{
-				auto v = pair.second;
-				if (DEBUG_SHOW_VEHICLE_PATH)
-				{
-					auto vTile = v->tileObject;
-					if (v->city != state->current_city)
-						continue;
-					if (!vTile)
-						continue;
-					if (v->missions.empty())
-					{
-						continue;
-					}
-					auto &path = v->missions.front().currentPlannedPath;
-					Vec3<float> prevPos = vTile->getPosition();
-					for (auto &pos : path)
-					{
-						Vec3<float> posf = pos;
-						posf += Vec3<float>{0.5f, 0.5f, 0.5f};
-						Vec2<float> screenPosA = this->tileToOffsetScreenCoords(prevPos);
-						Vec2<float> screenPosB = this->tileToOffsetScreenCoords(posf);
+		renderZoomed(
+		    [this]()
+		    {
+			    CityTileView::render();
+			    if (DEBUG_SHOW_VEHICLE_PATH || DEBUG_SHOW_VEHICLE_TARGETS)
+			    {
+				    static const Colour groundColor = {255, 255, 64, 255};
+				    static const Colour flyingColor = {64, 255, 255, 255};
+				    static const Colour targetXCOMColor = {0, 255, 0, 255};
+				    static const Colour targetOtherColor = {255, 0, 0, 255};
+				    static const Colour targetMutualColor = {255, 240, 0, 255};
+				    for (auto &pair : state->vehicles)
+				    {
+					    auto v = pair.second;
+					    if (DEBUG_SHOW_VEHICLE_PATH)
+					    {
+						    auto vTile = v->tileObject;
+						    if (v->city != state->current_city)
+							    continue;
+						    if (!vTile)
+							    continue;
+						    if (v->missions.empty())
+						    {
+							    continue;
+						    }
+						    auto &path = v->missions.front().currentPlannedPath;
+						    Vec3<float> prevPos = vTile->getPosition();
+						    for (auto &pos : path)
+						    {
+							    Vec3<float> posf = pos;
+							    posf += Vec3<float>{0.5f, 0.5f, 0.5f};
+							    Vec2<float> screenPosA = this->tileToOffsetScreenCoords(prevPos);
+							    Vec2<float> screenPosB = this->tileToOffsetScreenCoords(posf);
 
-						fw().renderer->drawLine(screenPosA, screenPosB,
-						                        v->type->isGround() ? groundColor : flyingColor);
+							    fw().renderer->drawLine(screenPosA, screenPosB,
+							                            v->type->isGround() ? groundColor
+							                                                : flyingColor);
 
-						prevPos = posf;
-					}
-				}
-				if (DEBUG_SHOW_VEHICLE_TARGETS)
-				{
-					if (v->city != state->current_city)
-						continue;
-					if (v->missions.empty())
-					{
-						continue;
-					}
-					StateRef<Vehicle> targetVehicle = v->missions.front().targetVehicle;
-					if (targetVehicle)
-					{
-						auto &targetPos = targetVehicle->position;
-						auto &attackerPos = v->position;
-						Vec2<float> targetScreenPos = this->tileToOffsetScreenCoords(targetPos);
-						Vec2<float> attackerScreenPos = this->tileToOffsetScreenCoords(attackerPos);
+							    prevPos = posf;
+						    }
+					    }
+					    if (DEBUG_SHOW_VEHICLE_TARGETS)
+					    {
+						    if (v->city != state->current_city)
+							    continue;
+						    if (v->missions.empty())
+						    {
+							    continue;
+						    }
+						    StateRef<Vehicle> targetVehicle = v->missions.front().targetVehicle;
+						    if (targetVehicle)
+						    {
+							    auto &targetPos = targetVehicle->position;
+							    auto &attackerPos = v->position;
+							    Vec2<float> targetScreenPos =
+							        this->tileToOffsetScreenCoords(targetPos);
+							    Vec2<float> attackerScreenPos =
+							        this->tileToOffsetScreenCoords(attackerPos);
 
-						fw().renderer->drawLine(
-						    attackerScreenPos, targetScreenPos,
-						    targetVehicle->missions.front().targetVehicle == v ? targetMutualColor
-						    : v->owner == state->getPlayer()                   ? targetXCOMColor
-						                                                       : targetOtherColor);
-					}
-				}
-			}
-		}
-		if (DEBUG_SHOW_ROAD_PATHFINDING)
-		{
-			static const auto lineColorFriend = Colour(0, 0, 0, 255);
-			static const auto lineColorEnemy = Colour(255, 0, 0, 255);
+							    fw().renderer->drawLine(
+							        attackerScreenPos, targetScreenPos,
+							        targetVehicle->missions.front().targetVehicle == v
+							            ? targetMutualColor
+							        : v->owner == state->getPlayer() ? targetXCOMColor
+							                                         : targetOtherColor);
+						    }
+					    }
+				    }
+			    }
+			    if (DEBUG_SHOW_ROAD_PATHFINDING)
+			    {
+				    static const auto lineColorFriend = Colour(0, 0, 0, 255);
+				    static const auto lineColorEnemy = Colour(255, 0, 0, 255);
 
-			for (int i = 0; i < state->current_city->roadSegments.size(); i++)
-			{
-				auto &s = state->current_city->roadSegments[i];
-				if (s.empty())
-				{
-					continue;
-				}
-				// Connections
-				auto color = (s.connections.size() > 2 && s.tilePosition.size() > 1)
-				                 ? lineColorEnemy
-				                 : lineColorFriend;
-				int count = 0;
-				for (auto &c : s.connections)
-				{
-					Vec3<float> thisPos =
-					    s.connections.front() == c ? s.tilePosition.front() : s.tilePosition.back();
-					thisPos += Vec3<float>{0.5f, 0.5f, 0.0f};
-					auto &s2 = state->current_city->roadSegments[c];
-					Vec3<float> tarPos = s2.connections.front() == i ? s2.tilePosition.front()
-					                                                 : s2.tilePosition.back();
-					tarPos += Vec3<float>{0.5f, 0.5f, 0.0f};
-					fw().renderer->drawLine(
-					    this->tileToOffsetScreenCoords(thisPos),
-					    this->tileToOffsetScreenCoords(thisPos * 0.6f + tarPos * 0.4f), color);
-					if (s.connections.size() > 2 && s.tilePosition.size() > 1)
-					{
-						auto &img = debugLabelsOK[count++];
-						fw().renderer->draw(img, this->tileToOffsetScreenCoords(thisPos) +
-						                             Vec2<float>{count * 8, -10});
-					}
-				}
-				// Tiles
-				for (auto j = 0; j < s.tilePosition.size(); j++)
-				{
-					auto &img = s.tileIntact[j] ? debugLabelsOK[i] : debugLabelsDead[i];
-					fw().renderer->draw(img, this->tileToOffsetScreenCoords(s.tilePosition[j]));
-				}
-			}
-		}
-
+				    for (int i = 0; i < state->current_city->roadSegments.size(); i++)
+				    {
+					    auto &s = state->current_city->roadSegments[i];
+					    if (s.empty())
+					    {
+						    continue;
+					    }
+					    // Connections
+					    auto color = (s.connections.size() > 2 && s.tilePosition.size() > 1)
+					                     ? lineColorEnemy
+					                     : lineColorFriend;
+					    int count = 0;
+					    for (auto &c : s.connections)
+					    {
+						    Vec3<float> thisPos = s.connections.front() == c
+						                              ? s.tilePosition.front()
+						                              : s.tilePosition.back();
+						    thisPos += Vec3<float>{0.5f, 0.5f, 0.0f};
+						    auto &s2 = state->current_city->roadSegments[c];
+						    Vec3<float> tarPos = s2.connections.front() == i
+						                             ? s2.tilePosition.front()
+						                             : s2.tilePosition.back();
+						    tarPos += Vec3<float>{0.5f, 0.5f, 0.0f};
+						    fw().renderer->drawLine(
+						        this->tileToOffsetScreenCoords(thisPos),
+						        this->tileToOffsetScreenCoords(thisPos * 0.6f + tarPos * 0.4f),
+						        color);
+						    if (s.connections.size() > 2 && s.tilePosition.size() > 1)
+						    {
+							    auto &img = debugLabelsOK[count++];
+							    fw().renderer->draw(img, this->tileToOffsetScreenCoords(thisPos) +
+							                                 Vec2<float>{count * 8, -10});
+						    }
+					    }
+					    // Tiles
+					    for (auto j = 0; j < s.tilePosition.size(); j++)
+					    {
+						    auto &img = s.tileIntact[j] ? debugLabelsOK[i] : debugLabelsDead[i];
+						    fw().renderer->draw(img,
+						                        this->tileToOffsetScreenCoords(s.tilePosition[j]));
+					    }
+				    }
+			    }
+		    });
 		baseForm->render();
 		overlayTab->render();
 		debugOverlay->render();
@@ -3732,7 +3747,7 @@ bool CityView::handleMouseDown(Event *e)
 	{
 		Vec2<float> screenOffset = {this->getScreenOffset().x, this->getScreenOffset().y};
 		auto clickTile =
-		    this->screenToTileCoords(Vec2<float>{e->mouse().X, e->mouse().Y} - screenOffset, 0.0f);
+		    this->screenToTileCoords(viewPosition(e->mouse().X, e->mouse().Y) - screenOffset, 0.0f);
 		this->setScreenCenterTile(Vec2<float>{clickTile.x, clickTile.y});
 		return true;
 	}
@@ -3762,9 +3777,9 @@ bool CityView::handleMouseDown(Event *e)
 		// anything
 		Vec2<float> screenOffset = {this->getScreenOffset().x, this->getScreenOffset().y};
 		auto clickTop = this->screenToTileCoords(
-		    Vec2<float>{e->mouse().X, e->mouse().Y} - screenOffset, 12.99f);
+		    viewPosition(e->mouse().X, e->mouse().Y) - screenOffset, 12.99f);
 		auto clickBottom =
-		    this->screenToTileCoords(Vec2<float>{e->mouse().X, e->mouse().Y} - screenOffset, 0.0f);
+		    this->screenToTileCoords(viewPosition(e->mouse().X, e->mouse().Y) - screenOffset, 0.0f);
 		auto collision = state->current_city->map->findCollision(
 		    clickTop, clickBottom, sceneryPortalVehicleSet, nullptr, true);
 

@@ -6,6 +6,7 @@
 #include "library/colour.h"
 #include "library/sp.h"
 #include "library/vec.h"
+#include <functional>
 
 #define STRAT_TILE_X 8
 #define STRAT_TILE_Y 8
@@ -16,6 +17,7 @@ namespace OpenApoc
 class TileMap;
 class Image;
 class Palette;
+class Surface;
 
 class TileView : public Stage, public TileTransform
 {
@@ -45,7 +47,24 @@ class TileView : public Stage, public TileTransform
 
 	bool autoScroll = false;
 
+	// The map's view, in its own pixels: the display's size divided by the zoom
 	Vec2<int> dpySize;
+
+	// An OpenApoc extra (doc/openapoc-extras.md): the city and battle maps can be drawn bigger
+	// or smaller than the original's pixels; the screens over them stay as they are
+	bool zoomable = false;
+	float zoom = 1.0f;
+	sp<Surface> zoomSurface;
+	// Follows the display's size and the zoom
+	void updateViewSize();
+	// Steps the zoom in (positive) or out (negative)
+	void zoomBy(int steps);
+	// Draws the map through drawMap at the zoom, filling the display
+	void renderZoomed(std::function<void()> drawMap);
+	// A point on the display as a point of the map's view
+	Vec2<float> viewPosition(int x, int y) const;
+	// Whether the mouse wheel changes the level instead, Ctrl then zooming
+	virtual bool wheelChangesLevel() const { return false; }
 
 	Colour strategyViewBoxColour;
 	float strategyViewBoxThickness;

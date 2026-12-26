@@ -115,7 +115,7 @@
 				<textbutton text="Reset to defaults" id="BUTTON_RESET_DEFAULTS">
 					<tooltip text="Set the options on this screen back to their defaults, which follow the original game" font="smallset"/>
 					<font>smalfont</font>
-					<position x="311" y="404"/>
+					<position x="311" y="420"/>
 					<size width="140" height="28"/>
 				</textbutton>
 				<checkbox id="MOUSEGRAB_TOGGLE">
@@ -129,9 +129,21 @@
 						<size width="270" height="16"/>
 					</label>
 				</checkbox>
+				<checkbox id="FULLSCREEN_TOGGLE">
+					<tooltip text="Fill the screen (SDL_GPU renderer: at once; others: after a restart)" font="smallset"/>
+					<position x="311" y="336"/>
+					<size width="270" height="16"/>
+					<image>BUTTON_CHECKBOX_FALSE</image>
+					<imagechecked>BUTTON_CHECKBOX_TRUE</imagechecked>
+					<label text="Full screen">
+						<position x="24" y="0"/>
+						<font>smalfont</font>
+						<size width="270" height="16"/>
+					</label>
+				</checkbox>
 				<checkbox id="INTEGERSCALE_TOGGLE">
 					<tooltip text="Scale the picture by whole numbers only, with black bars round it (SDL_GPU renderer)" font="smallset"/>
-					<position x="311" y="336"/>
+					<position x="311" y="356"/>
 					<size width="270" height="16"/>
 					<image>BUTTON_CHECKBOX_FALSE</image>
 					<imagechecked>BUTTON_CHECKBOX_TRUE</imagechecked>
@@ -143,7 +155,7 @@
 				</checkbox>
 				<checkbox id="HIGHDPI_TOGGLE">
 					<tooltip text="Use the screen's full pixel density, as on Retina screens (SDL_GPU renderer; after a restart)" font="smallset"/>
-					<position x="311" y="356"/>
+					<position x="311" y="376"/>
 					<size width="270" height="16"/>
 					<image>BUTTON_CHECKBOX_FALSE</image>
 					<imagechecked>BUTTON_CHECKBOX_TRUE</imagechecked>
@@ -156,8 +168,14 @@
 				<textbutton text="Scale filter: linear" id="BUTTON_SCALE_FILTER">
 					<tooltip text="How the picture is scaled into the window: linear (smooth), nearest (blocky), sharp (whole pixels, smooth edges) or scanlines (sharp, with dark lines as on an old monitor, at twice the size or more). SDL_GPU renderer" font="smallset"/>
 					<font>smalfont</font>
-					<position x="311" y="376"/>
-					<size width="180" height="20"/>
+					<position x="311" y="396"/>
+					<size width="150" height="20"/>
+				</textbutton>
+				<textbutton text="Scale: 1x" id="BUTTON_SCALE">
+					<tooltip text="How many screen pixels each of the game's pixels takes: auto (as a 1280 wide window), 1x, 1.5x, 2x or 3x; the game keeps at least 640x480 (SDL_GPU renderer: at once; others: after a restart)" font="smallset"/>
+					<font>smalfont</font>
+					<position x="465" y="396"/>
+					<size width="110" height="20"/>
 				</textbutton>
 				<label id="CITYLIST_NAME">
 					<position x="305" y="70"/>

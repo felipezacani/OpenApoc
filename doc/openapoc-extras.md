@@ -594,17 +594,33 @@ Off by default and left off: `NoScrollSounds`, `SkipTurboMovement` (speed), `Iso
 original). `SeedRng` (on) seeds the random generator from the clock at a new game; tests switch it
 off.
 
-`Framework.FrameInterpolation` (off): the game updates 60 times a second whatever the frame rate,
+`Framework.FrameInterpolation` (on since 2026-12-26, by the project's choice; off before): the
+game updates 60 times a second whatever the frame rate,
 and draws between updates (the camera and everything that moves) at the display's refresh rate,
 so motion is smooth at 120 Hz and above with the same art. `Framework.TargetFPS` then caps
 drawing only; its default, 0, means automatic: the window display's refresh rate, or vsync alone
 with `Framework.SwapInterval=1`. Without the option, 0 means 60 and any other value is the game
 speed, as before. With mirrored displays SDL can report the slower display's rate (on this Mac,
 60 Hz while the screen runs at 120): `SwapInterval=1` then follows the real one. The original runs
-its own fixed rate ([frame-interpolation-plan.md](frame-interpolation-plan.md)).
+its own fixed rate ([frame-interpolation-plan.md](frame-interpolation-plan.md)). It is on by
+default, with `Framework.SwapInterval=1` (vsync, also the default since 2026-12-26), because a
+timer at 60 frames a second next to a display refreshing on its own clock shows frames for one
+or three refreshes instead of two, depending on how the two line up when the game starts: a
+stutter while scrolling, seen on this Mac. With interpolation and vsync, frames follow the
+display's real refreshes and the game still updates 60 times a second. Vsync alone, without
+interpolation, would tie the game's speed to the display's rate, which SDL can misreport.
 
 Display options of the `SDL_GPU` renderer, all off by default (the original draws a fixed 640x480
 screen; [renderers.md](renderers.md), "Scaling"): `Framework.Screen.ScaleFilter` (`linear`, the
 default, as before; `nearest`; `sharp`, whole pixels blended only where two meet; `scanlines`),
 `Framework.Screen.IntegerScale` (whole-number scaling with black bars) and
-`Framework.Screen.HighDPI` (the display's full pixel density).
+`Framework.Screen.HighDPI` (the display's full pixel density). With `SDL_GPU` the window can
+also be resized, and full screen and the scale change while the game runs; all of these are on
+the More Options screen.
+
+Zoom (OpenApoc extra; the original has none): in the city and in battle, `+` and `-` (or `=`
+and the keypad's), or the mouse wheel, draw the map at 0.5x, 0.75x, 1x, 1.5x, 2x or 3x; the
+screens over it keep their size. In battle the wheel changes the level while
+`OpenApoc.NewFeature.BattlescapeVertScroll` is on (its default), so there Ctrl and the wheel
+zoom. Each view starts at 1x, as the original. Edge scrolling stops when the mouse leaves the
+window or the window loses focus.

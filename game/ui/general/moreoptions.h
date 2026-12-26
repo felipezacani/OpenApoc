@@ -19,6 +19,10 @@ class MoreOptions : public Stage
 	// Framework.Screen.ScaleFilter as the screen shows it, saved on leaving
 	UString scaleFilter;
 	void updateScaleFilterButton();
+	// The scale picked: 0 auto, 1 to 4 the multipliers, -1 a value from the settings file that
+	// is none of them
+	int scaleChoice = 1;
+	void updateScaleButton();
 
 	UString getOptionFullName(const UString &optionSection, const UString &optionName) const;
 

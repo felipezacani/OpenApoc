@@ -42,6 +42,16 @@ class Control : public std::enable_shared_from_this<Control>
 
 	bool dirty = true;
 
+	// The alignment the form file gave a control without a parent, applied again when the
+	// display changes size unless the game has moved the control since
+	bool fileAlignX = false;
+	bool fileAlignY = false;
+	HorizontalAlignment fileHAlign = HorizontalAlignment::Left;
+	VerticalAlignment fileVAlign = VerticalAlignment::Top;
+	Vec2<int> alignedLocation;
+	unsigned int alignedDisplay = 0;
+	void followDisplaySize();
+
   protected:
 	sp<Palette> palette;
 	wp<Control> owningControl;

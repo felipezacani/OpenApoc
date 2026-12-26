@@ -13,6 +13,8 @@
 #include "framework/framework.h"
 #include "framework/keycodes.h"
 #include "game/state/gamestate.h"
+#include <array>
+#include <cmath>
 #include <functional>
 #include <iomanip>
 #include <regex>
@@ -22,6 +24,10 @@ namespace OpenApoc
 {
 namespace
 {
+// The scale button's choices after auto: screen pixels per game pixel
+const std::array<float, 5> SCALE_MULTIPLIERS = {0.0f, 1.0f, 1.5f, 2.0f, 3.0f};
+// The Framework.Screen.ScaleX and ScaleY value of a multiplier
+int scalePercent(int choice) { return (int)std::lround(100.0f / SCALE_MULTIPLIERS[choice]); }
 static const std::list<std::pair<UString, UString>> cityscapeList = {
     {"OpenApoc.NewFeature", "FerryChecksRelationshipWhenBuying"},
     {"OpenApoc.NewFeature", "AllowManualCityTeleporters"},
@@ -583,6 +589,34 @@ void MoreOptions::begin()
 	    ->setChecked(config().getBool("Framework.Screen.HighDPI"));
 	scaleFilter = config().getString("Framework.Screen.ScaleFilter");
 	updateScaleFilterButton();
+	menuform->findControlTyped<CheckBox>("FULLSCREEN_TOGGLE")
+	    ->setChecked(config().getString("Framework.Screen.Mode") != "windowed");
+	scaleChoice = -1;
+	if (config().getBool("Framework.Screen.AutoScale"))
+	{
+		scaleChoice = 0;
+	}
+	else if (config().getInt("Framework.Screen.ScaleX") ==
+	         config().getInt("Framework.Screen.ScaleY"))
+	{
+		for (int i = 1; i < (int)SCALE_MULTIPLIERS.size(); i++)
+		{
+			if (config().getInt("Framework.Screen.ScaleX") == scalePercent(i))
+			{
+				scaleChoice = i;
+			}
+		}
+	}
+	updateScaleButton();
+}
+
+void MoreOptions::updateScaleButton()
+{
+	menuform->findControlTyped<TextButton>("BUTTON_SCALE")
+	    ->setText(scaleChoice == 0 ? UString("Scale: auto")
+	              : scaleChoice < 0
+	                  ? format("Scale: {0}%", config().getInt("Framework.Screen.ScaleX"))
+	                  : format("Scale: {0}x", SCALE_MULTIPLIERS[scaleChoice]));
 }
 
 void MoreOptions::updateScaleFilterButton()
@@ -639,7 +673,28 @@ void MoreOptions::finish()
 	config().set("Framework.Screen.HighDPI",
 	             menuform->findControlTyped<CheckBox>("HIGHDPI_TOGGLE")->isChecked());
 	config().set("Framework.Screen.ScaleFilter", scaleFilter);
+	if (scaleChoice >= 0)
+	{
+		config().set("Framework.Screen.AutoScale", scaleChoice == 0);
+		if (scaleChoice > 0)
+		{
+			config().set("Framework.Screen.ScaleX", scalePercent(scaleChoice));
+			config().set("Framework.Screen.ScaleY", scalePercent(scaleChoice));
+		}
+	}
+	const bool fullscreen = menuform->findControlTyped<CheckBox>("FULLSCREEN_TOGGLE")->isChecked();
+	if (!fullscreen)
+	{
+		config().set("Framework.Screen.Mode", UString("windowed"));
+	}
+	else if (config().getString("Framework.Screen.Mode") == "windowed")
+	{
+		// Desktop full screen: the display mode stays as it is
+		config().set("Framework.Screen.Mode", UString("borderless"));
+	}
 	fw().applyPresentOptions();
+	// Full screen and the scale, which give the display a new size
+	fw().applyScreenMode();
 	saveLists();
 }
 
@@ -666,6 +721,12 @@ void MoreOptions::eventOccurred(Event *e)
 		if (e->forms().RaisedBy->Name == "BUTTON_RESET_DEFAULTS")
 		{
 			resetToDefaults();
+			return;
+		}
+		if (e->forms().RaisedBy->Name == "BUTTON_SCALE")
+		{
+			scaleChoice = (scaleChoice + 1) % (int)SCALE_MULTIPLIERS.size();
+			updateScaleButton();
 			return;
 		}
 		if (e->forms().RaisedBy->Name == "BUTTON_SCALE_FILTER")

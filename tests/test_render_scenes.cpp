@@ -170,6 +170,20 @@ void updates(unsigned int count)
 	}
 }
 
+// Presses a key on a screen, as the game's events would
+void pressKey(Stage &stage, SDL_Keycode key, int times)
+{
+	for (int i = 0; i < times; i++)
+	{
+		KeyboardEvent down(EVENT_KEY_DOWN);
+		down.keyboard().KeyCode = key;
+		stage.eventOccurred(&down);
+		KeyboardEvent up(EVENT_KEY_UP);
+		up.keyboard().KeyCode = key;
+		stage.eventOccurred(&up);
+	}
+}
+
 // Every object owned by a tile of the map
 std::vector<sp<TileObject>> mapObjects(TileMap &map)
 {
@@ -300,6 +314,18 @@ std::vector<Scene> buildScenes()
 		    show(view);
 		    view->setUpdateSpeed(CityUpdateSpeed::Speed3);
 		    updates(300);
+		    return true;
+	    });
+	// The zoom (an OpenApoc extra): two steps in, to 2x, so the map's pixels are drawn evenly
+	add("city_zoom",
+	    []()
+	    {
+		    auto view = mksp<CityView>(newGame());
+		    show(view);
+		    view->setUpdateSpeed(CityUpdateSpeed::Speed3);
+		    updates(300);
+		    pressKey(*view, SDLK_EQUALS, 2);
+		    updates(1);
 		    return true;
 	    });
 	// The city just after its last base is lost, before the queued GameLost is handled: the city
@@ -574,6 +600,18 @@ std::vector<Scene> buildScenes()
 		    if (!waitForLoading())
 			    return false;
 		    updates(200);
+		    return true;
+	    });
+	// Two steps out, to half the size
+	add("ground_arena_zoom",
+	    []()
+	    {
+		    show(createArena(ArenaType::Ground));
+		    if (!waitForLoading())
+			    return false;
+		    updates(200);
+		    pressKey(*fw().stageGetCurrent(), SDLK_MINUS, 2);
+		    updates(1);
 		    return true;
 	    });
 	add("ground_arena_strategy",

@@ -99,6 +99,7 @@ bool Control::isPointInsideControlBounds(Event *e, sp<Control> c) const
 
 void Control::eventOccured(Event *e)
 {
+	followDisplaySize();
 	for (auto ctrlidx = Controls.rbegin(); ctrlidx != Controls.rend();)
 	{
 		auto c = *ctrlidx;
@@ -389,6 +390,7 @@ void Control::eventOccured(Event *e)
 
 void Control::render()
 {
+	followDisplaySize();
 	if (!Visible || Size.x == 0 || Size.y == 0)
 	{
 		return;
@@ -470,6 +472,7 @@ void Control::postRender()
 
 void Control::update()
 {
+	followDisplaySize();
 	for (auto ctrlidx = Controls.begin(); ctrlidx != Controls.end(); ctrlidx++)
 	{
 		auto c = *ctrlidx;
@@ -809,38 +812,82 @@ void Control::configureSelfFromXml(pugi::xml_node *node)
 
 	if (specialpositionx != "")
 	{
+		fileAlignX = true;
 		if (specialpositionx == "left")
 		{
-			align(HorizontalAlignment::Left);
+			fileHAlign = HorizontalAlignment::Left;
 		}
 		else if (specialpositionx == "centre")
 		{
-			align(HorizontalAlignment::Centre);
+			fileHAlign = HorizontalAlignment::Centre;
 		}
 		else if (specialpositionx == "right")
 		{
-			align(HorizontalAlignment::Right);
+			fileHAlign = HorizontalAlignment::Right;
+		}
+		else
+		{
+			fileAlignX = false;
+		}
+		if (fileAlignX)
+		{
+			align(fileHAlign);
 		}
 	}
 
 	if (specialpositiony != "")
 	{
+		fileAlignY = true;
 		if (specialpositiony == "top")
 		{
-			align(VerticalAlignment::Top);
+			fileVAlign = VerticalAlignment::Top;
 		}
 		else if (specialpositiony == "centre")
 		{
-			align(VerticalAlignment::Centre);
+			fileVAlign = VerticalAlignment::Centre;
 		}
 		else if (specialpositiony == "bottom")
 		{
-			align(VerticalAlignment::Bottom);
+			fileVAlign = VerticalAlignment::Bottom;
+		}
+		else
+		{
+			fileAlignY = false;
+		}
+		if (fileAlignY)
+		{
+			align(fileVAlign);
 		}
 	}
+	alignedLocation = Location;
+	alignedDisplay = fw().displayGeneration();
 
 	LogInfo("Control \"{0}\" has {1} subcontrols ({2}, {3}, {4}, {5})", this->Name, Controls.size(),
 	        Location.x, Location.y, Size.x, Size.y);
+}
+
+void Control::followDisplaySize()
+{
+	if ((!fileAlignX && !fileAlignY) || alignedDisplay == fw().displayGeneration() || getParent())
+	{
+		return;
+	}
+	alignedDisplay = fw().displayGeneration();
+	// A control the game has placed itself keeps its place
+	if (Location != alignedLocation)
+	{
+		return;
+	}
+	if (fileAlignX)
+	{
+		align(fileHAlign);
+	}
+	if (fileAlignY)
+	{
+		align(fileVAlign);
+	}
+	alignedLocation = Location;
+	resolveLocation();
 }
 
 void Control::unloadResources() {}
@@ -1059,6 +1106,12 @@ void Control::copyControlData(sp<Control> CopyOf)
 
 	CopyOf->Name = this->Name;
 	CopyOf->Location = this->Location;
+	CopyOf->fileAlignX = this->fileAlignX;
+	CopyOf->fileAlignY = this->fileAlignY;
+	CopyOf->fileHAlign = this->fileHAlign;
+	CopyOf->fileVAlign = this->fileVAlign;
+	CopyOf->alignedLocation = this->alignedLocation;
+	CopyOf->alignedDisplay = this->alignedDisplay;
 	CopyOf->Size = this->Size;
 	CopyOf->SelectionSize = this->SelectionSize;
 	CopyOf->BackgroundColour = this->BackgroundColour;

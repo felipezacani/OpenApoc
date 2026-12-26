@@ -2,10 +2,14 @@
 #include "framework/configfile.h"
 #include "framework/event.h"
 #include "framework/framework.h"
+#include "framework/image.h"
 #include "framework/keycodes.h"
 #include "framework/renderer.h"
 #include "framework/sound.h"
 #include "game/state/battle/battle.h"
+#include <SDL3/SDL_keyboard.h>
+#include <array>
+#include <cmath>
 #include <glm/common.hpp>
 #include <glm/geometric.hpp>
 
@@ -53,6 +57,21 @@ void TileView::eventOccurred(Event *e)
 				}
 				debugHotkeyMode = !debugHotkeyMode;
 				LogWarning("DEBUG MODE {0}", debugHotkeyMode);
+				break;
+			case SDLK_EQUALS:
+			case SDLK_PLUS:
+			case SDLK_KP_PLUS:
+				if (zoomable)
+				{
+					zoomBy(1);
+				}
+				break;
+			case SDLK_MINUS:
+			case SDLK_KP_MINUS:
+				if (zoomable)
+				{
+					zoomBy(-1);
+				}
 				break;
 			case SDLK_UP:
 				scrollUpKB = true;
@@ -170,10 +189,22 @@ void TileView::eventOccurred(Event *e)
 	}
 	else if (e->type() == EVENT_WINDOW_DEACTIVATE)
 	{
+		// The mouse left the window, or the window lost focus: no key or edge scrolls on
 		scrollUpKB = false;
 		scrollDownKB = false;
 		scrollLeftKB = false;
 		scrollRightKB = false;
+		scrollUpM = false;
+		scrollDownM = false;
+		scrollLeftM = false;
+		scrollRightM = false;
+	}
+	else if (e->type() == EVENT_MOUSE_SCROLL && zoomable && e->mouse().WheelVertical != 0)
+	{
+		if (!wheelChangesLevel() || (SDL_GetModState() & SDL_KMOD_CTRL))
+		{
+			zoomBy(e->mouse().WheelVertical > 0 ? 1 : -1);
+		}
 	}
 	else if (e->type() == EVENT_FINGER_MOVE)
 	{
@@ -199,10 +230,12 @@ void TileView::eventOccurred(Event *e)
 	}
 	else if (e->type() == EVENT_MOUSE_MOVE)
 	{
+		// The display's edges, whatever the zoom
+		const auto displaySize = fw().displayGetSize();
 		scrollLeftM = autoScroll && e->mouse().X < MOUSE_SCROLL_MARGIN;
-		scrollRightM = autoScroll && e->mouse().X >= dpySize.x - MOUSE_SCROLL_MARGIN;
+		scrollRightM = autoScroll && e->mouse().X >= displaySize.x - MOUSE_SCROLL_MARGIN;
 		scrollUpM = autoScroll && e->mouse().Y < MOUSE_SCROLL_MARGIN;
-		scrollDownM = autoScroll && e->mouse().Y >= dpySize.y - MOUSE_SCROLL_MARGIN;
+		scrollDownM = autoScroll && e->mouse().Y >= displaySize.y - MOUSE_SCROLL_MARGIN;
 	}
 }
 
@@ -396,5 +429,56 @@ void TileView::renderStrategyOverlay(Renderer &r)
 	}
 }
 
-void TileView::update() { applyScrolling(); }
+void TileView::update()
+{
+	updateViewSize();
+	applyScrolling();
+}
+
+// The zoom steps: whole numbers draw the map's pixels evenly
+static constexpr std::array<float, 6> ZOOM_LEVELS = {0.5f, 0.75f, 1.0f, 1.5f, 2.0f, 3.0f};
+
+void TileView::updateViewSize()
+{
+	const auto displaySize = fw().displayGetSize();
+	dpySize = {(int)std::ceil(displaySize.x / zoom), (int)std::ceil(displaySize.y / zoom)};
+}
+
+void TileView::zoomBy(int steps)
+{
+	int level = 0;
+	while (level + 1 < (int)ZOOM_LEVELS.size() && ZOOM_LEVELS[level] < zoom)
+	{
+		level++;
+	}
+	level = std::clamp(level + steps, 0, (int)ZOOM_LEVELS.size() - 1);
+	zoom = ZOOM_LEVELS[level];
+	updateViewSize();
+}
+
+void TileView::renderZoomed(std::function<void()> drawMap)
+{
+	updateViewSize();
+	if (zoom == 1.0f)
+	{
+		zoomSurface.reset();
+		drawMap();
+		return;
+	}
+	const Vec2<unsigned int> size = {(unsigned int)dpySize.x, (unsigned int)dpySize.y};
+	if (!zoomSurface || zoomSurface->size != size)
+	{
+		zoomSurface = mksp<Surface>(size);
+	}
+	{
+		RendererSurfaceBinding b(*fw().renderer, zoomSurface);
+		fw().renderer->clear();
+		drawMap();
+	}
+	fw().renderer->drawScaled(zoomSurface, {0, 0}, Vec2<float>{dpySize} * zoom,
+	                          zoom == std::floor(zoom) ? Renderer::Scaler::Nearest
+	                                                   : Renderer::Scaler::Linear);
+}
+
+Vec2<float> TileView::viewPosition(int x, int y) const { return Vec2<float>{x, y} / zoom; }
 }; // namespace OpenApoc

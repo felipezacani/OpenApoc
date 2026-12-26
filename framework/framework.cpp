@@ -82,6 +82,10 @@ class FrameworkPrivate
 	Vec2<float> presentSize = {0, 0};
 
 	sp<Surface> scaleSurface;
+	// Whether the renderer scales the frame into the window itself, so the display can change
+	// size while the game runs
+	bool rendererScales = false;
+	unsigned int displayGeneration = 0;
 	up<ThreadPool> threadPool;
 
 	std::atomic<int> toolTipTimerId = 0;
@@ -155,6 +159,10 @@ Framework::Framework(const UString programName, bool createWindow)
 #ifdef ANDROID
 	SDL_SetHint(SDL_HINT_ANDROID_SEPARATE_MOUSE_AND_TOUCH, "1");
 #endif
+	// Full screen on macOS covers the display at once, as on the other systems, instead of
+	// moving to a Space of its own: that move happens later, if at all (not for a window
+	// started in the background), so the game could not take the new size when it switches
+	SDL_SetHint(SDL_HINT_VIDEO_MAC_FULLSCREEN_SPACES, "0");
 	// Initialize subsystems separately?
 	if (!SDL_Init(SDL_INIT_EVENTS))
 	{
@@ -497,6 +505,31 @@ void Framework::processStageCommands()
 	stageCommands.clear();
 }
 
+enum class ScreenMode
+{
+	Unknown,
+	Windowed,
+	FullScreen,
+	Borderless
+};
+
+static ScreenMode optionsScreenMode()
+{
+	constexpr std::array<std::pair<std::string_view, ScreenMode>, 3> mode_names = {
+	    {{"windowed", ScreenMode::Windowed},
+	     {"fullscreen", ScreenMode::FullScreen},
+	     {"borderless", ScreenMode::Borderless}}};
+
+	for (const auto &mode_name : mode_names)
+	{
+		if (Options::screenModeOption.get() == mode_name.first)
+		{
+			return mode_name.second;
+		}
+	}
+	return ScreenMode::Unknown;
+}
+
 void Framework::processEvents()
 {
 	if (p->ProgramStages.isEmpty())
@@ -743,8 +776,20 @@ void Framework::translateSdlEvents()
 				                                           // the first touching finger!
 				pushEvent(up<Event>(fwE));
 				break;
+			case SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED:
+				// The window moved to a display with another pixel density
+				updateDisplaySize();
+				break;
 			case SDL_EVENT_WINDOW_RESIZED:
-				// FIXME: Do we care about SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED?
+				updateDisplaySize();
+				// A window the player sized opens at that size next time
+				if (p->rendererScales && optionsScreenMode() == ScreenMode::Windowed &&
+				    !(SDL_GetWindowFlags(p->window) &
+				      (SDL_WINDOW_FULLSCREEN | SDL_WINDOW_MAXIMIZED)))
+				{
+					config().set("Framework.Screen.Width", e.window.data1);
+					config().set("Framework.Screen.Height", e.window.data2);
+				}
 				fwE = new DisplayEvent(EVENT_WINDOW_RESIZE);
 				fwE->display().X = 0;
 				fwE->display().Y = 0;
@@ -756,6 +801,7 @@ void Framework::translateSdlEvents()
 			case SDL_EVENT_WINDOW_HIDDEN:
 			case SDL_EVENT_WINDOW_MINIMIZED:
 			case SDL_EVENT_WINDOW_MOUSE_LEAVE:
+			case SDL_EVENT_WINDOW_FOCUS_LOST:
 				// FIXME: Check if we should react this way for each of those events
 				// FIXME: Check if we're missing some of the events
 				fwE = new DisplayEvent(EVENT_WINDOW_DEACTIVATE);
@@ -796,31 +842,6 @@ void Framework::shutdownFramework()
 	LogInfo("Shutdown framework");
 	p->ProgramStages.clear();
 	p->quitProgram = true;
-}
-
-enum class ScreenMode
-{
-	Unknown,
-	Windowed,
-	FullScreen,
-	Borderless
-};
-
-static ScreenMode optionsScreenMode()
-{
-	constexpr std::array<std::pair<std::string_view, ScreenMode>, 3> mode_names = {
-	    {{"windowed", ScreenMode::Windowed},
-	     {"fullscreen", ScreenMode::FullScreen},
-	     {"borderless", ScreenMode::Borderless}}};
-
-	for (const auto &mode_name : mode_names)
-	{
-		if (Options::screenModeOption.get() == mode_name.first)
-		{
-			return mode_name.second;
-		}
-	}
-	return ScreenMode::Unknown;
 }
 
 // The OpenGL attributes, set before a window for an OpenGL renderer is made
@@ -974,6 +995,38 @@ static SDL_GLContext createGLContext(SDL_Window *window)
 	return context;
 }
 
+// The display's size for a window of this size (in window coordinates), from ScaleX, ScaleY
+// and AutoScale. A display smaller than 640x480 grows to that, keeping its shape.
+static Vec2<int> scaledDisplaySize(Vec2<int> windowSize)
+{
+	// Scale is stored as an integer in 1/100 units (ie 100 is 1.0 == same size)
+	const int scaleX = Options::screenScaleXOption.get();
+	const int scaleY = Options::screenScaleYOption.get();
+	const bool autoScale = Options::screenAutoScale.get();
+	if (scaleX == 100 && scaleY == 100 && !autoScale)
+	{
+		return windowSize;
+	}
+	float scaleXFloat = (float)scaleX / 100.0f;
+	float scaleYFloat = (float)scaleY / 100.0f;
+	if (autoScale)
+	{
+		constexpr int referenceWidth = 1280;
+		scaleYFloat = scaleXFloat = (float)referenceWidth / std::max(1, windowSize.x);
+		LogInfo("Autoscaling enabled, scaling by ({0},{1})", scaleXFloat, scaleYFloat);
+	}
+	Vec2<float> size = {(float)windowSize.x * scaleXFloat, (float)windowSize.y * scaleYFloat};
+	const float grow = std::max(640.0f / std::max(1.0f, size.x), 480.0f / std::max(1.0f, size.y));
+	if (grow > 1.0f)
+	{
+		LogInfo("Scaled size {0} is lower than {{640,480}}: growing it by {1}", size, grow);
+		size *= grow;
+	}
+	const Vec2<int> displaySize = {(int)size.x, (int)size.y};
+	LogInfo("Scaling from {0} to {1}", displaySize, windowSize);
+	return displaySize;
+}
+
 void Framework::displayInitialise()
 {
 	if (!this->createWindow)
@@ -1023,7 +1076,8 @@ void Framework::displayInitialise()
 			// The full pixel density only for a renderer that scales the frame itself
 			p->window = createDisplayWindow(
 			    needsGL ? SDL_WINDOW_OPENGL
-			            : (Options::screenHighDPI.get() ? SDL_WINDOW_HIGH_PIXEL_DENSITY : 0));
+			            : (SDL_WINDOW_RESIZABLE |
+			               (Options::screenHighDPI.get() ? SDL_WINDOW_HIGH_PIXEL_DENSITY : 0)));
 			if (!p->window)
 			{
 				LogError("Failed to create window \"{0}\"", SDL_GetError());
@@ -1073,41 +1127,11 @@ void Framework::displayInitialise()
 
 	setMouseGrab();
 
-	// FIXME: Scale is currently stored as an integer in 1/100 units (ie 100 is 1.0 == same
-	// size)
-	int scaleX = Options::screenScaleXOption.get();
-	int scaleY = Options::screenScaleYOption.get();
-	const bool autoScale = Options::screenAutoScale.get();
-
-	if (scaleX != 100 || scaleY != 100 || autoScale)
-	{
-		float scaleXFloat = (float)scaleX / 100.0f;
-		float scaleYFloat = (float)scaleY / 100.0f;
-		if (autoScale)
-		{
-			constexpr int referenceWidth = 1280;
-			scaleYFloat = scaleXFloat = (float)referenceWidth / p->windowSize.x;
-			LogInfo("Autoscaling enabled, scaling by ({0},{1})", scaleXFloat, scaleYFloat);
-		}
-
-		p->displaySize.x = (int)((float)p->windowSize.x * scaleXFloat);
-		p->displaySize.y = (int)((float)p->windowSize.y * scaleYFloat);
-		if (p->displaySize.x < 640 || p->displaySize.y < 480)
-		{
-			LogWarning("Requested scaled size of {0} is lower than {{640,480}} and probably "
-			           "won't work, so forcing 640x480",
-			           p->displaySize.x);
-			p->displaySize.x = std::max(640, p->displaySize.x);
-			p->displaySize.y = std::max(480, p->displaySize.y);
-		}
-		LogInfo("Scaling from {0} to {1}", p->displaySize, p->windowSize);
-	}
-	else
-	{
-		p->displaySize = p->windowSize;
-	}
+	p->displaySize = scaledDisplaySize(p->windowSize);
 	applyPresentOptions();
 	this->p->defaultSurface = this->renderer->getDefaultSurface();
+	// Only a renderer that scales the frame itself follows a window the player sizes
+	SDL_SetWindowResizable(p->window, p->rendererScales);
 	this->cursor.reset(new ApocCursor(this->data->loadPalette("xcom3/tacdata/tactical.pal")));
 }
 
@@ -1139,7 +1163,8 @@ void Framework::applyPresentOptions()
 		LogWarning("Unknown scale filter \"{0}\", using linear", filterName);
 	}
 	const bool integerScale = Options::screenIntegerScale.get();
-	if (this->renderer->presentScaled(p->displaySize, filter, integerScale))
+	p->rendererScales = this->renderer->presentScaled(p->displaySize, filter, integerScale);
+	if (p->rendererScales)
 	{
 		// The renderer scales the frame into the window: the mouse follows the part it is shown
 		// in (worked out in pixels, as the renderer does)
@@ -1159,6 +1184,64 @@ void Framework::applyPresentOptions()
 		p->scaleSurface = mksp<Surface>(p->displaySize);
 	}
 }
+
+void Framework::updateDisplaySize()
+{
+	if (!p->window || !this->renderer)
+	{
+		return;
+	}
+	int width = 0, height = 0;
+	SDL_GetWindowSize(p->window, &width, &height);
+	if (!p->rendererScales)
+	{
+		// The window keeps its first size with these renderers: the display stays as it is
+		return;
+	}
+	p->windowSize = {width, height};
+	const auto size = scaledDisplaySize(p->windowSize);
+	const bool changed = size != p->displaySize;
+	p->displaySize = size;
+	// The mouse follows the new part of the window even when the display keeps its size
+	applyPresentOptions();
+	if (changed)
+	{
+		p->defaultSurface = this->renderer->getDefaultSurface();
+		p->displayGeneration++;
+		LogInfo("Display {0} in a window of {1}", p->displaySize, p->windowSize);
+	}
+}
+
+void Framework::applyScreenMode()
+{
+	if (!p->window || !p->rendererScales)
+	{
+		return;
+	}
+	ScreenMode mode = optionsScreenMode();
+	if (mode == ScreenMode::FullScreen)
+	{
+		SDL_DisplayMode fullscreenMode;
+		if (SDL_GetClosestFullscreenDisplayMode(
+		        SDL_GetDisplayForWindow(p->window), Options::screenWidthOption.get(),
+		        Options::screenHeightOption.get(), 0.0f, false, &fullscreenMode))
+		{
+			SDL_SetWindowFullscreenMode(p->window, &fullscreenMode);
+		}
+	}
+	else
+	{
+		// Desktop fullscreen
+		SDL_SetWindowFullscreenMode(p->window, nullptr);
+	}
+	SDL_SetWindowFullscreen(p->window,
+	                        mode == ScreenMode::FullScreen || mode == ScreenMode::Borderless);
+	// The window's new size, before the display takes it
+	SDL_SyncWindow(p->window);
+	updateDisplaySize();
+}
+
+unsigned int Framework::displayGeneration() const { return p->displayGeneration; }
 
 void Framework::displayShutdown()
 {

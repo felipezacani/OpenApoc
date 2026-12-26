@@ -29,8 +29,8 @@ busy screens 2.5 to 6 times faster than `GL_2_0` (doc/sdl-gpu-renderer-plan.md, 
   Vulkan loader, a virtual machine). The next renderer in the list is used.
 - `The GPU device cannot use the window`, `lacks a texture format`, `takes neither SPIR-V nor
   Metal shaders`: the device is there but unsuitable; the next renderer is used.
-- `Present mode: immediate` or `vsync`: `Framework.SwapInterval=0` asks for immediate, 1 for
-  vsync. In a window on macOS, Metal is paced by the display either way (the compositor hands
+- `Present mode: immediate` or `vsync`: `Framework.SwapInterval=0` asks for immediate, 1 (the
+  default since 2026-12-26) for vsync. In a window on macOS, Metal is paced by the display either way (the compositor hands
   out drawables at the display's rate).
 - Wrong pictures on one machine only: run the conformance suite there (below) and compare it
   with another renderer's.
@@ -40,7 +40,8 @@ busy screens 2.5 to 6 times faster than `GL_2_0` (doc/sdl-gpu-renderer-plan.md, 
 ## Scaling
 
 The game is laid out for its display size: the window's size, or less with
-`Framework.Screen.ScaleX`/`ScaleY` (percent) or `AutoScale`, and at least 640x480. `SDL_GPU`
+`Framework.Screen.ScaleX`/`ScaleY` (percent) or `AutoScale`, and at least 640x480 (a smaller
+size grows to that, keeping its shape). `SDL_GPU`
 draws the frame at that size and scales it into the window when it presents it; the OpenGL
 renderers draw it into a surface of that size and scale it into the window with a linear draw.
 These options act on `SDL_GPU` only, all off by default:
@@ -58,8 +59,18 @@ These options act on `SDL_GPU` only, all off by default:
   The game keeps its size in window points and the frame is scaled up to the pixels, so with
   `nearest` or `sharp` it is sharp instead of blurred by the system's scaling.
 
-The filter and whole-number scaling can also be set in the game (More Options, right column) and
-apply at once; the pixel density setting there applies at the next start.
+With `SDL_GPU` the display can change size while the game runs: the window can be resized (its
+size is kept for the next start), and full screen (`Framework.Screen.Mode`) and the scale apply
+at once. Each screen's panels take their places again from their form files' alignment (a panel
+the game has moved itself keeps its place), and the city and battle maps follow the new size. On
+macOS full screen covers the display directly instead of moving to a Space of its own (SDL's
+Space change comes later, or not at all for a window started in the background, so the game
+could not follow it). The OpenGL renderers keep their first window size: there these settings
+apply at the next start.
+
+In the game, More Options (right column) has full screen, the scale (auto, 1x, 1.5x, 2x, 3x:
+screen pixels per game pixel), the filter and whole-number scaling, all applied when the screen
+closes, and the pixel density, applied at the next start.
 
 For example, pixel-sharp pictures on a Retina Mac: `--Framework.Screen.HighDPI=1
 --Framework.Screen.ScaleFilter=sharp`. A 1280x960 window with `ScaleX` and `ScaleY` at 50 shows

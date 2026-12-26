@@ -67,10 +67,17 @@ class Framework
 	// Applies Framework.Screen.ScaleFilter and IntegerScale to the renderer and the mouse (at
 	// once with the SDL_GPU renderer; HighDPI takes a new window, so the next start)
 	void applyPresentOptions();
+	// Applies Framework.Screen.Mode, ScaleX, ScaleY and AutoScale, and follows the window's size:
+	// the display takes its new size at once with a renderer that scales the frame itself
+	// (SDL_GPU), and at the next start with the others
+	void applyScreenMode();
+	void updateDisplaySize();
 	void displayShutdown();
 	int displayGetWidth();
 	int displayGetHeight();
 	Vec2<int> displayGetSize();
+	// Counts the display's size changes, so screens can lay themselves out again
+	unsigned int displayGeneration() const;
 	void displaySetTitle(UString NewTitle);
 	void displaySetIcon(sp<RGBImage> icon);
 	bool displayHasWindow() const;

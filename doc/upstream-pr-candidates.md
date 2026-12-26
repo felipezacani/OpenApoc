@@ -2308,6 +2308,15 @@ before.
 - **Depends on:** render/gpu-test-suites for the test; the fix alone stands on its own.
 - **Status:** candidate, not opened.
 
+### render/live-display-size: Resizable window, live full screen and scale, map zoom
+
+- **Scope:** `Framework::updateDisplaySize`/`applyScreenMode`/`displayGeneration`, root forms
+  re-aligning from their form files (`Control::followDisplaySize`), `TileView` zoom
+  (`renderZoomed`, `viewPosition`), edge scrolling stopping when the mouse leaves, More Options
+  full screen and scale, the `city_zoom` and `ground_arena_zoom` scenes.
+- **Depends on:** render/present-scaling (needs a renderer that scales the frame itself).
+- **Status:** candidate, not opened.
+
 ## Original rules and fixes from the end-to-end work (2026-12-25)
 
 Implemented in five lanes, merged on fork master (merges `36d1f9cb`, `469ae9a7`, `f18b8697`,
