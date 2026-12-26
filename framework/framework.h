@@ -94,6 +94,8 @@ class Framework
 	// With Framework.FrameInterpolation, how far the frame being drawn is from the last update
 	// towards the next: 0 to just under 1. Otherwise 1 (the last update)
 	float frameAlpha() const;
+	// The refresh rate of the display the window is on, in Hz; 60 if it is not known
+	float displayRefreshRate() const;
 	// For tests that draw a frame at a chosen alpha; Framework::run sets it each frame
 	void setFrameAlpha(float alpha);
 	// Updates run before the frame being drawn: 1 without Framework.FrameInterpolation, and 0 or

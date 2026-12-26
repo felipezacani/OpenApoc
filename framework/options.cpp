@@ -247,8 +247,12 @@ ConfigOptionBool screenAutoScale(
 ConfigOptionBool mouseCaptureOption("Framework", "MouseCapture",
                                     tr("Enable mouse capture for the window"), false);
 
-ConfigOptionInt targetFPS("Framework", "TargetFPS",
-                          tr("The target FPS count - affects game speed!"), 60);
+ConfigOptionInt
+    targetFPS("Framework", "TargetFPS",
+              tr("The target FPS count - affects game speed without "
+                 "FrameInterpolation! 0 = automatic: 60, or with FrameInterpolation the "
+                 "display's refresh rate"),
+              0);
 ConfigOptionInt frameLimit("Framework", "FrameLimit",
                            tr("Quit after this many frames - 0 = unlimited"), 0);
 ConfigOptionInt swapInterval("Framework", "SwapInterval",
@@ -258,8 +262,8 @@ ConfigOptionBool frameTimeLog("Framework", "FrameTimeLog",
                               false);
 ConfigOptionBool frameInterpolation(
     "Framework", "FrameInterpolation",
-    tr("Update the game 60 times a second whatever the frame rate; TargetFPS then caps drawing "
-       "only (0 = no cap)"),
+    tr("Update the game 60 times a second whatever the frame rate, and draw between updates at "
+       "the display's refresh rate; TargetFPS then caps drawing only"),
     false);
 
 ConfigOptionBool autoScrollOption("Options.Misc", "AutoScroll", tr("Enable scrolling with mouse"),

@@ -216,3 +216,41 @@ option, with the renderer's high-DPI work.
   matches between renderers. Broken on purpose (alpha in place of `1 - alpha`), both fail.
 - Live, option on, both arenas at 120 Hz and uncapped: no errors, 60 updates a second, frames
   8.33 ms on average (the compositor's pace), worst 9.3 ms.
+
+### Phase 4 (2026-12-26): display rate
+
+- `Framework.TargetFPS` defaults to 0, automatic. Without interpolation it means 60, so nothing
+  changes (options are saved only when changed, so no settings file carries the old 60). With
+  interpolation it means: the refresh rate of the window's display
+  (`Framework::displayRefreshRate()`, `SDL_GetCurrentDisplayMode` of `SDL_GetDisplayForWindow`, 60
+  if unknown), read every frame so a window moved to a display with another rate follows it; or,
+  with `SwapInterval=1`, no timer at all, so vsync alone paces drawing and the two never beat
+  against each other. Any other `TargetFPS` caps drawing. The pace is logged when it changes.
+- With interpolation, a frame more than one frame late restarts the schedule instead of drawing
+  catch-up frames back to back (after a stall or a battle loading); the game speed no longer
+  depends on them.
+- On this Mac (an external 60 Hz screen mirrored onto the built-in 120 Hz one) SDL reports 60 Hz
+  for the window's display, while the compositor shows frames at 120: automatic with
+  `SwapInterval=0` draws at 60, with `SwapInterval=1` at 120 (8.33 ms frames, 300 updates per 600
+  frames). Documented in `openapoc-extras.md`. Moving the window between displays with different
+  rates could not be tried here (the screens are mirrored).
+- Gate, work per frame with the SDL GPU renderer at 1280x720 (the size played at), an update in
+  every frame (the worst case; at 120 Hz half the frames have none), option on:
+
+  | Scene | Updating, average | Drawing, average (worst) | Total, under 8.3 ms |
+  |---|---|---|---|
+  | city | 0.51 ms | 1.09 ms (1.59) | yes |
+  | city strategy | 0.52 ms | 4.06 ms (5.06) | yes |
+  | vehicle arena | 0.17 ms | 0.51 ms (1.05) | yes |
+  | ground arena | 0.33 ms | 0.19 ms (0.32) | yes |
+  | ground arena strategy | 0.31 ms | 0.18 ms (0.38) | yes |
+
+  The rest of each frame is the present waiting for the compositor.
+- Normal `ctest` 144/144; the scene suite unchanged.
+
+### Left for the user
+
+- Smoothness by eye, at 60 and 120 Hz: `--Framework.FrameInterpolation=1
+  --Framework.SwapInterval=1` on this Mac. The renderer plan's manual checklist with the option
+  on.
+- Whether the option should become the default, as the SDL GPU renderer did after its checks.

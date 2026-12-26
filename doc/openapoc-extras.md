@@ -595,7 +595,10 @@ original). `SeedRng` (on) seeds the random generator from the clock at a new gam
 off.
 
 `Framework.FrameInterpolation` (off): the game updates 60 times a second whatever the frame rate,
-and `Framework.TargetFPS` then caps drawing only (0 = no cap). The original runs its own fixed
-rate; today OpenApoc's game speed follows the frame rate, so 60 is the only right setting without
-this option. It is the base of smooth motion at 120 Hz and above
-([frame-interpolation-plan.md](frame-interpolation-plan.md)).
+and draws between updates (the camera and everything that moves) at the display's refresh rate,
+so motion is smooth at 120 Hz and above with the same art. `Framework.TargetFPS` then caps
+drawing only; its default, 0, means automatic: the window display's refresh rate, or vsync alone
+with `Framework.SwapInterval=1`. Without the option, 0 means 60 and any other value is the game
+speed, as before. With mirrored displays SDL can report the slower display's rate (on this Mac,
+60 Hz while the screen runs at 120): `SwapInterval=1` then follows the real one. The original runs
+its own fixed rate ([frame-interpolation-plan.md](frame-interpolation-plan.md)).

@@ -268,12 +268,19 @@ void Framework::run(sp<Stage> initialStage)
 
 	// Framework.FrameInterpolation: 60 updates a second whatever the frame rate, and TargetFPS
 	// caps drawing only (doc/frame-interpolation-plan.md). Without it, one update a frame, so
-	// TargetFPS is the game speed.
+	// TargetFPS is the game speed. TargetFPS 0 (the default) is automatic: 60 without
+	// interpolation; with it, the refresh rate of the window's display, or vsync alone when
+	// SwapInterval asks for it.
 	const bool interpolate = Options::frameInterpolation.get();
 	const int targetFPS = Options::targetFPS.get();
-	const bool paced = targetFPS > 0;
-	auto target_frame_duration =
-	    std::chrono::duration<int64_t, std::micro>(paced ? 1000000 / targetFPS : 0);
+	const bool followDisplay = interpolate && targetFPS <= 0;
+	const bool vsync = Options::swapInterval.get() != 0;
+	// Frames a second, 0 for not paced; following the display, the first frame sets it
+	float drawRate = followDisplay ? -1.0f : targetFPS > 0 ? targetFPS : 60.0f;
+	auto frameDuration = [](float rate)
+	{ return std::chrono::nanoseconds(rate > 0 ? (int64_t)(1e9 / rate) : 0); };
+	auto target_frame_duration = frameDuration(std::max(drawRate, 0.0f));
+	bool paced = drawRate > 0;
 	FixedStep fixedStep;
 	auto last_frame_time = std::chrono::steady_clock::now();
 	unsigned int updatesSinceLog = 0;
@@ -293,6 +300,21 @@ void Framework::run(sp<Stage> initialStage)
 
 	while (!p->quitProgram)
 	{
+		if (followDisplay)
+		{
+			// Read every frame: the window can move to a display with another rate
+			const float rate = vsync ? 0.0f : displayRefreshRate();
+			if (rate != drawRate)
+			{
+				LogInfo("Drawing paced by {0}",
+				        rate > 0 ? format("the display's refresh rate, {0:.2f} Hz", rate)
+				                 : UString("vsync"));
+				drawRate = rate;
+				target_frame_duration = frameDuration(drawRate);
+				paced = drawRate > 0;
+				expected_frame_time = std::chrono::steady_clock::now();
+			}
+		}
 		auto frame_time_now = std::chrono::steady_clock::now();
 		if (paced && expected_frame_time > frame_time_now)
 		{
@@ -302,6 +324,12 @@ void Framework::run(sp<Stage> initialStage)
 			LogDebug("sleeping for {0} us", time_to_sleep_us.count());
 			std::this_thread::sleep_for(time_to_sleep);
 			continue;
+		}
+		if (interpolate && frame_time_now > expected_frame_time + target_frame_duration)
+		{
+			// Behind (a stall, a battle loading): with the game's speed not tied to frames,
+			// catching up would only draw frames back to back, so the schedule starts again
+			expected_frame_time = frame_time_now;
 		}
 		expected_frame_time += target_frame_duration;
 		frame++;
@@ -372,6 +400,21 @@ void Framework::run(sp<Stage> initialStage)
 }
 
 float Framework::frameAlpha() const { return p->frameAlpha; }
+
+float Framework::displayRefreshRate() const
+{
+	constexpr float UNKNOWN_RATE = 60.0f;
+	if (!p->window)
+	{
+		return UNKNOWN_RATE;
+	}
+	const SDL_DisplayMode *mode = SDL_GetCurrentDisplayMode(SDL_GetDisplayForWindow(p->window));
+	if (!mode || mode->refresh_rate <= 0)
+	{
+		return UNKNOWN_RATE;
+	}
+	return mode->refresh_rate;
+}
 
 void Framework::setFrameAlpha(float alpha) { p->frameAlpha = alpha; }
 

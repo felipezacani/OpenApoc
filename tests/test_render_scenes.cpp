@@ -57,8 +57,8 @@
 #include <chrono>
 #include <fstream>
 #include <functional>
-#include <glm/geometric.hpp>
 #include <future>
+#include <glm/geometric.hpp>
 #include <iostream>
 #include <map>
 #include <thread>
