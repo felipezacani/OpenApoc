@@ -10,7 +10,8 @@
 //
 // --allow names a file of known differences between two renderers, one per line:
 //   <pair> <case> <reason...>
-// Lines whose pair equals --pair are reported, but do not fail the comparison. Lines starting
+// Lines whose pair equals a --pair (it can be given more than once) are reported, but do not fail
+// the comparison. Lines starting
 // with # are comments.
 //
 // --ignore-alpha compares colour only. Use it for whole frames read from the default surface:
@@ -53,7 +54,8 @@ struct Allowance
 int main(int argc, char **argv)
 {
 	std::vector<std::string> positional;
-	std::string allowFile, pair;
+	std::string allowFile;
+	std::set<std::string> pairs;
 	bool ignoreAlpha = false;
 	for (int i = 1; i < argc; i++)
 	{
@@ -61,7 +63,7 @@ int main(int argc, char **argv)
 		if (a == "--allow" && i + 1 < argc)
 			allowFile = argv[++i];
 		else if (a == "--pair" && i + 1 < argc)
-			pair = argv[++i];
+			pairs.insert(argv[++i]);
 		else if (a == "--ignore-alpha")
 			ignoreAlpha = true;
 		else
@@ -113,8 +115,8 @@ int main(int argc, char **argv)
 			std::string p, name, reason;
 			in >> p >> name;
 			std::getline(in, reason);
-			if (p == pair)
-				known[name] = reason;
+			if (pairs.count(p))
+				known[name] += known[name].empty() ? reason : ";" + reason;
 		}
 	}
 
@@ -184,7 +186,10 @@ int main(int argc, char **argv)
 	}
 	for (auto &[name, reason] : known)
 	{
-		if (!knownSeen.count(name))
+		// The list also holds cases of other suites
+		const bool compared = std::any_of(cases.begin(), cases.end(), [&name = name](const auto &c)
+		                                  { return c.first == name; });
+		if (compared && !knownSeen.count(name))
 			std::printf(
 			    "note: known difference \"%s\" no longer differs; remove it from the list\n",
 			    name.c_str());

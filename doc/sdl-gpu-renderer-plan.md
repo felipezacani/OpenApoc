@@ -587,7 +587,8 @@ applied: 0 (no vsync) on this Mac, so `SwapInterval=1` never turned vsync on. It
 the context is current, with a warning if the driver refuses the value. The default (0) behaves
 as before here; on a driver whose default is vsync, the default setting now really means no
 vsync, as the option says. With `SwapInterval=1` on this Mac, each swap waits for the display;
-while the display sleeps that wait is long (about a frame a second), and since the game updates
+while the display sleeps that wait is long (under a frame a second: a run that should have
+logged its frame times after 600 frames had not reached them after ten minutes), and since the game updates
 once per frame, the game crawls too. Measuring vsync pacing at 60 and 120 Hz therefore needs the
 display awake (4.6, 4.9).
 
@@ -604,6 +605,70 @@ display awake (4.6, 4.9).
     `GL_2_0` with the same pictures;
   - the game runs both ways (arena runs, frame times as before); normal `ctest` 143/143.
   - Not yet done: the user's own launch.
+
+### Phase 3 (2026-12-25): the renderer
+
+Built in `framework/render/sdlgpu/`: `sdlgpu_renderer.cpp`, the shaders in `shaders/` (Vulkan
+GLSL, ported from the GLES renderer line for line, y flipped for SDL GPU's top-down targets) and
+their compiled forms in `shaders_compiled/` (SPIR-V and Metal source, as headers), which
+`tools/shaders/compile_shaders.sh` regenerates (glslang, spirv-val, SDL_shadercross).
+
+How it came out, where it differs from section 3:
+- No `OPENAPOC_SDL_GPU` CMake option: the build already needs SDL 3.2.12 or later, which has the
+  GPU API, so the renderer is always built.
+- Single quads take their corners and colour as uniforms (no vertex buffer); sprites are
+  instanced from a vertex buffer of 44-byte instances, up to 16384 per draw.
+- Three frame slots, each with a fence, its staging chunks (16 MiB) and vertex chunks (4 MiB).
+  Uploads are recorded into an upload command buffer submitted before the frame's draws.
+- Paletted images and sheet pages are `R8_UNORM` (integer formats can't be sampled); the
+  shaders turn the value back into an index with `int(round(v * 255))`.
+- **Lines are quads.** API lines (Vulkan, Metal) pick different pixels from OpenGL's at the ends
+  and along diagonals, and wide lines are not available everywhere. Each line is drawn as the
+  parallelogram an OpenGL line covers: widened across its minor axis, its ends moved to where
+  OpenGL's diamond-exit rule starts and stops the line (the first pixel is drawn, the last is
+  not, unless the end lies outside the pixel's diamond). That matches GLES pixel for pixel in
+  every conformance case, at widths 1, 2 and 5, and in the scenes apart from one pixel (below).
+  The rules were checked against Mesa's llvmpipe line setup (`lp_setup_line.c`).
+- Debug mode: `OPENAPOC_GPU_DEBUG=1` (or a debug build's `DEBUG_RENDERER`) asks SDL for a debug
+  device: the Vulkan validation layer or Metal's checks. The GPU tests run in debug mode and fail
+  on any `Validation Error` or `VUID-` message, which do not change the exit code. Live textures
+  and buffers are logged every 60 s in debug builds and at shutdown.
+- Present mode: immediate when `SwapInterval=0` and the device offers it, else vsync; the log
+  says which. **In a window on macOS, Metal is paced by the display either way:** CAMetalLayer
+  hands out drawables at the compositor's pace, so acquiring the swapchain texture waits (about
+  7.8 ms a frame at 120 Hz) even in immediate mode, where `GL_2_0` with `SwapInterval=0` runs
+  unpaced. The game is then held to the display's rate (120 frames a second here, above the
+  default `TargetFPS` of 60), with steady pacing (99th percentile 9.4 ms). Frame times measured
+  through `Framework.FrameTimeLog` are therefore the display's on `SDL_GPU`; the renderer's own
+  cost is measured apart from the wait (phase 4).
+
+Bugs the gate found and fixed: empty uploads (blank glyphs are 0 pixels wide; Vulkan forbids
+empty copies); 1-pixel lines as API lines (32 pixels off in `lines_1`); 45-degree lines in the
+strategy views. A planted leak was reported by the validation layer, so leak checks work.
+
+Tools: `test_render_compare` takes several `--pair` options, so `SDL_GPU` on the Mac is compared
+with `GL_2_0` allowing `GL_2_0:GLES_3_0` and `SDL_GPU:GLES_3_0` entries together; it lists every
+reason when a case has two, and the "no longer differs" note only covers cases it compared.
+`SDL_GPU` is in the default `OPENAPOC_GPU_TEST_RENDERERS`, so the CI job runs it.
+
+Gate:
+- Container (lavapipe and llvmpipe, validation on): conformance 47/47 on all three renderers;
+  `SDL_GPU` matches `GLES_3_0` with no known differences (three cases inside their declared
+  tolerance, as `GL_2_0`). Scenes 18/18 and scaled scenes 2/2; one known difference: where two
+  2-pixel 45-degree outline lines meet in the city strategy view, one pixel. The line's end sits
+  exactly on a pixel diamond's corner, a tie OpenGL leaves to the implementation. All 15 GPU tests
+  pass. No validation messages.
+- Mac (Metal, debug device): conformance against `GL_2_0`: 47 cases, 0 failed, 14 known (all
+  `GL_2_0`'s own). Scenes against `GL_2_0`: 18 cases, 0 failed, 4 known (`GL_2_0`'s lines). Two
+  runs give identical pictures. No error lines in the logs.
+- Metal against lavapipe GLES, not part of the gate: five conformance cases differ by rounding
+  (`pal_rotated_45` 10 pixels, surface cases by at most 2 levels, `draw_order` by 1), because
+  sampling and blending on Apple GPUs round differently from llvmpipe.
+- Normal `ctest` 143/143.
+- Code review (`/code-review` at high effort), two findings, both fixed and re-checked on both
+  platforms: a pending clear whose render pass could not begin was carried to the next surface
+  and cleared it; a read-back or frame start whose fence wait failed (device lost) went on as if
+  the GPU had finished, returning undefined pixels or reusing staging memory still in use.
 
 ## 9. After this plan
 

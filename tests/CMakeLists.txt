@@ -263,7 +263,12 @@ target_include_directories(test_render_compare PRIVATE ${CMAKE_SOURCE_DIR})
 
 option(OPENAPOC_GPU_TESTS "Register the renderer tests, which need a display" OFF)
 set(OPENAPOC_GPU_TEST_REFERENCE "GLES_3_0" CACHE STRING "Renderer the others are compared with")
-set(OPENAPOC_GPU_TEST_RENDERERS "GLES_3_0;GL_2_0" CACHE STRING "Renderers the GPU tests run")
+set(OPENAPOC_GPU_TEST_RENDERERS "GLES_3_0;GL_2_0;SDL_GPU" CACHE STRING
+		"Renderers the GPU tests run")
+# SDL_GPU runs in debug mode (Vulkan validation layer, Metal checks), and a validation message fails
+# the test even though the program carries on
+set(RENDER_TEST_ENVIRONMENT "SDL_ASSERT=abort;OPENAPOC_GPU_DEBUG=1")
+set(RENDER_TEST_FAILURE "Validation Error|VUID-")
 if (OPENAPOC_GPU_TESTS)
 	foreach(RENDERER ${OPENAPOC_GPU_TEST_RENDERERS})
 		set(OUT ${CMAKE_BINARY_DIR}/render/conformance/${RENDERER})
@@ -278,7 +283,8 @@ if (OPENAPOC_GPU_TESTS)
 		# Errors go to the log only: no dialog may wait for a click, and an SDL assertion fails
 		# the test instead of asking
 		set_tests_properties(render_conformance_${RENDERER} PROPERTIES LABELS gpu
-				FIXTURES_SETUP render_${RENDERER} ENVIRONMENT "SDL_ASSERT=abort")
+				FIXTURES_SETUP render_${RENDERER} ENVIRONMENT "${RENDER_TEST_ENVIRONMENT}"
+				FAIL_REGULAR_EXPRESSION "${RENDER_TEST_FAILURE}")
 	endforeach()
 	foreach(RENDERER ${OPENAPOC_GPU_TEST_RENDERERS})
 		if (NOT "${RENDERER}" STREQUAL "${OPENAPOC_GPU_TEST_REFERENCE}")
@@ -310,7 +316,8 @@ if (OPENAPOC_GPU_TESTS AND OPENAPOC_GPU_SCENE_TESTS)
 				--Framework.Screen.AutoScale=0 --Framework.Audio.Mute=1 --Logger.dialogLevel=0
 				--OpenApoc.NewFeature.SeedRng=0)
 		set_tests_properties(render_scenes_${RENDERER} PROPERTIES LABELS gpu
-				FIXTURES_SETUP render_scenes_${RENDERER} ENVIRONMENT "SDL_ASSERT=abort")
+				FIXTURES_SETUP render_scenes_${RENDERER} ENVIRONMENT "${RENDER_TEST_ENVIRONMENT}"
+				FAIL_REGULAR_EXPRESSION "${RENDER_TEST_FAILURE}")
 		# A 75% display scale sends the whole frame through the linear scale pass
 		set(OUT ${CMAKE_BINARY_DIR}/render/scenes_scaled/${RENDERER})
 		file(MAKE_DIRECTORY ${OUT})
@@ -323,7 +330,8 @@ if (OPENAPOC_GPU_TESTS AND OPENAPOC_GPU_SCENE_TESTS)
 				--Framework.Screen.AutoScale=0 --Framework.Audio.Mute=1 --Logger.dialogLevel=0
 				--OpenApoc.NewFeature.SeedRng=0)
 		set_tests_properties(render_scenes_scaled_${RENDERER} PROPERTIES LABELS gpu
-				FIXTURES_SETUP render_scenes_${RENDERER} ENVIRONMENT "SDL_ASSERT=abort")
+				FIXTURES_SETUP render_scenes_${RENDERER} ENVIRONMENT "${RENDER_TEST_ENVIRONMENT}"
+				FAIL_REGULAR_EXPRESSION "${RENDER_TEST_FAILURE}")
 	endforeach()
 	foreach(RENDERER ${OPENAPOC_GPU_TEST_RENDERERS})
 		if (NOT "${RENDERER}" STREQUAL "${OPENAPOC_GPU_TEST_REFERENCE}")

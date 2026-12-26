@@ -33,3 +33,7 @@ GL_2_0:GLES_3_0 main_menu lines (the buttons' frame lines)
 GL_2_0:GLES_3_0 city_strategy lines (the outline of the iso view on the city map)
 GL_2_0:GLES_3_0 vehicle_equip lines (corner pixels of the equipment slot boxes)
 GL_2_0:GLES_3_0 ground_arena_strategy lines (the outline of the iso view on the battle map)
+
+# SDL_GPU against GLES_3_0 (SDL_GPU on Vulkan with lavapipe, GLES on llvmpipe). SDL_GPU follows
+# GLES_3_0, so on the Mac it is compared with GL_2_0 allowing the GL_2_0:GLES_3_0 entries too.
+SDL_GPU:GLES_3_0 city_strategy lines (one pixel where two 2-pixel 45-degree outline lines meet: the end sits exactly on a pixel diamond's corner, a tie OpenGL leaves to the implementation; llvmpipe breaks it with its own rules in window space, SDL_GPU's line quads follow the diamond-exit rule)
