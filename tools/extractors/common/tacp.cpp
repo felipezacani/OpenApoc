@@ -97,6 +97,9 @@ TACP::TACP(std::string file_name)
 	this->agent_payload.reset(new DataChunk<AgentPayloadData>(file, AGENT_PAYLOAD_DATA_OFFSET_START,
 	                                                          AGENT_PAYLOAD_DATA_OFFSET_END));
 
+	this->weapon_eye_offsets.reset(new DataChunk<WeaponEyeOffsets>(
+	    file, WEAPON_EYE_OFFSETS_OFFSET_START, WEAPON_EYE_OFFSETS_OFFSET_END));
+
 	this->agent_equipment_set_built_in.reset(new DataChunk<AgentEquipmentSetBuiltInData>(
 	    file, AGENT_EQUIPMENT_SET_BUILTIN_DATA_OFFSET_START,
 	    AGENT_EQUIPMENT_SET_BUILTIN_DATA_OFFSET_END));

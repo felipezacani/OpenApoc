@@ -129,10 +129,16 @@ Each fix follows the original's code (GOG build); the specs give the addresses.
 Fixed 2026-12-26: the door part swap now happens when the door starts to open, as in the
 original ([battle-maps-spec.md](battle-maps-spec.md) 8).
 
-Still open: the reveal runs at every vision refresh and for every side (the original every 1.5 s,
-for the player); the eye shift by held weapon, the stairs height, the footprints and the
-turn-based clock were traced on 2026-12-26 and are listed with the fork's differences in
-[battle-vision-spec.md](battle-vision-spec.md) 6.
+Fixed 2026-12-26 ([battle-vision-spec.md](battle-vision-spec.md) 6.7): the eye and muzzle at the
+unit's real height (stairs, mid-step), its footprint's middle and shifted by the held weapon; the
+map revealed for the player only, every 1.5 s of a sight clock that stands still in turn-based
+play while nothing goes on; the AI's knowledge of bodies and items from its own units' sightings.
+Still open there: the chrysalis's facing and a large unit's height on stairs (6.3, 6.2).
+
+Also fixed 2026-12-26, found by the battle runs: a jump coming down in a long update went on below
+its goal (once below the map, z -1.09), and a move ordered to a tile outside the map crashed in
+`BattleUnitMission::setPathTo`; the jump now ends at its goal's height and such a move is
+cancelled (test_og_unit_bounds).
 
 ## Smaller items
 

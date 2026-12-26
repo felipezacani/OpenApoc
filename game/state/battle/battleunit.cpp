@@ -511,6 +511,10 @@ bool BattleUnit::isWithinVision(Vec3<float> pos)
 void BattleUnit::revealLosBlock(GameState &state, int idx)
 {
 	auto &battle = *state.current_battle;
+	if (!battle.revealsMapFor(state, owner))
+	{
+		return;
+	}
 	auto &visibleBlocks = battle.visibleBlocks.at(owner);
 	if (visibleBlocks.at(idx))
 	{
@@ -535,6 +539,11 @@ void BattleUnit::calculateVisionToTerrain(GameState &state, bool allRound)
 {
 	auto &battle = *state.current_battle;
 	auto &map = *battle.map;
+	// Only the player's side reveals the map (`0x74050` returns for any other)
+	if (!battle.revealsMapFor(state, owner))
+	{
+		return;
+	}
 	auto &visibleBlocks = battle.visibleBlocks.at(owner);
 	if (position.x < 0 || position.y < 0 || position.z < 0 || position.x >= battle.size.x ||
 	    position.y >= battle.size.y || position.z >= battle.size.z)
@@ -547,9 +556,10 @@ void BattleUnit::calculateVisionToTerrain(GameState &state, bool allRound)
 
 	const auto eyesPos = getEyeLocation();
 	const int unitLevel = (int)position.z;
-	// The level that every block is looked at from anywhere, one more every 1.5 seconds
+	// The level that every block is looked at from anywhere, one more every 1.5 seconds of the
+	// sight clock
 	const int scanLevel =
-	    (int)((state.gameTime.getTicks() / (54 * TICKS_MULTIPLIER)) % (uint64_t)battle.size.z);
+	    (int)((battle.sightClock / (54 * TICKS_MULTIPLIER)) % (uint64_t)battle.size.z);
 	const Vec3<int> eyesFine = {(int)(eyesPos.x * 24), (int)(eyesPos.y * 24),
 	                            (int)(eyesPos.z * 40)};
 	for (int idx = 0; idx < (int)visibleBlocks.size(); idx++)
@@ -613,6 +623,38 @@ void BattleUnit::calculateVisionToTerrain(GameState &state, bool allRound)
 	}
 }
 
+bool BattleUnit::seesPoint(GameState &state, Vec3<float> target)
+{
+	// Within the sight distance, in the view cone and with no map part on the way (bodies and
+	// items, `0x72AE0` and `0x74790`)
+	auto eyesPos = getEyeLocation();
+	const int distance = getSightDistanceFine({(int)(target.x * 24) - (int)(eyesPos.x * 24),
+	                                           (int)(target.y * 24) - (int)(eyesPos.y * 24),
+	                                           (int)(target.z * 40) - (int)(eyesPos.z * 40)});
+	if (distance >= SIGHT_BUDGET || !isInViewCone(facing, position, target))
+	{
+		return false;
+	}
+	auto &map = *state.current_battle->map;
+	auto c = map.findCollision(eyesPos, target, mapPartSet, tileObject, true, false,
+	                           (unsigned)glm::length(target - eyesPos) + 1);
+	return !c && !c.outOfRange;
+}
+
+int BattleUnit::sightSlot() const
+{
+	// The number in the unit's id: OpenApoc's stand-in for the original's unit slot
+	int slot = 0;
+	for (auto ch : id)
+	{
+		if (ch >= '0' && ch <= '9')
+		{
+			slot = (slot * 10 + (ch - '0')) % 100000;
+		}
+	}
+	return slot;
+}
+
 bool BattleUnit::calculateVisionToUnit(GameState &state, BattleUnit &u)
 {
 	auto eyesPos = getEyeLocation();
@@ -631,11 +673,8 @@ bool BattleUnit::calculateVisionToUnit(GameState &state, BattleUnit &u)
 	{
 		return true;
 	}
-	// The ray goes from eye to eye
-	auto target = u.tileObject->getCenter();
-	target.z =
-	    (int)u.position.z +
-	    (float)getEyeHeight(u.agent->type->bodyType->maxHeight, u.current_body_state) / 40.0f;
+	// The ray goes from the eye to the target's eye, which is not shifted
+	auto target = u.tileObject->getVoxelCentrePosition();
 	if (u.isLarge())
 	{
 		// Offset search for large units as they can get caught up in ground
@@ -704,7 +743,12 @@ void BattleUnit::refreshUnitVision(GameState &state, bool forceBlind,
 		{
 			if (!forceBlind)
 			{
-				calculateVisionToTerrain(state);
+				// The block the unit stands in is revealed when it enters it (`0x47650`); the
+				// terrain pass runs on its schedule (Battle::updateSightJobs)
+				if (tileObject)
+				{
+					revealLosBlock(state, battle.getLosBlockID(position.x, position.y, position.z));
+				}
 				calculateVisionToUnits(state);
 			}
 		}
@@ -3974,9 +4018,16 @@ void BattleUnit::updateMovementJumping(GameState &state, unsigned int &moveTicks
 	{
 		velocity.z -= FALLING_ACCELERATION_UNIT;
 		newPosition += this->velocity / (float)TICK_SCALE / VELOCITY_SCALE_BATTLE;
+		// Coming down past the goal's height the jump is complete: a long update must not carry
+		// the unit on below it (or below the map)
+		if (velocity.z < 0.0f && newPosition.z <= goalPosition.z)
+		{
+			newPosition.z = goalPosition.z;
+			break;
+		}
 	}
 	// The arc of a jump near the top level is cut at the top of the map
-	newPosition.z = std::min(newPosition.z, (float)tileObject->map.size.z - 0.01f);
+	newPosition.z = glm::clamp(newPosition.z, 0.0f, (float)tileObject->map.size.z - 0.01f);
 	setPosition(state, newPosition);
 }
 
@@ -6156,13 +6207,13 @@ bool BattleUnit::useBrainsucker(GameState &state)
 		{
 			continue;
 		}
-		if (tileObject->map.findCollision(getMuzzleLocation(), target->getMuzzleLocation(),
-		                                  sceneryOnly, tileObject, true))
+		if (tileObject->map.findCollision(getHeadLocation(), target->getHeadLocation(), sceneryOnly,
+		                                  tileObject, true))
 		{
 			continue;
 		}
 		// Account for target movement
-		auto targetPosAdjusted = target->getMuzzleLocation();
+		auto targetPosAdjusted = target->getHeadLocation();
 		Vec3<float> targetVelocity =
 		    target->getVelocity() / (float)TICK_SCALE / VELOCITY_SCALE_BATTLE;
 		// Scale to about 0.8 seconds, that's the amount
@@ -6665,6 +6716,12 @@ bool BattleUnit::getNewGoal(GameState &state)
 
 Vec3<float> BattleUnit::getMuzzleLocation() const
 {
+	// Shots leave from the eye, shifted by the weapon held (doc/battle-vision-spec.md 6.1)
+	return getEyeLocation();
+}
+
+Vec3<float> BattleUnit::getHeadLocation() const
+{
 	return position +
 	       Vec3<float>{0.0f, 0.0f,
 	                   ((float)agent->type->bodyType->muzzleZPosition.at(current_body_state) *
@@ -6676,11 +6733,39 @@ Vec3<float> BattleUnit::getMuzzleLocation() const
 
 Vec3<float> BattleUnit::getEyeLocation() const
 {
-	// The original's eye: 4/5 of the unit's height in its stance (doc/battle-vision-spec.md 2)
-	return Vec3<float>{
-	    (int)position.x + 0.5f, (int)position.y + 0.5f,
-	    (int)position.z +
-	        (float)getEyeHeight(agent->type->bodyType->maxHeight, current_body_state) / 40.0f};
+	// The original's eye (`0x240C0`, doc/battle-vision-spec.md 2 and 6.1): 4/5 of the unit's
+	// height in its stance above its position (on stairs and mid-step too), the point it is aimed
+	// at; shifted by facing by the weapon in the right hand, or else in the left, and kept inside
+	// the map
+	Vec3<float> eye =
+	    tileObject ? tileObject->getVoxelCentrePosition()
+	               : position + Vec3<float>{0.0f, 0.0f,
+	                                        (float)getEyeHeight(agent->type->bodyType->maxHeight,
+	                                                            current_body_state) /
+	                                            40.0f};
+	sp<AEquipment> weapon = agent->getFirstItemInSlot(EquipmentSlotType::RightHand);
+	if (!weapon || weapon->type->eyeOffsets.size() != 8)
+	{
+		weapon = agent->getFirstItemInSlot(EquipmentSlotType::LeftHand);
+	}
+	if (!weapon || weapon->type->eyeOffsets.size() != 8 || !tileObject)
+	{
+		return eye;
+	}
+	static const std::map<Vec2<int>, int> facingIndex = {{{0, -1}, 0}, {{1, -1}, 1}, {{1, 0}, 2},
+	                                                     {{1, 1}, 3},  {{0, 1}, 4},  {{-1, 1}, 5},
+	                                                     {{-1, 0}, 6}, {{-1, -1}, 7}};
+	auto f = facingIndex.find(facing);
+	if (f == facingIndex.end())
+	{
+		return eye;
+	}
+	const auto &offset = weapon->type->eyeOffsets[f->second];
+	const auto size = tileObject->map.size;
+	eye.x = glm::clamp(eye.x + offset.x / 24.0f, 0.0f, size.x - 1.0f / 24.0f);
+	eye.y = glm::clamp(eye.y + offset.y / 24.0f, 0.0f, size.y - 1.0f / 24.0f);
+	eye.z = glm::clamp(eye.z + offset.z / 40.0f, 0.0f, size.z - 1.0f / 40.0f);
+	return eye;
 }
 
 Vec3<float> BattleUnit::getThrownItemLocation() const

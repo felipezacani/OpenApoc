@@ -239,7 +239,7 @@ or by walls cannot be shot), #1353 and #1705 (units on or under stairs cannot be
 ## 6. Settled 2026-12-26: eye shift, muzzle, stairs, reveal and the AI
 
 Read in TACP_GOG. The working notes are in the RE workspace (battle-vision-leftovers-spec.md).
-These rules answer the open questions of sections 4 and 5. None of them is in the fork yet.
+These rules answer the open questions of sections 4 and 5. What the fork does now is in 6.7.
 
 ### 6.1 The eye shift by the held weapon (`0x240C0`)
 
@@ -316,6 +316,41 @@ These rules answer the open questions of sections 4 and 5. None of them is in th
     (`0x89230`).
 - **Fork:** the reveal runs for every side, at every vision refresh. The AI's body, explosive
   and pick-up choices read those revealed tiles.
+
+### 6.7 Fork (2026-12-26)
+
+- **Eye and muzzle** (6.1, 6.2): `BattleUnit::getEyeLocation` is the point the unit is aimed at
+  (`TileObjectBattleUnit::getVoxelCentrePosition`: its real height, on stairs and mid-step, and
+  the middle of its footprint) shifted by the held weapon's offset for its facing, and kept
+  inside the map. `getMuzzleLocation` is that eye, so shots leave from where the unit sees. The
+  offsets come from the original's table, extracted from TACP.EXE into
+  `AEquipmentType::eyeOffsets` (older saves take them from the game data on loading). The ray to
+  a unit ends at its unshifted eye.
+  - OpenApoc's stance muzzle heights (`muzzleZPosition`) are kept only as
+    `BattleUnit::getHeadLocation`, where a brainsucker holds on and leaps to.
+  - Not copied: the original's clamp of the height to levels x 24 - 1 (a bug that only shows
+    above the map's top); the fork clamps to the map's height.
+  - Test: `test_og_unit_eye`.
+- **Reveal and the AI** (6.4, 6.5): `Battle::updateSightJobs` runs the units' sight jobs from a
+  clock of their own (`Battle::sightClock`, saved). It runs in real time; in turn-based play it
+  runs only while something is going on (OpenApoc's measure: less than half a second since the
+  last action).
+  - Each unit has its own count, from the number in its id, standing in for the original's slot.
+  - Every 54 counts the unit's terrain pass runs, for the player's units only (in a hotseat
+    battle every side's, since each is played by someone).
+  - Every 36 counts the unit looks at the bodies of other sides, for the AI's memory
+    (`BattleAIOriginal::bodySeen`), and at the items lying in sight, which keep the side's
+    "seen" mark for good (`BattleItem::seenBy`, saved). Seeing a body or an item means: within
+    the sight distance, in the view cone and with no map part on the way (OpenApoc's ray from
+    the eye; smoke is not counted).
+  - A unit's vision refresh only reveals the block it stands in, and the block of a unit it
+    sees, for the player.
+  - The AI's choice of an explosive to set off and of an item to pick up now reads the items'
+    marks. Its knowledge of deaths comes from the bodies seen, not from the tiles revealed at
+    the moment of death.
+  - Test: `test_og_sight_jobs`.
+- **Not done:** the chrysalis's facing and the way it lies (6.3), a large unit's height on
+  stairs, the max of ground and feature heights (6.2).
 
 ### 6.6 Still open
 

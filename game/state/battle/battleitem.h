@@ -3,6 +3,7 @@
 #include "game/state/stateobject.h"
 #include "library/sp.h"
 #include "library/vec.h"
+#include <set>
 
 #define FALLING_ACCELERATION_ITEM 0.14285714f // 1/7th
 
@@ -30,6 +31,9 @@ class BattleItem : public std::enable_shared_from_this<BattleItem>
 
 	Vec3<float> position;
 	Vec3<float> velocity;
+	// The sides one of whose units has seen it lying here; never cleared, as in the original
+	// (`0x74790`, doc/battle-vision-spec.md 6.5)
+	std::set<StateRef<Organisation>> seenBy;
 
 	// Item can bounce once after being thrown
 	bool bounced = false;

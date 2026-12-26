@@ -65,6 +65,9 @@ class BattleAIOriginal
 	             StateRef<DamageType> damageType, BodyPart part, int damage, int nominalDamage);
 	// A unit was stunned or killed
 	void unitDown(GameState &state, BattleUnit &victim, StateRef<BattleUnit> attacker, bool dead);
+	// A unit of the organisation sees the body of a dead unit (`0x72AE0`, once a second): the
+	// organisation knows it is dead (doc/battle-vision-spec.md 6.5)
+	void bodySeen(GameState &state, StateRef<Organisation> org, BattleUnit &body);
 	// The battle ended: rebuild the model when anything was learned
 	void battleEnded(GameState &state);
 	// The per-battle state as text, for a saved battle (Battle::originalAIState)

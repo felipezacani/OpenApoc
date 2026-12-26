@@ -66,7 +66,7 @@ workspace.
 | [test-arenas.md](test-arenas.md) | The ground and vehicle combat arenas (Debug Menu, or `--Game.Arena` on the command line), the `data/arena.json` format, and OpenApoc details found while building them |
 | [graphics-evaluation.md](graphics-evaluation.md) | How a frame is drawn (the two OpenGL renderers, palettes, scaling), and what shader filters, high-DPI output and similar improvements would take |
 | [sdl-gpu-renderer-plan.md](sdl-gpu-renderer-plan.md) | Plan for a renderer on SDL3's GPU API (Metal, Vulkan): the contract it must keep, its design, the regression safety net, phases with gates, risks |
-| [renderers.md](renderers.md) | The three renderers (`SDL_GPU`, `GLES_3_0`, `GL_2_0`): choosing one, fallback, troubleshooting, the shader tools and the GPU test suites |
+| [renderers.md](renderers.md) | The three renderers (`SDL_GPU`, `GLES_3_0`, `GL_2_0`): choosing one, fallback, troubleshooting, scaling (filters, integer scaling, HiDPI), the shader tools and the GPU test suites |
 | [frame-interpolation-plan.md](frame-interpolation-plan.md) | Plan for smooth motion at 60, 120 Hz and above: why the frame rate is the game speed today, fixed 60 Hz updates with interpolated drawing, what is smoothed, tests, phases |
 
 ## Reverse engineering
@@ -559,10 +559,10 @@ can be discussed):
   has one pace setting); an explosive's reach for the line-of-fire check is damage / depletion
   rather than the original's fill through the map; cover tiles are worked out when needed rather
   than in a background cycle; stance changes and order following stay with OpenApoc's missions.
-- Found on 2026-12-25 ([battle-vision-spec.md](battle-vision-spec.md) 4, 5): the map reveal runs
-  at every vision refresh and for every side (the original every 1.5 s, for the player); a
-  multiworm or chrysalis is aimed at at its full height (with the stance height the aim point
-  fell into the floor).
+- Found on 2026-12-25 ([battle-vision-spec.md](battle-vision-spec.md) 4, 5): a multiworm or
+  chrysalis is aimed at at its full height (with the stance height the aim point fell into the
+  floor). The map reveal now runs as in the original: every 1.5 s and for the player only (fixed
+  2026-12-26, section 6.5).
 - Autosave (`OpenApoc.NewFeature.Autosave`, off by default): the original has none
   ([openapoc-extras.md](openapoc-extras.md)).
 - Two unused fields stay in saves: `BattleUnit::moraleStateTicksRemaining` and

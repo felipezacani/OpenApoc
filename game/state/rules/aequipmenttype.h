@@ -165,6 +165,9 @@ class AEquipmentType : public StateObject<AEquipmentType>
 	int tail_size = 0;
 	bool guided = false;
 	int turn_rate = 0;
+	// A weapon's shift of its holder's eye, where the holder sees and fires from, by facing (north
+	// first, clockwise), in voxels; empty for other items (doc/battle-vision-spec.md 6.1)
+	std::vector<Vec3<int>> eyeOffsets;
 	// Ingame displayed value is this divided by 16 rounded down. Range in tiles
 	// Since it's range in tiles, it must be divided by 24 to get the actual range!
 	int range = 0;

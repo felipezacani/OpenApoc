@@ -314,6 +314,21 @@ void GameState::initState()
 			}
 		}
 	}
+	// A save from before the weapons' eye shifts were saved: take them from the game data
+	// (doc/battle-vision-spec.md 6.1)
+	auto lawpistol = this->agent_equipment.find("AEQUIPMENTTYPE_MEGAPOL_LAWPISTOL");
+	if (lawpistol != this->agent_equipment.end() && lawpistol->second->eyeOffsets.empty())
+	{
+		auto base = loadGameData();
+		for (auto &t : this->agent_equipment)
+		{
+			auto it = base->agent_equipment.find(t.first);
+			if (it != base->agent_equipment.end())
+			{
+				t.second->eyeOffsets = it->second->eyeOffsets;
+			}
+		}
+	}
 
 	if (newGame)
 	{

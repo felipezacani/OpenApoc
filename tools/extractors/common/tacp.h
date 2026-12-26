@@ -28,6 +28,18 @@ namespace OpenApoc
 #define ALIEN_BUILDING_OBJECTIVES_OFFSET_START 2955852
 #define ALIEN_BUILDING_OBJECTIVES_OFFSET_END 2956732
 
+// Offset into TACP.EXE (v1.0): for each weapon (the weapon table's order), the offset of the eye,
+// where its holder sees and fires from, by facing (north first, clockwise), in voxels
+// (doc/battle-vision-spec.md 6.1)
+#define WEAPON_EYE_OFFSETS_OFFSET_START 2954082
+#define WEAPON_EYE_OFFSETS_OFFSET_END 2955810
+
+struct WeaponEyeOffsets
+{
+	int16_t offsets[8][3];
+};
+static_assert(sizeof(struct WeaponEyeOffsets) == 48, "Invalid weapon_eye_offsets size");
+
 struct AlienBuildingPad
 {
 	uint8_t groundParts[4];
@@ -57,6 +69,7 @@ class TACP
 	std::unique_ptr<DataChunk<AgentWeaponData>> agent_weapons;
 	std::unique_ptr<DataChunk<AgentGeneralData>> agent_general;
 	std::unique_ptr<DataChunk<AgentPayloadData>> agent_payload;
+	std::unique_ptr<DataChunk<WeaponEyeOffsets>> weapon_eye_offsets;
 
 	std::unique_ptr<DataChunk<AgentEquipmentSetBuiltInData>> agent_equipment_set_built_in;
 	std::unique_ptr<DataChunk<AgentEquipmentSetScoreDataAlien>> agent_equipment_set_score_alien;

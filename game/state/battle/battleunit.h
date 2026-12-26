@@ -824,6 +824,8 @@ class BattleUnit : public StateObject<BattleUnit>, public std::enable_shared_fro
 	int getCurrentHeight() const { return agent->type->bodyType->height.at(current_body_state); }
 	// Get unit's gun muzzle location (where shots come from)
 	Vec3<float> getMuzzleLocation() const;
+	// The top of the head, where a brainsucker holds on (OpenApoc's stance muzzle heights)
+	Vec3<float> getHeadLocation() const;
 	// Get unit's eyes (where vision rays come from)
 	// FIXME: This likely won't work properly for large units
 	// Idea here is to LOS from the center of the occupied tile
@@ -1031,6 +1033,10 @@ class BattleUnit : public StateObject<BattleUnit>, public std::enable_shared_fro
 	// The original's terrain pass: rays to the line-of-sight blocks not seen yet; all round
 	// instead of in the view cone at battle start
 	void calculateVisionToTerrain(GameState &state, bool allRound = false);
+	// Whether the unit sees a point (a body or an item): sight distance, view cone, map parts
+	bool seesPoint(GameState &state, Vec3<float> target);
+	// The unit's place in the schedule of sight jobs (Battle::updateSightJobs)
+	int sightSlot() const;
 	// Calculate vision to every other unit
 	void calculateVisionToUnits(GameState &state);
 	// Return if unit sees unit

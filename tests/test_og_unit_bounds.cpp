@@ -153,6 +153,32 @@ void checkBounds(GameState &state)
 	check(highest < (float)size.z,
 	      format("a jump across the top level rises to {0} of {1}", highest, size.z));
 
+	// A jump down to the lowest level in long updates that don't end with the arc ends at the
+	// goal's height: it went on below the map before
+	{
+		const Vec3<float> from = middle + Vec3<float>{0.0f, 0.0f, 1.05f};
+		const Vec3<float> goal = middle + Vec3<float>{1.0f, 0.0f, 0.05f};
+		u.setPosition(state, from);
+		u.goalPosition = goal;
+		u.launched = false;
+		u.falling = false;
+		u.current_movement_state = MovementState::Normal;
+		u.current_body_state = BodyState::Jumping;
+		u.target_body_state = BodyState::Jumping;
+		bool lift = false;
+		float lowest = from.z;
+		for (int i = 0; i < 40 && (!u.launched || u.position.z > goal.z || u.velocity.z >= 0.0f);
+		     i++)
+		{
+			unsigned int ticks =
+			    u.agent->modified_stats.getMovementSpeed() * BASE_MOVETICKS_CONSUMPTION_RATE * 25;
+			u.updateMovementJumping(state, ticks, lift);
+			lowest = std::min(lowest, u.position.z);
+		}
+		check(lowest >= goal.z - 0.001f,
+		      format("a jump down to level 0 in long updates goes down to {0}", lowest));
+	}
+
 	// A unit falling through a hole in the lowest level lands at the bottom of the map, alive
 	const Vec3<int> hole = {(int)middle.x, (int)middle.y, 0};
 	auto tile = battle.map->getTile(hole);

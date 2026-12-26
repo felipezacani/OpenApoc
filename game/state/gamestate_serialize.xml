@@ -726,6 +726,7 @@
     <member>hotseat</member>
     <member>currentTurn</member>
     <member>ticksWithoutAction</member>
+    <member>sightClock</member>
     <member>ticksWithoutSeenAction</member>
     <member>lastSeenActionLocation</member>
     <member>turnEndAllowed</member>
@@ -1009,6 +1010,7 @@
     <member>boomeroidTarget</member>
     <member>boomeroidDistance</member>
     <member>owner</member>
+    <member>seenBy</member>
   </object>
   <object>
     <name>BattleHazard</name>
@@ -1356,6 +1358,7 @@
     <member>tail_size</member>
     <member>guided</member>
     <member>turn_rate</member>
+    <member>eyeOffsets</member>
     <member>range</member>
     <member>ttl</member>
     <member>explosion_graphic</member>

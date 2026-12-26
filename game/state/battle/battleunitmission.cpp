@@ -2157,6 +2157,12 @@ void BattleUnitMission::setPathTo(GameState &state, BattleUnit &u, Vec3<int> tar
 	if (unitTile)
 	{
 		auto &map = u.tileObject->map;
+		if (!map.tileIsValid(target))
+		{
+			LogWarning("Cannot move to {0}, outside the map", target);
+			cancelled = true;
+			return;
+		}
 		auto to = map.getTile(target);
 		bool approachOnly = false;
 		// Check if target tile is valid
@@ -2543,7 +2549,7 @@ bool BattleUnitMission::advanceAlongPath(GameState &state, BattleUnit &u, Vec3<f
 bool BattleUnitMission::advanceBrainsucker(GameState &state, BattleUnit &u, Vec3<float> &dest)
 {
 	std::ignore = state;
-	dest = targetUnit->getMuzzleLocation();
+	dest = targetUnit->getHeadLocation();
 	targetFacing =
 	    getFacing(u, Vec3<float>{0.0f, 0.0f, 0.0f},
 	              Vec3<float>{targetUnit->facing.x, targetUnit->facing.y, 0.0f}, facingDelta);

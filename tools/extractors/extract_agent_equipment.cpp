@@ -591,6 +591,15 @@ void InitialGameStateExtractor::extractAgentEquipment(GameState &state) const
 			case AGENT_EQUIPMENT_TYPE_WEAPON:
 			{
 				auto wdata = data_t.agent_weapons->get(edata.data_idx);
+				// Where its holder sees and fires from, by facing (doc/battle-vision-spec.md 6.1)
+				if (edata.data_idx < data_t.weapon_eye_offsets->count())
+				{
+					auto o = data_t.weapon_eye_offsets->get(edata.data_idx);
+					for (auto &f : o.offsets)
+					{
+						e->eyeOffsets.push_back({f[0], f[1], f[2]});
+					}
+				}
 				if (wdata.ammo_effect[0] == 255)
 				{
 					e->type = (edata.sprite_idx == IT_POPPERBOMB) ? AEquipmentType::Type::Popper

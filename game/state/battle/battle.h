@@ -194,6 +194,9 @@ class Battle : public std::enable_shared_from_this<Battle>
 	unsigned int currentTurn = 0;
 	// Ticks without action in TB
 	unsigned int ticksWithoutAction = 0;
+	// The clock of the units' sight jobs (doc/battle-vision-spec.md 6.4): the battle time in real
+	// time; in turn-based play it stands still while nothing is going on
+	uint64_t sightClock = 0;
 	// Ticks without action as ween by org
 	std::map<StateRef<Organisation>, unsigned> ticksWithoutSeenAction;
 	// Last action location seen by org
@@ -272,6 +275,9 @@ class Battle : public std::enable_shared_from_this<Battle>
 
 	// Queue tile for vision update
 	void queueVisionRefresh(Vec3<int> tile);
+	// Whether the map is revealed for this side: the player's alone, as in the original (every
+	// side in a hotseat battle)
+	bool revealsMapFor(GameState &state, StateRef<Organisation> org) const;
 
 	// Notify scanners about movement at position
 
@@ -303,6 +309,9 @@ class Battle : public std::enable_shared_from_this<Battle>
 
 	void updateProjectiles(GameState &state, unsigned int ticks);
 	void updateVision(GameState &state);
+	// The units' scheduled sight jobs, each unit on its own count (`0x64B60`): the terrain pass
+	// every 54 counts, the bodies and items seen every 36 (doc/battle-vision-spec.md 6.5)
+	void updateSightJobs(GameState &state, unsigned int ticks);
 	void updatePathfinding(GameState &state, unsigned int ticks);
 
 	// Adding objects to battle

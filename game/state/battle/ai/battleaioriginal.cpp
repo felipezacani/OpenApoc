@@ -1595,20 +1595,26 @@ void BattleAIOriginal::unitDown(GameState &state, BattleUnit &victim, StateRef<B
 			slots[a.squadOrder.slot].dealt += maxHealth(victim);
 		}
 	}
-	// Organisations that see the body know the unit is dead
-	if (dead && victim.tileObject)
+	// Organisations learn of the death by seeing the body (bodySeen)
+	std::ignore = dead;
+}
+
+void BattleAIOriginal::bodySeen(GameState &state, StateRef<Organisation> org, BattleUnit &body)
+{
+	if (!initialised || std::find(orgs.begin(), orgs.end(), org) == orgs.end())
 	{
-		auto pos = tileOf(victim);
-		for (auto &org : orgs)
-		{
-			auto it = state.current_battle->visibleTiles.find(org);
-			if (it != state.current_battle->visibleTiles.end() &&
-			    state.current_battle->getVisible(org, pos.x, pos.y, pos.z))
-			{
-				memoryOf(org, victim).damage = maxHealth(victim);
-			}
-		}
+		return;
 	}
+	// Known dead, seen now where it lies, with nothing in its hands
+	auto &m = memoryOf(org, body);
+	m.damage = maxHealth(body);
+	m.lastSeen = now;
+	const int block = blockOf(state, body);
+	if (block >= 0)
+	{
+		m.block = block;
+	}
+	m.weapons = {};
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -3230,7 +3236,7 @@ bool BattleAIOriginal::bestTarget(GameState &state, BattleUnit &u, const AEquipm
 		const Vec3<int> p = bi->position;
 		auto payloadType = bi->item->getPayloadType();
 		if (!payloadType || payloadKind(*payloadType) != PayloadKind::Explosive ||
-		    !battle.getVisible(org, p.x, p.y, p.z) || !inRange(p) || !inSight(p))
+		    bi->seenBy.find(org) == bi->seenBy.end() || !inRange(p) || !inSight(p))
 		{
 			continue;
 		}
@@ -3341,7 +3347,7 @@ void BattleAIOriginal::valueItems(GameState &state, BattleUnit &u)
 		const Vec3<int> p = bi->position;
 		// Armed items (primed grenades, mines, pods) are left alone
 		if (bi->item && bi->item->type->type != AEquipmentType::Type::Armor && !bi->item->primed &&
-		    !bi->falling && bi->tileObject && battle.getVisible(org, p.x, p.y, p.z))
+		    !bi->falling && bi->tileObject && bi->seenBy.find(org) != bi->seenBy.end())
 		{
 			ItemOption o;
 			o.item = bi->item;

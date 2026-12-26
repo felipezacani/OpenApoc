@@ -2138,6 +2138,7 @@ void Battle::update(GameState &state, unsigned int ticks)
 	{
 		o.second->update(state, ticks);
 	}
+	updateSightJobs(state, ticks);
 	{
 		auto result = aiBlock.think(state);
 		for (auto &entry : result)
@@ -2350,6 +2351,69 @@ void Battle::setVisible(StateRef<Organisation> org, int x, int y, int z, bool va
 }
 
 void Battle::queueVisionRefresh(Vec3<int> tile) { tilesChangedForVision.insert(tile); }
+
+bool Battle::revealsMapFor(GameState &state, StateRef<Organisation> org) const
+{
+	return hotseat || org == state.getPlayer();
+}
+
+void Battle::updateSightJobs(GameState &state, unsigned int ticks)
+{
+	// The clock runs in real time; in turn-based play only while something is going on, as the
+	// original's turn-based clock (`0x27A0F0`) does
+	const uint64_t before = sightClock;
+	if (mode == Mode::RealTime || ticksWithoutAction < TICKS_BEGIN_INTERRUPT)
+	{
+		sightClock += ticks;
+	}
+	for (uint64_t count = before / TICKS_MULTIPLIER + 1; count <= sightClock / TICKS_MULTIPLIER;
+	     count++)
+	{
+		for (auto &e : units)
+		{
+			auto &u = *e.second;
+			if (!u.tileObject || !u.isConscious() || u.retreated)
+			{
+				continue;
+			}
+			const int slot = u.sightSlot();
+			// Bodies and items in sight, once a second (`0x72AE0`, `0x74790`)
+			if (slot % 36 == (int)(count % 36))
+			{
+				for (auto &b : units)
+				{
+					auto &body = *b.second;
+					if (body.isDead() && body.owner != u.owner && body.tileObject &&
+					    u.seesPoint(state, body.tileObject->getVoxelCentrePosition()))
+					{
+						if (originalAI)
+						{
+							originalAI->bodySeen(state, u.owner, body);
+						}
+					}
+				}
+				const Vec3<int> here = u.position;
+				for (auto &item : items)
+				{
+					if (!item->tileObject || item->seenBy.find(u.owner) != item->seenBy.end())
+					{
+						continue;
+					}
+					if ((Vec3<int>)item->position == here ||
+					    u.seesPoint(state, item->position + Vec3<float>{0.0f, 0.0f, 0.1f}))
+					{
+						item->seenBy.insert(u.owner);
+					}
+				}
+			}
+			// The terrain pass, every 1.5 seconds (the player's units only: `0x74050`)
+			if (slot % 54 == (int)(count % 54) && revealsMapFor(state, u.owner))
+			{
+				u.calculateVisionToTerrain(state);
+			}
+		}
+	}
+}
 
 void Battle::notifyAction(Vec3<int> location, StateRef<BattleUnit> actorUnit)
 {
