@@ -670,7 +670,73 @@ Gate:
   and cleared it; a read-back or frame start whose fence wait failed (device lost) went on as if
   the GPU had finished, returning undefined pixels or reusing staging memory still in use.
 
-## 9. After this plan
+### Phase 4 (2026-12-25, in progress): the whole game
+
+**Scenes** (step 1): see phase 3; all 18 scenes on `SDL_GPU` match `GLES_3_0` (lavapipe) apart
+from one recorded pixel, and match `GL_2_0` (Metal) apart from `GL_2_0`'s recorded lines.
+
+**Performance** (4.6), this Mac, 1280x720, `SwapInterval=0`. `test_render_scenes` takes
+`--Scenes.Frames=N`: after its capture, each scene runs N more frames as the game loop does
+(update, draw, present), timing each part. The update is timed apart because screens like the
+city redraw only after one. 600 frames each; average (99th percentile) in ms:
+
+| Scene | `GL_2_0` drawing | `SDL_GPU` drawing | Update (both) |
+| --- | --- | --- | --- |
+| main menu | 0.013 (0.027) | 0.014 (0.026) | 0.00 |
+| city | 5.31 (5.74) | 1.03 (1.62) | 0.5 |
+| city, strategy view | 15.33 (16.08) | 3.96 (4.91) | 0.5 |
+| base screen | 0.098 (0.111) | 0.039 (0.058) | 0.00 |
+| vehicle arena | 2.87 (3.16) | 0.48 (0.72) | 0.16 |
+| ground arena | 0.82 (1.07) | 0.19 (0.33) | 0.3 (1.4) |
+| ground arena, strategy view | 0.74 (0.83) | 0.18 (0.29) | 0.3 (1.4) |
+
+- Gate met: `SDL_GPU` draws at least as fast as `GL_2_0` in every scene, 2.5 to 6 times faster
+  in the busy ones. Drawing on `SDL_GPU` is the CPU's recording; the GPU's work is submitted at
+  present.
+- Presenting: `GL_2_0` 0.2 to 0.7 ms; `SDL_GPU` waits for the display (phase 3 note), so its
+  frames take 8.33 ms in all, at 120 Hz.
+- The 120 Hz budget (recorded, not a gate): the busiest scene, the city's strategy view, needs
+  about 4.5 ms for update and drawing on `SDL_GPU`, inside 8.3 ms; on `GL_2_0` it needs about
+  16 ms, which can't hold 60 frames a second.
+- The arena runs through the game loop (`Game.Arena`, `Framework.FrameTimeLog`) agree: 0.46 ms
+  (ground) and 0.08 ms (vehicle) of work a frame on `SDL_GPU` outside the display wait.
+
+**Sanitizers** (4.8): `build-asan`, AddressSanitizer and UndefinedBehaviorSanitizer, errors fatal.
+- Normal `ctest` found one report, outside the renderer: headless runs have no cursor, and
+  `Framework::processEvents` called it for every event (game events are queued in headless tests
+  too). Fixed; 143/143 clean.
+- Conformance and all 18 scenes on `SDL_GPU` (Metal, debug device): clean, with pictures
+  identical to the normal build's.
+- A 10-minute city run on `SDL_GPU` (72000 frames, an update and a draw each, debug device):
+  clean; live objects flat at 68 textures, 3 transfer buffers and 3 vertex buffers from the first
+  minute to shutdown.
+
+**Soak** (4.7). `test_render_scenes` takes `--Scenes.Soak=1` (a city at its top speed, turbo when
+the game allows it; screens the game opens over the scene closed; queued events handled each
+frame, as the game loop does) and `--Scenes.Repeat=N` (the scene list N times in one process,
+each with a new game). Memory sampled with `footprint`.
+- City, 30 minutes (216000 frames, about 50 game days): no errors; live objects flat (97 to 102
+  textures, 3 and 3 buffers); GPU memory flat (312 MB + 55 MB at every sample). It found two
+  things:
+  - **A crash, in the game:** after losing its last base, the city view crashed in its next
+    update (`refreshBaseView` read the cleared `current_base`) before the queued `GameLost` could
+    end the game. It happens on every renderer, and upstream has it. Fixed; the scene
+    `city_base_lost` keeps it fixed; upstream candidate `pr/city-last-base-lost`.
+  - Memory (malloc) growing about 9 MB a minute on both renderers: the harness never handled
+    queued events, so 265,000 `FormsEvent`s piled up in 4 minutes (found with `heap`). Fixed in
+    the harness; afterwards the city grew 14 MB in 5 minutes of malloc, game state over the game
+    days, with GPU memory flat. The rerun was cut to 10 minutes, since the 30-minute run had
+    already shown the renderer flat.
+- Arena battles restarted 80 times in one process: the live texture count is 100 after every
+  battle, but **sprite sheet pages piled up** (2 to 5 paletted pages of 16 MB). Each battle
+  loads its images again, and the space of destroyed images was never reused (the packer can't
+  free space). The GLES renderer has the same design, in the fork and upstream. Fixed in
+  `SDL_GPU`: when no page has room, a page whose images are all gone is emptied and reused
+  before a new one is made; what the frame has recorded is submitted first, since the frame's
+  uploads run before its draws. After the fix: 3 pages at most, reused, GPU memory flat;
+  conformance and scenes identical. GLES is left as it is (it is the reference). `GL_2_0`, which
+  has no sheets, kept its GPU memory flat (118 MB) over the same 80 battles.
+
 
 In this order:
 1. **Smooth motion at 60, 120 Hz and above**: fixed 60 Hz updates with interpolated drawing at the

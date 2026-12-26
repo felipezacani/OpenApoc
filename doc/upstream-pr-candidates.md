@@ -2225,6 +2225,32 @@ so each is a candidate on its own; none depends on another.
 - **Upstream code:** same.
 - **Status:** candidate, not opened.
 
+### pr/city-last-base-lost: The city survives losing its last base until the game ends
+
+Found by the renderer soak runs (sdl-gpu-renderer-plan.md, phase 4).
+
+- **Fork commits:** "Phase 4 checks: soak and timing runs, and two crashes they found"
+- **Scope:** `Base::die` clears `current_base` when the last base goes and queues `GameLost`, but
+  the same `CityView::update` then calls `refreshBaseView`, which reads `current_base->name` and
+  crashes before the event is handled. `refreshBaseView` (and the base name in `resume`) skip
+  the base panel when no base is left.
+- **Test:** the fork's `city_base_lost` scene in tests/test_render_scenes.cpp (a new game loses
+  its base, then the city updates); upstream has no scene suite, so a headless test would need
+  a `CityView`, which needs the UI data.
+- **Upstream code:** same `refreshBaseView` and `resume`; upstream's `Base::die` clears
+  `current_base` the same way.
+- **Status:** candidate, not opened.
+
+### pr/headless-cursor: Headless runs don't call the missing cursor
+
+- **Fork commits:** as above.
+- **Scope:** `Framework::processEvents` calls `cursor->eventOccured` for every event; headless
+  runs have no cursor, so tests that queue game events call through a null pointer
+  (UndefinedBehaviorSanitizer reports it in `test_og_ufo_intercept`).
+- **Test:** an UndefinedBehaviorSanitizer build of the tests.
+- **Upstream code:** same line.
+- **Status:** candidate, not opened.
+
 ## Original rules and fixes from the end-to-end work (2026-12-25)
 
 Implemented in five lanes, merged on fork master (merges `36d1f9cb`, `469ae9a7`, `f18b8697`,

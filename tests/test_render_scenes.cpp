@@ -11,6 +11,16 @@
 //
 // Needs the game data and the extracted mods (the arena scenes need the full CD). The main menu
 // shows the build version, so comparing pictures from two commits differs there by design.
+//
+// --Scenes.Frames=N then runs each scene for N more frames, as the game loop does (an update,
+// drawing, presenting), and logs how long each part took: average, 99th percentile and worst.
+// The update is timed apart, so drawing measures the renderer (screens like the city redraw only
+// after an update). Presenting includes any wait for the display (section 4.6).
+//
+// For soak runs (section 4.7): --Scenes.Soak=1 keeps a city at its top speed (turbo whenever the
+// game allows it), closes any screen the game opens over the scene and handles queued events each
+// frame, as the game loop does (window input included, so soak runs are not repeatable);
+// --Scenes.Repeat=N runs the scene list N times in one process, each time with a new game.
 
 #include "forms/ui.h"
 #include "framework/configfile.h"
@@ -22,6 +32,7 @@
 #include "framework/renderer.h"
 #include "framework/stage.h"
 #include "framework/video.h"
+#include "game/state/city/base.h"
 #include "game/state/gamestate.h"
 #include "game/state/gametime.h"
 #include "game/ui/arena/arena.h"
@@ -38,6 +49,7 @@
 #include "game/ui/tileview/tileview.h"
 #include "game/ui/ufopaedia/ufopaediaview.h"
 #include "library/sp.h"
+#include <algorithm>
 #include <chrono>
 #include <fstream>
 #include <functional>
@@ -48,12 +60,24 @@
 
 using namespace OpenApoc;
 
+static ConfigOptionInt framesOption("Scenes", "Frames",
+                                    "Frames to draw each scene after its capture, timed", 0);
+static ConfigOptionBool soakOption("Scenes", "Soak",
+                                   "While timing, keep a city at top speed and close screens "
+                                   "the game opens over the scene",
+                                   false);
+static ConfigOptionInt repeatOption("Scenes", "Repeat", "Times to run the scene list", 1);
+
 namespace
 {
+
+// The game the last scene was built on
+sp<GameState> lastGame;
 
 sp<GameState> newGame()
 {
 	auto state = mksp<GameState>();
+	lastGame = state;
 	state->loadMods();
 	state->startGame();
 	state->initState();
@@ -188,6 +212,19 @@ std::vector<Scene> buildScenes()
 		    updates(300);
 		    return true;
 	    });
+	// The city just after its last base is lost, before the queued GameLost is handled: the city
+	// keeps updating in between and once crashed there
+	add("city_base_lost",
+	    []()
+	    {
+		    auto state = newGame();
+		    auto view = mksp<CityView>(state);
+		    show(view);
+		    updates(10);
+		    state->current_base->die(*state, true);
+		    updates(2);
+		    return true;
+	    });
 	add("city_strategy",
 	    []()
 	    {
@@ -320,6 +357,64 @@ std::vector<Scene> buildScenes()
 
 } // anonymous namespace
 
+// Average, 99th percentile and worst of a list of times
+static UString describeTimes(std::vector<float> times)
+{
+	std::sort(times.begin(), times.end());
+	float total = 0;
+	for (auto t : times)
+		total += t;
+	return format("average {0:.3f} ms, 99th percentile {1:.3f} ms, worst {2:.3f} ms",
+	              total / times.size(), times[times.size() * 99 / 100], times.back());
+}
+
+static void timeFrames(Framework &fw, const UString &name, int frames)
+{
+	if (frames <= 0)
+		return;
+	std::vector<float> updateMs, drawMs, presentMs;
+	const bool soak = soakOption.get();
+	const auto sceneStage = fw.stageGetCurrent();
+	for (int i = 0; i < frames; i++)
+	{
+		if (soak)
+		{
+			fw.processEvents();
+			fw.processStageCommands();
+			// Closing the window ends the program, as in the game
+			if (!fw.stageGetCurrent())
+			{
+				LogWarning("Scene \"{0}\": the window was closed after {1} frames", name, i);
+				return;
+			}
+			while (fw.stageGetCurrent() != sceneStage && fw.stageGetPrevious())
+			{
+				fw.stageQueueCommand({StageCmd::Command::POP});
+				fw.processStageCommands();
+			}
+			if (auto city = std::dynamic_pointer_cast<CityView>(sceneStage))
+				city->setUpdateSpeed(CityUpdateSpeed::Speed5);
+		}
+		auto updateStart = std::chrono::steady_clock::now();
+		updates(1);
+		auto start = std::chrono::steady_clock::now();
+		updateMs.push_back(std::chrono::duration<float, std::milli>(start - updateStart).count());
+		if (!fw.renderFrame())
+			return;
+		auto drawn = std::chrono::steady_clock::now();
+		fw.renderer->present();
+		auto presented = std::chrono::steady_clock::now();
+		drawMs.push_back(std::chrono::duration<float, std::milli>(drawn - start).count());
+		presentMs.push_back(std::chrono::duration<float, std::milli>(presented - drawn).count());
+	}
+	LogInfo("Scene \"{0}\" over {1} frames on {2}: updating {3}; drawing {4}; presenting {5}", name,
+	        frames, fw.renderer->getName(), describeTimes(updateMs), describeTimes(drawMs),
+	        describeTimes(presentMs));
+	if (lastGame)
+		LogInfo("Game time: day {0}, {1:02}:00", lastGame->gameTime.getDay(),
+		        lastGame->gameTime.getHours());
+}
+
 int main(int argc, char **argv)
 {
 	config().addPositionalArgument("output", "Folder to write the scene pictures into");
@@ -362,28 +457,38 @@ int main(int argc, char **argv)
 	}
 	manifest << "# renderer " << fw.renderer->getName() << "\n";
 	int failures = 0;
-	for (auto &scene : buildScenes())
-	{
-		if (!wanted.empty() && std::find(wanted.begin(), wanted.end(), scene.name) == wanted.end())
-			continue;
-		LogInfo("Scene \"{0}\"", scene.name);
-		if (!scene.setUp() || !fw.renderFrame())
+	bool windowClosed = false;
+	for (int run = 0; run < repeatOption.get() && !windowClosed; run++)
+		for (auto &scene : buildScenes())
 		{
-			LogError("Scene \"{0}\" could not be drawn", scene.name);
-			failures++;
-			continue;
+			if (!wanted.empty() &&
+			    std::find(wanted.begin(), wanted.end(), scene.name) == wanted.end())
+				continue;
+			LogInfo("Scene \"{0}\"", scene.name);
+			if (!scene.setUp() || !fw.renderFrame())
+			{
+				LogError("Scene \"{0}\" could not be drawn", scene.name);
+				failures++;
+				continue;
+			}
+			auto def = fw.renderer->getDefaultSurface();
+			auto picture =
+			    def->rendererPrivateData ? def->rendererPrivateData->readBack() : nullptr;
+			if (!picture || !fw.data->writeImage(output + "/" + scene.name + ".png", picture))
+			{
+				LogError("Scene \"{0}\": no picture", scene.name);
+				failures++;
+				continue;
+			}
+			manifest << scene.name << " " << scene.maxChannelDelta << " " << scene.maxPixels
+			         << "\n";
+			timeFrames(fw, scene.name, framesOption.get());
+			windowClosed = !fw.stageGetCurrent();
+			if (windowClosed)
+				break;
 		}
-		auto def = fw.renderer->getDefaultSurface();
-		auto picture = def->rendererPrivateData ? def->rendererPrivateData->readBack() : nullptr;
-		if (!picture || !fw.data->writeImage(output + "/" + scene.name + ".png", picture))
-		{
-			LogError("Scene \"{0}\": no picture", scene.name);
-			failures++;
-			continue;
-		}
-		manifest << scene.name << " " << scene.maxChannelDelta << " " << scene.maxPixels << "\n";
-	}
 	// Leave nothing running before the framework goes
+	lastGame.reset();
 	fw.stageQueueCommand({StageCmd::Command::QUIT});
 	fw.processStageCommands();
 	// What main does after the game loop

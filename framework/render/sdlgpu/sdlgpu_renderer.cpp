@@ -197,6 +197,22 @@ class SpritesheetPage
 		return false;
 	}
 
+	// True when every image packed here has been destroyed
+	bool unused() const
+	{
+		return std::all_of(entries.begin(), entries.end(),
+		                   [](const wp<GPUImageData> &entry) { return entry.expired(); });
+	}
+
+	// Empties the page for new images
+	void reset()
+	{
+		entries.clear();
+		stbrp_init_target(&pack_context, pack_context.width, pack_context.height, pack_nodes.get(),
+		                  pack_context.num_nodes);
+		stbrp_setup_heuristic(&pack_context, STBRP__INIT_skyline);
+	}
+
 	std::list<wp<GPUImageData>> entries;
 };
 
@@ -218,6 +234,7 @@ class Spritesheet
 	{
 	}
 	void addSprite(sp<GPUImageData> entry);
+	size_t pageCount() const { return pages.size(); }
 };
 
 struct StagingChunk
@@ -960,8 +977,11 @@ class SDLGPURenderer final : public Renderer
 			stagingChunks += slot.staging.size();
 			vertexChunks += slot.vertex.size();
 		}
-		LogInfo("GPU objects {0}: {1} textures, {2} transfer buffers, {3} vertex buffers", when,
-		        this->liveTextures.size(), stagingChunks, vertexChunks);
+		LogInfo("GPU objects {0}: {1} textures, {2} transfer buffers, {3} vertex buffers, sheet "
+		        "pages {4} paletted and {5} RGB",
+		        when, this->liveTextures.size(), stagingChunks, vertexChunks,
+		        this->paletteSheet ? this->paletteSheet->pageCount() : 0,
+		        this->rgbSheet ? this->rgbSheet->pageCount() : 0);
 	}
 
   public:
@@ -1236,6 +1256,18 @@ class SDLGPURenderer final : public Renderer
 			return;
 		}
 		LogError("Unknown image type");
+	}
+
+	// Submits what the frame has recorded so far; drawing goes on in a new command buffer
+	void submitRecorded()
+	{
+		if (!this->drawCommands)
+		{
+			return;
+		}
+		this->flushSprites();
+		this->endPass();
+		this->submit();
 	}
 
 	sp<Image> readBack(GPUSurfaceData &surface)
@@ -1560,6 +1592,24 @@ void Spritesheet::addSprite(sp<GPUImageData> entry)
 		{
 			this->upload(entry);
 			return;
+		}
+	}
+	// Images are loaded again (each battle loads its own), so space packed for images since
+	// destroyed would pile up in new pages: a page whose images are all gone is reused first.
+	// What the frame has recorded is submitted before, since this frame's uploads run before
+	// its draws and could otherwise overwrite an image drawn earlier in the frame.
+	for (auto &page : this->pages)
+	{
+		if (page->unused())
+		{
+			owner.submitRecorded();
+			page->reset();
+			if (page->addEntry(entry))
+			{
+				LogInfo("Reusing spritesheet page {0}", entry->page);
+				this->upload(entry);
+				return;
+			}
 		}
 	}
 	LogInfo("Creating spritesheet page {0}", (int)pages.size());

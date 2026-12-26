@@ -1865,13 +1865,23 @@ void CityView::resume()
 	modifierRCtrl = false;
 	modifierRShift = false;
 
-	this->uiTabs[0]->findControlTyped<Label>("TEXT_BASE_NAME")->setText(state->current_base->name);
+	if (!state->player_bases.empty())
+	{
+		this->uiTabs[0]
+		    ->findControlTyped<Label>("TEXT_BASE_NAME")
+		    ->setText(state->current_base->name);
+	}
 
 	refreshBaseView();
 }
 
 void CityView::refreshBaseView()
 {
+	// With the last base lost there is nothing to show until the queued GameLost ends the game
+	if (state->player_bases.empty())
+	{
+		return;
+	}
 	if (miniViews.size() != state->player_bases.size())
 	{
 		this->uiTabs[0]

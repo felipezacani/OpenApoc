@@ -434,7 +434,11 @@ void Framework::processEvents()
 			LogError("Invalid event on queue");
 			continue;
 		}
-		this->cursor->eventOccured(e.get());
+		// Headless runs have no cursor
+		if (this->cursor)
+		{
+			this->cursor->eventOccured(e.get());
+		}
 		if (e->type() == EVENT_KEY_DOWN)
 		{
 			if (e->keyboard().KeyCode == SDLK_PRINTSCREEN)
