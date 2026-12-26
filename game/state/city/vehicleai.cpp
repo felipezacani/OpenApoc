@@ -943,6 +943,48 @@ void VehicleAI::retreatCheck(GameState &state, Vehicle &v)
 	v.setMission(state, VehicleMission::gotoBuilding(state, v, v.homeBuilding));
 }
 
+void VehicleAI::dropAsTarget(GameState &state, const Vehicle &target)
+{
+	for (auto &pair : state.vehicles)
+	{
+		if (pair.second->aiTarget == &target)
+		{
+			pair.second->aiTarget.clear();
+		}
+	}
+}
+
+bool VehicleAI::aliensLeftInHumanCity(GameState &state)
+{
+	for (auto &pair : state.vehicles)
+	{
+		auto &o = *pair.second;
+		if (o.owner == state.getAliens() && o.city.id == HUMAN_CITY && !o.isDead() &&
+		    o.health >= o.type->crash_health)
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
+void VehicleAI::attackOrderEnded(GameState &state, Vehicle &v, Vec3<int> goal)
+{
+	if (v.owner != state.getPlayer() || v.isDead() || !v.tileObject || goingDown(v))
+	{
+		return;
+	}
+	if (v.city.id == HUMAN_CITY && v.homeBuilding && !aliensLeftInHumanCity(state))
+	{
+		LogDebug("Vehicle AI: {0}'s target is gone and no alien vehicle is left: going home",
+		         v.name);
+		v.setMission(state, VehicleMission::gotoBuilding(state, v, v.homeBuilding));
+		return;
+	}
+	LogDebug("Vehicle AI: {0}'s target is gone: holding at {1}", v.name, goal);
+	v.setMission(state, VehicleMission::gotoLocation(state, v, goal, false, true));
+}
+
 bool VehicleAI::giveUpGoal(GameState &state, Vehicle &v)
 {
 	if (isOrganisation(state, v) && v.legs == 0)

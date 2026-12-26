@@ -2831,6 +2831,8 @@ bool Vehicle::applyDamage(GameState &state, int damage, float armour, bool &soun
 			}
 			else if (!wasBelowCrashThreshold && health < type->crash_health && !crashed && !falling)
 			{
+				// Nobody keeps it as target once it goes down (`0x582C0`, vehicle-ai-spec 12)
+				VehicleAI::dropAsTarget(state, *this);
 				crash(state, attacker);
 				return false;
 			}
@@ -3438,6 +3440,12 @@ bool Vehicle::popFinishedMissions(GameState &state)
 			return false;
 		}
 		LogInfo("Vehicle {0} mission \"{1}\" finished", name, missions.front().getName());
+		// An attack order whose target is gone is not simply dropped (doc/vehicle-ai-spec.md
+		// section 12)
+		const bool attackOrderEnded =
+		    missions.front().type == VehicleMission::MissionType::AttackVehicle &&
+		    !missions.front().aiChase;
+		const Vec3<int> attackGoal = missions.front().targetLocation;
 		missions.pop_front();
 		popped = true;
 		if (!missions.empty())
@@ -3445,6 +3453,15 @@ bool Vehicle::popFinishedMissions(GameState &state)
 			LogInfo("Vehicle {0} mission \"{1}\" starting", name, missions.front().getName());
 			missions.front().start(state, *this);
 			continue;
+		}
+		else if (attackOrderEnded)
+		{
+			VehicleAI::attackOrderEnded(state, *this, attackGoal);
+			if (!missions.empty())
+			{
+				continue;
+			}
+			break;
 		}
 		else
 		{

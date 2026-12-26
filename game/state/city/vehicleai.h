@@ -166,6 +166,15 @@ class VehicleAI
 	// Retreat (spec 8): below the retreat threshold and above the crash threshold the vehicle gives
 	// up; X-COM craft in the human city are ordered home with a "returning to base" message
 	static void retreatCheck(GameState &state, Vehicle &v);
+	// An X-COM craft's attack order ended because its target went down, was destroyed or left
+	// the city (`0x582C0`, `0x581D0`, doc/vehicle-ai-spec.md section 12): in the human city with
+	// no alien vehicle there at or above its crash threshold it goes home, otherwise the order
+	// becomes a location order on its goal, the tile where the target last was
+	static void attackOrderEnded(GameState &state, Vehicle &v, Vec3<int> goal);
+	// A vehicle going down: every vehicle that has it as current target drops it (`0x582C0`)
+	static void dropAsTarget(GameState &state, const Vehicle &target);
+	// Any alien vehicle in the human city at or above its crash threshold (`0x58390`)
+	static bool aliensLeftInHumanCity(GameState &state);
 	// The give-up goal (spec 5 rule 1, spec 8): aliens giving up head for the nearest gate (true:
 	// that is the movement goal); organisations whose legs ran out go home (Evasive)
 	static bool giveUpGoal(GameState &state, Vehicle &v);

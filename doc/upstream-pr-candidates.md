@@ -2431,6 +2431,18 @@ which.
 - **Depends on:** the fork's speed ramp (`Vehicle::currentSpeed`, city-rules-spec.md 8) and the
   original's speed scale. **Status:** candidate, not opened.
 
+### pr/og-brainsucker-attack: Brainsuckers finish their attack
+
+- **Spec:** [brainsucker-attack-spec.md](brainsucker-attack-spec.md) 9. **Test:** the ground arena
+  with unarmed soldiers against brainsuckers. **Depends on:** nothing fork-only (the arena part,
+  `spawn_walking_units`, is fork only). **Status:** candidate, not opened.
+
+### pr/og-vehicle-order-end: Craft go home when the last UFO is down
+
+- **Spec:** [vehicle-order-end-spec.md](vehicle-order-end-spec.md) 7, vehicle-ai-spec.md 12.
+  **Tests:** test_vehicle_ai, test_city_dimension_gate, test_og_ufo_intercept. **Depends on:** the
+  fork's vehicle AI (`VehicleAI`, vehicle-ai-plan.md). **Status:** candidate, not opened.
+
 Not candidates: the settings upgrade (`c1c637ce`, fork only: upstream never changed these
 defaults), the UFO intercept test (`275ea9f4`, fork city rules), the seeded tests (`e553efc4`,
 `e722bbb4`, fork tests).

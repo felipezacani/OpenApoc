@@ -736,6 +736,16 @@ program reads.
 OpenApoc before [vehicle-ai-plan.md](vehicle-ai-plan.md) step 16 did not extract type 33 and
 treated Overspawn incursions as plain attacks; steps 16-18 implement this section.
 
+## 12. End of an attack order
+
+Full notes: [vehicle-order-end-spec.md](vehicle-order-end-spec.md). When the ordered vehicle drops
+under its crash threshold, is destroyed, crash-lands or leaves through a gate (`0x582C0`,
+`0x581D0`), every vehicle that had it as current target drops it, and every vehicle ordered at it
+gets a location order on its own movement goal, the tile where the target was. An X-COM craft in
+the human city is then ordered home when no alien vehicle in the human city is at or above its
+crash threshold (`0x58390`). No message tells the player. A craft holding at a location does not
+move, turn, keep distance or evade, so it does not turn towards a UFO outside its firing arc.
+
 ## Comparison with OpenApoc (2026-12-04, fork master 676bb6a1)
 
 The OpenApoc column is OpenApoc before [vehicle-ai-plan.md](vehicle-ai-plan.md); its Phase 2

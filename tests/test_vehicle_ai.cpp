@@ -527,6 +527,70 @@ bool testFight(GameState &state)
 	return ok;
 }
 
+// The end of an attack order (spec 12): the target's last tile while another UFO flies, home when
+// none is left
+bool testAttackOrderEnd(GameState &state)
+{
+	auto city = state.cities["CITYMAP_HUMAN"];
+	auto player = state.getPlayer();
+	auto aliens = state.getAliens();
+	clearCity(state);
+	auto at = [](float x, float y) { return Vec3<float>{x + 0.5f, y + 0.5f, 8.5f}; };
+	auto xcom = city->placeVehicle(state, {&state, "VEHICLETYPE_HAWK_AIR_WARRIOR"}, player,
+	                               at(30, 30), 0.0f);
+	for (auto &b : city->buildings)
+	{
+		if (b->owner == player && !b->landingPadLocations.empty())
+		{
+			xcom->homeBuilding = b;
+			break;
+		}
+	}
+	xcom->setAIProfile(state, VehicleAIProfile::STANDARD);
+	auto first =
+	    city->placeVehicle(state, {&state, "VEHICLETYPE_ALIEN_PROBE"}, aliens, at(50, 30), 0.0f);
+	auto second =
+	    city->placeVehicle(state, {&state, "VEHICLETYPE_ALIEN_PROBE"}, aliens, at(70, 70), 0.0f);
+	bool ok = true;
+	auto front = [&xcom]()
+	{ return xcom->missions.empty() ? UString("none") : xcom->missions.front().getName(); };
+
+	// The first target goes: another UFO still flies, so the craft holds where the target was
+	xcom->setMission(state, VehicleMission::attackVehicle(state, *xcom, {&state, first}));
+	const auto lastGoal = xcom->missions.front().targetLocation;
+	first->die(state, true);
+	state.cleanUpDeathNote();
+	xcom->popFinishedMissions(state);
+	if (xcom->missions.empty() ||
+	    xcom->missions.front().type != VehicleMission::MissionType::GotoLocation ||
+	    xcom->missions.front().targetLocation != lastGoal)
+	{
+		LogError("Attack order end: with a UFO left, expected a location order on {0}, got {1}",
+		         lastGoal, front());
+		ok = false;
+	}
+
+	// The last one goes down: home
+	xcom->setMission(state, VehicleMission::attackVehicle(state, *xcom, {&state, second}));
+	second->health = second->type->crash_health - 1;
+	second->die(state, true);
+	state.cleanUpDeathNote();
+	xcom->popFinishedMissions(state);
+	// Going home starts with the route to a pad, in front of the building order
+	bool home = false;
+	for (auto &m : xcom->missions)
+	{
+		home = home || (m.type == VehicleMission::MissionType::GotoBuilding &&
+		                m.targetBuilding == xcom->homeBuilding);
+	}
+	if (!home)
+	{
+		LogError("Attack order end: with no UFO left, expected home, got {0}", front());
+		ok = false;
+	}
+	return ok;
+}
+
 bool expectSpeed(GameState &state, Vehicle &v, int expected, const UString &what)
 {
 	VehicleAI::updateSpeed(state, v);
@@ -2288,6 +2352,7 @@ int main(int argc, char **argv)
 	ok &= testDecisionCycle(*state);
 	ok &= testTargetChoice(*state);
 	ok &= testFight(*state);
+	ok &= testAttackOrderEnd(*state);
 	ok &= testMovementGoalAndSpeed(*state);
 	ok &= testKeepDistance(*state);
 	ok &= testKeepDistanceRules(*state);

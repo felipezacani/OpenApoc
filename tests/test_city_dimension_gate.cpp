@@ -80,9 +80,13 @@ static bool test_attack_mission_ends_when_target_leaves_city(sp<GameState> state
 		LogError("popFinishedMissions() did not pop the stale AttackVehicle mission");
 		return false;
 	}
-	if (!pursuer->missions.empty())
+	// The attack order becomes a location order where the target was, or home when no alien
+	// vehicle is left in the human city (doc/vehicle-ai-spec.md section 12)
+	if (pursuer->missions.empty() ||
+	    (pursuer->missions.front().type != VehicleMission::MissionType::GotoLocation &&
+	     pursuer->missions.front().type != VehicleMission::MissionType::GotoBuilding))
 	{
-		LogError("Pursuer still carries a mission after the phantom AttackVehicle was popped");
+		LogError("Pursuer did not get a location or home order after the AttackVehicle ended");
 		return false;
 	}
 
