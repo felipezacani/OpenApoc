@@ -299,6 +299,21 @@ void GameState::initState()
 		                             {6400, 5},   {3200, 8},  {1600, 12},  {800, 16}, {400, 20}};
 	}
 	backfillVehicleAIRules();
+	// A save from before the brainsucker host flags were saved: take them from the game data
+	// (doc/brainsucker-attack-spec.md section 1; every alien type is immune in the data)
+	auto sucker = this->agent_types.find("AGENTTYPE_BRAINSUCKER");
+	if (sucker != this->agent_types.end() && !sucker->second->immuneToBrainsuckers)
+	{
+		auto base = loadGameData();
+		for (auto &t : this->agent_types)
+		{
+			auto it = base->agent_types.find(t.first);
+			if (it != base->agent_types.end())
+			{
+				t.second->immuneToBrainsuckers = it->second->immuneToBrainsuckers;
+			}
+		}
+	}
 
 	if (newGame)
 	{

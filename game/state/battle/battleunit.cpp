@@ -1433,11 +1433,22 @@ void BattleUnit::stopAttackPsi(GameState &state)
 	ticksAccumulatedToNextPsiCheck = 0;
 }
 
-void BattleUnit::changeOwner(GameState &state, StateRef<Organisation> newOwner)
+bool BattleUnit::changeOwner(GameState &state, StateRef<Organisation> newOwner)
 {
 	if (owner == newOwner)
 	{
-		return;
+		return true;
+	}
+	// No room in the new side's six squads: the change is refused (doc/brainsucker-attack-spec.md
+	// section 5.1, the control change mind control uses too)
+	bool room = false;
+	for (auto &squad : state.current_battle->forces[newOwner].squads)
+	{
+		room = room || squad.getNumUnits() < 6;
+	}
+	if (!room)
+	{
+		return false;
 	}
 	refreshUnitVision(state, true);
 	stopAttacking();
@@ -1457,6 +1468,13 @@ void BattleUnit::changeOwner(GameState &state, StateRef<Organisation> newOwner)
 	agent->modified_stats.time_units /= 2;
 	// Taking or losing control of a unit can end the battle (doc/battle-end-spec.md section 7)
 	state.current_battle->checkMissionEnd(state, false, true);
+	return true;
+}
+
+bool BattleUnit::canBeBrainsuckedBy(const BattleUnit &sucker) const
+{
+	return !agent->type->immuneToBrainsuckers && !brainsucked && !brainSucker && !isDead() &&
+	       isConscious() && sucker.owner->isRelatedTo(owner) == Organisation::Relation::Hostile;
 }
 
 void BattleUnit::applyDeathMorale(GameState &state)
@@ -3720,25 +3738,37 @@ void BattleUnit::updateFallingIntoUnit(GameState &state, BattleUnit &unit)
 		// Must fall from above (almost)
 		if (velocity.z < 0.1f)
 		{
-			if (position.z < unit.getMuzzleLocation().z)
+			// Where it strikes the unit (doc/brainsucker-attack-spec.md section 3.4): a standing
+			// unit only on the head (above 4/5 of its height), a kneeling one anywhere from 2/5
+			// of its height up, a prone one anywhere
+			const float strikeHeight = (position.z - unit.position.z) * 40.0f;
+			const float height = (float)unit.getCurrentHeight();
+			bool onHold = true;
+			switch (unit.current_body_state)
 			{
-				StateRef<DamageType> brainsucker = {&state, "DAMAGETYPE_BRAINSUCKER"};
-				if (unit.brainSucker ||
-				    brainsucker->dealDamage(100, unit.agent->type->damage_modifier) == 0)
-				{
-					// Cannot suck this head, get stunned
-					applyDamageDirect(state, 9001, false, BodyPart::Body,
-					                  agent->current_stats.health + TICKS_PER_TURN);
-				}
-				else
-				{
-					// Can suck this head, attach!
-					int facingDelta = BattleUnitMission::getFacingDelta(facing, unit.facing);
-					cancelMissions(state, true);
-					spendRemainingTU(state, true);
-					setMission(state,
-					           BattleUnitMission::brainsuck(*this, {&state, unit.id}, facingDelta));
-				}
+				case BodyState::Kneeling:
+					onHold = strikeHeight * 5.0f >= height * 2.0f;
+					break;
+				case BodyState::Prone:
+					break;
+				default:
+					onHold = strikeHeight * 5.0f >= height * 4.0f;
+					break;
+			}
+			if (!isConscious() || !unit.canBeBrainsuckedBy(*this) || !onHold)
+			{
+				// Cannot suck this head, get stunned (the original drops it unharmed; OpenApoc
+				// needs the stun to get it off the unit, spec section 9)
+				applyDamageDirect(state, 9001, false, BodyPart::Body,
+				                  agent->current_stats.health + TICKS_PER_TURN);
+			}
+			else
+			{
+				// Can suck this head, attach! Taking hold costs nothing (spec section 3.2)
+				int facingDelta = BattleUnitMission::getFacingDelta(facing, unit.facing);
+				cancelMissions(state, true);
+				setMission(state,
+				           BattleUnitMission::brainsuck(*this, {&state, unit.id}, facingDelta));
 			}
 		}
 	}
@@ -4775,7 +4805,10 @@ bool BattleUnit::canLaunch(Vec3<float> targetPosition, Vec3<float> &targetVector
 	Vec3<int> posDiff = (Vec3<int>)position - (Vec3<int>)targetPosition;
 	bool sucker = agent->isBrainsucker;
 	int limit = sucker ? 5 : 1;
-	if (std::abs(posDiff.x) > limit || std::abs(posDiff.y) > limit || std::abs(posDiff.z) > 1)
+	// A brainsucker leaps at most 2 levels up and any number down (doc/brainsucker-attack-spec.md
+	// section 3.2)
+	if (std::abs(posDiff.x) > limit || std::abs(posDiff.y) > limit ||
+	    (sucker ? posDiff.z < -2 : std::abs(posDiff.z) > 1))
 	{
 		return false;
 	}
@@ -6102,104 +6135,57 @@ void BattleUnit::beginBodyStateChange(GameState &state, BodyState bodyState)
 
 bool BattleUnit::useBrainsucker(GameState &state)
 {
-	StateRef<DamageType> brainsucker = {&state, "DAMAGETYPE_BRAINSUCKER"};
-	Vec3<int> targetPos = position;
-	// Fill target list
-	std::list<Vec3<int>> targetList;
-	targetList.push_back(targetPos + Vec3<int>(facing.x, facing.y, 0));
-	targetList.push_back(targetPos + Vec3<int>(facing.x, facing.y, 1));
-	targetList.push_back(targetPos + Vec3<int>(facing.x, facing.y, -1));
-	if (facing.x == 0)
+	// The first unit in unit order that the brainsucker's side sees, on one of the 8 tiles
+	// around it, at most 2 levels above (any number below), with a free path to its head
+	// (doc/brainsucker-attack-spec.md section 3.2; the original traces the leap's arc, OpenApoc a
+	// straight line to the head)
+	static const std::set<TileObject::Type> sceneryOnly = {TileObject::Type::Scenery};
+	const Vec3<int> ourPos = position;
+	auto &seen = state.current_battle->visibleUnits[owner];
+	for (auto &pair : state.current_battle->units)
 	{
-		targetList.push_back(targetPos + Vec3<int>(1, facing.y, 0));
-		targetList.push_back(targetPos + Vec3<int>(1, facing.y, 1));
-		targetList.push_back(targetPos + Vec3<int>(1, facing.y, -1));
-		targetList.push_back(targetPos + Vec3<int>(-1, facing.y, 0));
-		targetList.push_back(targetPos + Vec3<int>(-1, facing.y, 1));
-		targetList.push_back(targetPos + Vec3<int>(-1, facing.y, -1));
-	}
-	else if (facing.y == 0)
-	{
-		targetList.push_back(targetPos + Vec3<int>(facing.x, 1, 0));
-		targetList.push_back(targetPos + Vec3<int>(facing.x, 1, 1));
-		targetList.push_back(targetPos + Vec3<int>(facing.x, 1, -1));
-		targetList.push_back(targetPos + Vec3<int>(facing.x, -1, 0));
-		targetList.push_back(targetPos + Vec3<int>(facing.x, -1, 1));
-		targetList.push_back(targetPos + Vec3<int>(facing.x, -1, -1));
-	}
-	else
-	{
-		targetList.push_back(targetPos + Vec3<int>(facing.x, 0, 0));
-		targetList.push_back(targetPos + Vec3<int>(facing.x, 0, 1));
-		targetList.push_back(targetPos + Vec3<int>(facing.x, 0, -1));
-		targetList.push_back(targetPos + Vec3<int>(0, facing.y, 0));
-		targetList.push_back(targetPos + Vec3<int>(0, facing.y, 1));
-		targetList.push_back(targetPos + Vec3<int>(0, facing.y, -1));
-		targetList.push_back(targetPos + Vec3<int>(facing.x, -facing.y, 0));
-		targetList.push_back(targetPos + Vec3<int>(facing.x, -facing.y, 1));
-		targetList.push_back(targetPos + Vec3<int>(facing.x, -facing.y, -1));
-		targetList.push_back(targetPos + Vec3<int>(-facing.x, facing.y, 0));
-		targetList.push_back(targetPos + Vec3<int>(-facing.x, facing.y, 1));
-		targetList.push_back(targetPos + Vec3<int>(-facing.x, facing.y, -1));
-	}
-	for (int x = -1; x <= 1; x++)
-	{
-		for (int y = -1; y <= 1; y++)
-		{
-			if (x == 0 && y == 0)
-			{
-				continue;
-			}
-			if ((facing.x != 0 && x == facing.x) || (facing.y != 0 && y == facing.y))
-			{
-				continue;
-			}
-			targetList.push_back(targetPos + Vec3<int>(x, y, 0));
-			targetList.push_back(targetPos + Vec3<int>(x, y, 1));
-			targetList.push_back(targetPos + Vec3<int>(x, y, -1));
-		}
-	}
-	auto &map = tileObject->map;
-	auto helper = BattleUnitTileHelper(map, *this);
-	auto ourTile = tileObject->getOwningTile();
-	for (auto &pos : targetList)
-	{
-		if (!map.tileIsValid(pos))
+		auto &target = pair.second;
+		if (target.get() == this || !target->tileObject || !target->canBeBrainsuckedBy(*this) ||
+		    seen.find({&state, target->id}) == seen.end())
 		{
 			continue;
 		}
-		auto targetTile = map.getTile(pos);
-		if (!helper.canEnterTile(ourTile, targetTile, true, true, true))
+		const Vec3<int> targetPos = target->position;
+		const Vec3<int> d = targetPos - ourPos;
+		if (std::abs(d.x) > 1 || std::abs(d.y) > 1 || (d.x == 0 && d.y == 0) || d.z > 2)
 		{
 			continue;
 		}
-		if (targetTile->getUnitIfPresent(true))
+		if (tileObject->map.findCollision(getMuzzleLocation(), target->getMuzzleLocation(),
+		                                  sceneryOnly, tileObject, true))
 		{
-			auto target = targetTile->getUnitIfPresent(true)->getUnit();
-			// Only a conscious victim without a brainsucker on it, as in the original
-			if (!target->isConscious() || target->brainSucker)
-			{
-				continue;
-			}
-			if (brainsucker->dealDamage(100, target->agent->type->damage_modifier) != 0)
-			{
-				// Account for target movement
-				auto targetPosAdjusted = target->getMuzzleLocation();
-				Vec3<float> targetVelocity =
-				    target->getVelocity() / (float)TICK_SCALE / VELOCITY_SCALE_BATTLE;
-				// Scale to about 0.8 seconds, that's the amount
-				// it normally takes sucker to arrive
-				targetVelocity *= 0.8f * (float)TICKS_PER_SECOND;
-				// We don't care about z differences
-				targetVelocity.z = 0.0f;
-				targetPosAdjusted += targetVelocity;
-
-				// Go for the head!
-				setMission(state, BattleUnitMission::jump(*this, targetPosAdjusted,
-				                                          BodyState::Jumping, false));
-				return true;
-			}
+			continue;
 		}
+		// Account for target movement
+		auto targetPosAdjusted = target->getMuzzleLocation();
+		Vec3<float> targetVelocity =
+		    target->getVelocity() / (float)TICK_SCALE / VELOCITY_SCALE_BATTLE;
+		// Scale to about 0.8 seconds, that's the amount
+		// it normally takes sucker to arrive
+		targetVelocity *= 0.8f * (float)TICKS_PER_SECOND;
+		// We don't care about z differences
+		targetVelocity.z = 0.0f;
+		targetPosAdjusted += targetVelocity;
+		if (!canLaunch(targetPosAdjusted))
+		{
+			continue;
+		}
+		// In turn-based play the leap costs 20% of the turn's time units; when they cannot be
+		// paid the brainsucker stays where it is (spec section 3.2)
+		if (state.current_battle->mode == Battle::Mode::TurnBased &&
+		    !spendTU(state, initialTU * 20 / 100))
+		{
+			return false;
+		}
+		// Go for the head!
+		setMission(state,
+		           BattleUnitMission::jump(*this, targetPosAdjusted, BodyState::Jumping, false));
+		return true;
 	}
 	return false;
 }

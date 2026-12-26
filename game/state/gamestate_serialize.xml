@@ -158,6 +158,7 @@
     <member>improvementPercentagePhysical</member>
     <member>improvementPercentagePsi</member>
     <member>canTrain</member>
+    <member>immuneToBrainsuckers</member>
     <member>playable</member>
     <member>availableAtTheGameStart</member>
     <member>allowsDirectControl</member>
@@ -906,6 +907,7 @@
     <member>ticksAccumulatedToNextPsiCheck</member>
     <member>psiAttackers</member>
     <member>brainSucker</member>
+    <member>brainsucked</member>
     <member>experience</member>
     <member>combatRating</member>
     <member>fatalWounds</member>

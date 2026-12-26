@@ -2550,7 +2550,7 @@ void BattleAIOriginal::fixedRoutine(GameState &state, BattleUnit &u, int group)
 		{
 			continue;
 		}
-		if (sucker && (v->brainSucker || v->agent->type->immuneToBrainsuckers))
+		if (sucker && !v->canBeBrainsuckedBy(u))
 		{
 			continue;
 		}

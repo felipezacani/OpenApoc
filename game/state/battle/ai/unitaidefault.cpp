@@ -78,7 +78,6 @@ std::tuple<AIDecision, bool> UnitAIDefault::think(GameState &state, BattleUnit &
 	}
 
 	// Autoattack or turn towards enemy
-	StateRef<DamageType> brainsucker = {&state, "DAMAGETYPE_BRAINSUCKER"};
 	if (!state.current_battle->visibleEnemies[u.owner].empty())
 	{
 		// Brainsucker autoattack
@@ -87,19 +86,11 @@ std::tuple<AIDecision, bool> UnitAIDefault::think(GameState &state, BattleUnit &
 			auto ourPos = u.tileObject->getOwningTile()->position;
 			for (auto &enemy : state.current_battle->visibleEnemies[u.owner])
 			{
+				// Next to it, at most 2 levels above or any number below, and a victim as in the
+				// original (doc/brainsucker-attack-spec.md sections 1 and 3.2)
 				auto enemyPos = enemy->tileObject->getOwningTile()->position;
 				if (std::abs(ourPos.x - enemyPos.x) > 1 || std::abs(ourPos.y - enemyPos.y) > 1 ||
-				    std::abs(ourPos.z - enemyPos.z) > 1)
-				{
-					continue;
-				}
-				if (brainsucker->dealDamage(100, enemy->agent->type->damage_modifier) == 0)
-				{
-					continue;
-				}
-				// As in the original, only a conscious victim without a brainsucker on it
-				// (doc/brainsucker-attack-spec.md section 1)
-				if (!enemy->isConscious() || enemy->brainSucker)
+				    enemyPos.z - ourPos.z > 2 || !enemy->canBeBrainsuckedBy(u))
 				{
 					continue;
 				}

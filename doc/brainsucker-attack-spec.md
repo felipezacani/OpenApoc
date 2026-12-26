@@ -311,5 +311,45 @@ Done, following the original:
 - The ground arena deploys walking units (`spawn_walking_units`), so sides of brainsuckers or
   walking aliens alone take part.
 
-Not done (differences that remain): items 4-10 and 12-18. Item 10 is kept on purpose for now: the
-stun is how OpenApoc gets a brainsucker that lands on a head it cannot take off that head.
+Done in a second pass (2026-12-26):
+
+- Item 4: `BattleUnit::canBeBrainsuckedBy` is the one victim test (AI, leap, taking hold): a host
+  type, alive, conscious, hostile to the brainsucker, never taken before (`BattleUnit::brainsucked`,
+  saved) and without one on it. The host types come from the original's battle id (the agent
+  type record's last field): the extractor sets `AgentType::immuneToBrainsuckers` for every type
+  but ids 0, 14..20, 22..24 and 27, which leaves X-COM humans and hybrids, the scientists, police,
+  police chief, cultists, cult leader, politician, corporate hoods, gangsters, gang leader and
+  building security; the common patch makes the X-COM androids and OpenApoc's base turrets immune.
+  The flag was never saved before (missing from `gamestate_serialize.xml`), so the patch's
+  android immunity had no effect; saves without it get the flags from the game data on loading.
+  Before, any unit Brainsucker damage could hurt was a victim, civilians included.
+- Item 5: the leap takes the first unit in unit order that qualifies, not the tile ahead first.
+- Item 6: the victim may be up to 2 levels above and any number below (`useBrainsucker`, the AI's
+  autoattack, `BattleUnit::canLaunch` for brainsuckers).
+- Item 8: in turn-based play the leap costs 20% of the turn's time units; taking hold is free (it
+  used to spend all of them).
+- Item 9: a standing victim is taken only on the head (above 4/5 of its height), a kneeling one
+  from 2/5 of its height up, a prone one anywhere.
+- Item 15: a victim that teleports leaves the brainsucker behind, falling.
+- Item 16: a take-over moves the player's combat rating by twice the victim's value (up when the
+  brainsucker is the player's, down when the victim is) and counts the victim as a casualty.
+- Item 17: `BattleUnit::changeOwner` refuses the change when the new side has no room in its six
+  squads; the victim keeps the "taken over" mark anyway. Mind control goes through the same
+  change, as in the original.
+- Leaps also need the brainsucker's side to see the victim (section 3.2, 2); before, any unit on
+  the next tiles would do.
+- Test: tests/test_og_brainsucker.cpp (host types, sight, the mark, the turn-based cost, full
+  squads).
+
+Kept, with the reason:
+
+- Item 7: OpenApoc's leap is its own jump physics; the path test is a straight line from the
+  brainsucker to the victim's head through scenery, not the original's traced arc.
+- Item 10: a miss still stuns the brainsucker: it is how OpenApoc gets it off a unit it landed on.
+- Items 12 and 13: the brainsucker sits at the victim's eye level and hits on the helmet go to it.
+  Putting it on top of the head would change how the two units' shapes overlap on screen and in
+  the line-of-fire tests, which needs checking by eye in play.
+- Item 14: turn-based play does not hold everything while a brainsucker is attached; the victim's
+  side can still act during the 1.94 seconds.
+- Item 18: OpenApoc's unit AIs decide on their own schedules rather than one brainsucker per frame.
+  With several brainsuckers this makes leaps come sooner than in the original.

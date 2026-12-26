@@ -1124,6 +1124,17 @@ void InitialGameStateExtractor::extractAgentTypes(GameState &state) const
 
 		a->score = data.score;
 
+		// A brainsucker can only take units of battle ids 0, 14..20, 22..24 and 27: X-COM agents,
+		// scientists and organisation staff, never the corporate boss, androids, greys, civilians
+		// or aliens (doc/brainsucker-attack-spec.md section 1). The battle id is the record's last
+		// field; the X-COM androids are excluded by the common patch.
+		{
+			const int battleId = data.image;
+			const bool host = battleId == 0 || (battleId >= 14 && battleId <= 20) ||
+			                  (battleId >= 22 && battleId <= 24) || battleId == 27;
+			a->immuneToBrainsuckers = !host;
+		}
+
 		// Bodies
 		int liveIdx = 0;
 		int deadIdx = 0;

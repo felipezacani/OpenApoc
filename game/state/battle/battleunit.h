@@ -256,6 +256,11 @@ class BattleUnit : public StateObject<BattleUnit>, public std::enable_shared_fro
 	// Brainsucking
 
 	StateRef<BattleUnit> brainSucker;
+	// Taken over by a brainsucker once: never a victim again (doc/brainsucker-attack-spec.md 1)
+	bool brainsucked = false;
+	// Whether this unit may be a brainsucker's victim (spec section 1): a host type, alive,
+	// conscious, hostile to the brainsucker, never taken before and without one on it
+	bool canBeBrainsuckedBy(const BattleUnit &sucker) const;
 
 	// Stats
 
@@ -517,7 +522,8 @@ class BattleUnit : public StateObject<BattleUnit>, public std::enable_shared_fro
 	void applyPsiAttack(GameState &state, BattleUnit &attacker, PsiStatus status,
 	                    StateRef<AEquipmentType> item, bool impact);
 	// Change unit's owner (mind control)
-	void changeOwner(GameState &state, StateRef<Organisation> newOwner);
+	// False when the new side has no room in its squads (only when the side changes)
+	bool changeOwner(GameState &state, StateRef<Organisation> newOwner);
 
 	// Items
 

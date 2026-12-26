@@ -35,11 +35,10 @@ std::tuple<AIDecision, float, unsigned> UnitAIVanilla::getBrainsuckerDecision(Ga
 	unsigned reThinkDelay = TICKS_PER_SECOND / 2;
 	float distance = FLT_MAX;
 
-	StateRef<DamageType> brainsucker = {&state, "DAMAGETYPE_BRAINSUCKER"};
 	auto &visibleEnemies = state.current_battle->visibleEnemies[u.owner];
 	for (auto &target : visibleEnemies)
 	{
-		if (brainsucker->dealDamage(100, target->agent->type->damage_modifier) == 0)
+		if (!target->canBeBrainsuckedBy(u))
 		{
 			continue;
 		}

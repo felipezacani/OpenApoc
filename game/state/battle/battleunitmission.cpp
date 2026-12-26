@@ -1838,12 +1838,23 @@ void BattleUnitMission::update(GameState &state, BattleUnit &u, unsigned int tic
 				}
 				if (randBoundsExclusive(state.rng, 0, 100) < BRAINSUCK_CHANCE - helmet)
 				{
-					targetUnit->sendAgentEvent(state, GameEventType::AgentBrainsucked, true);
-					// Extra score penalty for being brainsucked
-					if (targetUnit->agent->owner == state.getPlayer())
+					// Marked for the rest of the battle, even if the change is refused below
+					targetUnit->brainsucked = true;
+					// Score (spec section 5.1): the brainsucker's side gains twice the victim's
+					// value; the victim's side loses it against that side and against itself and
+					// counts it as a casualty. OpenApoc keeps the player's side only.
+					auto &score = state.current_battle->score;
+					const int value = targetUnit->getValue();
+					if (u.owner == state.getPlayer())
 					{
-						state.current_battle->score.casualtyPenalty -= targetUnit->getValue();
+						score.combatRating += 2 * value;
 					}
+					if (targetUnit->owner == state.getPlayer())
+					{
+						score.combatRating -= 2 * value;
+						score.casualtyPenalty -= value;
+					}
+					targetUnit->sendAgentEvent(state, GameEventType::AgentBrainsucked, true);
 					targetUnit->changeOwner(state, state.getAliens());
 				}
 				u.die(state);
@@ -1963,6 +1974,16 @@ void BattleUnitMission::start(GameState &state, BattleUnit &u)
 				// Process item
 				item->ammo -= charge;
 				item = nullptr;
+
+				// A brainsucker on the unit falls off where it was (doc/brainsucker-attack-spec.md
+				// section 5)
+				if (u.brainSucker)
+				{
+					auto sucker = u.brainSucker;
+					sucker->cancelMissions(state, true);
+					sucker->resetGoal();
+					sucker->startFalling(state);
+				}
 
 				// Teleport unit
 				// Remove all other missions
