@@ -67,10 +67,11 @@ static const unsigned WEAPON_MISFIRE_DELAY_TICKS = TICKS_PER_SECOND / 16;
 // How many times to wait for MIA target to come back before giving up
 static const unsigned TIMES_TO_WAIT_FOR_MIA_TARGET =
     2 * TICKS_PER_SECOND / LOS_CHECK_INTERVAL_TRACKING;
-// How many ticks are required to brainsuck a unit
-static const unsigned TICKS_TO_BRAINSUCK = TICKS_PER_SECOND * 2;
-// Chance out of 100 to be brainsucked
-static const int BRAINSUCK_CHANCE = 66;
+// How many ticks are required to brainsuck a unit: the original's 70 ticks, about 1.94 seconds
+// (doc/brainsucker-attack-spec.md section 4)
+static const unsigned TICKS_TO_BRAINSUCK = 70 * TICKS_MULTIPLIER;
+// Chance out of 100 to be brainsucked, less half the helmet's armour (spec section 5.1)
+static const int BRAINSUCK_CHANCE = 80;
 static const unsigned TICKS_SUPPRESS_SPOTTED_MESSAGES = TICKS_PER_TURN;
 // As per Yataka Shimaoka on forums, cloaking effect returns after 2 seconds of inaction
 static const unsigned CLOAK_TICKS_REQUIRED_UNIT = TICKS_PER_SECOND * 2;

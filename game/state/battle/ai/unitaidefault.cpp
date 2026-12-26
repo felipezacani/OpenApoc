@@ -97,6 +97,12 @@ std::tuple<AIDecision, bool> UnitAIDefault::think(GameState &state, BattleUnit &
 				{
 					continue;
 				}
+				// As in the original, only a conscious victim without a brainsucker on it
+				// (doc/brainsucker-attack-spec.md section 1)
+				if (!enemy->isConscious() || enemy->brainSucker)
+				{
+					continue;
+				}
 				action = mksp<AIAction>();
 				action->type = AIAction::Type::AttackBrainsucker;
 				action->targetUnit = enemy;

@@ -98,6 +98,9 @@ their altitude above it.
   levels and edges), so a hand-built map must allow exits on every level and edge it uses, or its
   floor tiles are not seen as ground. The arena sets `allow_exit` everywhere and the exit level
   range to the whole height.
+- `Battle::initialUnitSpawnOriginal` deploys walking units only on blocks with
+  `spawn_walking_units`; otherwise walkers come only as squadmates of a flying leader. The arena's
+  spawn blocks set it, so a side of brainsuckers or of walking aliens alone is deployed.
 - `Battle::finishBattle` assumes a mission building (`getPlayerVehicles` reads
   `mission_location_building`), and `Battle::exitBattle` for skirmishes assumes the
   `BASE_SKIRMISH` base. Neither exists in the arena, so arena battles skip both, and

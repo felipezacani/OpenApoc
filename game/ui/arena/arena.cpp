@@ -288,10 +288,12 @@ StateRef<BattleMap> buildGroundMap(GameState &state)
 	playerSpawn->spawn_type = SpawnType::Player;
 	playerSpawn->spawn_priority = 1;
 	playerSpawn->spawn_large_units = true;
+	playerSpawn->spawn_walking_units = true;
 	auto enemySpawn = block({ROOM_SIZE - 5, MEZZANINE_DEPTH + 3, 0}, {ROOM_SIZE, ROOM_SIZE, 1});
 	enemySpawn->spawn_type = SpawnType::Enemy;
 	enemySpawn->spawn_priority = 1;
 	enemySpawn->spawn_large_units = true;
+	enemySpawn->spawn_walking_units = true;
 	block({5, MEZZANINE_DEPTH + 3, 0}, {ROOM_SIZE - 5, ROOM_SIZE, 1});
 	block({0, 0, 0}, {ROOM_SIZE, MEZZANINE_DEPTH + 3, 1});
 	block({0, 0, 1}, {ROOM_SIZE, ROOM_SIZE, 2});

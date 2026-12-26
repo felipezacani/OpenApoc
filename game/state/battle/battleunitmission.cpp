@@ -1780,8 +1780,9 @@ void BattleUnitMission::update(GameState &state, BattleUnit &u, unsigned int tic
 		case Type::Teleport:
 			return;
 		case Type::Brainsuck:
-			// Unit fell down, cancel brainsucker
-			if (!targetUnit->isConscious())
+			// The victim died: the brainsucker comes off; a knocked-out victim keeps it (spec
+			// section 5)
+			if (targetUnit->isDead())
 			{
 				cancelled = true;
 				u.resetGoal();
@@ -1828,7 +1829,14 @@ void BattleUnitMission::update(GameState &state, BattleUnit &u, unsigned int tic
 			    state.current_battle->interruptQueue.empty() &&
 			    state.current_battle->interruptUnits.empty())
 			{
-				if (randBoundsExclusive(state.rng, 0, 100) < BRAINSUCK_CHANCE)
+				// A helmet protects by half its type's armour value (spec section 5.1)
+				int helmet = 0;
+				if (auto worn =
+				        targetUnit->agent->getFirstItemInSlot(EquipmentSlotType::ArmorHelmet))
+				{
+					helmet = worn->type->armor / 2;
+				}
+				if (randBoundsExclusive(state.rng, 0, 100) < BRAINSUCK_CHANCE - helmet)
 				{
 					targetUnit->sendAgentEvent(state, GameEventType::AgentBrainsucked, true);
 					// Extra score penalty for being brainsucked
@@ -1837,7 +1845,6 @@ void BattleUnitMission::update(GameState &state, BattleUnit &u, unsigned int tic
 						state.current_battle->score.casualtyPenalty -= targetUnit->getValue();
 					}
 					targetUnit->changeOwner(state, state.getAliens());
-					targetUnit->agent->modified_stats.psi_defence = 100;
 				}
 				u.die(state);
 			}

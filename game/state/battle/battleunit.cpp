@@ -4627,6 +4627,12 @@ void BattleUnit::updateAI(GameState &state, unsigned int)
 	{
 		return;
 	}
+	// A brainsucker on its victim has nothing left to decide: any new order (another jump, a
+	// move) would pull it off before it takes the victim over
+	if (!missions.empty() && missions.front()->type == BattleUnitMission::Type::Brainsuck)
+	{
+		return;
+	}
 
 	// Decide
 	auto decision = aiList.think(state, *this);
@@ -6170,6 +6176,11 @@ bool BattleUnit::useBrainsucker(GameState &state)
 		if (targetTile->getUnitIfPresent(true))
 		{
 			auto target = targetTile->getUnitIfPresent(true)->getUnit();
+			// Only a conscious victim without a brainsucker on it, as in the original
+			if (!target->isConscious() || target->brainSucker)
+			{
+				continue;
+			}
 			if (brainsucker->dealDamage(100, target->agent->type->damage_modifier) != 0)
 			{
 				// Account for target movement
