@@ -1787,7 +1787,7 @@ void BattleView::update()
 	// If we have 'follow agent' enabled we clobber any other movement in this frame
 	if (followAgent && !battle.battleViewSelectedUnits.empty())
 	{
-		setScreenCenterTile(battle.battleViewSelectedUnits.front()->tileObject->getPosition());
+		followCenterTile(battle.battleViewSelectedUnits.front()->tileObject->getPosition());
 	}
 	// Store screen center for serialisation
 	battle.battleViewScreenCenter = centerPos;

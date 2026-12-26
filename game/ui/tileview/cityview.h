@@ -86,6 +86,9 @@ class CityView : public CityTileView
 	bool vanillaControls = false;
 
 	bool drawCity = true;
+	// The screen offset the cached city surface was drawn with: a scrolling camera drawn between
+	// updates (Framework.FrameInterpolation) moves it without an update
+	Vec2<int> drawnCityOffset = {0, 0};
 	// Midnight passed in the frame a battle's result came in: the switch waits a frame
 	bool dayEndedAfterBattle = false;
 	sp<Surface> surface;

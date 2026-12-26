@@ -164,3 +164,25 @@ option, with the renderer's high-DPI work.
   - option off at 120 Hz: 1800 updates, 1 a frame, double speed, as before.
   - Normal `ctest` 144/144; the scene suite identical apart from the build version on the main
     menu.
+
+### Phase 2 (2026-12-26): camera
+
+- `TileView` keeps where the last scroll step started (`scrollStart`, `scrolling`). The camera is
+  drawn between that and `centerPos` by the frame's alpha (`getDrawnCenter()`), and
+  `getScreenOffset()` floors after that, so the map still lands on whole pixels. Mouse picking
+  goes through the same offset, so a click hits what is on screen. The strategy view's iso box
+  uses the drawn centre too.
+- Scrolling (keys, screen edges) slides. So does following a craft, soldier or unit
+  (`followCenterTile`, in `CityView::update` and `BattleView::update`), unless the step is longer
+  than 8 tiles, which is a jump. Every other `setScreenCenterTile` snaps: messages' "go to", the
+  minimap, base and vehicle selection, level changes, touch dragging, and loading.
+- `CityView` redraws its cached map surface when the drawn screen offset changes, not only after
+  an update; paused and still, it is not redrawn.
+- With the option off the alpha is always 1, so the camera is drawn at `centerPos` as before.
+- Scene `city_scroll_half` (in the normal suite, both renderers): a jump and a 20-tile follow step
+  snap, and a 1-tile follow step slides; one scroll step to the right drawn at alpha 0 is pixel
+  for pixel the picture from before it, and at alpha 0.5 the offset is half way. Broken on
+  purpose (alpha 1 in place of 0), it fails. The suite is otherwise unchanged; normal `ctest`
+  144/144.
+- Until phase 3, a followed unit or craft is drawn at its update position while the camera slides,
+  so it can shake by up to a step against the map.

@@ -7,6 +7,7 @@
 #include "framework/sound.h"
 #include "game/state/battle/battle.h"
 #include <glm/common.hpp>
+#include <glm/geometric.hpp>
 
 namespace OpenApoc
 {
@@ -211,10 +212,20 @@ void TileView::setViewMode(TileViewMode newMode) { this->viewMode = newMode; }
 
 TileViewMode TileView::getViewMode() const { return this->viewMode; }
 
+Vec3<float> TileView::getDrawnCenter() const
+{
+	if (!scrolling)
+	{
+		return this->centerPos;
+	}
+	return this->scrollStart + (this->centerPos - this->scrollStart) * fw().frameAlpha();
+}
+
 Vec2<int> TileView::getScreenOffset() const
 {
-	// Floor, so whatever sits at the centre position is always drawn on the same pixel
-	Vec2<float> screenOffset = glm::floor(this->tileToScreenCoords(this->centerPos));
+	// Floor, so whatever sits at the centre position is always drawn on the same pixel; after
+	// interpolating, so the map still lands on whole pixels
+	Vec2<float> screenOffset = glm::floor(this->tileToScreenCoords(this->getDrawnCenter()));
 
 	return Vec2<int>{dpySize.x / 2 - screenOffset.x, dpySize.y / 2 - screenOffset.y};
 }
@@ -243,6 +254,8 @@ void TileView::setScreenCenterTile(Vec3<float> center)
 		clampedCenter.z = center.z;
 
 	this->centerPos = clampedCenter;
+	// A jump (a message's location, the minimap, a level change) is drawn at once
+	this->scrolling = false;
 }
 
 void TileView::setScreenCenterTile(Vec2<float> center)
@@ -311,15 +324,34 @@ void TileView::applyScrolling()
 		LogError("Unknown view mode");
 	}
 
+	const Vec3<float> start = this->centerPos;
 	this->setScreenCenterTile(newPos);
+	this->scrollStart = start;
+	this->scrolling = this->centerPos != start;
+}
+
+void TileView::followCenterTile(Vec3<float> center)
+{
+	// Moves longer than this in one update (a craft leaving a building elsewhere, the top speed)
+	// are jumps, drawn at once
+	constexpr float MAX_SLIDE_TILES = 8.0f;
+	// Scrolling runs before following in an update, so a scroll step this update keeps its start
+	const Vec3<float> start = this->scrolling ? this->scrollStart : this->centerPos;
+	this->setScreenCenterTile(center);
+	if (glm::length(this->centerPos - start) <= MAX_SLIDE_TILES)
+	{
+		this->scrollStart = start;
+		this->scrolling = this->centerPos != start;
+	}
 }
 
 void TileView::renderStrategyOverlay(Renderer &r)
 {
 	if (this->viewMode == TileViewMode::Strategy)
 	{
-		Vec2<float> centerIsoScreenPos = this->tileToScreenCoords(
-		    Vec3<float>{this->centerPos.x, this->centerPos.y, 0}, TileViewMode::Isometric);
+		const Vec3<float> center = this->getDrawnCenter();
+		Vec2<float> centerIsoScreenPos =
+		    this->tileToScreenCoords(Vec3<float>{center.x, center.y, 0}, TileViewMode::Isometric);
 
 		/* Draw the rectangle of where the isometric view would be */
 		Vec2<float> topLeftIsoScreenPos = centerIsoScreenPos;

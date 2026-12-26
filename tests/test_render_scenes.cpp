@@ -25,8 +25,10 @@
 #include "forms/ui.h"
 #include "framework/configfile.h"
 #include "framework/data.h"
+#include "framework/event.h"
 #include "framework/framework.h"
 #include "framework/image.h"
+#include "framework/keycodes.h"
 #include "framework/logger.h"
 #include "framework/palette.h"
 #include "framework/renderer.h"
@@ -70,6 +72,22 @@ static ConfigOptionInt repeatOption("Scenes", "Repeat", "Times to run the scene 
 
 namespace
 {
+
+// Whether two pictures are the same, pixel for pixel
+bool samePixels(sp<Image> a, sp<Image> b)
+{
+	auto rgbA = std::dynamic_pointer_cast<RGBImage>(a);
+	auto rgbB = std::dynamic_pointer_cast<RGBImage>(b);
+	if (!rgbA || !rgbB || rgbA->size != rgbB->size)
+		return false;
+	RGBImageLock lockA(rgbA, ImageLockUse::Read);
+	RGBImageLock lockB(rgbB, ImageLockUse::Read);
+	for (unsigned int y = 0; y < rgbA->size.y; y++)
+		for (unsigned int x = 0; x < rgbA->size.x; x++)
+			if (lockA.get({x, y}) != lockB.get({x, y}))
+				return false;
+	return true;
+}
 
 // The game the last scene was built on
 sp<GameState> lastGame;
@@ -223,6 +241,91 @@ std::vector<Scene> buildScenes()
 		    updates(10);
 		    state->current_base->die(*state, true);
 		    updates(2);
+		    return true;
+	    });
+	// Frame interpolation (doc/frame-interpolation-plan.md 5): one scroll step, drawn half way.
+	// Checked here too: drawn at alpha 0 it is the picture from before the step, and at alpha 1
+	// the camera has moved.
+	add("city_scroll_half",
+	    []()
+	    {
+		    auto view = mksp<CityView>(newGame());
+		    show(view);
+		    view->setUpdateSpeed(CityUpdateSpeed::Speed3);
+		    updates(300);
+		    // Paused, so only the camera moves
+		    view->setUpdateSpeed(CityUpdateSpeed::Pause);
+		    updates(1);
+		    // How far the camera is drawn from where it is, at the start of a frame
+		    auto drawnLag = [&view]()
+		    {
+			    fw().setFrameAlpha(0.0f);
+			    const Vec2<int> atStart = view->getScreenOffset();
+			    fw().setFrameAlpha(1.0f);
+			    return atStart - view->getScreenOffset();
+		    };
+		    // A jump is drawn at once; so is a follow step too long to slide; a short one slides
+		    const Vec3<float> home = view->centerPos;
+		    view->setScreenCenterTile(home + Vec3<float>{20, 0, 0});
+		    if (drawnLag() != Vec2<int>{0, 0})
+		    {
+			    LogError("city_scroll_half: a jump slides");
+			    return false;
+		    }
+		    view->followCenterTile(home);
+		    if (drawnLag() != Vec2<int>{0, 0})
+		    {
+			    LogError("city_scroll_half: a 20-tile follow step slides");
+			    return false;
+		    }
+		    view->followCenterTile(home + Vec3<float>{1, 0, 0});
+		    if (drawnLag() == Vec2<int>{0, 0})
+		    {
+			    LogError("city_scroll_half: a 1-tile follow step does not slide");
+			    return false;
+		    }
+		    view->setScreenCenterTile(home);
+		    updates(1);
+		    auto readBack = []()
+		    {
+			    fw().renderFrame();
+			    auto def = fw().renderer->getDefaultSurface();
+			    return def->rendererPrivateData ? def->rendererPrivateData->readBack() : nullptr;
+		    };
+		    auto before = readBack();
+		    const Vec2<int> offsetBefore = view->getScreenOffset();
+		    KeyboardEvent down(EVENT_KEY_DOWN);
+		    down.keyboard().KeyCode = SDLK_RIGHT;
+		    view->eventOccurred(&down);
+		    updates(1);
+		    KeyboardEvent up(EVENT_KEY_UP);
+		    up.keyboard().KeyCode = SDLK_RIGHT;
+		    view->eventOccurred(&up);
+
+		    fw().setFrameAlpha(0.0f);
+		    auto atStart = readBack();
+		    fw().setFrameAlpha(1.0f);
+		    const Vec2<int> offsetAfter = view->getScreenOffset();
+		    fw().setFrameAlpha(0.5f);
+		    const Vec2<int> offsetHalf = view->getScreenOffset();
+		    if (!before || !atStart || !samePixels(before, atStart))
+		    {
+			    LogError("city_scroll_half: at alpha 0 the picture is not the one before the step");
+			    return false;
+		    }
+		    if (offsetAfter == offsetBefore)
+		    {
+			    LogError("city_scroll_half: the camera did not move");
+			    return false;
+		    }
+		    const Vec2<float> middle = Vec2<float>(offsetBefore + offsetAfter) / 2.0f;
+		    if (std::abs(offsetHalf.x - middle.x) > 1 || std::abs(offsetHalf.y - middle.y) > 1)
+		    {
+			    LogError("city_scroll_half: at alpha 0.5 the offset {0} is not half way from {1} "
+			             "to {2}",
+			             offsetHalf, offsetBefore, offsetAfter);
+			    return false;
+		    }
 		    return true;
 	    });
 	add("city_strategy",
@@ -465,6 +568,8 @@ int main(int argc, char **argv)
 			    std::find(wanted.begin(), wanted.end(), scene.name) == wanted.end())
 				continue;
 			LogInfo("Scene \"{0}\"", scene.name);
+			// Scenes that draw between updates set it; the others draw the last update
+			fw.setFrameAlpha(1.0f);
 			if (!scene.setUp() || !fw.renderFrame())
 			{
 				LogError("Scene \"{0}\" could not be drawn", scene.name);

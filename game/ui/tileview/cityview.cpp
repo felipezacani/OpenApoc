@@ -1943,10 +1943,15 @@ void CityView::render()
 		this->drawCity = true;
 		this->surface = mksp<Surface>(fw().displayGetSize());
 	}
+	if (this->getScreenOffset() != this->drawnCityOffset)
+	{
+		this->drawCity = true;
+	}
 
 	if (drawCity)
 	{
 		this->drawCity = false;
+		this->drawnCityOffset = this->getScreenOffset();
 		RendererSurfaceBinding b(*fw().renderer, this->surface);
 
 		CityTileView::render();
@@ -3332,7 +3337,7 @@ void CityView::update()
 				// Don't follow if vehicle is in building or idle
 				if (!v->currentBuilding && !v->missions.empty())
 				{
-					this->setScreenCenterTile(v->position);
+					this->followCenterTile(v->position);
 				}
 			}
 		}
@@ -3348,7 +3353,7 @@ void CityView::update()
 					// Don't follow if current vehicle is in building or idle
 					if (!a->currentVehicle->currentBuilding && !a->currentVehicle->missions.empty())
 					{
-						this->setScreenCenterTile(a->currentVehicle->position);
+						this->followCenterTile(a->currentVehicle->position);
 					}
 				}
 			}
@@ -3362,7 +3367,7 @@ void CityView::update()
 				// Don't follow if vehicle is in building
 				if (!v->currentBuilding)
 				{
-					this->setScreenCenterTile(v->position);
+					this->followCenterTile(v->position);
 				}
 			}
 		}

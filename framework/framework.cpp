@@ -373,6 +373,8 @@ void Framework::run(sp<Stage> initialStage)
 
 float Framework::frameAlpha() const { return p->frameAlpha; }
 
+void Framework::setFrameAlpha(float alpha) { p->frameAlpha = alpha; }
+
 unsigned int Framework::updatesThisFrame() const { return p->updatesThisFrame; }
 
 bool Framework::renderFrame()

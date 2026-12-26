@@ -54,6 +54,12 @@ class TileView : public Stage, public TileTransform
 
 	bool debugHotkeyMode = false;
 
+	// Where the last scroll step started, and whether the camera is between it and centerPos:
+	// with Framework.FrameInterpolation the camera is drawn between the two
+	// (doc/frame-interpolation-plan.md 3). Any other move snaps.
+	Vec3<float> scrollStart;
+	bool scrolling = false;
+
   public:
 	int maxZDraw;
 	Vec3<float> centerPos;
@@ -67,6 +73,9 @@ class TileView : public Stage, public TileTransform
 	         TileViewMode initialMode);
 	~TileView() override;
 
+	// The camera as drawn: between the last scroll step's start and centerPos, by the frame's
+	// alpha; centerPos itself without Framework.FrameInterpolation
+	Vec3<float> getDrawnCenter() const;
 	Vec2<int> getScreenOffset() const;
 	virtual void setScreenCenterTile(Vec2<float> center);
 	virtual void setScreenCenterTile(Vec3<float> center);
@@ -175,6 +184,8 @@ class TileView : public Stage, public TileTransform
 	virtual TileViewMode getViewMode() const;
 
 	void applyScrolling();
+	// Moves the camera with what it follows, drawn sliding like a scroll unless the move is a jump
+	void followCenterTile(Vec3<float> center);
 	void renderStrategyOverlay(Renderer &r);
 };
 }; // namespace OpenApoc
