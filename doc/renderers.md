@@ -35,6 +35,29 @@ busy screens 2.5 to 6 times faster than `GL_2_0` (doc/sdl-gpu-renderer-plan.md, 
 - `OPENAPOC_GPU_DEBUG=1` in the environment turns on the Vulkan validation layer or Metal's
   checks, and logs the live GPU objects every minute and at shutdown.
 
+## Scaling
+
+The game is laid out for its display size: the window's size, or less with
+`Framework.Screen.ScaleX`/`ScaleY` (percent) or `AutoScale`, and at least 640x480. `SDL_GPU`
+draws the frame at that size and scales it into the window when it presents it; the OpenGL
+renderers draw it into a surface of that size and scale it into the window with a linear draw.
+These options act on `SDL_GPU` only, all off by default:
+
+- `Framework.Screen.ScaleFilter`: `linear` (the default, as before), `nearest` (whole pixels,
+  blocky at sizes that are not whole multiples), or `sharp` (sharp bilinear: whole pixels,
+  blended only across the window pixel where two meet; crisp without uneven pixel sizes). A frame
+  shown at its own size always takes whole pixels.
+- `Framework.Screen.IntegerScale=1`: the frame is scaled by the largest whole number that fits
+  the window (at least once) and centred, with black bars round it. The mouse follows the shown
+  frame.
+- `Framework.Screen.HighDPI=1`: the window uses the display's full pixel density (Retina screens).
+  The game keeps its size in window points and the frame is scaled up to the pixels, so with
+  `nearest` or `sharp` it is sharp instead of blurred by the system's scaling.
+
+For example, pixel-sharp pictures on a Retina Mac: `--Framework.Screen.HighDPI=1
+--Framework.Screen.ScaleFilter=sharp`. A 1280x960 window with `ScaleX` and `ScaleY` at 50 shows
+the original's 640x480 at twice its size.
+
 ## Tests
 
 Off by default, since they need a display (CI runs them under Xvfb with Mesa: llvmpipe for
@@ -48,6 +71,13 @@ OpenGL, lavapipe for Vulkan):
 - `-DOPENAPOC_GPU_SCENE_TESTS=ON` adds the game scenes (`test_render_scenes`: menus, city, base,
   equipment, ufopaedia and the arenas, built from a fresh unseeded game) and their comparison.
 - `ctest -L gpu`. The tests run `SDL_GPU` in debug mode and fail on any validation message.
+  For the scaled scenes, `SDL_GPU`'s picture (at the display's size) is scaled to the window's
+  in the test with a linear draw, as presenting does.
+- Known: at 960x540 (the scaled scenes), the top and bottom edges of the main menu's Credits and
+  Sound buttons differ between `SDL_GPU` and `GL_2_0` (found 2026-12-26; the same drawn
+  unscaled at that size, so not the scaling; not looked into).
+- `test_present_area` (no display needed, always registered) checks where the frame is shown
+  with and without `IntegerScale`.
 - `test_render_scenes --Scenes.Frames=N` times each scene (update, draw, present);
   `--Scenes.Soak=1` and `--Scenes.Repeat=N` make soak runs (a city at top speed for game days,
   battles restarted in one process).

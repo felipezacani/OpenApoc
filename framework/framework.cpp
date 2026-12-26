@@ -77,6 +77,9 @@ class FrameworkPrivate
 	// The display size may be scaled up to windowSize
 	Vec2<int> displaySize;
 	Vec2<int> windowSize;
+	// The part of the window the display is shown in, in window coordinates
+	Vec2<float> presentPosition = {0, 0};
+	Vec2<float> presentSize = {0, 0};
 
 	sp<Surface> scaleSurface;
 	up<ThreadPool> threadPool;
@@ -1017,7 +1020,10 @@ void Framework::displayInitialise()
 			{
 				setGLAttributes();
 			}
-			p->window = createDisplayWindow(needsGL ? SDL_WINDOW_OPENGL : 0);
+			// The full pixel density only for a renderer that scales the frame itself
+			p->window = createDisplayWindow(
+			    needsGL ? SDL_WINDOW_OPENGL
+			            : (Options::screenHighDPI.get() ? SDL_WINDOW_HIGH_PIXEL_DENSITY : 0));
 			if (!p->window)
 			{
 				LogError("Failed to create window \"{0}\"", SDL_GetError());
@@ -1061,8 +1067,6 @@ void Framework::displayInitialise()
 		LogError("No functional renderer found");
 		abort();
 	}
-	this->p->defaultSurface = this->renderer->getDefaultSurface();
-
 	int width, height;
 	SDL_GetWindowSize(p->window, &width, &height);
 	p->windowSize = {width, height};
@@ -1097,12 +1101,49 @@ void Framework::displayInitialise()
 			p->displaySize.y = std::max(480, p->displaySize.y);
 		}
 		LogInfo("Scaling from {0} to {1}", p->displaySize, p->windowSize);
-		p->scaleSurface = mksp<Surface>(p->displaySize);
 	}
 	else
 	{
 		p->displaySize = p->windowSize;
 	}
+	p->presentPosition = {0, 0};
+	p->presentSize = p->windowSize;
+
+	auto filter = Renderer::PresentFilter::Linear;
+	const auto filterName = Options::screenScaleFilter.get();
+	if (filterName == "nearest")
+	{
+		filter = Renderer::PresentFilter::Nearest;
+	}
+	else if (filterName == "sharp")
+	{
+		filter = Renderer::PresentFilter::SharpBilinear;
+	}
+	else if (filterName != "linear")
+	{
+		LogWarning("Unknown scale filter \"{0}\", using linear", filterName);
+	}
+	const bool integerScale = Options::screenIntegerScale.get();
+	if (this->renderer->presentScaled(p->displaySize, filter, integerScale))
+	{
+		// The renderer scales the frame into the window: the mouse follows the part it is shown
+		// in (worked out in pixels, as the renderer does)
+		int pixelsX = 0, pixelsY = 0;
+		SDL_GetWindowSizeInPixels(p->window, &pixelsX, &pixelsY);
+		Vec2<int> position, size;
+		presentArea(p->displaySize, {pixelsX, pixelsY}, integerScale, position, size);
+		const Vec2<float> density = {(float)pixelsX / std::max(1, p->windowSize.x),
+		                             (float)pixelsY / std::max(1, p->windowSize.y)};
+		p->presentPosition = Vec2<float>(position) / density;
+		p->presentSize = Vec2<float>(size) / density;
+		LogInfo("Presenting {0} in {1} pixels at {2} of {3}", p->displaySize, size, position,
+		        Vec2<int>{pixelsX, pixelsY});
+	}
+	else if (p->displaySize != p->windowSize)
+	{
+		p->scaleSurface = mksp<Surface>(p->displaySize);
+	}
+	this->p->defaultSurface = this->renderer->getDefaultSurface();
 	this->cursor.reset(new ApocCursor(this->data->loadPalette("xcom3/tacdata/tactical.pal")));
 }
 
@@ -1132,12 +1173,14 @@ Vec2<int> Framework::displayGetSize() { return p->displaySize; }
 
 int Framework::coordWindowToDisplayX(int x) const
 {
-	return (float)x / p->windowSize.x * p->displaySize.x;
+	const int d = ((float)x - p->presentPosition.x) / p->presentSize.x * p->displaySize.x;
+	return std::clamp(d, 0, std::max(0, p->displaySize.x - 1));
 }
 
 int Framework::coordWindowToDisplayY(int y) const
 {
-	return (float)y / p->windowSize.y * p->displaySize.y;
+	const int d = ((float)y - p->presentPosition.y) / p->presentSize.y * p->displaySize.y;
+	return std::clamp(d, 0, std::max(0, p->displaySize.y - 1));
 }
 
 Vec2<int> Framework::coordWindowsToDisplay(const Vec2<int> &coord) const

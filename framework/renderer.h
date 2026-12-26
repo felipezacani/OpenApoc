@@ -5,6 +5,7 @@
 #include "library/strings.h"
 #include "library/vec.h"
 #include <memory>
+#include <tuple>
 
 namespace OpenApoc
 {
@@ -56,8 +57,33 @@ class Renderer
 	// Shows the finished frame in the window
 	virtual void present() = 0;
 
+	// How a frame is scaled into the window when it is presented
+	enum class PresentFilter
+	{
+		Linear,
+		Nearest,
+		// Whole pixels, each blended with its neighbours only along its edges
+		SharpBilinear,
+	};
+	// Draws the frame at displaySize from now on (the default surface becomes that size) and
+	// scales it into the window when presenting. False if the renderer can't (the OpenGL
+	// renderers): the frame is then scaled through a surface.
+	virtual bool presentScaled(Vec2<int> displaySize, PresentFilter filter, bool integerScale)
+	{
+		std::ignore = displaySize;
+		std::ignore = filter;
+		std::ignore = integerScale;
+		return false;
+	}
+
 	virtual sp<Surface> getDefaultSurface() = 0;
 };
+
+// The part of a window of targetSize a frame of sourceSize is shown in, as position and size: all
+// of it, or with integer scaling the largest whole multiple of the frame that fits, centred (the
+// whole window when not even one fits)
+void presentArea(Vec2<int> sourceSize, Vec2<int> targetSize, bool integerScale, Vec2<int> &position,
+                 Vec2<int> &size);
 
 class RendererSurfaceBinding
 {

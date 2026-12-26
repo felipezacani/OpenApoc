@@ -316,6 +316,9 @@ class SDLGPURenderer final : public Renderer
 
 	sp<Surface> defaultSurface;
 	sp<Surface> currentSurface;
+	// How present() scales the back buffer into the window (presentScaled)
+	PresentFilter presentFilter = PresentFilter::Linear;
+	bool integerScale = false;
 	sp<Palette> currentPalette;
 
 	// The frame being recorded
@@ -378,12 +381,13 @@ class SDLGPURenderer final : public Renderer
 	                                        const ShaderCode &fragmentCode, Uint32 fragmentSamplers,
 	                                        SDL_GPUPrimitiveType primitive,
 	                                        SDL_GPUTextureFormat targetFormat, bool blend,
-	                                        const SDL_GPUVertexInputState &vertexInput = {})
+	                                        const SDL_GPUVertexInputState &vertexInput = {},
+	                                        Uint32 fragmentUniforms = 0)
 	{
 		auto vertexShader =
 		    this->createShader(vertexCode, SDL_GPU_SHADERSTAGE_VERTEX, 0, vertexUniforms);
-		auto fragmentShader =
-		    this->createShader(fragmentCode, SDL_GPU_SHADERSTAGE_FRAGMENT, fragmentSamplers, 0);
+		auto fragmentShader = this->createShader(fragmentCode, SDL_GPU_SHADERSTAGE_FRAGMENT,
+		                                         fragmentSamplers, fragmentUniforms);
 		SDL_GPUGraphicsPipeline *pipeline = nullptr;
 		if (vertexShader && fragmentShader)
 		{
@@ -1088,7 +1092,7 @@ class SDLGPURenderer final : public Renderer
 		    colouredVert, 1, colouredFrag, 0, SDL_GPU_PRIMITIVETYPE_TRIANGLESTRIP, target, true);
 		this->presentPipeline =
 		    this->createPipeline(presentVert, 0, presentFrag, 1, SDL_GPU_PRIMITIVETYPE_TRIANGLELIST,
-		                         swapchainFormat, false);
+		                         swapchainFormat, false, {}, 1);
 		this->nearestSampler = this->createSampler(SDL_GPU_FILTER_NEAREST);
 		this->linearSampler = this->createSampler(SDL_GPU_FILTER_LINEAR);
 		if (!this->spritePipeline || !this->texturedRGBPipeline || !this->texturedPalettePipeline ||
@@ -1119,8 +1123,10 @@ class SDLGPURenderer final : public Renderer
 		this->paletteSheet = mkup<Spritesheet>(*this, SDL_GPU_TEXTUREFORMAT_R8_UNORM);
 		this->rgbSheet = mkup<Spritesheet>(*this, SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM);
 
+		// The window's size, not its pixels: a window with the full pixel density (HighDPI) is
+		// drawn at its size and scaled up when presenting
 		int width = 0, height = 0;
-		SDL_GetWindowSizeInPixels(this->window, &width, &height);
+		SDL_GetWindowSize(this->window, &width, &height);
 		LogInfo("Back buffer {0}x{1}", width, height);
 		this->defaultSurface = mksp<Surface>(Vec2<unsigned int>{static_cast<unsigned int>(width),
 		                                                        static_cast<unsigned int>(height)});
@@ -1499,18 +1505,41 @@ class SDLGPURenderer final : public Renderer
 		if (swapchain)
 		{
 			auto backBuffer = this->surfaceData(this->defaultSurface);
+			const Vec2<int> source = {(int)backBuffer->size.x, (int)backBuffer->size.y};
+			Vec2<int> position, size;
+			presentArea(source, {(int)width, (int)height}, this->integerScale, position, size);
+			const bool fills =
+			    position == Vec2<int>{0, 0} && size == Vec2<int>{(int)width, (int)height};
 			SDL_GPUColorTargetInfo info = {};
 			info.texture = swapchain;
-			info.load_op = SDL_GPU_LOADOP_DONT_CARE;
+			// Black bars round a frame that does not fill the window
+			info.load_op = fills ? SDL_GPU_LOADOP_DONT_CARE : SDL_GPU_LOADOP_CLEAR;
+			info.clear_color = {0.0f, 0.0f, 0.0f, 1.0f};
 			info.store_op = SDL_GPU_STOREOP_STORE;
 			auto pass = SDL_BeginGPURenderPass(this->drawCommands, &info, 1, nullptr);
 			if (pass)
 			{
-				const bool sameSize = width == backBuffer->size.x && height == backBuffer->size.y;
+				const SDL_GPUViewport viewport = {
+				    (float)position.x, (float)position.y, (float)size.x, (float)size.y, 0.0f, 1.0f};
+				SDL_SetGPUViewport(pass, &viewport);
+				// A frame shown at its size, or the nearest filter, takes whole pixels; sharp
+				// bilinear blends them in the shader from a linear sample
+				const bool sameSize = size == source;
+				const bool sharp = !sameSize && this->presentFilter == PresentFilter::SharpBilinear;
+				const bool nearest = sameSize || this->presentFilter == PresentFilter::Nearest;
 				SDL_GPUTextureSamplerBinding binding = {
-				    backBuffer->texture, sameSize ? this->nearestSampler : this->linearSampler};
+				    backBuffer->texture, nearest ? this->nearestSampler : this->linearSampler};
+				const float uniforms[8] = {(float)source.x,
+				                           (float)source.y,
+				                           (float)size.x / std::max(1, source.x),
+				                           (float)size.y / std::max(1, source.y),
+				                           sharp ? 1.0f : 0.0f,
+				                           0.0f,
+				                           0.0f,
+				                           0.0f};
 				SDL_BindGPUGraphicsPipeline(pass, this->presentPipeline);
 				SDL_BindGPUFragmentSamplers(pass, 0, &binding, 1);
+				SDL_PushGPUFragmentUniformData(this->drawCommands, 0, uniforms, sizeof(uniforms));
 				SDL_DrawGPUPrimitives(pass, 3, 1, 0, 0);
 				SDL_EndGPURenderPass(pass);
 			}
@@ -1518,6 +1547,36 @@ class SDLGPURenderer final : public Renderer
 		this->submit();
 	}
 	sp<Surface> getDefaultSurface() override { return this->defaultSurface; }
+	bool presentScaled(Vec2<int> displaySize, PresentFilter filter, bool integerScale) override
+	{
+		this->presentFilter = filter;
+		this->integerScale = integerScale;
+		if (displaySize.x <= 0 || displaySize.y <= 0)
+		{
+			return false;
+		}
+		const Vec2<unsigned int> size = {(unsigned int)displaySize.x, (unsigned int)displaySize.y};
+		if (this->defaultSurface && this->defaultSurface->size == size)
+		{
+			return true;
+		}
+		// The back buffer becomes the display's size: the frame is drawn at it and scaled into
+		// the window by present()
+		auto surface = mksp<Surface>(size);
+		if (!this->surfaceData(surface)->texture)
+		{
+			LogError("Cannot make a {0} back buffer", displaySize);
+			return false;
+		}
+		const bool wasCurrent = this->currentSurface == this->defaultSurface;
+		this->defaultSurface = surface;
+		if (wasCurrent)
+		{
+			this->currentSurface = surface;
+		}
+		LogInfo("Back buffer {0}", displaySize);
+		return true;
+	}
 };
 
 GPUImageData::~GPUImageData()

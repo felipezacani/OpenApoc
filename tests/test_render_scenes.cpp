@@ -53,6 +53,7 @@
 #include "game/ui/tileview/tileview.h"
 #include "game/ui/ufopaedia/ufopaediaview.h"
 #include "library/sp.h"
+#include <SDL3/SDL_video.h>
 #include <algorithm>
 #include <chrono>
 #include <fstream>
@@ -704,6 +705,20 @@ int main(int argc, char **argv)
 				continue;
 			}
 			auto def = fw.renderer->getDefaultSurface();
+			// A renderer that scales the frame when presenting it (SDL_GPU) has it at the
+			// display's size: it is scaled to the window's here as presenting does (linear)
+			int windowW = 0, windowH = 0;
+			SDL_GetWindowSize(static_cast<SDL_Window *>(fw.getWindowHandle()), &windowW, &windowH);
+			if (def->size != Vec2<unsigned int>{(unsigned int)windowW, (unsigned int)windowH})
+			{
+				auto windowSized =
+				    mksp<Surface>(Vec2<unsigned int>{(unsigned int)windowW, (unsigned int)windowH});
+				RendererSurfaceBinding b(*fw.renderer, windowSized);
+				fw.renderer->clear();
+				fw.renderer->drawScaled(def, {0, 0}, Vec2<float>{windowW, windowH});
+				fw.renderer->flush();
+				def = windowSized;
+			}
 			auto picture =
 			    def->rendererPrivateData ? def->rendererPrivateData->readBack() : nullptr;
 			if (!picture || !fw.data->writeImage(output + "/" + scene.name + ".png", picture))

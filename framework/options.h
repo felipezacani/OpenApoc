@@ -25,6 +25,9 @@ extern ConfigOptionInt screenDisplayNumberOption;
 extern ConfigOptionInt screenScaleXOption;
 extern ConfigOptionInt screenScaleYOption;
 extern ConfigOptionBool screenAutoScale;
+extern ConfigOptionString screenScaleFilter;
+extern ConfigOptionBool screenIntegerScale;
+extern ConfigOptionBool screenHighDPI;
 extern ConfigOptionBool mouseCaptureOption;
 
 extern ConfigOptionInt frameLimit;

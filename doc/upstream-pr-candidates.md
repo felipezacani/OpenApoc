@@ -2285,6 +2285,15 @@ before.
   page growth across battles that `SDL_GPU` fixed; that could be its own small PR.
 - **Status:** candidate, not opened.
 
+### render/present-scaling: Scale filters, integer scaling and HiDPI for SDL_GPU
+
+- **Scope:** `Renderer::presentScaled` and `presentArea`, the SDL_GPU present pass (filter
+  uniform, viewport, black bars), `Framework.Screen.ScaleFilter` / `IntegerScale` / `HighDPI`, the
+  mouse following the shown frame. All off by default.
+- **Test:** test_present_area; the GPU scene suite (scaled scenes).
+- **Depends on:** render/sdl-gpu.
+- **Status:** candidate, not opened.
+
 ## Original rules and fixes from the end-to-end work (2026-12-25)
 
 Implemented in five lanes, merged on fork master (merges `36d1f9cb`, `469ae9a7`, `f18b8697`,
@@ -2463,6 +2472,28 @@ which.
 - **Spec:** [end-to-end-gaps.md](end-to-end-gaps.md) R5. **Test:** test_og_unit_bounds. **Depends
   on:** nothing (the launcher lead-point fallback and the two quieter logs can go with it).
   **Status:** candidate, not opened.
+
+### pr/og-unit-eye: Units see and fire from the original's eye
+
+- **Spec:** [battle-vision-spec.md](battle-vision-spec.md) 6.1, 6.2, 6.7. **Test:**
+  test_og_unit_eye. **Scope:** the eye at the unit's real height and footprint middle, shifted by
+  the held weapon from the original's table (extracted into `AEquipmentType::eyeOffsets`);
+  shots leave from it. **Depends on:** the fork's aim point (`getVoxelCentrePosition`, #1713
+  work) and brainsucker head point (`getHeadLocation`). **Status:** candidate, not opened.
+
+### pr/og-sight-jobs: The map revealed for the player only, on the original's schedule
+
+- **Spec:** [battle-vision-spec.md](battle-vision-spec.md) 6.4, 6.5, 6.7. **Test:**
+  test_og_sight_jobs. **Scope:** `Battle::updateSightJobs` and `sightClock`, the player-only
+  reveal, `BattleItem::seenBy`. **Depends on:** the fork's original AI (`BattleAIOriginal`, for
+  the body and item sightings) and the map reveal rules (test_og_map_reveal). **Status:**
+  candidate, not opened.
+
+### pr/fix-jump-overshoot: A jump ends at its goal in a long update
+
+- **Spec:** [end-to-end-gaps.md](end-to-end-gaps.md). **Test:** test_og_unit_bounds. **Scope:**
+  the jump stops at its goal's height; a move to a tile outside the map is cancelled. **Depends
+  on:** pr/fix-unit-jump-bounds. **Status:** candidate, not opened.
 
 Not candidates: the settings upgrade (`c1c637ce`, fork only: upstream never changed these
 defaults), the UFO intercept test (`275ea9f4`, fork city rules), the seeded tests (`e553efc4`,

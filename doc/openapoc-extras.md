@@ -602,3 +602,9 @@ with `Framework.SwapInterval=1`. Without the option, 0 means 60 and any other va
 speed, as before. With mirrored displays SDL can report the slower display's rate (on this Mac,
 60 Hz while the screen runs at 120): `SwapInterval=1` then follows the real one. The original runs
 its own fixed rate ([frame-interpolation-plan.md](frame-interpolation-plan.md)).
+
+Display options of the `SDL_GPU` renderer, all off by default (the original draws a fixed 640x480
+screen; [renderers.md](renderers.md), "Scaling"): `Framework.Screen.ScaleFilter` (`linear`, the
+default, as before; `nearest`; `sharp`, whole pixels blended only where two meet),
+`Framework.Screen.IntegerScale` (whole-number scaling with black bars) and
+`Framework.Screen.HighDPI` (the display's full pixel density).

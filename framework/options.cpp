@@ -46,6 +46,9 @@ void dumpOptionsToLog()
 	dumpOption(screenScaleXOption);
 	dumpOption(screenScaleYOption);
 	dumpOption(screenAutoScale);
+	dumpOption(screenScaleFilter);
+	dumpOption(screenIntegerScale);
+	dumpOption(screenHighDPI);
 	dumpOption(mouseCaptureOption);
 
 	dumpOption(targetFPS);
@@ -244,6 +247,19 @@ ConfigOptionBool screenAutoScale(
     "Framework.Screen", "AutoScale",
     tr("Automatically scale up game viewport for modern screens (overrides ScaleX and ScaleY)"),
     false);
+ConfigOptionString screenScaleFilter(
+    "Framework.Screen", "ScaleFilter",
+    tr("How the picture is scaled into the window (SDL_GPU renderer): {linear,nearest,sharp}"),
+    "linear");
+ConfigOptionBool screenIntegerScale(
+    "Framework.Screen", "IntegerScale",
+    tr("Scale the picture by whole numbers only, with black bars round it (SDL_GPU renderer)"),
+    false);
+ConfigOptionBool
+    screenHighDPI("Framework.Screen", "HighDPI",
+                  tr("Use the display's full pixel density, as on Retina screens (SDL_GPU "
+                     "renderer)"),
+                  false);
 ConfigOptionBool mouseCaptureOption("Framework", "MouseCapture",
                                     tr("Enable mouse capture for the window"), false);
 
