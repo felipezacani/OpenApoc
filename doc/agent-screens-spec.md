@@ -100,6 +100,9 @@ keeps the font's own (white and grey). With the screen's palette (`location.pcx`
 | 4 headers | 96, 101 | (76, 162, 134) | (43, 80, 74) |
 
 From play (upstream issue #1201): selecting a craft selects its crew; OpenApoc already does that.
+Until 2026-12-26 the crew's names kept their unselected colour when selected through the craft:
+`Label::setPalette` did not mark the label for redrawing, and only a label clicked itself was
+redrawn by its own events.
 
 OpenApoc: `AgentAssignment` drew a box around selected and hovered items and all names in white.
 Since 2026-12-24 it draws the names with these colours (a copy of the font palette with the two ink

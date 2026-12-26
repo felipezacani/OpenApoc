@@ -28,8 +28,16 @@ class Label : public Control
 	VerticalAlignment TextVAlign;
 	bool WordWrap;
 	Colour Tint{255, 255, 255, 255};
-	// Draw the text with another palette than the font's, to change its colours
-	void setPalette(sp<Palette> newPalette) { palette = newPalette; }
+	// Draw the text with another palette than the font's, to change its colours. Redrawn when it
+	// changes: a label selected through its parent (a craft's crew) gets no event of its own.
+	void setPalette(sp<Palette> newPalette)
+	{
+		if (palette != newPalette)
+		{
+			palette = newPalette;
+			setDirty();
+		}
+	}
 	bool wordWrapped;
 
 	Label(const UString &Text = "", sp<BitmapFont> font = nullptr);
