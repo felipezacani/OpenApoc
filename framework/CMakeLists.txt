@@ -187,7 +187,7 @@ add_library(OpenApoc_Framework STATIC
 	${FILESYSTEM_SOURCE_FILES} ${FILESYSTEM_HEADER_FILES})
 
 target_compile_definitions(OpenApoc_Framework PUBLIC
-		"-DRENDERERS=\"GLES_3_0:GL_2_0\"")
+		"-DRENDERERS=\"SDL_GPU:GLES_3_0:GL_2_0\"")
 
 if(APPLE)
 	target_compile_definitions(OpenApoc_Framework PRIVATE

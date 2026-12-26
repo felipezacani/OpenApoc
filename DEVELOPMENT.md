@@ -60,6 +60,10 @@ ctest --test-dir build
 
 For a specific failing test, run the generated test executable directly from the build tree. Keep tests focused on behaviour and regression risk: small unit tests for isolated logic, broader tests for changes that touch serialization, data extraction, game state, city simulation, or battlescape rules.
 
+The renderer suites (conformance pictures, game scenes, soak and timing runs) need a display and
+are off by default; [doc/renderers.md](doc/renderers.md) explains them, and how to rebuild the
+`SDL_GPU` renderer's shaders with `tools/shaders/compile_shaders.sh`.
+
 ## Formatting And Static Checks
 
 Follow `CODE_STYLE.md` for C++ style, naming, indentation, formatting, and clang-tidy guidance. Do not duplicate or reinterpret those rules here.

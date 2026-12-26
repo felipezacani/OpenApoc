@@ -750,6 +750,19 @@ each with a new game). Memory sampled with `footprint`.
   loading, the screen modes, minimise and restore mid-battle, moving the window between
   displays, a screenshot, each scale setting, and quitting from every stage.
 
+### Phase 5 (2026-12-26): default
+
+- Your play session on `SDL_GPU` (a new game, the city, combat): "Rendering was perfect." The log
+  was clean, with no crash report. It found two game problems outside the renderer, recorded for
+  a combat review: brainsuckers seem not to work, and craft twice stopped fighting and stood
+  taking fire.
+- Default list `SDL_GPU:GLES_3_0:GL_2_0` (`framework/CMakeLists.txt`, `options.cpp`); a run with no
+  renderer option uses `SDL_GPU Renderer (metal)`.
+- doc/renderers.md; rows in doc/README.md and DEVELOPMENT.md; upstream candidates under
+  "Renderers" in upstream-pr-candidates.md.
+- Merged to master and pushed; the push runs the GPU CI job for the first time.
+
+## 9. After this plan
 
 In this order:
 1. **Smooth motion at 60, 120 Hz and above**: fixed 60 Hz updates with interpolated drawing at the

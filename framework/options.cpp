@@ -200,7 +200,7 @@ void dumpOptionsToLog()
 #else
 #warning RENDERERS not set - using default list
 #endif
-#define RENDERERS "GLES_3_0:GL_2_0"
+#define RENDERERS "SDL_GPU:GLES_3_0:GL_2_0"
 #endif
 
 ConfigOptionString dataPathOption("Framework", "Data", tr("The path containing OpenApoc data"),

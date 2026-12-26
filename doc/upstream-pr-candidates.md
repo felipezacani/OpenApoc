@@ -2251,6 +2251,40 @@ Found by the renderer soak runs (sdl-gpu-renderer-plan.md, phase 4).
 - **Upstream code:** same line.
 - **Status:** candidate, not opened.
 
+## Renderers (2026-12-26)
+
+From [sdl-gpu-renderer-plan.md](sdl-gpu-renderer-plan.md). Order matters: each builds on the one
+before.
+
+### render/gpu-test-suites: Renderer conformance and scene suites, and a GPU CI job
+
+- **Fork commits:** 4aed6b83, e204d052 (and the read-back fixes in both GL renderers there).
+- **Scope:** `test_render_conformance`, `test_render_scenes`, `test_render_compare`, the known
+  differences list, `Framework.FrameTimeLog`, and `.github/workflows/gpu.yml` (Mesa under Xvfb).
+- **Test:** the suites themselves.
+- **Upstream code:** same renderers; upstream lacks the fork's scenes that depend on fork
+  rules only through the game screens they build.
+- **Status:** candidate, not opened.
+
+### render/renderer-seam: Renderer factories get the window; renderers present
+
+- **Fork commits:** 6df1723e, c7a01221 (the swap interval set once the context is current).
+- **Scope:** `RendererFactory::needsGLContext()` / `create(SDL_Window *)`, `Renderer::present()`,
+  and the display falling back across window kinds. No visible change.
+- **Status:** candidate, not opened.
+
+### render/sdl-gpu: The SDL_GPU renderer, made the default
+
+- **Fork commits:** 942623d6, a6ee97c2 (sheet page reuse, soak and timing tools), the default
+  switch commit.
+- **Scope:** `framework/render/sdlgpu/` (renderer, shaders, compiled headers),
+  `tools/shaders/compile_shaders.sh`, doc/renderers.md, the default list
+  `SDL_GPU:GLES_3_0:GL_2_0`.
+- **Test:** the GPU suites with `SDL_GPU` in the renderer list.
+- **Depends on:** the two candidates above. Upstream's GLES renderer has the same sprite sheet
+  page growth across battles that `SDL_GPU` fixed; that could be its own small PR.
+- **Status:** candidate, not opened.
+
 ## Original rules and fixes from the end-to-end work (2026-12-25)
 
 Implemented in five lanes, merged on fork master (merges `36d1f9cb`, `469ae9a7`, `f18b8697`,
