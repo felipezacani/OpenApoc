@@ -3,6 +3,7 @@
 #include "framework/palette.h"
 #include "framework/renderer.h"
 #include "framework/renderer_interface.h"
+#include <SDL3/SDL_video.h>
 #include <algorithm>
 #include <atomic>
 #include <cstdint>
@@ -1268,6 +1269,7 @@ class GLPalette final : public RendererImageData
 class OGLES30Renderer final : public Renderer
 {
   private:
+	SDL_Window *window;
 	void setSurface(sp<Surface> s) override
 	{
 		this->flush();
@@ -1314,7 +1316,7 @@ class OGLES30Renderer final : public Renderer
 	std::list<GL::GLuint> destroyed_framebuffer_list;
 
   public:
-	OGLES30Renderer();
+	OGLES30Renderer(SDL_Window *window);
 
 	unsigned int maxSpriteBuffers = 0;
 	unsigned int maxTexturedBuffers = 0;
@@ -1653,6 +1655,7 @@ class OGLES30Renderer final : public Renderer
 		}
 	}
 	UString getName() override { return "GLES30 Renderer"; }
+	void present() override { SDL_GL_SwapWindow(window); }
 	sp<Surface> getDefaultSurface() override { return this->default_surface; }
 	// These can be called from any thread - e.g. from the Image destructors
 	void delete_texture_object(GL::GLuint id)
@@ -1705,7 +1708,7 @@ void GLESWRAP_APIENTRY debug_message_proc(GL::KhrDebug::GLenum, GL::KhrDebug::GL
 	}
 }
 
-OGLES30Renderer::OGLES30Renderer() : state(State::Idle)
+OGLES30Renderer::OGLES30Renderer(SDL_Window *window) : window(window), state(State::Idle)
 {
 	this->bound_thread = std::this_thread::get_id();
 	this->spriteMachine.reset(
@@ -1758,7 +1761,8 @@ class OGLES30RendererFactory : public RendererFactory
 
   public:
 	OGLES30RendererFactory() : alreadyInitialised(false) {}
-	OpenApoc::Renderer *create() override
+	bool needsGLContext() const override { return true; }
+	OpenApoc::Renderer *create(SDL_Window *window) override
 	{
 		if (!alreadyInitialised)
 		{
@@ -1781,7 +1785,7 @@ class OGLES30RendererFactory : public RendererFactory
 				LogInfo("Failed to find ES3-compatible device");
 				return nullptr;
 			}
-			return new OGLES30Renderer();
+			return new OGLES30Renderer(window);
 		}
 		else
 		{

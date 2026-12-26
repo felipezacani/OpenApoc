@@ -53,6 +53,8 @@ class Renderer
 	virtual UString getName() = 0;
 
 	virtual void newFrame() {};
+	// Shows the finished frame in the window
+	virtual void present() = 0;
 
 	virtual sp<Surface> getDefaultSurface() = 0;
 };

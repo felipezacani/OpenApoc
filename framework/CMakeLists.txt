@@ -145,7 +145,8 @@ list(APPEND ALL_HEADER_FILES ${SOUND_HEADER_FILES})
 set (RENDERER_SOURCE_FILES
 	render/gl20/ogl_2_0_renderer.cpp
 	render/gles30_v2/ogles_3_0_renderer_v2.cpp
-	render/gles30_v2/gleswrap_gles3.cpp)
+	render/gles30_v2/gleswrap_gles3.cpp
+	render/sdlgpu/sdlgpu_renderer.cpp)
 
 source_group(framework\\renderer\\sources FILES
 	${RENDERER_SOURCE_FILES})

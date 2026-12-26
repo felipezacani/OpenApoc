@@ -9,7 +9,8 @@
 //
 //   test_render_scenes <output dir> [scene ...] --Framework.Renderers=... --Game.ModPath=...
 //
-// Needs the game data and the extracted mods (the arena scenes need the full CD).
+// Needs the game data and the extracted mods (the arena scenes need the full CD). The main menu
+// shows the build version, so comparing pictures from two commits differs there by design.
 
 #include "forms/ui.h"
 #include "framework/configfile.h"

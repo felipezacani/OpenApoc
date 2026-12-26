@@ -580,6 +580,25 @@ flags and the minimal CD: passed. Making it build on Linux needed two missing in
 recorded CI runs (2026-12-07) stopped earlier, at configure, on SDL's X11 dependency (fixed
 2026-12-23), and no run is recorded since, so these errors had not been seen.
 
+**Found while building phase 2, not yet fixed:** `Framework.SwapInterval` has never had an effect
+with SDL3. `displayInitialise` calls `SDL_GL_SetSwapInterval` before the OpenGL context exists,
+and SDL refuses that ("No OpenGL context has been made current"). The driver's default applies:
+0 (no vsync) on this Mac, so `SwapInterval=1` never turned vsync on.
+
+### Phase 2 (2026-12-25): framework seam
+
+- `RendererFactory::needsGLContext()` and `create(SDL_Window *)`; `Renderer::present()` (the GL
+  renderers swap there); `displayInitialise` split into the GL attributes, the window and the
+  context, unchanged, and a loop that makes a new window when the next renderer needs other
+  window flags or a renderer that is not OpenGL has failed. A stub `SDL_GPU` factory always fails.
+- Gate:
+  - same pictures as phase 1: conformance 47/47 on `GLES_3_0` and `GL_2_0` in the container and on
+    `GL_2_0` here; scenes identical apart from the build version on the main menu;
+  - `--Framework.Renderers=SDL_GPU:GL_2_0` logs the failure, makes a new window and runs on
+    `GL_2_0` with the same pictures;
+  - the game runs both ways (arena runs, frame times as before); normal `ctest` 143/143.
+  - Not yet done: the user's own launch.
+
 ## 9. After this plan
 
 In this order:

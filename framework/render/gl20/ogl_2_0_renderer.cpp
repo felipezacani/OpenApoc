@@ -4,6 +4,7 @@
 #include "framework/renderer.h"
 #include "framework/renderer_interface.h"
 #include "library/sp.h"
+#include <SDL3/SDL_video.h>
 #include <algorithm>
 #include <array>
 #include <atomic>
@@ -689,6 +690,7 @@ class GLPaletteImage : public RendererImageData
 class OGL20Renderer : public Renderer
 {
   private:
+	SDL_Window *window;
 	sp<RGBProgram> rgbProgram;
 	sp<SolidColourProgram> colourProgram;
 	sp<PaletteProgram> paletteProgram;
@@ -725,8 +727,8 @@ class OGL20Renderer : public Renderer
 	std::list<GLuint> destroyed_framebuffer_list;
 
   public:
-	OGL20Renderer()
-	    : rgbProgram(new RGBProgram()), colourProgram(new SolidColourProgram()),
+	OGL20Renderer(SDL_Window *window)
+	    : window(window), rgbProgram(new RGBProgram()), colourProgram(new SolidColourProgram()),
 	      paletteProgram(new PaletteProgram()), currentBoundProgram(0), currentBoundFBO(0)
 	{
 		this->bound_thread = std::this_thread::get_id();
@@ -952,6 +954,7 @@ class OGL20Renderer : public Renderer
 		}
 	}
 	UString getName() override { return "OGL2.0 Renderer"; }
+	void present() override { SDL_GL_SwapWindow(window); }
 	sp<Surface> getDefaultSurface() override { return this->defaultSurface; }
 
 	void bindProgram(sp<Program> p)
@@ -1086,7 +1089,8 @@ class OGL20RendererFactory : public OpenApoc::RendererFactory
 
   public:
 	OGL20RendererFactory() : alreadyInitialised(false), functionLoadSuccess(false) {}
-	OpenApoc::Renderer *create() override
+	bool needsGLContext() const override { return true; }
+	OpenApoc::Renderer *create(SDL_Window *window) override
 	{
 		if (!alreadyInitialised)
 		{
@@ -1112,7 +1116,7 @@ class OGL20RendererFactory : public OpenApoc::RendererFactory
 		}
 		if (functionLoadSuccess)
 		{
-			return new OGL20Renderer{};
+			return new OGL20Renderer{window};
 		}
 		return nullptr;
 	}

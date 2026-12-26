@@ -313,7 +313,7 @@ void Framework::run(sp<Stage> initialStage)
 
 		if (renderFrame())
 		{
-			SDL_GL_SwapWindow(p->window);
+			renderer->present();
 		}
 		if (logFrameTimes)
 		{
@@ -732,14 +732,9 @@ static ScreenMode optionsScreenMode()
 	return ScreenMode::Unknown;
 }
 
-void Framework::displayInitialise()
+// The OpenGL attributes, set before a window for an OpenGL renderer is made
+static void setGLAttributes()
 {
-	if (!this->createWindow)
-	{
-		return;
-	}
-	LogInfo("Init display");
-	SDL_WindowFlags display_flags = SDL_WINDOW_OPENGL;
 #ifdef OPENAPOC_GLES
 	SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_ES);
 #else
@@ -762,7 +757,12 @@ void Framework::displayInitialise()
 	SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER, 1);
 
 	SDL_GL_SetSwapInterval(Options::swapInterval.get());
+}
 
+// Makes the game's window with the size, display and screen mode from the options, adding
+// display_flags to what they need. Null if SDL fails.
+static SDL_Window *createDisplayWindow(SDL_WindowFlags display_flags)
+{
 	ScreenMode mode = optionsScreenMode();
 	if (mode == ScreenMode::Unknown)
 	{
@@ -806,13 +806,12 @@ void Framework::displayInitialise()
 	SDL_SetNumberProperty(windowProps, SDL_PROP_WINDOW_CREATE_WIDTH_NUMBER, scrW);
 	SDL_SetNumberProperty(windowProps, SDL_PROP_WINDOW_CREATE_HEIGHT_NUMBER, scrH);
 	SDL_SetNumberProperty(windowProps, SDL_PROP_WINDOW_CREATE_FLAGS_NUMBER, display_flags);
-	p->window = SDL_CreateWindowWithProperties(windowProps);
+	SDL_Window *window = SDL_CreateWindowWithProperties(windowProps);
 	SDL_DestroyProperties(windowProps);
 
-	if (!p->window)
+	if (!window)
 	{
-		LogError("Failed to create window \"{0}\"", SDL_GetError());
-		exit(1);
+		return nullptr;
 	}
 
 	if (mode == ScreenMode::FullScreen)
@@ -821,31 +820,36 @@ void Framework::displayInitialise()
 		if (SDL_GetClosestFullscreenDisplayMode(displayID, scrW, scrH, 0.0f, false,
 		                                        &fullscreenMode))
 		{
-			SDL_SetWindowFullscreenMode(p->window, &fullscreenMode);
+			SDL_SetWindowFullscreenMode(window, &fullscreenMode);
 		}
 		else
 		{
 			LogWarning("No fullscreen mode close to {{{0},{1}}}, using desktop fullscreen: {2}",
 			           scrW, scrH, SDL_GetError());
 		}
-		SDL_SetWindowFullscreen(p->window, true);
+		SDL_SetWindowFullscreen(window, true);
 		// Wait for the mode change so the window size read below is correct
-		SDL_SyncWindow(p->window);
+		SDL_SyncWindow(window);
 	}
 
-	p->context = SDL_GL_CreateContext(p->window);
-	if (!p->context)
+	return window;
+}
+
+// Makes an OpenGL context on the window and logs its parameters. Null if that fails.
+static SDL_GLContext createGLContext(SDL_Window *window)
+{
+	SDL_GLContext context = SDL_GL_CreateContext(window);
+	if (!context)
 	{
 		LogWarning("Could not create GL context! [SDLError: {0}]", SDL_GetError());
 		LogWarning("Attempting to create context by lowering the requested version");
 		SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 2);
 		SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 0);
-		p->context = SDL_GL_CreateContext(p->window);
-		if (!p->context)
+		context = SDL_GL_CreateContext(window);
+		if (!context)
 		{
 			LogError("Failed to create GL context! [SDLerror: {0}]", SDL_GetError());
-			SDL_DestroyWindow(p->window);
-			exit(1);
+			return nullptr;
 		}
 	}
 	// Output the context parameters
@@ -878,14 +882,36 @@ void Framework::displayInitialise()
 	SDL_GL_GetAttribute(SDL_GL_BLUE_SIZE, &bitsBlue);
 	SDL_GL_GetAttribute(SDL_GL_ALPHA_SIZE, &bitsAlpha);
 	LogInfo("  RGBA bits: {0}-{1}-{2}-{3}", bitsRed, bitsGreen, bitsBlue, bitsAlpha);
-	SDL_GL_MakeCurrent(p->window, p->context); // for good measure?
-	SDL_HideCursor();
+	return context;
+}
 
+void Framework::displayInitialise()
+{
+	if (!this->createWindow)
+	{
+		return;
+	}
+	LogInfo("Init display");
 	p->registeredRenderers["GLES_3_0"].reset(getGLES30RendererFactory());
 #ifndef __ANDROID__ // GL2 is not available on Android
 	p->registeredRenderers["GL_2_0"].reset(getGL20RendererFactory());
 #endif
+	p->registeredRenderers["SDL_GPU"].reset(getSDLGPURendererFactory());
 
+	auto destroyWindow = [this]()
+	{
+		if (p->context)
+		{
+			SDL_GL_DestroyContext(p->context);
+			p->context = nullptr;
+		}
+		SDL_DestroyWindow(p->window);
+		p->window = nullptr;
+	};
+	// One window serves every OpenGL renderer tried. A renderer that is not OpenGL gets a window
+	// without the OpenGL flag, and that window is never used again once it has failed: it may
+	// have been claimed, and a claimed window can't get an OpenGL context.
+	bool windowForGL = false;
 	for (auto &rendererName : split(Options::renderersOption.get(), ":"))
 	{
 		auto rendererFactory = p->registeredRenderers.find(rendererName);
@@ -894,16 +920,50 @@ void Framework::displayInitialise()
 			LogInfo("Renderer \"{0}\" not in supported list", rendererName);
 			continue;
 		}
-		Renderer *r = rendererFactory->second->create();
+		const bool needsGL = rendererFactory->second->needsGLContext();
+		if (p->window && needsGL != windowForGL)
+		{
+			destroyWindow();
+		}
+		if (!p->window)
+		{
+			if (needsGL)
+			{
+				setGLAttributes();
+			}
+			p->window = createDisplayWindow(needsGL ? SDL_WINDOW_OPENGL : 0);
+			if (!p->window)
+			{
+				LogError("Failed to create window \"{0}\"", SDL_GetError());
+				exit(1);
+			}
+			windowForGL = needsGL;
+		}
+		if (needsGL && !p->context)
+		{
+			p->context = createGLContext(p->window);
+			if (!p->context)
+			{
+				LogInfo("Renderer \"{0}\" has no OpenGL context", rendererName);
+				continue;
+			}
+			SDL_GL_MakeCurrent(p->window, p->context); // for good measure?
+		}
+		Renderer *r = rendererFactory->second->create(p->window);
 		if (!r)
 		{
 			LogInfo("Renderer \"{0}\" failed to init", rendererName);
+			if (!needsGL)
+			{
+				destroyWindow();
+			}
 			continue;
 		}
 		this->renderer.reset(r);
 		LogInfo("Using renderer: {0}", this->renderer->getName());
 		break;
 	}
+	SDL_HideCursor();
 	if (!this->renderer)
 	{
 		LogError("No functional renderer found");
@@ -965,7 +1025,10 @@ void Framework::displayShutdown()
 	p->defaultSurface.reset();
 	renderer.reset();
 
-	SDL_GL_DestroyContext(p->context);
+	if (p->context)
+	{
+		SDL_GL_DestroyContext(p->context);
+	}
 	SDL_DestroyWindow(p->window);
 }
 
