@@ -107,6 +107,12 @@ cmake -S . -B build-asan -DCMAKE_BUILD_TYPE=Sanitize
 cmake --build build-asan
 ```
 
+Warnings and errors always go to the console. The log file (`log.txt`, in the settings folder, or
+in the working folder when it holds a `portable.txt`) is written only when asked for, as a long
+run at info level reaches gigabytes: `--Logger.FileLevel=3` for info (frame-time logs, mission
+traces), 4 for debug, 1 or 2 for errors or warnings only. `--Logger.BacktraceLevel` adds
+backtraces to that file.
+
 When debugging game behaviour, record the scenario, save file if one is safe to share, expected behaviour, observed behaviour, and whether the issue reproduces with a clean configuration. For data extraction issues, also record the source game version, ISO/source path, and relevant extractor logs.
 
 ## Code Changes

@@ -183,7 +183,12 @@ Framework::Framework(const UString programName, bool createWindow)
 
 	logPath += "/log.txt";
 
-	enableFileLogger(logPath.c_str());
+	// Only when asked for (Logger.FileLevel): at info level a long run writes gigabytes.
+	// Warnings and errors always go to the console.
+	if (Options::fileLogLevelOption.get() > 0)
+	{
+		enableFileLogger(logPath.c_str());
+	}
 
 	Options::dumpOptionsToLog();
 

@@ -547,9 +547,10 @@ ConfigOptionInt fontStringCacheSize("Framework.Data", "FontStringCacheSize",
 ConfigOptionInt paletteCacheSize("Framework.Data", "PaletteCacheSize",
                                  tr("Number of Palettes to keep in data cache"), 10);
 
-ConfigOptionInt fileLogLevelOption(
-    "Logger", "FileLevel",
-    tr("Loglevel to output to file (0 = nothing, 1 = error, 2 = warning, 3 = info, 4 = debug)"), 3);
+ConfigOptionInt fileLogLevelOption("Logger", "FileLevel",
+                                   tr("Loglevel to output to log.txt (0 = nothing, no log.txt is "
+                                      "written, 1 = error, 2 = warning, 3 = info, 4 = debug)"),
+                                   0);
 
 ConfigOptionInt
     backtraceLogLevelOption("Logger", "BacktraceLevel",
