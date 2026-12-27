@@ -4,6 +4,10 @@ Written 2026-12-25 from reading the fork's `framework/` renderers and the game's
 the logs of this Mac's runs. Question asked: can OpenApoc get shader filters (scalers, CRT and the
 like) and similar improvements, and what would it take?
 
+**Since then:** the SDL3 GPU renderer was built and became the only one (the OpenGL renderers
+were removed on 2026-12-26; [renderers.md](renderers.md)). The renderer descriptions below are
+of the code as it was when this was written.
+
 **Short answer: yes.** Every frame already ends in one full-screen copy, which is the natural place
 for a filter pass, and both renderers already draw with shaders. Four things shape the work:
 - There are two renderers with different shader languages. macOS always gets the older one.
@@ -152,6 +156,16 @@ which is the way to check filters on this Mac (screen capture of the window come
 4. **In-game display options** (medium). Resolution, scale and filter, so the launcher is not
    needed.
 5. **Later, separately:** a desktop core-profile renderer for macOS, zoom, map-only effects.
+
+Where these stand (2026-12-26): 1, 2 and 4 are done on `SDL_GPU`, the only renderer now
+([renderers.md](renderers.md)); so is zoom. Of 3, the built-in filters are `sharp`,
+`scanlines`, `crt` and `scale2x`, all the fork's own shaders (Scale2x written from its
+published rules, so no licence is needed); no third-party shader is shipped and presets are not
+loaded from files. An xBR-type scaler was left out: the usual implementations carry licences
+that would need checking file by file, and Scale2x already rounds the pixel art's edges.
+Map-only effects are not done: no particular effect was asked for, and they would need the city
+and battle maps drawn into a surface of their own on every frame (today only a zoomed map is,
+through `TileView::renderZoomed`).
 
 Steps 1 and 2 touch only `framework/` (the renderers and `Framework::run` / `displayInitialise`)
 and need no game-state change. They are good upstream candidates, since upstream has no work on

@@ -204,7 +204,7 @@ void dumpOptionsToLog()
 #else
 #warning RENDERERS not set - using default list
 #endif
-#define RENDERERS "SDL_GPU:GLES_3_0:GL_2_0"
+#define RENDERERS "SDL_GPU"
 #endif
 
 ConfigOptionString dataPathOption("Framework", "Data", tr("The path containing OpenApoc data"),
@@ -250,7 +250,7 @@ ConfigOptionBool screenAutoScale(
 ConfigOptionString
     screenScaleFilter("Framework.Screen", "ScaleFilter",
                       tr("How the picture is scaled into the window (SDL_GPU renderer): "
-                         "{linear,nearest,sharp,scanlines}"),
+                         "{linear,nearest,sharp,scanlines,crt,scale2x}"),
                       "linear");
 ConfigOptionBool screenIntegerScale(
     "Framework.Screen", "IntegerScale",

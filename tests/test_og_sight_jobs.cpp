@@ -194,16 +194,30 @@ void checkSight(GameState &state)
 	check(beside->seenBy.count(aliens) == 1, "and the item stays seen");
 	check(revealed(battle, aliens) == 0, "the aliens still reveal no blocks");
 
-	// Turn-based play: the sight clock stands still while nothing goes on
+	// Turn-based play: the sight clock runs while nothing goes on too
 	battle.mode = Battle::Mode::TurnBased;
 	battle.ticksWithoutAction = TICKS_BEGIN_INTERRUPT;
 	const auto clock = battle.sightClock;
 	battle.updateSightJobs(state, 100);
-	check(battle.sightClock == clock, "the turn-based sight clock stands still when idle");
-	battle.ticksWithoutAction = 0;
-	battle.updateSightJobs(state, 100);
-	check(battle.sightClock == clock + 100, "and runs while something goes on");
+	check(battle.sightClock == clock + 100, "the turn-based sight clock runs when idle");
 	battle.mode = Battle::Mode::RealTime;
+
+	// An item that leaves a unit is marked as seen by the unit's side, and when dropped or thrown
+	// also by every side that has the unit in view
+	auto viewers = battle.visibleUnits[player];
+	battle.visibleUnits[player].insert({&state, u.id});
+	auto dropped = place(at);
+	battle.markItemLeft(state, *dropped, u, true);
+	check(dropped->seenBy.count(aliens) == 1 && dropped->seenBy.count(player) == 1,
+	      "a dropped item is seen by its owner and by a side watching the unit");
+	auto launched = place(at);
+	battle.markItemLeft(state, *launched, u, false);
+	check(launched->seenBy.count(aliens) == 1 && launched->seenBy.count(player) == 0,
+	      "a launched one only by the shooter's side");
+	battle.visibleUnits[player] = viewers;
+	auto unwatched = place(at);
+	battle.markItemLeft(state, *unwatched, u, true);
+	check(unwatched->seenBy.count(player) == 0, "a side not watching the unit does not see it");
 }
 
 } // namespace

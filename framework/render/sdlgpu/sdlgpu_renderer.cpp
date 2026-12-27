@@ -1,9 +1,10 @@
 // The SDL3 GPU renderer: Metal on macOS, Vulkan elsewhere. See doc/sdl-gpu-renderer-plan.md.
 //
-// It draws what the GLES 3.0 renderer draws, the same way: images up to 256 x 256 batched from
+// It draws what the GLES 3.0 renderer drew, the same way: images up to 256 x 256 batched from
 // sprite sheet pages, bigger, rotated and linearly scaled ones as single quads, and shapes as
 // coloured quads (lines too, shaped as the quads OpenGL lines cover). Its shader maths is that
-// renderer's, line for line.
+// renderer's, line for line. The OpenGL renderers (GLES_3_0, GL_2_0) were removed on 2026-12-26;
+// "the GLES renderer" below means that former renderer, whose pictures this one matched.
 //
 // How a frame works:
 // - Everything draws into the default surface, an off-screen texture (the back buffer). present()
@@ -39,7 +40,7 @@
 #define STBRP_STATIC
 #define STB_RECT_PACK_IMPLEMENTATION
 #define STBRP_ASSERT LogAssert
-#include "framework/render/gles30_v2/stb_rect_pack.h"
+#include "framework/render/sdlgpu/stb_rect_pack.h"
 
 #include "framework/render/sdlgpu/shaders_compiled/coloured_frag.h"
 #include "framework/render/sdlgpu/shaders_compiled/coloured_vert.h"
@@ -1525,13 +1526,23 @@ class SDLGPURenderer final : public Renderer
 				// A frame shown at its size, or the nearest filter, takes whole pixels; sharp
 				// bilinear blends them in the shader from a linear sample. Scanlines need each
 				// row at least two window pixels high; below that they are sharp bilinear.
+				// CRT needs rows three window pixels high (two are equally far from the beam's
+				// middle), and is scanlines below that; Scale2x needs pixels two window pixels
+				// wide and high. Below their sizes they are sharp bilinear.
 				const bool sameSize = size == source;
-				const bool scanlines = !sameSize &&
-				                       this->presentFilter == PresentFilter::Scanlines &&
-				                       size.y >= 2 * source.y;
+				const bool twiceHigh = size.y >= 2 * source.y;
+				const bool crt = !sameSize && this->presentFilter == PresentFilter::Crt &&
+				                 size.y >= 3 * source.y;
+				const bool scanlines = !sameSize && !crt && twiceHigh &&
+				                       (this->presentFilter == PresentFilter::Scanlines ||
+				                        this->presentFilter == PresentFilter::Crt);
+				const bool scale2x = !sameSize && this->presentFilter == PresentFilter::Scale2x &&
+				                     twiceHigh && size.x >= 2 * source.x;
 				const bool sharp =
 				    !sameSize && (this->presentFilter == PresentFilter::SharpBilinear ||
-				                  this->presentFilter == PresentFilter::Scanlines);
+				                  this->presentFilter == PresentFilter::Scanlines ||
+				                  this->presentFilter == PresentFilter::Crt ||
+				                  this->presentFilter == PresentFilter::Scale2x);
 				const bool nearest = sameSize || this->presentFilter == PresentFilter::Nearest;
 				SDL_GPUTextureSamplerBinding binding = {
 				    backBuffer->texture, nearest ? this->nearestSampler : this->linearSampler};
@@ -1539,7 +1550,11 @@ class SDLGPURenderer final : public Renderer
 				                           (float)source.y,
 				                           (float)size.x / std::max(1, source.x),
 				                           (float)size.y / std::max(1, source.y),
-				                           scanlines ? 2.0f : (sharp ? 1.0f : 0.0f),
+				                           scale2x     ? 4.0f
+				                           : crt       ? 3.0f
+				                           : scanlines ? 2.0f
+				                           : sharp     ? 1.0f
+				                                       : 0.0f,
 				                           0.4f,
 				                           0.0f,
 				                           0.0f};
@@ -1692,7 +1707,6 @@ void Spritesheet::addSprite(sp<GPUImageData> entry)
 class SDLGPURendererFactory : public RendererFactory
 {
   public:
-	bool needsGLContext() const override { return false; }
 	Renderer *create(SDL_Window *window) override
 	{
 		// Debug mode turns on the Vulkan validation layer or Metal's checks

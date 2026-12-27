@@ -3,6 +3,7 @@
 #include "game/state/battle/battle.h"
 #include "game/state/battle/battledoor.h"
 #include "game/state/battle/battlehazard.h"
+#include "game/state/battle/battleitem.h"
 #include "game/state/battle/battlemappart.h"
 #include "game/state/battle/battlescanner.h"
 #include "game/state/battle/battleunit.h"
@@ -1487,6 +1488,8 @@ BattleMap::fillMap(std::vector<std::list<std::pair<Vec3<int>, sp<BattleMapPart>>
 					i->ownerOrganisation = target_organisation;
 
 					auto bi = b->placeItem(state, i, pair.first + shift);
+					// At the start every item is marked for its owner, as in the original
+					bi->seenBy.insert(target_organisation);
 				}
 				for (auto &tlb : tiles.losBlocks)
 				{

@@ -1200,7 +1200,10 @@ CityView::CityView(sp<GameState> state)
       lastSpeed(CityUpdateSpeed::Pause), state(state), followVehicle(true),
       selectionState(CitySelectionState::Normal)
 {
+	// The zoom is kept for the next city view, after a battle
 	zoomable = true;
+	zoomMemory = &state->cityViewZoom;
+	zoom = state->cityViewZoom;
 	weaponType.resize(3);
 	weaponDisabled.resize(3, false);
 	weaponAmmo.resize(3, -1);

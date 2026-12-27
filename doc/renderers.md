@@ -1,39 +1,27 @@
 # Renderers
 
-OpenApoc has three renderers. `Framework.Renderers` lists them in order of preference; the
-first that starts is used, and the log says which (`Using renderer: ...`) and why any before it
-failed. The default is `SDL_GPU:GLES_3_0:GL_2_0`.
+OpenApoc draws with one renderer, `SDL_GPU`: SDL3's GPU API, Metal on macOS and Vulkan on
+Linux and Windows (its shaders are SPIR-V and Metal only). It needs a GPU driver SDL can use; without one the game logs
+`No functional renderer found` and stops. The log says which driver is used (`Using renderer:
+SDL_GPU Renderer (metal)`).
 
-| Name | API | Where it runs |
-|---|---|---|
-| `SDL_GPU` | SDL3's GPU API: Metal on macOS, Vulkan on Linux and Windows | the default; needs a Metal or Vulkan driver |
-| `GLES_3_0` | OpenGL ES 3.0 (or desktop OpenGL with the ES 3.0 subset) | Linux and Windows; not on macOS, whose OpenGL lacks it |
-| `GL_2_0` | OpenGL 2.0 | everywhere, slowest (one draw call per sprite) |
-
-All three draw the same pictures: `SDL_GPU` matches `GLES_3_0` pixel for pixel in the
-conformance suite, and `GL_2_0` differs only in the ways listed in
-`tests/render_known_differences.txt` (a few line pixels, index 0, rotation). Since 2026-12-26
-`GL_2_0` draws lines through pixel centres as the others do; before, every line (the main menu's
-button frames among them) sat half a pixel up and left. On this project's Mac, `SDL_GPU` draws the
-busy screens 2.5 to 6 times faster than `GL_2_0` (doc/sdl-gpu-renderer-plan.md, section 8).
-
-## Choosing one
-
-- `--Framework.Renderers=GL_2_0` on the command line for one run, or the same key in the
-  settings file to keep it.
-- A list falls back in order: `--Framework.Renderers=SDL_GPU:GL_2_0`.
+The OpenGL renderers (`GLES_3_0`, `GL_2_0`) were removed on 2026-12-26. `SDL_GPU` was built to
+draw their pictures pixel for pixel (doc/sdl-gpu-renderer-plan.md), and on this project's Mac it
+drew the busy screens 2.5 to 6 times faster than `GL_2_0`. `Framework.Renderers` still exists and
+defaults to `SDL_GPU`; a settings file that lists the old names gets `SDL_GPU` once they are
+skipped, as long as it is in the list.
 
 ## Troubleshooting
 
-- `No SDL GPU device: ...` in the log: no Metal or Vulkan driver SDL can use (old GPU, missing
-  Vulkan loader, a virtual machine). The next renderer in the list is used.
+- `No SDL GPU device: ...` in the log: no Metal or Vulkan driver SDL can use (old
+  GPU, missing Vulkan loader, a virtual machine).
 - `The GPU device cannot use the window`, `lacks a texture format`, `takes neither SPIR-V nor
-  Metal shaders`: the device is there but unsuitable; the next renderer is used.
+  Metal shaders`: the device is there but unsuitable.
 - `Present mode: immediate` or `vsync`: `Framework.SwapInterval=0` asks for immediate, 1 (the
   default since 2026-12-26) for vsync. In a window on macOS, Metal is paced by the display either way (the compositor hands
   out drawables at the display's rate).
-- Wrong pictures on one machine only: run the conformance suite there (below) and compare it
-  with another renderer's.
+- Wrong pictures on one machine only: run the conformance suite there (below) and compare its
+  pictures with another machine's (`test_render_compare`).
 - `OPENAPOC_GPU_DEBUG=1` in the environment turns on the Vulkan validation layer or Metal's
   checks, and logs the live GPU objects every minute and at shutdown.
 
@@ -41,17 +29,22 @@ busy screens 2.5 to 6 times faster than `GL_2_0` (doc/sdl-gpu-renderer-plan.md, 
 
 The game is laid out for its display size: the window's size, or less with
 `Framework.Screen.ScaleX`/`ScaleY` (percent) or `AutoScale`, and at least 640x480 (a smaller
-size grows to that, keeping its shape). `SDL_GPU`
-draws the frame at that size and scales it into the window when it presents it; the OpenGL
-renderers draw it into a surface of that size and scale it into the window with a linear draw.
-These options act on `SDL_GPU` only, all off by default:
+size grows to that, keeping its shape). The frame is drawn at that size and scaled into the
+window when it is presented. These options are all off by default:
 
 - `Framework.Screen.ScaleFilter`: `linear` (the default, as before), `nearest` (whole pixels,
   blocky at sizes that are not whole multiples), `sharp` (sharp bilinear: whole pixels, blended
-  only across the window pixel where two meet; crisp without uneven pixel sizes), or `scanlines`
+  only across the window pixel where two meet; crisp without uneven pixel sizes), `scanlines`
   (sharp, with the lower half of each game pixel row darkened by 40%, like an old monitor; only
-  when each row is at least two window pixels high, otherwise sharp). A frame shown at its own
-  size always takes whole pixels. The scanline shader is OpenApoc's own.
+  when each row is at least two window pixels high, otherwise sharp), `crt` (each row drawn as a
+  beam, brightest in its middle and wider where the picture is brighter, through red, green and
+  blue window pixel columns once a game pixel is three window pixels wide; needs rows three
+  window pixels high, and is `scanlines` at two) or `scale2x` (the frame doubled by the published
+  Scale2x rules, which round the stair-step edges of pixel art: a quarter of a pixel takes a
+  neighbour's colour where the two neighbours meeting at its corner match and the two across
+  from them differ; at twice the size or more, otherwise sharp). A frame shown at its own size
+  always takes whole pixels. These shaders are OpenApoc's own; Scale2x is a published algorithm,
+  written here from its rules, not from another project's code.
 - `Framework.Screen.IntegerScale=1`: the frame is scaled by the largest whole number that fits
   the window (at least once) and centred, with black bars round it. The mouse follows the shown
   frame.
@@ -59,18 +52,18 @@ These options act on `SDL_GPU` only, all off by default:
   The game keeps its size in window points and the frame is scaled up to the pixels, so with
   `nearest` or `sharp` it is sharp instead of blurred by the system's scaling.
 
-With `SDL_GPU` the display can change size while the game runs: the window can be resized (its
+The display can change size while the game runs: the window can be resized (its
 size is kept for the next start), and full screen (`Framework.Screen.Mode`) and the scale apply
 at once. Each screen's panels take their places again from their form files' alignment (a panel
 the game has moved itself keeps its place), and the city and battle maps follow the new size. On
 macOS full screen covers the display directly instead of moving to a Space of its own (SDL's
 Space change comes later, or not at all for a window started in the background, so the game
-could not follow it). The OpenGL renderers keep their first window size: there these settings
-apply at the next start.
+could not follow it).
 
-In the game, More Options (right column) has full screen, the scale (auto, 1x, 1.5x, 2x, 3x:
-screen pixels per game pixel), the filter and whole-number scaling, all applied when the screen
-closes, and the pixel density, applied at the next start.
+In the game, the Display page of More Options has full screen, the scale (auto, 1x, 1.5x, 2x,
+3x: screen pixels per game pixel), the filter and whole-number scaling, applied when the screen
+closes, and the pixel density, smooth motion (`Framework.FrameInterpolation`) and vertical sync
+(`Framework.SwapInterval`), applied at the next start.
 
 For example, pixel-sharp pictures on a Retina Mac: `--Framework.Screen.HighDPI=1
 --Framework.Screen.ScaleFilter=sharp`. A 1280x960 window with `ScaleX` and `ScaleY` at 50 shows
@@ -78,19 +71,16 @@ the original's 640x480 at twice its size.
 
 ## Tests
 
-Off by default, since they need a display (CI runs them under Xvfb with Mesa: llvmpipe for
-OpenGL, lavapipe for Vulkan):
+Off by default, since they need a display (CI runs them under Xvfb with Mesa's lavapipe):
 
-- `-DOPENAPOC_GPU_TESTS=ON` registers, with the label `gpu`:
-  - `render_conformance_<R>`: about 50 small drawing cases for each renderer in
-    `OPENAPOC_GPU_TEST_RENDERERS` (default `GLES_3_0;GL_2_0;SDL_GPU`), written as PNGs;
-  - `render_compare_<R>`: each compared with `OPENAPOC_GPU_TEST_REFERENCE` (`GLES_3_0`),
-    allowing only the listed known differences.
-- `-DOPENAPOC_GPU_SCENE_TESTS=ON` adds the game scenes (`test_render_scenes`: menus, city, base,
-  equipment, ufopaedia and the arenas, built from a fresh unseeded game) and their comparison.
-- `ctest -L gpu`. The tests run `SDL_GPU` in debug mode and fail on any validation message.
-  For the scaled scenes, `SDL_GPU`'s picture (at the display's size) is scaled to the window's
-  in the test with a linear draw, as presenting does.
+- `-DOPENAPOC_GPU_TESTS=ON` registers `render_conformance` (label `gpu`): about 50 small drawing
+  cases, written as PNGs.
+- `-DOPENAPOC_GPU_SCENE_TESTS=ON` adds `render_scenes` and `render_scenes_scaled`
+  (`test_render_scenes`: menus, city, base, equipment, ufopaedia, the arenas and the zoom, built
+  from a fresh unseeded game).
+- `ctest -L gpu`. The tests run in debug mode and fail on any validation message. Their pictures
+  are checked by eye; `test_render_compare <folder> <folder>` diffs two runs (for example two
+  builds).
 - `test_present_area` (no display needed, always registered) checks where the frame is shown
   with and without `IntegerScale`.
 - `test_render_scenes --Scenes.Frames=N` times each scene (update, draw, present);

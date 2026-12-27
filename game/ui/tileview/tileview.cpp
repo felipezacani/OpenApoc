@@ -8,6 +8,7 @@
 #include "framework/sound.h"
 #include "game/state/battle/battle.h"
 #include <SDL3/SDL_keyboard.h>
+#include <SDL3/SDL_timer.h>
 #include <array>
 #include <cmath>
 #include <glm/common.hpp>
@@ -201,9 +202,13 @@ void TileView::eventOccurred(Event *e)
 	}
 	else if (e->type() == EVENT_MOUSE_SCROLL && zoomable && e->mouse().WheelVertical != 0)
 	{
-		if (!wheelChangesLevel() || (SDL_GetModState() & SDL_KMOD_CTRL))
+		// One step at most every 150 ms, so a trackpad swipe zooms a step, not to the end
+		const uint64_t now = SDL_GetTicks();
+		if ((!wheelChangesLevel() || (SDL_GetModState() & SDL_KMOD_CTRL)) &&
+		    now - lastWheelZoom >= 150)
 		{
-			zoomBy(e->mouse().WheelVertical > 0 ? 1 : -1);
+			lastWheelZoom = now;
+			zoomBy(e->mouse().WheelVertical > 0 ? 1 : -1, Vec2<int>{e->mouse().X, e->mouse().Y});
 		}
 	}
 	else if (e->type() == EVENT_FINGER_MOVE)
@@ -444,8 +449,16 @@ void TileView::updateViewSize()
 	dpySize = {(int)std::ceil(displaySize.x / zoom), (int)std::ceil(displaySize.y / zoom)};
 }
 
-void TileView::zoomBy(int steps)
+void TileView::zoomBy(int steps, std::optional<Vec2<int>> anchor)
 {
+	// The map's point under the anchor, at the camera's height
+	auto pointAt = [this](Vec2<int> displayPoint)
+	{
+		return screenToTileCoords(viewPosition(displayPoint.x, displayPoint.y) -
+		                              Vec2<float>{getScreenOffset()},
+		                          centerPos.z);
+	};
+	const auto before = anchor ? pointAt(*anchor) : Vec3<float>{};
 	int level = 0;
 	while (level + 1 < (int)ZOOM_LEVELS.size() && ZOOM_LEVELS[level] < zoom)
 	{
@@ -453,7 +466,16 @@ void TileView::zoomBy(int steps)
 	}
 	level = std::clamp(level + steps, 0, (int)ZOOM_LEVELS.size() - 1);
 	zoom = ZOOM_LEVELS[level];
+	if (zoomMemory)
+	{
+		*zoomMemory = zoom;
+	}
 	updateViewSize();
+	if (anchor)
+	{
+		const auto moved = before - pointAt(*anchor);
+		setScreenCenterTile(Vec3<float>{centerPos.x + moved.x, centerPos.y + moved.y, centerPos.z});
+	}
 }
 
 void TileView::renderZoomed(std::function<void()> drawMap)

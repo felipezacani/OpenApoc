@@ -2052,6 +2052,7 @@ void BattleUnitMission::start(GameState &state, BattleUnit &u)
 				                                 ? 0.0f
 				                                 : (float)u.getCurrentHeight() / 80.0f});
 				bi->falling = true;
+				state.current_battle->markItemLeft(state, *bi, u, true);
 			}
 			item = nullptr;
 			return;

@@ -84,7 +84,10 @@ BattleView::BattleView(sp<GameState> gameState)
       battle(*state->current_battle), followAgent(false),
       selectionState(BattleSelectionState::Normal)
 {
+	// The zoom is kept for the next battle
 	zoomable = true;
+	zoomMemory = &state->battleViewZoom;
+	zoom = state->battleViewZoom;
 	motionScannerDirectionIcons.push_back(
 	    fw().data->loadImage(format("PCK:xcom3/tacdata/icons.pck:xcom3/tacdata/"
 	                                "icons.tab:{0}:xcom3/tacdata/tactical.pal",

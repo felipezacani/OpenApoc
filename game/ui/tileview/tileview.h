@@ -7,6 +7,7 @@
 #include "library/sp.h"
 #include "library/vec.h"
 #include <functional>
+#include <optional>
 
 #define STRAT_TILE_X 8
 #define STRAT_TILE_Y 8
@@ -54,11 +55,16 @@ class TileView : public Stage, public TileTransform
 	// or smaller than the original's pixels; the screens over them stay as they are
 	bool zoomable = false;
 	float zoom = 1.0f;
+	// Where the view keeps its zoom for the next view of its kind in this session, if anywhere
+	float *zoomMemory = nullptr;
+	// When the wheel last zoomed (SDL ticks): a trackpad swipe sends many scroll steps at once
+	uint64_t lastWheelZoom = 0;
 	sp<Surface> zoomSurface;
 	// Follows the display's size and the zoom
 	void updateViewSize();
-	// Steps the zoom in (positive) or out (negative)
-	void zoomBy(int steps);
+	// Steps the zoom in (positive) or out (negative), keeping the map's point under anchor (a
+	// point on the display) in place; without one, the point at the centre
+	void zoomBy(int steps, std::optional<Vec2<int>> anchor = std::nullopt);
 	// Draws the map through drawMap at the zoom, filling the display
 	void renderZoomed(std::function<void()> drawMap);
 	// A point on the display as a point of the map's view

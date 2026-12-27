@@ -143,9 +143,6 @@ source_group(framework\\sound\\headers FILES
 list(APPEND ALL_HEADER_FILES ${SOUND_HEADER_FILES})
 
 set (RENDERER_SOURCE_FILES
-	render/gl20/ogl_2_0_renderer.cpp
-	render/gles30_v2/ogles_3_0_renderer_v2.cpp
-	render/gles30_v2/gleswrap_gles3.cpp
 	render/sdlgpu/sdlgpu_renderer.cpp)
 
 source_group(framework\\renderer\\sources FILES
@@ -153,11 +150,7 @@ source_group(framework\\renderer\\sources FILES
 	list(APPEND ALL_SOURCE_FILES ${RENDERER_SOURCE_FILES})
 
 set (RENDERER_HEADER_FILES
-	render/gl20/gl_2_0.hpp
-	render/gl20/gl_2_0.inl
-	render/gles30_v2/gleswrap_gles3.h
-	render/gles30_v2/gleswrap.h
-	render/gles30_v2/stb_rect_pack.h
+	render/sdlgpu/stb_rect_pack.h
 	)
 
 source_group(framework\\renderer\\headers FILES
@@ -187,18 +180,12 @@ add_library(OpenApoc_Framework STATIC
 	${FILESYSTEM_SOURCE_FILES} ${FILESYSTEM_HEADER_FILES})
 
 target_compile_definitions(OpenApoc_Framework PUBLIC
-		"-DRENDERERS=\"SDL_GPU:GLES_3_0:GL_2_0\"")
+		"-DRENDERERS=\"SDL_GPU\"")
 
 if(APPLE)
-	target_compile_definitions(OpenApoc_Framework PRIVATE
-			"-DGLESWRAP_PLATFORM_MACHO")
 	# OSX doesn't seem to support the c++11 'thread_local' keyword
 	target_compile_definitions(OpenApoc_Framework PRIVATE
 			"-DBROKEN_THREAD_LOCAL")
-elseif(WIN32)
-	target_compile_definitions(OpenApoc_Framework PRIVATE "-DGLESWRAP_PLATFORM_WGL")
-else()
-	target_compile_definitions(OpenApoc_Framework PRIVATE "-DGLESWRAP_PLATFORM_GLX")
 endif()
 
 target_compile_definitions(OpenApoc_Framework PUBLIC "-DUSE_STD_FILESYSTEM")
@@ -233,15 +220,6 @@ if(DIALOG_ON_ERROR)
 	target_compile_definitions(OpenApoc_Framework PUBLIC -DERROR_DIALOG)
 endif()
 
-# OpenGL is required for any renderer
-find_package(OpenGL)
-if (NOT OPENGL_FOUND)
-		message(WARNING "OpenGL not found for GL_2_0 renderer")
-else()
-	target_link_libraries(OpenApoc_Framework PUBLIC ${OPENGL_gl_LIBRARY})
-	target_link_libraries(OpenApoc_Framework PUBLIC ${OPENGL_glx_LIBRARY})
-	target_include_directories(OpenApoc_Framework PUBLIC ${OPENGL_INCLUDE_DIR})
-endif()
 target_link_libraries(OpenApoc_Framework PUBLIC OpenApoc_Library)
 target_link_libraries(OpenApoc_Framework PUBLIC OpenApoc_LibSmacker)
 target_link_libraries(OpenApoc_Framework PUBLIC OpenApoc_LibPugixml)

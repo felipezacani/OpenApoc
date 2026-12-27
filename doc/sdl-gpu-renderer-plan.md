@@ -5,6 +5,10 @@ Decision: build a renderer on SDL3's GPU API first, before any filter work, so t
 high-DPI output and shader presets are written once, for it. This document is the plan for that
 renderer only. Filters and the rest come after it (section 9).
 
+**2026-12-26:** the OpenGL renderers (`GLES_3_0`, `GL_2_0`) are removed, with the comparison
+tests and `tests/render_known_differences.txt`; `SDL_GPU` is the only renderer
+([renderers.md](renderers.md)). What follows is the plan and its results as written at the time.
+
 The one rule above all others: **players must not see any change.** Same picture, same
 behaviour, at least the same speed. The work is ordered so that a regression is caught by a test
 before anyone has to see it.

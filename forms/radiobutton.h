@@ -21,7 +21,7 @@ class RadioButtonGroup
 class RadioButton : public CheckBox
 {
 
-  private:
+  protected:
 	sp<RadioButtonGroup> group;
 
   public:

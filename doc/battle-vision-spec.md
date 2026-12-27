@@ -294,10 +294,12 @@ These rules answer the open questions of sections 4 and 5. What the fork does no
 
 - It only ever goes up, by the game speed value, once a frame. Both the main tick and the turn
   routine's activity loop add to it.
-- The game speed value is 0 while nothing happens, so the clock stands still then. The scan
-  level and the 1.5-second jobs move only while something is going on, in either side's turn.
+- Corrected in 6.6: the game speed value is 2 through the whole of a human side's turn, whether
+  anything happens or not, and 2 or 4 through the computer's. So the clock, the scan level and
+  the 1.5-second jobs run at the normal rate in both sides' turns. They stand still only before
+  the first turn and while the battle is paused.
 - **Fork:** the battle time, and so the scan level, keeps running in turn-based play while
-  nothing happens.
+  nothing happens, as in the original. So does the sight clock since 2026-12-26 (6.6).
 
 ### 6.5 The reveal is the player's alone; what the AI reads instead
 
@@ -332,9 +334,8 @@ These rules answer the open questions of sections 4 and 5. What the fork does no
     above the map's top); the fork clamps to the map's height.
   - Test: `test_og_unit_eye`.
 - **Reveal and the AI** (6.4, 6.5): `Battle::updateSightJobs` runs the units' sight jobs from a
-  clock of their own (`Battle::sightClock`, saved). It runs in real time; in turn-based play it
-  runs only while something is going on (OpenApoc's measure: less than half a second since the
-  last action).
+  clock of their own (`Battle::sightClock`, saved). It runs on every battle tick, in turn-based
+  play too (since 2026-12-26, 6.6; before, only while something was going on).
   - Each unit has its own count, from the number in its id, standing in for the original's slot.
   - Every 54 counts the unit's terrain pass runs, for the player's units only (in a hotseat
     battle every side's, since each is played by someone).
@@ -360,10 +361,98 @@ These rules answer the open questions of sections 4 and 5. What the fork does no
   - A tile's height is the higher of its ground and feature. The original takes the feature's
     when there is one, which would put a unit below the floor where a feature is lower.
 
-### 6.6 Still open
+### 6.6 The last four questions (settled 2026-12-26)
 
-- Whether other code resets an item's seen flag when it is picked up or dropped again: there are
-  five other writers and one clear, not traced.
-- Which of the game-speed writers run during a player unit's own turn-based action.
-- Whether `0x27A0F0` is saved with the battle.
-- How a destroyed part is held in the map cell, which decides the height left after it.
+Read in TACP_GOG; the save table was checked in the CD v1.0 build too. The working notes are in
+the RE workspace (battle-vision-open-questions.md).
+
+**An item's "seen" flags after a pick-up or a drop.**
+
+- The flags are reset whenever an item leaves a unit. A pick-up never touches them: the
+  item-move routine (`0x41960`) only resets an item that was carried before the move. What the
+  reset leaves set:
+  - dropped by order (`0x3FB41`, `0x3FC6F`), thrown (`0x3F21F`) or let fall when the unit dies
+    (`0x57C70`, from the death routine `0x60080`): the unit's own organisation, and every
+    organisation that has the unit in view at that moment, meaning its "seen by" countdown is
+    running (`0x75EF0`);
+  - moved out of a carried slot with the inventory, to the ground or elsewhere (`0x752B0`): the
+    carrier's organisation only;
+  - a Brainsucker pod left by a launcher shot (`0x642E0`): the shooter's organisation only.
+- At battle start every item is marked for the organisation it belongs to (`0x760A0`; `0x6EE40`
+  in a multiplayer battle).
+- The one clear (`0x587A3`, in the event loop `0x581C0`) is for a primed item lying on the ground
+  that goes off. The viewing side's mark is cleared as it explodes, and the item is then removed.
+- Any other organisation learns of an item only through the once-a-second sight pass (6.5).
+- **Fork (done 2026-12-26):** `Battle::placeItem` itself still makes an item with no marks, and
+  the callers mark it as the original does (`Battle::markItemLeft`; checked by
+  test_og_sight_jobs):
+  - dropped, thrown or let fall by a unit (the drop mission, `AEquipment::throwItem`): for the
+    unit's owner and for every organisation that has the unit in its `visibleUnits`. This is the
+    fork's stand-in for the countdown, a little narrower because the countdown keeps running for
+    a while after sight is lost.
+  - dropped from the inventory screen (`AEquipScreen::addItemToInventoryBattle`): the owner
+    only.
+  - a launched pod: the shooter only.
+  - placed when the battle is set up (the loot in `BattleMap`): its `ownerOrganisation`.
+  - Before, a side did not know about an item its own unit had just dropped until the sight pass
+    found it, up to a second later and only with the item in view.
+
+**The game speed during a player unit's own turn-based action.**
+
+- Of the 31 writers, these run in turn-based play:
+  - The turn routine sets 2 when a human side's turn begins (`0xB79FA`). Its frame loop for that
+    turn calls the main tick every frame and does not change the value again.
+  - The pause key (`0xBA640`) switches between 2 and 0.
+  - The computer's turn runs at 4 behind the hidden-movement screen (`0xB9B92`) and at 2 while
+    its activity is in view (`0xB8CE9`).
+  - At the end of a turn, explosions and leftover actions in view run at 2 (`0xB9428`,
+    `0xB96CE`). The padding to 400 counts runs at 1 without moving the clock (`0xB97CC`), and the
+    final settle runs at 4 (`0xB97F3`).
+  - Between rounds the speed is 1 (`0xB6F78`), and the clock does not move.
+  - The berserk routine (`0xBFF00`) sets 2 while a berserk unit is in view, then puts the old
+    value back. Other screens save the value and restore it.
+  - The other writers only work in real time: the message pause panel, the briefing, the message
+    history, loading a battle and the speed buttons.
+- So a player unit acts at speed 2, and the speed was already 2 before it acted: it stays 2 for
+  the whole of a human side's turn, whether anything happens or not. The clock `0x27A0F0`, the
+  scan level and the per-unit jobs (the 1.5 s terrain pass, the 1 s item and body checks) run at
+  the normal real-time rate through both sides' turns. They stop only before the first turn,
+  while the battle is paused, and while a modal screen holds it. This corrects 6.4 as first
+  written.
+- **Fork (done 2026-12-26):** `Battle::updateSightJobs` advances `sightClock` on every battle
+  tick, as the battle is only updated while it is not paused. Before, in turn-based play it ran
+  only for half a second after the last action (`ticksWithoutAction < TICKS_BEGIN_INTERRUPT`), so
+  a unit standing still got no terrain pass and no item or body checks until something happened.
+
+**Whether `0x27A0F0` is saved with the battle.**
+
+- Yes. The battle save (`0x78720`) writes every block of a fixed table (`0x27F00C`), and the load
+  (`0x788F0`) reads them back in the same order. Entry 136 is `0x27A0F0`, and entry 137 is the
+  counter's value at the start of the turn (`0x27EFD4`). The CD v1.0 build has the same table.
+- The scan level (`0x292F24`) is not saved. It is 0 when the battle program starts afresh for a
+  load, and it keeps its value when a battle is loaded from inside a battle.
+- **Fork:** `Battle::sightClock` is saved, as in the original. The fork's scan level comes from
+  the battle time, which is saved. The only difference is that after a load the original starts
+  its scan again from level 0, which is not worth copying.
+
+**How a destroyed part is held in the map cell.**
+
+- A map cell holds four part numbers: ground, left wall, right wall and feature, with 0 for none.
+  Destroying a part (`0x627C0`) replaces its number with the record's damaged-part number
+  (+0x3C). That number is 0 when nothing is left, and there is no other mark.
+- A ground on level 0 that would be left empty becomes the map's destroyed-ground part instead,
+  taken from the battle's `building.dat`. This is the fork's `destroyed_ground_tile`.
+- The height left behind is the new feature's when there is one, and otherwise the ground's
+  (`0x4C1D0`, 6.2). A unit's z is worked out from this every tick, so a unit on a destroyed stair
+  drops to the new height at once.
+- When the feature's height changes, or a tile loses both its feature and its ground, every unit
+  on the tile has its step cancelled and falls if nothing holds it up (`0x62F50`).
+- The CD's maps have 4876 raised features that a unit can stand on:
+  - 2528 leave nothing when destroyed, so the ground's height is left (3 on nearly every floor);
+  - 2348 leave a damaged feature: 1860 lower (mostly 7 or 15), 404 at the same height and 84
+    higher.
+- **Fork:** this works the same way. A part takes its `damaged_map_part`, a level-0 ground with
+  none takes `destroyed_ground_tile`, and `Tile::height` then comes from the parts still alive
+  (the higher of ground and feature, 6.2). A standing unit whose resting height changes reaches
+  it through the fork's own movement and fall code, not at once, and a step under way is not
+  cancelled. This was not checked in a run. Nothing here needs changing for #1705.

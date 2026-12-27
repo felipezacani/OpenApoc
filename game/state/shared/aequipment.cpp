@@ -924,6 +924,8 @@ void AEquipment::throwItem(GameState &state, Vec3<int> targetPosition, float vel
 	velocityZ *= targetVectorDifference;
 
 	auto bi = state.current_battle->placeItem(state, shared_from_this(), position);
+	// A launched pod is marked for the shooter's side only
+	state.current_battle->markItemLeft(state, *bi, unit, !launch);
 	// prevent normalizing of 0 vector throwing exception
 	Vec3<float> norm = {0.0f, 0.0f, 0.0f};
 	if (targetVectorModified.x != 0.0f && targetVectorModified.y != 0.0f)

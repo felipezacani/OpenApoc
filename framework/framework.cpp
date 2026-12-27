@@ -64,7 +64,6 @@ class FrameworkPrivate
 
 	SDL_DisplayMode screenMode;
 	SDL_Window *window;
-	SDL_GLContext context;
 
 	std::map<UString, std::unique_ptr<RendererFactory>> registeredRenderers;
 	std::map<UString, std::unique_ptr<SoundBackendFactory>> registeredSoundBackends;
@@ -93,8 +92,7 @@ class FrameworkPrivate
 	sp<Image> toolTipImage;
 	Vec2<int> toolTipPosition;
 
-	FrameworkPrivate()
-	    : quitProgram(false), window(nullptr), context(0), displaySize(0, 0), windowSize(0, 0)
+	FrameworkPrivate() : quitProgram(false), window(nullptr), displaySize(0, 0), windowSize(0, 0)
 	{
 		int threadPoolSize = Options::threadPoolSizeOption.get();
 		if (threadPoolSize > 0)
@@ -844,31 +842,6 @@ void Framework::shutdownFramework()
 	p->quitProgram = true;
 }
 
-// The OpenGL attributes, set before a window for an OpenGL renderer is made
-static void setGLAttributes()
-{
-#ifdef OPENAPOC_GLES
-	SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_ES);
-#else
-#ifdef SDL_OPENGL_CORE
-	SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_CORE);
-#endif
-
-#endif
-#ifdef DEBUG_RENDERER
-	SDL_GL_SetAttribute(SDL_GL_CONTEXT_FLAGS, SDL_GL_CONTEXT_DEBUG_FLAG);
-#endif
-	// Request context version 3.0
-	SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3);
-	SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 0);
-	// Request RGBA8888 - change if needed
-	SDL_GL_SetAttribute(SDL_GL_RED_SIZE, 8);
-	SDL_GL_SetAttribute(SDL_GL_GREEN_SIZE, 8);
-	SDL_GL_SetAttribute(SDL_GL_BLUE_SIZE, 8);
-	SDL_GL_SetAttribute(SDL_GL_ALPHA_SIZE, 8);
-	SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER, 1);
-}
-
 // Makes the game's window with the size, display and screen mode from the options, adding
 // display_flags to what they need. Null if SDL fails.
 static SDL_Window *createDisplayWindow(SDL_WindowFlags display_flags)
@@ -945,56 +918,6 @@ static SDL_Window *createDisplayWindow(SDL_WindowFlags display_flags)
 	return window;
 }
 
-// Makes an OpenGL context on the window and logs its parameters. Null if that fails.
-static SDL_GLContext createGLContext(SDL_Window *window)
-{
-	SDL_GLContext context = SDL_GL_CreateContext(window);
-	if (!context)
-	{
-		LogWarning("Could not create GL context! [SDLError: {0}]", SDL_GetError());
-		LogWarning("Attempting to create context by lowering the requested version");
-		SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 2);
-		SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 0);
-		context = SDL_GL_CreateContext(window);
-		if (!context)
-		{
-			LogError("Failed to create GL context! [SDLerror: {0}]", SDL_GetError());
-			return nullptr;
-		}
-	}
-	// Output the context parameters
-	LogInfo("Created OpenGL context, parameters:");
-	int value;
-	SDL_GL_GetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, &value);
-	UString profileType;
-	switch (value)
-	{
-		case SDL_GL_CONTEXT_PROFILE_ES:
-			profileType = "ES";
-			break;
-		case SDL_GL_CONTEXT_PROFILE_CORE:
-			profileType = "Core";
-			break;
-		case SDL_GL_CONTEXT_PROFILE_COMPATIBILITY:
-			profileType = "Compatibility";
-			break;
-		default:
-			profileType = "Unknown";
-	}
-	LogInfo("  Context profile: {0}", profileType);
-	int ctxMajor, ctxMinor;
-	SDL_GL_GetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, &ctxMajor);
-	SDL_GL_GetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, &ctxMinor);
-	LogInfo("  Context version: {0}.{1}", ctxMajor, ctxMinor);
-	int bitsRed, bitsGreen, bitsBlue, bitsAlpha;
-	SDL_GL_GetAttribute(SDL_GL_RED_SIZE, &bitsRed);
-	SDL_GL_GetAttribute(SDL_GL_GREEN_SIZE, &bitsGreen);
-	SDL_GL_GetAttribute(SDL_GL_BLUE_SIZE, &bitsBlue);
-	SDL_GL_GetAttribute(SDL_GL_ALPHA_SIZE, &bitsAlpha);
-	LogInfo("  RGBA bits: {0}-{1}-{2}-{3}", bitsRed, bitsGreen, bitsBlue, bitsAlpha);
-	return context;
-}
-
 // The display's size for a window of this size (in window coordinates), from ScaleX, ScaleY
 // and AutoScale. A display smaller than 640x480 grows to that, keeping its shape.
 static Vec2<int> scaledDisplaySize(Vec2<int> windowSize)
@@ -1034,26 +957,8 @@ void Framework::displayInitialise()
 		return;
 	}
 	LogInfo("Init display");
-	p->registeredRenderers["GLES_3_0"].reset(getGLES30RendererFactory());
-#ifndef __ANDROID__ // GL2 is not available on Android
-	p->registeredRenderers["GL_2_0"].reset(getGL20RendererFactory());
-#endif
 	p->registeredRenderers["SDL_GPU"].reset(getSDLGPURendererFactory());
 
-	auto destroyWindow = [this]()
-	{
-		if (p->context)
-		{
-			SDL_GL_DestroyContext(p->context);
-			p->context = nullptr;
-		}
-		SDL_DestroyWindow(p->window);
-		p->window = nullptr;
-	};
-	// One window serves every OpenGL renderer tried. A renderer that is not OpenGL gets a window
-	// without the OpenGL flag, and that window is never used again once it has failed: it may
-	// have been claimed, and a claimed window can't get an OpenGL context.
-	bool windowForGL = false;
 	for (auto &rendererName : split(Options::renderersOption.get(), ":"))
 	{
 		auto rendererFactory = p->registeredRenderers.find(rendererName);
@@ -1062,53 +967,21 @@ void Framework::displayInitialise()
 			LogInfo("Renderer \"{0}\" not in supported list", rendererName);
 			continue;
 		}
-		const bool needsGL = rendererFactory->second->needsGLContext();
-		if (p->window && needsGL != windowForGL)
-		{
-			destroyWindow();
-		}
+		p->window =
+		    createDisplayWindow(SDL_WINDOW_RESIZABLE |
+		                        (Options::screenHighDPI.get() ? SDL_WINDOW_HIGH_PIXEL_DENSITY : 0));
 		if (!p->window)
 		{
-			if (needsGL)
-			{
-				setGLAttributes();
-			}
-			// The full pixel density only for a renderer that scales the frame itself
-			p->window = createDisplayWindow(
-			    needsGL ? SDL_WINDOW_OPENGL
-			            : (SDL_WINDOW_RESIZABLE |
-			               (Options::screenHighDPI.get() ? SDL_WINDOW_HIGH_PIXEL_DENSITY : 0)));
-			if (!p->window)
-			{
-				LogError("Failed to create window \"{0}\"", SDL_GetError());
-				exit(1);
-			}
-			windowForGL = needsGL;
-		}
-		if (needsGL && !p->context)
-		{
-			p->context = createGLContext(p->window);
-			if (!p->context)
-			{
-				LogInfo("Renderer \"{0}\" has no OpenGL context", rendererName);
-				continue;
-			}
-			SDL_GL_MakeCurrent(p->window, p->context); // for good measure?
-			// Needs the current context: SDL refuses it before
-			if (!SDL_GL_SetSwapInterval(Options::swapInterval.get()))
-			{
-				LogWarning("Cannot set swap interval {0}: {1}", Options::swapInterval.get(),
-				           SDL_GetError());
-			}
+			LogError("Failed to create window \"{0}\"", SDL_GetError());
+			exit(1);
 		}
 		Renderer *r = rendererFactory->second->create(p->window);
 		if (!r)
 		{
 			LogInfo("Renderer \"{0}\" failed to init", rendererName);
-			if (!needsGL)
-			{
-				destroyWindow();
-			}
+			// The window may have been claimed by the failed renderer
+			SDL_DestroyWindow(p->window);
+			p->window = nullptr;
 			continue;
 		}
 		this->renderer.reset(r);
@@ -1157,6 +1030,14 @@ void Framework::applyPresentOptions()
 	else if (filterName == "scanlines")
 	{
 		filter = Renderer::PresentFilter::Scanlines;
+	}
+	else if (filterName == "crt")
+	{
+		filter = Renderer::PresentFilter::Crt;
+	}
+	else if (filterName == "scale2x")
+	{
+		filter = Renderer::PresentFilter::Scale2x;
 	}
 	else if (filterName != "linear")
 	{
@@ -1254,10 +1135,6 @@ void Framework::displayShutdown()
 	p->defaultSurface.reset();
 	renderer.reset();
 
-	if (p->context)
-	{
-		SDL_GL_DestroyContext(p->context);
-	}
 	SDL_DestroyWindow(p->window);
 }
 

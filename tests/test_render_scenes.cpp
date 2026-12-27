@@ -509,6 +509,21 @@ std::vector<Scene> buildScenes()
 		    updates(5);
 		    return true;
 	    });
+	// The other pages of More Options, chosen by their tabs
+	for (const UString page : {"INTERFACE", "CITYSCAPE", "BATTLESCAPE", "DEBUG"})
+	{
+		add("more_options_" + to_lower(page),
+		    [page]()
+		    {
+			    auto state = newGame();
+			    show(mksp<CityView>(state));
+			    auto options = mksp<MoreOptions>(state);
+			    show(options, StageCmd::Command::PUSH);
+			    options->selectPage(page);
+			    updates(5);
+			    return true;
+		    });
+	}
 	add("vehicle_equip",
 	    []()
 	    {

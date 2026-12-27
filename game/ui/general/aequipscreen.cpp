@@ -1264,6 +1264,8 @@ void AEquipScreen::addItemToInventoryBattle(sp<AEquipment> item)
 
 	item->ownerUnit = currentAgent->unit;
 	auto bi = state->current_battle->placeItem(*state, item, currentAgent->unit->position);
+	// Put down from the inventory: marked for the agent's side only, as in the original
+	state->current_battle->markItemLeft(*state, *bi, *currentAgent->unit, false);
 	if (bi->findSupport())
 	{
 		bi->getSupport();

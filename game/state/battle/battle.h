@@ -330,6 +330,10 @@ class Battle : public std::enable_shared_from_this<Battle>
 	sp<BattleUnit> placeUnit(GameState &state, StateRef<Agent> agent);
 	sp<BattleUnit> placeUnit(GameState &state, StateRef<Agent> agent, Vec3<float> position);
 	sp<BattleItem> placeItem(GameState &state, sp<AEquipment> item, Vec3<float> position);
+	// Marks an item that has just left a unit as seen, as the original does
+	// (doc/battle-vision-spec.md 6.6): by the unit's side, and with viewers also by every side
+	// that has the unit in view (dropped, thrown or let fall; not launched)
+	void markItemLeft(GameState &state, BattleItem &item, BattleUnit &unit, bool viewers);
 	sp<BattleScanner> addScanner(GameState &state, AEquipment &item);
 	void removeScanner(GameState &state, AEquipment &item);
 

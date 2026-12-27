@@ -2308,6 +2308,33 @@ before.
 - **Depends on:** render/gpu-test-suites for the test; the fix alone stands on its own.
 - **Status:** candidate, not opened.
 
+### render/crt-scale2x: two more present filters
+
+- **Scope:** `crt` and `scale2x` modes in `present.frag` (and the compiled headers),
+  `Renderer::PresentFilter::Crt`/`Scale2x`, the `Framework.Screen.ScaleFilter` values.
+- **Depends on:** render/scale-filters.
+- **Licence:** both shaders are the fork's own; Scale2x is written from the published rules.
+- **Status:** candidate, not opened.
+
+### ui/more-options-pages: OpenApoc's settings in pages
+
+- **Scope:** `forms/textradiobutton.{h,cpp}` (a radio button drawn as a menu text button,
+  `<textradiobutton>` in form files), the rewritten `moreoptions.form`/`moreoptions.cpp` (tabs,
+  list pages with headings and short names, a description line, per-page reset, frame
+  interpolation and vsync on the Display page), the `more_options_*` render scenes.
+- **Depends on:** the display options (render/live-display-size) and the option list as it is in
+  the fork; upstream's list differs, so the page tables would need rebasing.
+- **Status:** candidate, not opened.
+
+### render/remove-opengl: SDL_GPU only
+
+- **Scope:** removes `framework/render/gl20` and `gles30_v2`, the OpenGL window and context code
+  in `framework.cpp`, OpenGL linking, the renderer comparison tests and
+  `tests/render_known_differences.txt`; `stb_rect_pack.h` moves to `render/sdlgpu`.
+- **Depends on:** render/sdl-gpu (the renderer itself). Upstream would likely want this much
+  later, if at all, since it drops machines without Metal or Vulkan.
+- **Status:** candidate, not opened.
+
 ### render/live-display-size: Resizable window, live full screen and scale, map zoom
 
 - **Scope:** `Framework::updateDisplaySize`/`applyScreenMode`/`displayGeneration`, root forms

@@ -1764,6 +1764,23 @@ sp<BattleDoor> Battle::addDoor(GameState &state)
 	return door;
 }
 
+void Battle::markItemLeft(GameState &state, BattleItem &item, BattleUnit &unit, bool viewers)
+{
+	item.seenBy.insert(unit.owner);
+	if (!viewers)
+	{
+		return;
+	}
+	const StateRef<BattleUnit> ref = {&state, unit.id};
+	for (auto &[org, seen] : visibleUnits)
+	{
+		if (seen.find(ref) != seen.end())
+		{
+			item.seenBy.insert(org);
+		}
+	}
+}
+
 sp<BattleItem> Battle::placeItem(GameState &state, sp<AEquipment> item, Vec3<float> position)
 {
 	auto bitem = mksp<BattleItem>();
@@ -2365,13 +2382,11 @@ bool Battle::revealsMapFor(GameState &state, StateRef<Organisation> org) const
 
 void Battle::updateSightJobs(GameState &state, unsigned int ticks)
 {
-	// The clock runs in real time; in turn-based play only while something is going on, as the
-	// original's turn-based clock (`0x27A0F0`) does
+	// The clock runs on every battle tick, in turn-based play too: the original's turn-based
+	// clock (`0x27A0F0`) follows the game speed, which stays at its normal rate through both
+	// sides' turns, idle or not (doc/battle-vision-spec.md 6.6)
 	const uint64_t before = sightClock;
-	if (mode == Mode::RealTime || ticksWithoutAction < TICKS_BEGIN_INTERRUPT)
-	{
-		sightClock += ticks;
-	}
+	sightClock += ticks;
 	for (uint64_t count = before / TICKS_MULTIPLIER + 1; count <= sightClock / TICKS_MULTIPLIER;
 	     count++)
 	{

@@ -1,66 +1,54 @@
 #pragma once
 
-#include "forms/listbox.h"
-#include "forms/textedit.h"
 #include "framework/stage.h"
 #include "library/sp.h"
+#include "library/strings.h"
+#include <map>
+#include <vector>
 
 namespace OpenApoc
 {
 
+class Control;
 class GameState;
 class Form;
 
+// OpenApoc's own settings, in pages: display, interface, cityscape and battlescape rules, and
+// debug. Nothing is saved until the screen closes.
 class MoreOptions : public Stage
 {
   private:
 	sp<Form> menuform;
 	sp<GameState> state;
-	// Framework.Screen.ScaleFilter as the screen shows it, saved on leaving
-	UString scaleFilter;
-	void updateScaleFilterButton();
-	// The scale picked: 0 auto, 1 to 4 the multipliers, -1 a value from the settings file that
-	// is none of them
-	int scaleChoice = 1;
-	void updateScaleButton();
+	// The page shown: a tab's name without "TAB_"
+	UString page;
 
-	UString getOptionFullName(const UString &optionSection, const UString &optionName) const;
+	// What the list pages show for each option, saved when the screen closes
+	std::map<UString, bool> boolValues;
+	std::map<UString, float> numberValues;
+	// The scale in the settings file when it is none of the choices (ScaleX percent), else 0
+	int customScale = 0;
 
-	bool getIfOptionInt(const UString &optionFullName) const;
-	bool getIfOptionInt(const UString &optionSection, const UString &optionName) const;
+	// What each control under the mouse is described as; the list rows' entries go when the
+	// list is filled again
+	std::map<const Control *, UString> descriptions;
+	std::vector<const Control *> listRows;
+	const Control *described = nullptr;
 
-	bool getIfOptionFloat(const UString &optionFullName) const;
-	bool getIfOptionFloat(const UString &optionSection, const UString &optionName) const;
-
-	void configureOptionControlAndAddToControlListBox(const sp<Control> &control,
-	                                                  const UString &optionSection,
-	                                                  const UString &optionName,
-	                                                  const sp<ListBox> &listControl,
-	                                                  const int &labelLocationHeight);
-
-	void addChildLabelToControl(const sp<Control> &control, const UString &optionSection,
-	                            const UString &optionName, const sp<ListBox> &listControl,
-	                            const int &labelLocationHeight);
-
-	void addFocusControlCallbackToNumberTextEdit(const std::list<sp<TextEdit>> &textEditList);
-
-	sp<TextEdit> createTextEditForNumericOptions(const UString &optionSection,
-	                                             const UString &optionName,
-	                                             const sp<ListBox> &listControl,
-	                                             const UString &labelText) const;
-
-	void
-	addButtonsToNumericOption(const sp<Control> &control, const sp<ListBox> &listControl,
-	                          const std::function<void(FormsEvent *e)> &buttonUpClickCallback,
-	                          const std::function<void(FormsEvent *e)> &buttonDownClickCallback);
+	void showPage(const UString &newPage);
+	void fillList();
+	void showDisplaySettings(bool defaults);
+	void saveDisplaySettings();
+	void describe(const Control *control);
 
   public:
 	MoreOptions(sp<GameState> state);
 	~MoreOptions() override;
 
-	void saveLists();
-	void loadLists();
+	// Puts the options of the page shown back to their defaults (saved when the screen closes)
 	void resetToDefaults();
+	// Shows a page by its tab's name without "TAB_" (for the renderer tests)
+	void selectPage(const UString &newPage);
 
 	// Stage control
 	void begin() override;

@@ -64,9 +64,9 @@ workspace.
 | File | Covers |
 |---|---|
 | [test-arenas.md](test-arenas.md) | The ground and vehicle combat arenas (Debug Menu, or `--Game.Arena` on the command line), the `data/arena.json` format, and OpenApoc details found while building them |
-| [graphics-evaluation.md](graphics-evaluation.md) | How a frame is drawn (the two OpenGL renderers, palettes, scaling), and what shader filters, high-DPI output and similar improvements would take |
+| [graphics-evaluation.md](graphics-evaluation.md) | How a frame was drawn by the OpenGL renderers (removed since), palettes, scaling, and what shader filters, high-DPI output and similar improvements would take |
 | [sdl-gpu-renderer-plan.md](sdl-gpu-renderer-plan.md) | Plan for a renderer on SDL3's GPU API (Metal, Vulkan): the contract it must keep, its design, the regression safety net, phases with gates, risks |
-| [renderers.md](renderers.md) | The three renderers (`SDL_GPU`, `GLES_3_0`, `GL_2_0`): choosing one, fallback, troubleshooting, scaling (filters, integer scaling, HiDPI), the shader tools and the GPU test suites |
+| [renderers.md](renderers.md) | The `SDL_GPU` renderer (the OpenGL ones were removed on 2026-12-26): troubleshooting, scaling, full screen and resizing, filters, the shader tools and the GPU tests |
 | [frame-interpolation-plan.md](frame-interpolation-plan.md) | Plan for smooth motion at 60, 120 Hz and above: why the frame rate is the game speed today, fixed 60 Hz updates with interpolated drawing, what is smoothed, tests, phases |
 
 ## Reverse engineering

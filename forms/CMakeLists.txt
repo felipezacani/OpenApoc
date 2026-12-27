@@ -17,6 +17,7 @@ set (FORMS_SOURCE_FILES
 	scrollbar.cpp
 	textbutton.cpp
 	textedit.cpp
+	textradiobutton.cpp
 	ticker.cpp
 	tristatebox.cpp
 	ui.cpp)
@@ -37,6 +38,7 @@ set (FORMS_HEADER_FILES
 	scrollbar.h
 	textbutton.h
 	textedit.h
+	textradiobutton.h
 	ticker.h
 	tristatebox.h
 	ui.h)

@@ -13,5 +13,6 @@
 #include "forms/scrollbar.h"
 #include "forms/textbutton.h"
 #include "forms/textedit.h"
+#include "forms/textradiobutton.h"
 #include "forms/ticker.h"
 #include "forms/tristatebox.h"

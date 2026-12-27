@@ -39,8 +39,10 @@ bugs, and the smaller items below). What is still open is listed in each item an
 
 - **Fixed (2026-12-25): a battle that crossed midnight could lose its result.** `CityView::update`
   now compares with the battle's first day on the first update after a battle and never switches
-  city in that frame (a real midnight in that frame switches in the next one). Not run-tested: the
-  check needs the city screen, which the headless harness does not drive. The original report: `CityView::update` takes the day before
+  city in that frame (a real midnight in that frame switches in the next one). Tested since
+  2026-12-26 by `test_og_battle_midnight`: a won battle from 23:50 to 00:30 in the alien
+  dimension keeps the city, winds the clock back and shows the victory screen (all three checks
+  fail without the fix). The original report: `CityView::update` takes the day before
   `state->update()` (game/ui/tileview/cityview.cpp:2085). On the first tick after a battle,
   `updateAfterBattle` winds the clock back to before the battle and posts the result (`GameWon`,
   `GameLost`, `MissionCompleted*`, `BaseDestroyed`, gamestate.cpp:1748-1753, 2787-2829). The
@@ -131,10 +133,12 @@ original ([battle-maps-spec.md](battle-maps-spec.md) 8).
 
 Fixed 2026-12-26 ([battle-vision-spec.md](battle-vision-spec.md) 6.7): the eye and muzzle at the
 unit's real height (stairs, mid-step), its footprint's middle and shifted by the held weapon; the
-map revealed for the player only, every 1.5 s of a sight clock that stands still in turn-based
-play while nothing goes on; the AI's knowledge of bodies and items from its own units' sightings.
-The chrysalis now lies as in the original (its facing aside), and the two stair height rules
-are kept on purpose (6.7).
+map revealed for the player only, every 1.5 s of a sight clock; the AI's knowledge of bodies and
+items from its own units' sightings. The chrysalis now lies as in the original (its facing aside),
+and the two stair height rules are kept on purpose (6.7). The last four questions (6.6) were
+settled the same day: the sight clock runs through turn-based turns, idle or not, and an item
+that leaves a unit is marked as seen by its side and by the sides watching it, both now as in the
+original; the clock is saved and destroyed parts work as in the fork already.
 
 The city simulation hang found on 2026-12-26 (two runs stuck for 40 hours, a Rescue Transport
 restarting its trip forever) did not come back on 2026-12-26: six 8-week games (four seeds) ran to

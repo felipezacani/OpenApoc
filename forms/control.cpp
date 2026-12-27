@@ -548,7 +548,7 @@ void Control::configureChildrenFromXml(pugi::xml_node *parent)
 			auto cb = this->createChild<TriStateBox>();
 			cb->configureFromXml(&node);
 		}
-		else if (nodename == "radiobutton")
+		else if (nodename == "radiobutton" || nodename == "textradiobutton")
 		{
 			sp<RadioButtonGroup> group = nullptr;
 			UString groupID = node.attribute("groupid").as_string();
@@ -564,7 +564,15 @@ void Control::configureChildrenFromXml(pugi::xml_node *parent)
 			{
 				LogError("Radiobutton \"{0}\" has no group", node.attribute("id").as_string());
 			}
-			auto rb = this->createChild<RadioButton>(group);
+			sp<RadioButton> rb;
+			if (nodename == "textradiobutton")
+			{
+				rb = this->createChild<TextRadioButton>(group);
+			}
+			else
+			{
+				rb = this->createChild<RadioButton>(group);
+			}
 			rb->configureFromXml(&node);
 			if (group)
 			{

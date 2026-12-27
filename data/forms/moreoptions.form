@@ -1,4 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
+<!-- OpenApoc's own settings (the original has no such screen), in five pages chosen by the tabs.
+     The display page is laid out here; the other pages are lists that moreoptions.cpp fills in.
+     The text at the bottom describes what the mouse is over. -->
 <openapoc>
 	<form id="FORM_MOREOPTIONS">
 		<style minwidth="640" minheight="480">
@@ -26,229 +29,242 @@
 					<image/>
 					<imagedepressed>BUTTON_OK_DEPRESSED</imagedepressed>
 				</graphicbutton>
-				<label id="GENERAL_TEXT" text="General Options">
-					<position x="200" y="270"/>
+				<!-- The pages -->
+				<textradiobutton id="TAB_DISPLAY" groupid="TABS" text="Display">
+					<position x="24" y="66"/>
+					<size width="104" height="26"/>
 					<font>smalfont</font>
-					<size width="200" height="16"/>
-					<alignment horizontal="centre" vertical="centre"/>
+				</textradiobutton>
+				<textradiobutton id="TAB_INTERFACE" groupid="TABS" text="Interface">
+					<position x="133" y="66"/>
+					<size width="104" height="26"/>
+					<font>smalfont</font>
+				</textradiobutton>
+				<textradiobutton id="TAB_CITYSCAPE" groupid="TABS" text="Cityscape">
+					<position x="242" y="66"/>
+					<size width="104" height="26"/>
+					<font>smalfont</font>
+				</textradiobutton>
+				<textradiobutton id="TAB_BATTLESCAPE" groupid="TABS" text="Battlescape">
+					<position x="351" y="66"/>
+					<size width="104" height="26"/>
+					<font>smalfont</font>
+				</textradiobutton>
+				<textradiobutton id="TAB_DEBUG" groupid="TABS" text="Debug">
+					<position x="460" y="66"/>
+					<size width="104" height="26"/>
+					<font>smalfont</font>
+				</textradiobutton>
+				<graphic>
+					<image>city/menu-hr.png</image>
+					<imageposition>stretch</imageposition>
+					<position x="24" y="96"/>
+					<size width="540" height="1"/>
+				</graphic>
+				<control id="PAGE_DISPLAY">
+					<position x="24" y="100"/>
+					<size width="540" height="294"/>
+					<label text="Screen">
+						<position x="8" y="4"/>
+						<size width="100" height="22"/>
+						<alignment horizontal="left" vertical="centre"/>
+						<font>smalfont</font>
+					</label>
+					<textradiobutton id="SCREEN_WINDOW" groupid="SCREEN" text="Window">
+						<position x="112" y="4"/>
+						<size width="100" height="22"/>
+						<font>smalfont</font>
+					</textradiobutton>
+					<textradiobutton id="SCREEN_FULL" groupid="SCREEN" text="Full screen">
+						<position x="216" y="4"/>
+						<size width="100" height="22"/>
+						<font>smalfont</font>
+					</textradiobutton>
+					<label text="Scale">
+						<position x="8" y="32"/>
+						<size width="100" height="22"/>
+						<alignment horizontal="left" vertical="centre"/>
+						<font>smalfont</font>
+					</label>
+					<textradiobutton id="SCALE_AUTO" groupid="SCALE" text="Auto">
+						<position x="112" y="32"/>
+						<size width="66" height="22"/>
+						<font>smalfont</font>
+					</textradiobutton>
+					<textradiobutton id="SCALE_1" groupid="SCALE" text="1x">
+						<position x="182" y="32"/>
+						<size width="66" height="22"/>
+						<font>smalfont</font>
+					</textradiobutton>
+					<textradiobutton id="SCALE_1_5" groupid="SCALE" text="1.5x">
+						<position x="252" y="32"/>
+						<size width="66" height="22"/>
+						<font>smalfont</font>
+					</textradiobutton>
+					<textradiobutton id="SCALE_2" groupid="SCALE" text="2x">
+						<position x="322" y="32"/>
+						<size width="66" height="22"/>
+						<font>smalfont</font>
+					</textradiobutton>
+					<textradiobutton id="SCALE_3" groupid="SCALE" text="3x">
+						<position x="392" y="32"/>
+						<size width="66" height="22"/>
+						<font>smalfont</font>
+					</textradiobutton>
+					<label id="SCALE_CUSTOM">
+						<position x="466" y="32"/>
+						<size width="74" height="22"/>
+						<alignment horizontal="left" vertical="centre"/>
+						<font>smalfont</font>
+					</label>
+					<label text="Filter">
+						<position x="8" y="60"/>
+						<size width="100" height="22"/>
+						<alignment horizontal="left" vertical="centre"/>
+						<font>smalfont</font>
+					</label>
+					<textradiobutton id="FILTER_LINEAR" groupid="FILTER" text="Linear">
+						<position x="112" y="60"/>
+						<size width="66" height="22"/>
+						<font>smalfont</font>
+					</textradiobutton>
+					<textradiobutton id="FILTER_NEAREST" groupid="FILTER" text="Nearest">
+						<position x="182" y="60"/>
+						<size width="66" height="22"/>
+						<font>smalfont</font>
+					</textradiobutton>
+					<textradiobutton id="FILTER_SHARP" groupid="FILTER" text="Sharp">
+						<position x="252" y="60"/>
+						<size width="66" height="22"/>
+						<font>smalfont</font>
+					</textradiobutton>
+					<textradiobutton id="FILTER_SCANLINES" groupid="FILTER" text="Scanlines">
+						<position x="322" y="60"/>
+						<size width="66" height="22"/>
+						<font>smalfont</font>
+					</textradiobutton>
+					<textradiobutton id="FILTER_CRT" groupid="FILTER" text="CRT">
+						<position x="392" y="60"/>
+						<size width="66" height="22"/>
+						<font>smalfont</font>
+					</textradiobutton>
+					<textradiobutton id="FILTER_SCALE2X" groupid="FILTER" text="Scale2x">
+						<position x="462" y="60"/>
+						<size width="66" height="22"/>
+						<font>smalfont</font>
+					</textradiobutton>
+					<graphic>
+						<image>city/menu-hr.png</image>
+						<imageposition>stretch</imageposition>
+						<position x="8" y="94"/>
+						<size width="524" height="1"/>
+					</graphic>
+					<checkbox id="INTEGERSCALE_TOGGLE">
+						<position x="8" y="104"/>
+						<size width="400" height="16"/>
+						<image>BUTTON_CHECKBOX_FALSE</image>
+						<imagechecked>BUTTON_CHECKBOX_TRUE</imagechecked>
+						<label text="Whole-number scaling">
+							<position x="24" y="0"/>
+							<size width="376" height="16"/>
+							<alignment horizontal="left" vertical="centre"/>
+							<font>smalfont</font>
+						</label>
+					</checkbox>
+					<checkbox id="HIGHDPI_TOGGLE">
+						<position x="8" y="126"/>
+						<size width="400" height="16"/>
+						<image>BUTTON_CHECKBOX_FALSE</image>
+						<imagechecked>BUTTON_CHECKBOX_TRUE</imagechecked>
+						<label text="Full pixel density (after a restart)">
+							<position x="24" y="0"/>
+							<size width="376" height="16"/>
+							<alignment horizontal="left" vertical="centre"/>
+							<font>smalfont</font>
+						</label>
+					</checkbox>
+					<checkbox id="MOUSEGRAB_TOGGLE">
+						<position x="8" y="148"/>
+						<size width="400" height="16"/>
+						<image>BUTTON_CHECKBOX_FALSE</image>
+						<imagechecked>BUTTON_CHECKBOX_TRUE</imagechecked>
+						<label text="Keep the mouse in the window">
+							<position x="24" y="0"/>
+							<size width="376" height="16"/>
+							<alignment horizontal="left" vertical="centre"/>
+							<font>smalfont</font>
+						</label>
+					</checkbox>
+					<checkbox id="INTERPOLATION_TOGGLE">
+						<position x="8" y="170"/>
+						<size width="400" height="16"/>
+						<image>BUTTON_CHECKBOX_FALSE</image>
+						<imagechecked>BUTTON_CHECKBOX_TRUE</imagechecked>
+						<label text="Smooth motion (after a restart)">
+							<position x="24" y="0"/>
+							<size width="376" height="16"/>
+							<alignment horizontal="left" vertical="centre"/>
+							<font>smalfont</font>
+						</label>
+					</checkbox>
+					<checkbox id="VSYNC_TOGGLE">
+						<position x="8" y="192"/>
+						<size width="400" height="16"/>
+						<image>BUTTON_CHECKBOX_FALSE</image>
+						<imagechecked>BUTTON_CHECKBOX_TRUE</imagechecked>
+						<label text="Vertical sync (after a restart)">
+							<position x="24" y="0"/>
+							<size width="376" height="16"/>
+							<alignment horizontal="left" vertical="centre"/>
+							<font>smalfont</font>
+						</label>
+					</checkbox>
+				</control>
+				<control id="PAGE_LIST">
+					<position x="24" y="100"/>
+					<size width="540" height="294"/>
+					<scroll id="OPTIONS_SCROLL">
+						<position x="524" y="18"/>
+						<size width="16" height="258"/>
+					</scroll>
+					<listbox id="OPTIONS_LIST" scrollbarid="OPTIONS_SCROLL">
+						<position x="0" y="0"/>
+						<size width="518" height="294"/>
+						<item size="16" spacing="5"/>
+						<hovercolour r="255" g="255" b="255" a="0"/>
+						<selcolour r="255" g="255" b="255" a="0"/>
+					</listbox>
+					<graphicbutton id="OPTIONS_SCROLL_UP" scrollprev="OPTIONS_SCROLL">
+						<position x="524" y="0"/>
+						<size width="17" height="16"/>
+						<image>PCK:xcom3/ufodata/icons.pck:xcom3/ufodata/icons.tab:13:ui/menuopt.pal</image>
+						<imagedepressed>PCK:xcom3/ufodata/icons.pck:xcom3/ufodata/icons.tab:14:ui/menuopt.pal</imagedepressed>
+					</graphicbutton>
+					<graphicbutton id="OPTIONS_SCROLL_DOWN" scrollnext="OPTIONS_SCROLL">
+						<position x="524" y="278"/>
+						<size width="17" height="16"/>
+						<image>PCK:xcom3/ufodata/icons.pck:xcom3/ufodata/icons.tab:15:ui/menuopt.pal</image>
+						<imagedepressed>PCK:xcom3/ufodata/icons.pck:xcom3/ufodata/icons.tab:16:ui/menuopt.pal</imagedepressed>
+					</graphicbutton>
+				</control>
+				<!-- What the mouse is over -->
+				<graphic>
+					<image>city/menu-hr.png</image>
+					<imageposition>stretch</imageposition>
+					<position x="24" y="400"/>
+					<size width="540" height="1"/>
+				</graphic>
+				<label id="DESCRIPTION">
+					<position x="28" y="406"/>
+					<size width="416" height="44"/>
+					<alignment horizontal="left" vertical="top"/>
+					<font>smalfont</font>
 				</label>
-				<graphic>
-					<image>city/menu-hr.png</image>
-					<position x="30" y="288"/>
-					<size width="280" height="1"/>
-					<alignment horizontal="centre"/>
-				</graphic>
-				<graphic>
-					<image>city/menu-hr.png</image>
-					<position x="280" y="288"/>
-					<size width="280" height="1"/>
-					<alignment horizontal="centre"/>
-				</graphic>
-				<!-- Left side -->
-				<checkbox id="DEBUGVIS_TOGGLE">
-					<position x="40" y="316"/>
-					<size width="270" height="16"/>
-					<image>BUTTON_CHECKBOX_FALSE</image>
-					<imagechecked>BUTTON_CHECKBOX_TRUE</imagechecked>
-					<label text="Show debug menu">
-						<position x="24" y="0"/>
-						<font>smalfont</font>
-						<size width="270" height="16"/>
-					</label>
-				</checkbox>
-				<checkbox id="SCROLLSOUND_TOGGLE">
-					<position x="40" y="336"/>
-					<size width="250" height="16"/>
-					<image>BUTTON_CHECKBOX_FALSE</image>
-					<imagechecked>BUTTON_CHECKBOX_TRUE</imagechecked>
-					<label text="Disable scrolling sounds">
-						<position x="24" y="0"/>
-						<font>smalfont</font>
-						<size width="250" height="16"/>
-					</label>
-				</checkbox>
-				<checkbox id="MOREICONS_TOGGLE">
-					<position x="40" y="356"/>
-					<size width="250" height="16"/>
-					<image>BUTTON_CHECKBOX_FALSE</image>
-					<imagechecked>BUTTON_CHECKBOX_TRUE</imagechecked>
-					<label text="Display additional unit icons (fatal, psi)">
-						<position x="24" y="0"/>
-						<font>smalfont</font>
-						<size width="250" height="16"/>
-					</label>
-				</checkbox>
-				<checkbox id="ADVINVENTORY_TOGGLE">
-					<position x="40" y="376"/>
-					<size width="250" height="16"/>
-					<image>BUTTON_CHECKBOX_FALSE</image>
-					<imagechecked>BUTTON_CHECKBOX_TRUE</imagechecked>
-					<label text="Allow unloading clips and quick equip">
-						<position x="24" y="0"/>
-						<font>smalfont</font>
-						<size width="250" height="16"/>
-					</label>
-				</checkbox>
-				<checkbox id="TEMPLATES_TOGGLE">
-					<position x="40" y="396"/>
-					<size width="250" height="16"/>
-					<image>BUTTON_CHECKBOX_FALSE</image>
-					<imagechecked>BUTTON_CHECKBOX_TRUE</imagechecked>
-					<label text="Enable agent equipment templates">
-						<position x="24" y="0"/>
-						<font>smalfont</font>
-						<size width="250" height="16"/>
-					</label>
-				</checkbox>
-				<checkbox id="SEEDRNG_TOGGLE">
-					<position x="40" y="416"/>
-					<size width="250" height="16"/>
-					<image>BUTTON_CHECKBOX_FALSE</image>
-					<imagechecked>BUTTON_CHECKBOX_TRUE</imagechecked>
-					<label text="Seed RNG on game start">
-						<position x="24" y="0"/>
-						<font>smalfont</font>
-						<size width="250" height="16"/>
-					</label>
-				</checkbox>
-				<!-- Right side -->
-				<textbutton text="Reset to defaults" id="BUTTON_RESET_DEFAULTS">
-					<tooltip text="Set the options on this screen back to their defaults, which follow the original game" font="smallset"/>
+				<textbutton text="Reset page" id="BUTTON_RESET_DEFAULTS">
 					<font>smalfont</font>
-					<position x="311" y="420"/>
-					<size width="140" height="28"/>
+					<position x="454" y="412"/>
+					<size width="110" height="28"/>
 				</textbutton>
-				<checkbox id="MOUSEGRAB_TOGGLE">
-					<position x="311" y="316"/>
-					<size width="270" height="16"/>
-					<image>BUTTON_CHECKBOX_FALSE</image>
-					<imagechecked>BUTTON_CHECKBOX_TRUE</imagechecked>
-					<label text="Toggle mouse grab">
-						<position x="24" y="0"/>
-						<font>smalfont</font>
-						<size width="270" height="16"/>
-					</label>
-				</checkbox>
-				<checkbox id="FULLSCREEN_TOGGLE">
-					<tooltip text="Fill the screen (SDL_GPU renderer: at once; others: after a restart)" font="smallset"/>
-					<position x="311" y="336"/>
-					<size width="270" height="16"/>
-					<image>BUTTON_CHECKBOX_FALSE</image>
-					<imagechecked>BUTTON_CHECKBOX_TRUE</imagechecked>
-					<label text="Full screen">
-						<position x="24" y="0"/>
-						<font>smalfont</font>
-						<size width="270" height="16"/>
-					</label>
-				</checkbox>
-				<checkbox id="INTEGERSCALE_TOGGLE">
-					<tooltip text="Scale the picture by whole numbers only, with black bars round it (SDL_GPU renderer)" font="smallset"/>
-					<position x="311" y="356"/>
-					<size width="270" height="16"/>
-					<image>BUTTON_CHECKBOX_FALSE</image>
-					<imagechecked>BUTTON_CHECKBOX_TRUE</imagechecked>
-					<label text="Whole-number scaling">
-						<position x="24" y="0"/>
-						<font>smalfont</font>
-						<size width="270" height="16"/>
-					</label>
-				</checkbox>
-				<checkbox id="HIGHDPI_TOGGLE">
-					<tooltip text="Use the screen's full pixel density, as on Retina screens (SDL_GPU renderer; after a restart)" font="smallset"/>
-					<position x="311" y="376"/>
-					<size width="270" height="16"/>
-					<image>BUTTON_CHECKBOX_FALSE</image>
-					<imagechecked>BUTTON_CHECKBOX_TRUE</imagechecked>
-					<label text="Full pixel density (after a restart)">
-						<position x="24" y="0"/>
-						<font>smalfont</font>
-						<size width="270" height="16"/>
-					</label>
-				</checkbox>
-				<textbutton text="Scale filter: linear" id="BUTTON_SCALE_FILTER">
-					<tooltip text="How the picture is scaled into the window: linear (smooth), nearest (blocky), sharp (whole pixels, smooth edges) or scanlines (sharp, with dark lines as on an old monitor, at twice the size or more). SDL_GPU renderer" font="smallset"/>
-					<font>smalfont</font>
-					<position x="311" y="396"/>
-					<size width="150" height="20"/>
-				</textbutton>
-				<textbutton text="Scale: 1x" id="BUTTON_SCALE">
-					<tooltip text="How many screen pixels each of the game's pixels takes: auto (as a 1280 wide window), 1x, 1.5x, 2x or 3x; the game keeps at least 640x480 (SDL_GPU renderer: at once; others: after a restart)" font="smallset"/>
-					<font>smalfont</font>
-					<position x="465" y="396"/>
-					<size width="110" height="20"/>
-				</textbutton>
-				<label id="CITYLIST_NAME">
-					<position x="305" y="70"/>
-					<font>smalfont</font>
-					<size width="270" height="16"/>
-					<alignment horizontal="centre" vertical="centre"/>
-				</label>
-				<graphic>
-					<image>city/menu-hr.png</image>
-					<position x="315" y="88"/>
-					<size width="245" height="1"/>
-				</graphic>
-				<scroll id="CITY_NOTIFICATIONS_SCROLL">
-					<position x="550" y="116"/>
-					<size width="16" height="131"/>
-				</scroll>
-				<listbox id="CITY_NOTIFICATIONS_LIST" scrollbarid="CITY_NOTIFICATIONS_SCROLL">
-					<position x="311" y="96"/>
-					<size width="240" height="170"/>
-					<item size="16" spacing="4"/>
-					<hovercolour r="255" g="255" b="255" a="0"/>
-					<selcolour r="255" g="255" b="255" a="0"/>
-				</listbox>
-				<graphicbutton id="CITY_NOTIFICATIONS_SCROLL_UP" scrollprev="CITY_NOTIFICATIONS_SCROLL">
-					<tooltip text="Scroll Up" font="smallset"/>
-					<position x="550" y="96"/>
-					<size width="17" height="16"/>
-					<image>PCK:xcom3/ufodata/icons.pck:xcom3/ufodata/icons.tab:13:ui/menuopt.pal</image>
-					<imagedepressed>PCK:xcom3/ufodata/icons.pck:xcom3/ufodata/icons.tab:14:ui/menuopt.pal</imagedepressed>
-				</graphicbutton>
-				<graphicbutton id="CITY_NOTIFICATIONS_SCROLL_DOWN" scrollnext="CITY_NOTIFICATIONS_SCROLL">
-					<tooltip text="Scroll Down" font="smallset"/>
-					<position x="550" y="250"/>
-					<size width="17" height="16"/>
-					<image>PCK:xcom3/ufodata/icons.pck:xcom3/ufodata/icons.tab:15:ui/menuopt.pal</image>
-					<imagedepressed>PCK:xcom3/ufodata/icons.pck:xcom3/ufodata/icons.tab:16:ui/menuopt.pal</imagedepressed>
-				</graphicbutton>
-				<label id="BATTLELIST_NAME">
-					<position x="30" y="70"/>
-					<font>smalfont</font>
-					<size width="270" height="16"/>
-					<alignment horizontal="centre" vertical="centre"/>
-				</label>
-				<graphic>
-					<image>city/menu-hr.png</image>
-					<position x="46" y="88"/>
-					<size width="245" height="1"/>
-				</graphic>
-				<scroll id="BATTLE_NOTIFICATIONS_SCROLL">
-					<position x="280" y="116"/>
-					<size width="16" height="131"/>
-				</scroll>
-				<listbox id="BATTLE_NOTIFICATIONS_LIST" scrollbarid="BATTLE_NOTIFICATIONS_SCROLL">
-					<position x="40" y="96"/>
-					<size width="240" height="170"/>
-					<item size="16" spacing="4"/>
-					<hovercolour r="255" g="255" b="255" a="0"/>
-					<selcolour r="255" g="255" b="255" a="0"/>
-				</listbox>
-				<graphicbutton id="BATTLE_NOTIFICATIONS_SCROLL_UP" scrollprev="BATTLE_NOTIFICATIONS_SCROLL">
-					<tooltip text="Scroll Up" font="smallset"/>
-					<position x="280" y="96"/>
-					<size width="17" height="16"/>
-					<image>PCK:xcom3/ufodata/icons.pck:xcom3/ufodata/icons.tab:13:ui/menuopt.pal</image>
-					<imagedepressed>PCK:xcom3/ufodata/icons.pck:xcom3/ufodata/icons.tab:14:ui/menuopt.pal</imagedepressed>
-				</graphicbutton>
-				<graphicbutton id="BATTLE_NOTIFICATIONS_SCROLL_DOWN" scrollnext="BATTLE_NOTIFICATIONS_SCROLL">
-					<tooltip text="Scroll Down" font="smallset"/>
-					<position x="280" y="250"/>
-					<size width="17" height="16"/>
-					<image>PCK:xcom3/ufodata/icons.pck:xcom3/ufodata/icons.tab:15:ui/menuopt.pal</image>
-					<imagedepressed>PCK:xcom3/ufodata/icons.pck:xcom3/ufodata/icons.tab:16:ui/menuopt.pal</imagedepressed>
-				</graphicbutton>
 			</graphic>
 		</style>
 	</form>

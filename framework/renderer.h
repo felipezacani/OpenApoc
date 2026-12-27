@@ -66,10 +66,14 @@ class Renderer
 		SharpBilinear,
 		// Sharp bilinear with the lower half of each row darkened, like a CRT's scanlines
 		Scanlines,
+		// Rows drawn as beams through an aperture grille, like a CRT
+		Crt,
+		// The frame doubled by the Scale2x rules, then shown with whole pixels
+		Scale2x,
 	};
 	// Draws the frame at displaySize from now on (the default surface becomes that size) and
-	// scales it into the window when presenting. False if the renderer can't (the OpenGL
-	// renderers): the frame is then scaled through a surface.
+	// scales it into the window when presenting. False if the renderer can't: the frame is then
+	// scaled through a surface.
 	virtual bool presentScaled(Vec2<int> displaySize, PresentFilter filter, bool integerScale)
 	{
 		std::ignore = displaySize;

@@ -235,7 +235,8 @@ foreach(SRC ${OG_TESTS})
 	target_link_libraries(${TEST} OpenApoc_Library OpenApoc_Framework
 			OpenApoc_GameState)
 	# The tests of screen drawing need the game UI
-	if ("${TEST}" STREQUAL "test_og_base_minimap" OR "${TEST}" STREQUAL "test_og_review_briefing")
+	if ("${TEST}" STREQUAL "test_og_base_minimap" OR "${TEST}" STREQUAL "test_og_review_briefing" OR
+			"${TEST}" STREQUAL "test_og_battle_midnight")
 		target_link_libraries(${TEST} OpenApoc_GameUI)
 	endif()
 	target_compile_definitions(${TEST} PRIVATE -DUNIT_TEST)
@@ -247,9 +248,9 @@ endforeach()
 
 # Renderer conformance (doc/sdl-gpu-renderer-plan.md, section 4). Both programs are always built.
 # Their tests open a window and need a GPU or a software driver, so they are only registered when
-# OPENAPOC_GPU_TESTS is on; they carry the label "gpu". Each renderer in
-# OPENAPOC_GPU_TEST_RENDERERS draws the cases, and every one other than the reference is compared
-# with the reference, allowing only the differences listed in render_known_differences.txt.
+# OPENAPOC_GPU_TESTS is on; they carry the label "gpu". The SDL_GPU renderer draws the cases with
+# its debug checks on, and a validation message fails the test. test_render_compare compares two
+# folders of pictures, for example from two builds.
 add_executable(test_render_conformance test_render_conformance.cpp)
 target_link_libraries(test_render_conformance OpenApoc_Library OpenApoc_Framework)
 target_compile_definitions(test_render_conformance PRIVATE -DUNIT_TEST)
@@ -262,95 +263,44 @@ target_link_libraries(test_render_compare OpenApoc_LibLodepng)
 target_include_directories(test_render_compare PRIVATE ${CMAKE_SOURCE_DIR})
 
 option(OPENAPOC_GPU_TESTS "Register the renderer tests, which need a display" OFF)
-set(OPENAPOC_GPU_TEST_REFERENCE "GLES_3_0" CACHE STRING "Renderer the others are compared with")
-set(OPENAPOC_GPU_TEST_RENDERERS "GLES_3_0;GL_2_0;SDL_GPU" CACHE STRING
-		"Renderers the GPU tests run")
 # SDL_GPU runs in debug mode (Vulkan validation layer, Metal checks), and a validation message fails
 # the test even though the program carries on
 set(RENDER_TEST_ENVIRONMENT "SDL_ASSERT=abort;OPENAPOC_GPU_DEBUG=1")
 set(RENDER_TEST_FAILURE "Validation Error|VUID-")
+set(RENDER_TEST_OPTIONS --Framework.Renderers=SDL_GPU --Framework.CD=${CD_PATH}
+		--Framework.Data=${CMAKE_SOURCE_DIR}/data --Framework.Screen.Width=1280
+		--Framework.Screen.Height=720 --Framework.Screen.Mode=windowed
+		--Framework.Screen.AutoScale=0 --Framework.Audio.Mute=1 --Logger.dialogLevel=0)
 if (OPENAPOC_GPU_TESTS)
-	foreach(RENDERER ${OPENAPOC_GPU_TEST_RENDERERS})
-		set(OUT ${CMAKE_BINARY_DIR}/render/conformance/${RENDERER})
-		file(MAKE_DIRECTORY ${OUT})
-		add_test(NAME render_conformance_${RENDERER} COMMAND test_render_conformance ${OUT}
-				--Framework.Renderers=${RENDERER} --Framework.CD=${CD_PATH}
-				--Framework.Data=${CMAKE_SOURCE_DIR}/data --Config.File=${OUT}/settings.conf
-				--Framework.Screen.Width=1280 --Framework.Screen.Height=720
-				--Framework.Screen.Mode=windowed --Framework.Screen.ScaleX=100
-				--Framework.Screen.ScaleY=100 --Framework.Screen.AutoScale=0
-				--Framework.Audio.Mute=1 --Logger.dialogLevel=0)
-		# Errors go to the log only: no dialog may wait for a click, and an SDL assertion fails
-		# the test instead of asking
-		set_tests_properties(render_conformance_${RENDERER} PROPERTIES LABELS gpu
-				FIXTURES_SETUP render_${RENDERER} ENVIRONMENT "${RENDER_TEST_ENVIRONMENT}"
-				FAIL_REGULAR_EXPRESSION "${RENDER_TEST_FAILURE}")
-	endforeach()
-	foreach(RENDERER ${OPENAPOC_GPU_TEST_RENDERERS})
-		if (NOT "${RENDERER}" STREQUAL "${OPENAPOC_GPU_TEST_REFERENCE}")
-			add_test(NAME render_compare_${RENDERER} COMMAND test_render_compare
-					${CMAKE_BINARY_DIR}/render/conformance/${OPENAPOC_GPU_TEST_REFERENCE}
-					${CMAKE_BINARY_DIR}/render/conformance/${RENDERER}
-					--allow ${CMAKE_CURRENT_SOURCE_DIR}/render_known_differences.txt
-					--pair ${RENDERER}:${OPENAPOC_GPU_TEST_REFERENCE})
-			set_tests_properties(render_compare_${RENDERER} PROPERTIES LABELS gpu
-					FIXTURES_REQUIRED "render_${RENDERER};render_${OPENAPOC_GPU_TEST_REFERENCE}")
-		endif()
-	endforeach()
+	set(OUT ${CMAKE_BINARY_DIR}/render/conformance)
+	file(MAKE_DIRECTORY ${OUT})
+	# Errors go to the log only: no dialog may wait for a click, and an SDL assertion fails the
+	# test instead of asking
+	add_test(NAME render_conformance COMMAND test_render_conformance ${OUT} ${RENDER_TEST_OPTIONS}
+			--Config.File=${OUT}/settings.conf --Framework.Screen.ScaleX=100
+			--Framework.Screen.ScaleY=100)
+	set_tests_properties(render_conformance PROPERTIES LABELS gpu
+			ENVIRONMENT "${RENDER_TEST_ENVIRONMENT}" FAIL_REGULAR_EXPRESSION "${RENDER_TEST_FAILURE}")
 endif()
 
-# The scene captures need the full CD and the extracted mods, which CI's minimal CD lacks. Scenes
-# are only comparable between renderers on the same platform: the game's own random numbers come
-# out differently with another C++ library.
+# The scene captures need the full CD and the extracted mods, which CI's minimal CD lacks
 option(OPENAPOC_GPU_SCENE_TESTS "Register the renderer scene tests (needs the full CD)" OFF)
 if (OPENAPOC_GPU_TESTS AND OPENAPOC_GPU_SCENE_TESTS)
-	foreach(RENDERER ${OPENAPOC_GPU_TEST_RENDERERS})
-		set(OUT ${CMAKE_BINARY_DIR}/render/scenes/${RENDERER})
-		file(MAKE_DIRECTORY ${OUT})
-		add_test(NAME render_scenes_${RENDERER} COMMAND test_render_scenes ${OUT}
-				--Framework.Renderers=${RENDERER} --Framework.CD=${CD_PATH}
-				--Framework.Data=${CMAKE_SOURCE_DIR}/data --Game.ModPath=${CMAKE_SOURCE_DIR}/data/mods
-				--Config.File=${OUT}/settings.conf --Framework.Screen.Width=1280
-				--Framework.Screen.Height=720 --Framework.Screen.Mode=windowed
-				--Framework.Screen.ScaleX=100 --Framework.Screen.ScaleY=100
-				--Framework.Screen.AutoScale=0 --Framework.Audio.Mute=1 --Logger.dialogLevel=0
-				--OpenApoc.NewFeature.SeedRng=0)
-		set_tests_properties(render_scenes_${RENDERER} PROPERTIES LABELS gpu
-				FIXTURES_SETUP render_scenes_${RENDERER} ENVIRONMENT "${RENDER_TEST_ENVIRONMENT}"
-				FAIL_REGULAR_EXPRESSION "${RENDER_TEST_FAILURE}")
-		# A 75% display scale sends the whole frame through the linear scale pass
-		set(OUT ${CMAKE_BINARY_DIR}/render/scenes_scaled/${RENDERER})
-		file(MAKE_DIRECTORY ${OUT})
-		add_test(NAME render_scenes_scaled_${RENDERER} COMMAND test_render_scenes ${OUT}
-				main_menu,city --Framework.Renderers=${RENDERER} --Framework.CD=${CD_PATH}
-				--Framework.Data=${CMAKE_SOURCE_DIR}/data --Game.ModPath=${CMAKE_SOURCE_DIR}/data/mods
-				--Config.File=${OUT}/settings.conf --Framework.Screen.Width=1280
-				--Framework.Screen.Height=720 --Framework.Screen.Mode=windowed
-				--Framework.Screen.ScaleX=75 --Framework.Screen.ScaleY=75
-				--Framework.Screen.AutoScale=0 --Framework.Audio.Mute=1 --Logger.dialogLevel=0
-				--OpenApoc.NewFeature.SeedRng=0)
-		set_tests_properties(render_scenes_scaled_${RENDERER} PROPERTIES LABELS gpu
-				FIXTURES_SETUP render_scenes_${RENDERER} ENVIRONMENT "${RENDER_TEST_ENVIRONMENT}"
-				FAIL_REGULAR_EXPRESSION "${RENDER_TEST_FAILURE}")
-	endforeach()
-	foreach(RENDERER ${OPENAPOC_GPU_TEST_RENDERERS})
-		if (NOT "${RENDERER}" STREQUAL "${OPENAPOC_GPU_TEST_REFERENCE}")
-			add_test(NAME render_scenes_compare_${RENDERER} COMMAND test_render_compare
-					${CMAKE_BINARY_DIR}/render/scenes/${OPENAPOC_GPU_TEST_REFERENCE}
-					${CMAKE_BINARY_DIR}/render/scenes/${RENDERER} --ignore-alpha
-					--allow ${CMAKE_CURRENT_SOURCE_DIR}/render_known_differences.txt
-					--pair ${RENDERER}:${OPENAPOC_GPU_TEST_REFERENCE})
-			set_tests_properties(render_scenes_compare_${RENDERER} PROPERTIES LABELS gpu
-					FIXTURES_REQUIRED
-					"render_scenes_${RENDERER};render_scenes_${OPENAPOC_GPU_TEST_REFERENCE}")
-			add_test(NAME render_scenes_scaled_compare_${RENDERER} COMMAND test_render_compare
-					${CMAKE_BINARY_DIR}/render/scenes_scaled/${OPENAPOC_GPU_TEST_REFERENCE}
-					${CMAKE_BINARY_DIR}/render/scenes_scaled/${RENDERER} --ignore-alpha
-					--allow ${CMAKE_CURRENT_SOURCE_DIR}/render_known_differences.txt
-					--pair ${RENDERER}:${OPENAPOC_GPU_TEST_REFERENCE})
-			set_tests_properties(render_scenes_scaled_compare_${RENDERER} PROPERTIES LABELS gpu
-					FIXTURES_REQUIRED
-					"render_scenes_${RENDERER};render_scenes_${OPENAPOC_GPU_TEST_REFERENCE}")
-		endif()
-	endforeach()
+	set(OUT ${CMAKE_BINARY_DIR}/render/scenes)
+	file(MAKE_DIRECTORY ${OUT})
+	add_test(NAME render_scenes COMMAND test_render_scenes ${OUT} ${RENDER_TEST_OPTIONS}
+			--Game.ModPath=${CMAKE_SOURCE_DIR}/data/mods --Config.File=${OUT}/settings.conf
+			--Framework.Screen.ScaleX=100 --Framework.Screen.ScaleY=100
+			--OpenApoc.NewFeature.SeedRng=0)
+	set_tests_properties(render_scenes PROPERTIES LABELS gpu
+			ENVIRONMENT "${RENDER_TEST_ENVIRONMENT}" FAIL_REGULAR_EXPRESSION "${RENDER_TEST_FAILURE}")
+	# A 75% display scale draws a smaller frame, scaled up when presented
+	set(OUT ${CMAKE_BINARY_DIR}/render/scenes_scaled)
+	file(MAKE_DIRECTORY ${OUT})
+	add_test(NAME render_scenes_scaled COMMAND test_render_scenes ${OUT} main_menu,city
+			${RENDER_TEST_OPTIONS} --Game.ModPath=${CMAKE_SOURCE_DIR}/data/mods
+			--Config.File=${OUT}/settings.conf --Framework.Screen.ScaleX=75
+			--Framework.Screen.ScaleY=75 --OpenApoc.NewFeature.SeedRng=0)
+	set_tests_properties(render_scenes_scaled PROPERTIES LABELS gpu
+			ENVIRONMENT "${RENDER_TEST_ENVIRONMENT}" FAIL_REGULAR_EXPRESSION "${RENDER_TEST_FAILURE}")
 endif()

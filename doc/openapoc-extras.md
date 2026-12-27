@@ -20,13 +20,13 @@ only in the fork-only `ATVUFOMission` and in options that are not about play).
   whose default changed to the original's are reset (unless given on the command line), the file
   is marked with `Framework.SettingsVersion = 1`, and the main menu says how many were turned off
   (the list goes to the log). Options turned back on after that stay on (`Options::upgradeSettings`,
-  test_og_settings_upgrade). **Reset to defaults** in More Options still resets every option on
-  that screen, but not the mouse grab. The settings file is `settings.conf`, by default in
+  test_og_settings_upgrade). **Reset page** in More Options puts the options of the page shown back
+  to their defaults; on the Cityscape and Battlescape pages that is the original's rules. The settings file is `settings.conf`, by default in
   OpenApoc's preferences folder, for example `~/Library/Application Support/OpenApoc/OpenApoc/` on
   macOS, `~/.local/share/OpenApoc/OpenApoc/` on Linux, `%APPDATA%\OpenApoc\OpenApoc\` on Windows;
   next to the program when a `portable.txt` file is there.
 - The button replaced the "vanilla mode" switch that was planned in `moreoptions.cpp` (a TODO with
-  an unused list): with the original's rules as the defaults, resetting to the defaults is the
+  an unused list): with the original's rules as the defaults, resetting the rule pages is the
   vanilla mode.
 - The rule for the defaults: an option that changes the rules defaults to what the original does.
   An option that only helps the player see or order things (more information on screen, extra
@@ -612,15 +612,25 @@ interpolation, would tie the game's speed to the display's rate, which SDL can m
 
 Display options of the `SDL_GPU` renderer, all off by default (the original draws a fixed 640x480
 screen; [renderers.md](renderers.md), "Scaling"): `Framework.Screen.ScaleFilter` (`linear`, the
-default, as before; `nearest`; `sharp`, whole pixels blended only where two meet; `scanlines`),
-`Framework.Screen.IntegerScale` (whole-number scaling with black bars) and
-`Framework.Screen.HighDPI` (the display's full pixel density). With `SDL_GPU` the window can
-also be resized, and full screen and the scale change while the game runs; all of these are on
-the More Options screen.
+default, as before; `nearest`; `sharp`, whole pixels blended only where two meet; `scanlines`;
+`crt`; `scale2x`), `Framework.Screen.IntegerScale` (whole-number scaling with black bars) and
+`Framework.Screen.HighDPI` (the display's full pixel density). The window can also be resized,
+and full screen and the scale change while the game runs; all of these are on the Display page
+of More Options.
+
+The More Options screen (OpenApoc's own; since 2026-12-26) has five pages chosen by tabs:
+Display, Interface (screens, sounds and controls that leave the rules alone), Cityscape and
+Battlescape (rules, under headings), and Debug. Each option has a short name; the line at the
+bottom gives its full description while the mouse is over it. Choices of one value (screen
+mode, scale, filter) are rows of buttons of which one is pressed in. Nothing is saved until the
+screen closes; **Reset page** sets the page shown back to its defaults. The original's own Options
+screen is unchanged.
 
 Zoom (OpenApoc extra; the original has none): in the city and in battle, `+` and `-` (or `=`
 and the keypad's), or the mouse wheel, draw the map at 0.5x, 0.75x, 1x, 1.5x, 2x or 3x; the
 screens over it keep their size. In battle the wheel changes the level while
 `OpenApoc.NewFeature.BattlescapeVertScroll` is on (its default), so there Ctrl and the wheel
-zoom. Each view starts at 1x, as the original. Edge scrolling stops when the mouse leaves the
+zoom. The wheel zooms round the point under the mouse, a step at most every 0.15 s (a trackpad
+swipe sends many scroll steps), and the keys round the screen's centre. A game starts at 1x, as the
+original; later city views and battles of the same game keep the last zoom (not saved). Edge scrolling stops when the mouse leaves the
 window or the window loses focus.
