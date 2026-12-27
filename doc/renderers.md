@@ -37,9 +37,11 @@ window when it is presented. These options are all off by default:
   only across the window pixel where two meet; crisp without uneven pixel sizes), `scanlines`
   (sharp, with the lower half of each game pixel row darkened by 40%, like an old monitor; only
   when each row is at least two window pixels high, otherwise sharp), `crt` (each row drawn as a
-  beam, brightest in its middle and wider where the picture is brighter, through red, green and
-  blue window pixel columns once a game pixel is three window pixels wide; needs rows three
-  window pixels high, and is `scanlines` at two) or `scale2x` (the frame doubled by the published
+  beam, soft from side to side, brightest in its middle and wider where the picture is brighter,
+  so bright rows glow into the gaps; the two nearest rows add up in linear light and the screen's
+  edges are a little darker; needs rows three window pixels high, and is `scanlines` at two. A
+  first version had an aperture grille of red, green and blue window pixel columns, which looked
+  like a low-resolution LCD rather than a tube, so it was dropped) or `scale2x` (the frame doubled by the published
   Scale2x rules, which round the stair-step edges of pixel art: a quarter of a pixel takes a
   neighbour's colour where the two neighbours meeting at its corner match and the two across
   from them differ; at twice the size or more, otherwise sharp). A frame shown at its own size

@@ -241,8 +241,8 @@ const std::array<FilterChoice, 6> FILTERS = {{
     {"FILTER_SCANLINES", "scanlines",
      "Sharp, with every other line darkened like an old monitor (at twice the size or more)."},
     {"FILTER_CRT", "crt",
-     "An old monitor's glowing lines and coloured stripes (at three times the size or more; "
-     "scanlines at twice)."},
+     "A picture tube's soft, glowing lines (at three times the size or more; scanlines at "
+     "twice)."},
     {"FILTER_SCALE2X", "scale2x",
      "Smooths the stair-step edges of the pixel art (at twice the size or more)."},
 }};

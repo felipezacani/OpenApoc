@@ -11,6 +11,7 @@
 #include "game/state/gamestate.h"
 #include "game/state/shared/organisation.h"
 #include <limits>
+#include <map>
 
 namespace OpenApoc
 {
@@ -29,6 +30,29 @@ std::list<multiplierDescriptor> multiplierDescriptors{
     {"DAMAGE_RECEIVED_MULT", 0.0f, 5.0f, "OpenApoc.Cheat.DamageReceivedMultiplier"},
     {"HOSTILES_MULT", 0.5f, 3.0f, "OpenApoc.Cheat.HostilesMultiplier"},
     {"STAT_GROWTH_MULT", 0.0f, 99.5f, "OpenApoc.Cheat.StatGrowthMultiplier"}};
+
+// What the controls under the mouse are described as, by name (the nearest named one wins)
+const std::map<UString, UString> descriptions{
+    {"ROW_DAMAGE_INFLICTED", "Damage that X-COM's agents and craft deal, as a share of normal."},
+    {"ROW_DAMAGE_RECEIVED", "Damage that X-COM's agents and craft take, as a share of normal."},
+    {"ROW_HOSTILES", "How many aliens a battle starts with, as a share of normal."},
+    {"CHECKBOX_INFINITE_AMMO", "Weapons of X-COM's agents and craft never run out of ammo."},
+    {"ROW_STAT_GROWTH", "How fast agents' stats grow in training, as a share of normal."},
+    {"ROW_FUNDS", "Adds the amount on the slider, in thousands, to X-COM's funds (or takes it "
+                  "away)."},
+    {"BUTTON_GIVE_ALL_RESEARCH", "Finishes every research topic at once."},
+    {"BUTTON_ORGS_FRIENDLY", "Every organisation becomes allied with X-COM."},
+    {"BUTTON_ORGS_HOSTILE", "Every organisation becomes hostile to X-COM."},
+    {"BUTTON_ORGS_UTOPIA", "Every organisation becomes allied with every other one."},
+    {"BUTTON_ORGS_CHAOS", "Every organisation becomes hostile to every other one."},
+    {"ROW_SKIP", "Moves the clock forward a day or a week."},
+    {"ROW_END_OF", "Sets the clock to the last second of the day, week or month, so what comes at "
+                   "its end happens next."},
+    {"BUTTON_RESET", "Puts the settings on the left back to normal: every share at 100% and "
+                     "infinite ammo off."},
+};
+const UString HINT = "Settings on the left are kept until changed; buttons on the right change the "
+                     "game at once. Point at one to see what it does.";
 } // namespace
 
 CheatOptions::CheatOptions(sp<GameState> state)
@@ -53,6 +77,8 @@ float CheatOptions::scaleScrollbarToMultiplier(int scrollbarValue, float multMin
 }
 void CheatOptions::begin()
 {
+	menuform->findControlTyped<Label>("DESCRIPTION")->WordWrap = true;
+	menuform->findControlTyped<Label>("DESCRIPTION")->setText(HINT);
 	menuform->findControlTyped<Label>("TEXT_FUNDS")->setText(state->getPlayerBalance());
 	menuform->findControlTyped<CheckBox>("CHECKBOX_INFINITE_AMMO")
 	    ->setChecked(config().getBool("OpenApoc.Cheat.InfiniteAmmo"));
@@ -110,12 +136,38 @@ void CheatOptions::eventOccurred(Event *e)
 			return;
 		}
 	}
+	if (e->type() == EVENT_FORM_INTERACTION && e->forms().EventFlag == FormEventType::MouseMove)
+	{
+		UString text = HINT;
+		for (auto c = e->forms().RaisedBy; c; c = c->getParent())
+		{
+			const auto description = descriptions.find(c->Name);
+			if (description != descriptions.end())
+			{
+				text = description->second;
+				break;
+			}
+		}
+		menuform->findControlTyped<Label>("DESCRIPTION")->setText(text);
+		return;
+	}
 	if (e->type() == EVENT_FORM_INTERACTION && e->forms().EventFlag == FormEventType::ButtonClick)
 	{
 		if (e->forms().RaisedBy->Name == "BUTTON_OK")
 		{
 			fw().stageQueueCommand({StageCmd::Command::POP});
 			return;
+		}
+		else if (e->forms().RaisedBy->Name == "BUTTON_RESET")
+		{
+			menuform->findControlTyped<CheckBox>("CHECKBOX_INFINITE_AMMO")->setChecked(false);
+			for (auto &desc : multiplierDescriptors)
+			{
+				auto bar = menuform->findControlTyped<ScrollBar>(desc.controlName);
+				bar->setValue(scaleMultiplierToScrollbar(1.0f, desc.multMin, desc.multMax,
+				                                         bar->getMinimum(), bar->getMaximum()));
+				updateMultiplierText(desc.controlName, desc.multMin, desc.multMax);
+			}
 		}
 		else if (e->forms().RaisedBy->Name == "BUTTON_GIVE_ALL_RESEARCH")
 		{

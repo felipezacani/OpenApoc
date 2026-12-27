@@ -3,10 +3,10 @@
 // The window shows colour only, so alpha is written as 1 (the back buffer's alpha is not opaque).
 // Sharp bilinear keeps each back buffer pixel whole and blends only across the window pixel where
 // two meet; the sampler is then linear. Scanlines are sharp bilinear with the lower half of each
-// back buffer row darkened, blended across one window pixel. CRT draws each row as a beam that is
-// brightest at the row's middle and wider where the picture is brighter, through an aperture
-// grille (red, green and blue window pixel columns) when pixels are three or more window pixels
-// wide. Scale2x doubles the frame by the published Scale2x rules (a quarter of a pixel takes a
+// back buffer row darkened, blended across one window pixel. CRT draws each row as a beam: soft
+// from side to side, brightest at the row's middle and wider where the picture is brighter, so
+// bright rows glow into the gaps and dark ones show clear lines; the two nearest rows' beams add
+// up, in linear light, and the screen's edges are a little darker. Scale2x doubles the frame by the published Scale2x rules (a quarter of a pixel takes a
 // neighbour's colour where the two neighbours that meet at its corner match and the two across
 // from them differ), then shows each quarter as nearest sampling would.
 // All of these are OpenApoc's own, not ports of other shaders. Fragment uniforms are in set 3, as
@@ -51,6 +51,40 @@ vec3 scale2x(vec2 texel)
 	return e;
 }
 
+// One row's colour at x, in linear light: a beam that spreads to the neighbouring pixels
+vec3 beamRow(int row, float x)
+{
+	int first = int(floor(x - 0.5)) - 1;
+	vec3 sum = vec3(0.0);
+	float weights = 0.0;
+	for (int i = 0; i < 4; i++)
+	{
+		float distance = (x - (float(first + i) + 0.5)) / 0.45;
+		float weight = exp(-0.5 * distance * distance);
+		vec3 colour = pixel(ivec2(first + i, row));
+		sum += colour * colour * weight;
+		weights += weight;
+	}
+	return sum / weights;
+}
+
+vec3 crt(vec2 texel)
+{
+	int above = int(floor(texel.y - 0.5));
+	vec3 light = vec3(0.0);
+	for (int i = 0; i < 2; i++)
+	{
+		vec3 colour = beamRow(above + i, texel.x);
+		float brightness = dot(colour, vec3(0.299, 0.587, 0.114));
+		float width = mix(0.24, 0.38, sqrt(brightness));
+		float distance = (texel.y - (float(above + i) + 0.5)) / width;
+		light += colour * exp(-0.5 * distance * distance);
+	}
+	vec2 edge = texcoord * (1.0 - texcoord);
+	light *= 1.3 * pow(edge.x * edge.y * 16.0, 0.08);
+	return sqrt(min(light, vec3(1.0)));
+}
+
 void main()
 {
 	vec2 texel = texcoord * scale.xy;
@@ -69,21 +103,7 @@ void main()
 	}
 	if (mode.x > 2.5)
 	{
-		// The row's colour, at its middle
-		uv.y = (floor(texel.y) + 0.5) / scale.y;
-		vec3 colour = texture(back_buffer, uv).rgb;
-		float brightness = dot(colour, vec3(0.299, 0.587, 0.114));
-		float width = mix(0.28, 0.42, brightness);
-		float distance = (fract(texel.y) - 0.5) / width;
-		colour *= 1.4 * exp(-0.5 * distance * distance);
-		if (scale.z >= 3.0)
-		{
-			int column = int(gl_FragCoord.x) % 3;
-			vec3 grille = vec3(0.8);
-			grille[column] = 1.2;
-			colour *= grille;
-		}
-		out_colour = vec4(min(colour, vec3(1.0)), 1.0);
+		out_colour = vec4(crt(texel), 1.0);
 		return;
 	}
 	vec3 colour = texture(back_buffer, uv).rgb;

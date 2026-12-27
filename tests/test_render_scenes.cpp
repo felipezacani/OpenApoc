@@ -45,6 +45,7 @@
 #include "game/ui/base/vequipscreen.h"
 #include "game/ui/components/controlgenerator.h"
 #include "game/ui/general/aequipscreen.h"
+#include "game/ui/general/cheatoptions.h"
 #include "game/ui/general/loadingscreen.h"
 #include "game/ui/general/mainmenu.h"
 #include "game/ui/general/messagebox.h"
@@ -506,6 +507,15 @@ std::vector<Scene> buildScenes()
 		    auto state = newGame();
 		    show(mksp<CityView>(state));
 		    show(mksp<MoreOptions>(state), StageCmd::Command::PUSH);
+		    updates(5);
+		    return true;
+	    });
+	add("cheat_options",
+	    []()
+	    {
+		    auto state = newGame();
+		    show(mksp<CityView>(state));
+		    show(mksp<CheatOptions>(state), StageCmd::Command::PUSH);
 		    updates(5);
 		    return true;
 	    });

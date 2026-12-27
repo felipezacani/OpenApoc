@@ -1,262 +1,398 @@
 <?xml version="1.0" encoding="UTF-8"?>
+<!-- OpenApoc's cheats (the original has none): settings on the left, kept in the settings file;
+     actions on the right, which change the game at once. The text at the bottom describes what
+     the mouse is over. -->
 <openapoc>
-  <form id="FORM_CHEATOPTIONS">
-    <style minwidth="640" minheight="480">
-      <position x="centre" y="centre"/>
-      <size width="640" height="480"/>
-      <graphic>
-        <image>xcom3/ufodata/fundadj.pcx</image>
-        <position x="0" y="0"/>
-        <size width="640" height="480"/>
-        <label text="CHEATS">
-          <position x="113" y="0"/>
-          <size width="420" height="32"/>
-          <alignment horizontal="centre" vertical="centre"/>
-          <font>bigfont</font>
-        </label>
-        <label id="TEXT_FUNDS">
-          <position x="572" y="9"/>
-          <size width="60" height="14"/>
-          <alignment horizontal="left" vertical="centre"/>
-          <font>smalfont</font>
-        </label>
-        <textbutton text="Give all research" id="BUTTON_GIVE_ALL_RESEARCH">
-          <font>smalfont</font>
-          <position x="290" y="100"/>
-          <size width="140" height="28"/>
-        </textbutton>
-        <textbutton text="Utopia" id="BUTTON_ORGS_UTOPIA">
-          <font>smalfont</font>
-          <position x="290" y="142"/>
-          <size width="140" height="28"/>
-        </textbutton>
-        <textbutton text="All orgs. friendly" id="BUTTON_ORGS_FRIENDLY">
-          <font>smalfont</font>
-          <position x="290" y="170"/>
-          <size width="140" height="28"/>
-        </textbutton>
-        <textbutton text="All orgs. hostile" id="BUTTON_ORGS_HOSTILE">
-          <font>smalfont</font>
-          <position x="290" y="198"/>
-          <size width="140" height="28"/>
-        </textbutton>
-        <textbutton text="Chaos" id="BUTTON_ORGS_CHAOS">
-          <font>smalfont</font>
-          <position x="290" y="226"/>
-          <size width="140" height="28"/>
-        </textbutton>
-        <textbutton text="Go forward 1 day" id="BUTTON_FAST_FORWARD_DAY">
-          <font>smalfont</font>
-          <position x="290" y="254"/>
-          <size width="140" height="28"/>
-        </textbutton>
-        <textbutton text="Go forward 1 week" id="BUTTON_FAST_FORWARD_WEEK">
-          <font>smalfont</font>
-          <position x="290" y="282"/>
-          <size width="140" height="28"/>
-        </textbutton>
-        <textbutton text="Go to end of day" id="BUTTON_SET_TIME_BEFORE_MIDNIGHT">
-          <font>smalfont</font>
-          <position x="290" y="320"/>
-          <size width="140" height="28"/>
-        </textbutton>
-        <textbutton text="Go to end of week" id="BUTTON_FAST_FORWARD_END_WEEK">
-          <font>smalfont</font>
-          <position x="290" y="350"/>
-          <size width="140" height="28"/>
-        </textbutton>
-        <textbutton text="Go to end of month" id="BUTTON_FAST_FORWARD_END_MONTH">
-          <font>smalfont</font>
-          <position x="290" y="380"/>
-          <size width="140" height="28"/>
-        </textbutton>
-        <checkbox id="CHECKBOX_INFINITE_AMMO">
-          <position x="440" y="100"/>
-          <size width="150" height="16"/>
-          <image>BUTTON_CHECKBOX_FALSE</image>
-          <imagechecked>BUTTON_CHECKBOX_TRUE</imagechecked>
-          <label text="Infinite ammo">
-            <position x="24" y="0"/>
-            <font>smalfont</font>
-            <size width="120" height="16"/>
-          </label>
-        </checkbox>
-        <textbutton id="BUTTON_MODIFY_FUNDS" text="Modify funds">
-          <font>smalfont</font>
-          <position x="56" y="102"/>
-          <size width="148" height="20"/>
-        </textbutton>
-        <graphic>
-          <position x="42" y="122"/>
-          <size width="224" height="18"/>
-          <image>PCK:xcom3/ufodata/newbut.pck:xcom3/ufodata/newbut.tab:61:xcom3/ufodata/research.pcx</image>
-          <scroll id="MODIFY_FUNDS">
-            <position x="14" y="2"/>
-            <size width="148" height="15"/>
-            <range min="-999" max="999"/>
-          </scroll>
-          <graphicbutton scrollprev="MODIFY_FUNDS">
-            <position x="0" y="0"/>
-            <size width="16" height="20"/>
-            <image/>
-            <imagedepressed>BUTTON_SLIDER_LEFT_DEPRESSED</imagedepressed>
-          </graphicbutton>
-          <graphicbutton scrollnext="MODIFY_FUNDS">
-            <position x="161" y="0"/>
-            <size width="17" height="20"/>
-            <image/>
-            <imagedepressed>BUTTON_SLIDER_RIGHT_DEPRESSED</imagedepressed>
-          </graphicbutton>
-          <label id="TEXT_MODIFY_FUNDS" text="+0k">
-            <position x="184" y="2"/>
-            <size width="36" height="14"/>
-            <alignment horizontal="centre" vertical="centre"/>
-            <font>smalfont</font>
-          </label>
-        </graphic>
-        <label text="Damage Inflicted">
-          <position x="56" y="166"/>
-          <font>smalfont</font>
-          <size width="148" height="16"/>
-          <alignment horizontal="left" vertical="centre"/>
-        </label>
-        <graphic>
-          <position x="42" y="182"/>
-          <size width="224" height="18"/>
-          <image>PCK:xcom3/ufodata/newbut.pck:xcom3/ufodata/newbut.tab:61:xcom3/ufodata/research.pcx</image>
-          <scroll id="DAMAGE_INFLICTED_MULT">
-            <position x="14" y="2"/>
-            <size width="148" height="15"/>
-            <range min="0" max="50"/>
-          </scroll>
-          <graphicbutton scrollprev="DAMAGE_INFLICTED_MULT">
-            <position x="0" y="0"/>
-            <size width="16" height="20"/>
-            <image/>
-            <imagedepressed>BUTTON_SLIDER_LEFT_DEPRESSED</imagedepressed>
-          </graphicbutton>
-          <graphicbutton scrollnext="DAMAGE_INFLICTED_MULT">
-            <position x="161" y="0"/>
-            <size width="17" height="20"/>
-            <image/>
-            <imagedepressed>BUTTON_SLIDER_RIGHT_DEPRESSED</imagedepressed>
-          </graphicbutton>
-          <label id="TEXT_DAMAGE_INFLICTED_MULT" text="123%">
-            <position x="184" y="2"/>
-            <size width="36" height="14"/>
-            <alignment horizontal="centre" vertical="centre"/>
-            <font>smalfont</font>
-          </label>
-        </graphic>
-        <label text="Damage Received">
-          <position x="56" y="226"/>
-          <font>smalfont</font>
-          <size width="148" height="16"/>
-          <alignment horizontal="left" vertical="centre"/>
-        </label>
-        <graphic>
-          <position x="42" y="242"/>
-          <size width="224" height="18"/>
-          <image>PCK:xcom3/ufodata/newbut.pck:xcom3/ufodata/newbut.tab:61:xcom3/ufodata/research.pcx</image>
-          <scroll id="DAMAGE_RECEIVED_MULT">
-            <position x="14" y="2"/>
-            <size width="148" height="16"/>
-            <range min="0" max="50"/>
-          </scroll>
-          <graphicbutton scrollprev="DAMAGE_RECEIVED_MULT">
-            <position x="0" y="0"/>
-            <size width="16" height="20"/>
-            <image/>
-            <imagedepressed>BUTTON_SLIDER_LEFT_DEPRESSED</imagedepressed>
-          </graphicbutton>
-          <graphicbutton scrollnext="DAMAGE_RECEIVED_MULT">
-            <position x="161" y="0"/>
-            <size width="17" height="20"/>
-            <image/>
-            <imagedepressed>BUTTON_SLIDER_RIGHT_DEPRESSED</imagedepressed>
-          </graphicbutton>
-          <label id="TEXT_DAMAGE_RECEIVED_MULT" text="123%">
-            <position x="184" y="2"/>
-            <size width="36" height="14"/>
-            <alignment horizontal="centre" vertical="centre"/>
-            <font>smalfont</font>
-          </label>
-        </graphic>
-        <label text="Hostiles multiplier">
-          <position x="56" y="286"/>
-          <font>smalfont</font>
-          <size width="148" height="16"/>
-          <alignment horizontal="left" vertical="centre"/>
-        </label>
-        <graphic>
-          <position x="42" y="302"/>
-          <size width="224" height="18"/>
-          <image>PCK:xcom3/ufodata/newbut.pck:xcom3/ufodata/newbut.tab:61:xcom3/ufodata/research.pcx</image>
-          <scroll id="HOSTILES_MULT">
-            <position x="14" y="2"/>
-            <size width="148" height="16"/>
-            <range min="0" max="50"/>
-          </scroll>
-          <graphicbutton id="HOSTILES_MULT_DOWN" scrollprev="HOSTILES_MULT">
-            <position x="0" y="0"/>
-            <size width="16" height="20"/>
-            <image/>
-            <imagedepressed>BUTTON_SLIDER_LEFT_DEPRESSED</imagedepressed>
-          </graphicbutton>
-          <graphicbutton id="HOSTILES_MULT_UP" scrollnext="HOSTILES_MULT">
-            <position x="161" y="0"/>
-            <size width="17" height="20"/>
-            <image/>
-            <imagedepressed>BUTTON_SLIDER_RIGHT_DEPRESSED</imagedepressed>
-          </graphicbutton>
-          <label id="TEXT_HOSTILES_MULT" text="123%">
-            <position x="184" y="2"/>
-            <size width="36" height="14"/>
-            <alignment horizontal="centre" vertical="centre"/>
-            <font>smalfont</font>
-          </label>
-        </graphic>
-        <label text="Agent Stat Growth">
-          <position x="56" y="346"/>
-          <font>smalfont</font>
-          <size width="148" height="16"/>
-          <alignment horizontal="left" vertical="centre"/>
-        </label>
-        <graphic>
-          <position x="42" y="362"/>
-          <size width="224" height="18"/>
-          <image>PCK:xcom3/ufodata/newbut.pck:xcom3/ufodata/newbut.tab:61:xcom3/ufodata/research.pcx</image>
-          <scroll id="STAT_GROWTH_MULT">
-            <position x="14" y="2"/>
-            <size width="148" height="16"/>
-            <range min="0" max="199"/>
-          </scroll>
-          <graphicbutton id="STAT_GROWTH_MULT_DOWN" scrollprev="STAT_GROWTH_MULT">
-            <position x="0" y="0"/>
-            <size width="16" height="20"/>
-            <image/>
-            <imagedepressed>BUTTON_SLIDER_LEFT_DEPRESSED</imagedepressed>
-          </graphicbutton>
-          <graphicbutton id="STAT_GROWTH_MULT_UP" scrollnext="STAT_GROWTH_MULT">
-            <position x="161" y="0"/>
-            <size width="17" height="20"/>
-            <image/>
-            <imagedepressed>BUTTON_SLIDER_RIGHT_DEPRESSED</imagedepressed>
-          </graphicbutton>
-          <label id="TEXT_STAT_GROWTH_MULT" text="123%">
-            <position x="184" y="2"/>
-            <size width="36" height="14"/>
-            <alignment horizontal="centre" vertical="centre"/>
-            <font>smalfont</font>
-          </label>
-        </graphic>
-        <graphicbutton id="BUTTON_OK">
-          <position x="602" y="443"/>
-          <size width="35" height="34"/>
-          <image/>
-          <imagedepressed>BUTTON_OK_DEPRESSED</imagedepressed>
-        </graphicbutton>
-      </graphic>
-    </style>
-  </form>
+	<form id="FORM_CHEATOPTIONS">
+		<style minwidth="640" minheight="480">
+			<position x="centre" y="centre"/>
+			<size width="640" height="480"/>
+			<graphic>
+				<image>xcom3/ufodata/fundadj.pcx</image>
+				<position x="0" y="0"/>
+				<size width="640" height="480"/>
+				<label text="CHEATS">
+					<position x="113" y="0"/>
+					<size width="420" height="32"/>
+					<alignment horizontal="centre" vertical="centre"/>
+					<font>bigfont</font>
+				</label>
+				<label id="TEXT_FUNDS">
+					<position x="572" y="9"/>
+					<size width="60" height="14"/>
+					<alignment horizontal="left" vertical="centre"/>
+					<font>smalfont</font>
+				</label>
+				<graphicbutton id="BUTTON_OK">
+					<position x="602" y="443"/>
+					<size width="35" height="34"/>
+					<image/>
+					<imagedepressed>BUTTON_OK_DEPRESSED</imagedepressed>
+				</graphicbutton>
+				<!-- Settings -->
+				<label text="Combat">
+					<position x="24" y="66"/>
+					<size width="262" height="16"/>
+					<alignment horizontal="left" vertical="centre"/>
+					<font>smalfont</font>
+				</label>
+				<graphic>
+					<image>city/menu-hr.png</image>
+					<imageposition>stretch</imageposition>
+					<position x="24" y="84"/>
+					<size width="262" height="1"/>
+				</graphic>
+				<control id="ROW_DAMAGE_INFLICTED">
+					<position x="24" y="90"/>
+					<size width="262" height="36"/>
+					<label text="Damage dealt by X-COM">
+						<position x="4" y="0"/>
+						<size width="220" height="16"/>
+						<alignment horizontal="left" vertical="centre"/>
+						<font>smalfont</font>
+					</label>
+					<graphic>
+						<position x="0" y="16"/>
+						<size width="224" height="18"/>
+						<image>PCK:xcom3/ufodata/newbut.pck:xcom3/ufodata/newbut.tab:61:xcom3/ufodata/research.pcx</image>
+						<scroll id="DAMAGE_INFLICTED_MULT">
+							<position x="14" y="2"/>
+							<size width="148" height="15"/>
+							<range min="0" max="50"/>
+						</scroll>
+						<graphicbutton scrollprev="DAMAGE_INFLICTED_MULT">
+							<position x="0" y="0"/>
+							<size width="16" height="20"/>
+							<image/>
+							<imagedepressed>BUTTON_SLIDER_LEFT_DEPRESSED</imagedepressed>
+						</graphicbutton>
+						<graphicbutton scrollnext="DAMAGE_INFLICTED_MULT">
+							<position x="161" y="0"/>
+							<size width="17" height="20"/>
+							<image/>
+							<imagedepressed>BUTTON_SLIDER_RIGHT_DEPRESSED</imagedepressed>
+						</graphicbutton>
+						<label id="TEXT_DAMAGE_INFLICTED_MULT" text="100%">
+							<position x="184" y="2"/>
+							<size width="36" height="14"/>
+							<alignment horizontal="centre" vertical="centre"/>
+							<font>smalfont</font>
+						</label>
+					</graphic>
+				</control>
+				<control id="ROW_DAMAGE_RECEIVED">
+					<position x="24" y="130"/>
+					<size width="262" height="36"/>
+					<label text="Damage taken by X-COM">
+						<position x="4" y="0"/>
+						<size width="220" height="16"/>
+						<alignment horizontal="left" vertical="centre"/>
+						<font>smalfont</font>
+					</label>
+					<graphic>
+						<position x="0" y="16"/>
+						<size width="224" height="18"/>
+						<image>PCK:xcom3/ufodata/newbut.pck:xcom3/ufodata/newbut.tab:61:xcom3/ufodata/research.pcx</image>
+						<scroll id="DAMAGE_RECEIVED_MULT">
+							<position x="14" y="2"/>
+							<size width="148" height="15"/>
+							<range min="0" max="50"/>
+						</scroll>
+						<graphicbutton scrollprev="DAMAGE_RECEIVED_MULT">
+							<position x="0" y="0"/>
+							<size width="16" height="20"/>
+							<image/>
+							<imagedepressed>BUTTON_SLIDER_LEFT_DEPRESSED</imagedepressed>
+						</graphicbutton>
+						<graphicbutton scrollnext="DAMAGE_RECEIVED_MULT">
+							<position x="161" y="0"/>
+							<size width="17" height="20"/>
+							<image/>
+							<imagedepressed>BUTTON_SLIDER_RIGHT_DEPRESSED</imagedepressed>
+						</graphicbutton>
+						<label id="TEXT_DAMAGE_RECEIVED_MULT" text="100%">
+							<position x="184" y="2"/>
+							<size width="36" height="14"/>
+							<alignment horizontal="centre" vertical="centre"/>
+							<font>smalfont</font>
+						</label>
+					</graphic>
+				</control>
+				<control id="ROW_HOSTILES">
+					<position x="24" y="170"/>
+					<size width="262" height="36"/>
+					<label text="Aliens in battles">
+						<position x="4" y="0"/>
+						<size width="220" height="16"/>
+						<alignment horizontal="left" vertical="centre"/>
+						<font>smalfont</font>
+					</label>
+					<graphic>
+						<position x="0" y="16"/>
+						<size width="224" height="18"/>
+						<image>PCK:xcom3/ufodata/newbut.pck:xcom3/ufodata/newbut.tab:61:xcom3/ufodata/research.pcx</image>
+						<scroll id="HOSTILES_MULT">
+							<position x="14" y="2"/>
+							<size width="148" height="15"/>
+							<range min="0" max="50"/>
+						</scroll>
+						<graphicbutton scrollprev="HOSTILES_MULT">
+							<position x="0" y="0"/>
+							<size width="16" height="20"/>
+							<image/>
+							<imagedepressed>BUTTON_SLIDER_LEFT_DEPRESSED</imagedepressed>
+						</graphicbutton>
+						<graphicbutton scrollnext="HOSTILES_MULT">
+							<position x="161" y="0"/>
+							<size width="17" height="20"/>
+							<image/>
+							<imagedepressed>BUTTON_SLIDER_RIGHT_DEPRESSED</imagedepressed>
+						</graphicbutton>
+						<label id="TEXT_HOSTILES_MULT" text="100%">
+							<position x="184" y="2"/>
+							<size width="36" height="14"/>
+							<alignment horizontal="centre" vertical="centre"/>
+							<font>smalfont</font>
+						</label>
+					</graphic>
+				</control>
+				<checkbox id="CHECKBOX_INFINITE_AMMO">
+					<position x="28" y="214"/>
+					<size width="240" height="16"/>
+					<image>BUTTON_CHECKBOX_FALSE</image>
+					<imagechecked>BUTTON_CHECKBOX_TRUE</imagechecked>
+					<label text="Infinite ammo">
+						<position x="24" y="0"/>
+						<size width="216" height="16"/>
+						<alignment horizontal="left" vertical="centre"/>
+						<font>smalfont</font>
+					</label>
+				</checkbox>
+				<label text="Agents">
+					<position x="24" y="244"/>
+					<size width="262" height="16"/>
+					<alignment horizontal="left" vertical="centre"/>
+					<font>smalfont</font>
+				</label>
+				<graphic>
+					<image>city/menu-hr.png</image>
+					<imageposition>stretch</imageposition>
+					<position x="24" y="262"/>
+					<size width="262" height="1"/>
+				</graphic>
+				<control id="ROW_STAT_GROWTH">
+					<position x="24" y="268"/>
+					<size width="262" height="36"/>
+					<label text="Stat growth in training">
+						<position x="4" y="0"/>
+						<size width="220" height="16"/>
+						<alignment horizontal="left" vertical="centre"/>
+						<font>smalfont</font>
+					</label>
+					<graphic>
+						<position x="0" y="16"/>
+						<size width="224" height="18"/>
+						<image>PCK:xcom3/ufodata/newbut.pck:xcom3/ufodata/newbut.tab:61:xcom3/ufodata/research.pcx</image>
+						<scroll id="STAT_GROWTH_MULT">
+							<position x="14" y="2"/>
+							<size width="148" height="15"/>
+							<range min="0" max="199"/>
+						</scroll>
+						<graphicbutton scrollprev="STAT_GROWTH_MULT">
+							<position x="0" y="0"/>
+							<size width="16" height="20"/>
+							<image/>
+							<imagedepressed>BUTTON_SLIDER_LEFT_DEPRESSED</imagedepressed>
+						</graphicbutton>
+						<graphicbutton scrollnext="STAT_GROWTH_MULT">
+							<position x="161" y="0"/>
+							<size width="17" height="20"/>
+							<image/>
+							<imagedepressed>BUTTON_SLIDER_RIGHT_DEPRESSED</imagedepressed>
+						</graphicbutton>
+						<label id="TEXT_STAT_GROWTH_MULT" text="100%">
+							<position x="184" y="2"/>
+							<size width="36" height="14"/>
+							<alignment horizontal="centre" vertical="centre"/>
+							<font>smalfont</font>
+						</label>
+					</graphic>
+				</control>
+				<!-- Actions -->
+				<label text="Funds">
+					<position x="302" y="66"/>
+					<size width="262" height="16"/>
+					<alignment horizontal="left" vertical="centre"/>
+					<font>smalfont</font>
+				</label>
+				<graphic>
+					<image>city/menu-hr.png</image>
+					<imageposition>stretch</imageposition>
+					<position x="302" y="84"/>
+					<size width="262" height="1"/>
+				</graphic>
+				<control id="ROW_FUNDS">
+					<position x="302" y="90"/>
+					<size width="262" height="46"/>
+					<graphic>
+						<position x="0" y="0"/>
+						<size width="224" height="18"/>
+						<image>PCK:xcom3/ufodata/newbut.pck:xcom3/ufodata/newbut.tab:61:xcom3/ufodata/research.pcx</image>
+						<scroll id="MODIFY_FUNDS">
+							<position x="14" y="2"/>
+							<size width="148" height="15"/>
+							<range min="-999" max="999"/>
+						</scroll>
+						<graphicbutton scrollprev="MODIFY_FUNDS">
+							<position x="0" y="0"/>
+							<size width="16" height="20"/>
+							<image/>
+							<imagedepressed>BUTTON_SLIDER_LEFT_DEPRESSED</imagedepressed>
+						</graphicbutton>
+						<graphicbutton scrollnext="MODIFY_FUNDS">
+							<position x="161" y="0"/>
+							<size width="17" height="20"/>
+							<image/>
+							<imagedepressed>BUTTON_SLIDER_RIGHT_DEPRESSED</imagedepressed>
+						</graphicbutton>
+						<label id="TEXT_MODIFY_FUNDS" text="+0k">
+							<position x="184" y="2"/>
+							<size width="36" height="14"/>
+							<alignment horizontal="centre" vertical="centre"/>
+							<font>smalfont</font>
+						</label>
+					</graphic>
+					<textbutton text="Add to funds" id="BUTTON_MODIFY_FUNDS">
+						<font>smalfont</font>
+						<position x="4" y="24"/>
+						<size width="120" height="22"/>
+					</textbutton>
+				</control>
+				<label text="Research">
+					<position x="302" y="146"/>
+					<size width="262" height="16"/>
+					<alignment horizontal="left" vertical="centre"/>
+					<font>smalfont</font>
+				</label>
+				<graphic>
+					<image>city/menu-hr.png</image>
+					<imageposition>stretch</imageposition>
+					<position x="302" y="164"/>
+					<size width="262" height="1"/>
+				</graphic>
+				<textbutton text="Complete all research" id="BUTTON_GIVE_ALL_RESEARCH">
+					<font>smalfont</font>
+					<position x="306" y="170"/>
+					<size width="160" height="22"/>
+				</textbutton>
+				<label text="Relations">
+					<position x="302" y="202"/>
+					<size width="262" height="16"/>
+					<alignment horizontal="left" vertical="centre"/>
+					<font>smalfont</font>
+				</label>
+				<graphic>
+					<image>city/menu-hr.png</image>
+					<imageposition>stretch</imageposition>
+					<position x="302" y="220"/>
+					<size width="262" height="1"/>
+				</graphic>
+				<textbutton text="All friendly" id="BUTTON_ORGS_FRIENDLY">
+					<font>smalfont</font>
+					<position x="306" y="226"/>
+					<size width="124" height="22"/>
+				</textbutton>
+				<textbutton text="All hostile" id="BUTTON_ORGS_HOSTILE">
+					<font>smalfont</font>
+					<position x="434" y="226"/>
+					<size width="124" height="22"/>
+				</textbutton>
+				<textbutton text="Utopia" id="BUTTON_ORGS_UTOPIA">
+					<font>smalfont</font>
+					<position x="306" y="252"/>
+					<size width="124" height="22"/>
+				</textbutton>
+				<textbutton text="Chaos" id="BUTTON_ORGS_CHAOS">
+					<font>smalfont</font>
+					<position x="434" y="252"/>
+					<size width="124" height="22"/>
+				</textbutton>
+				<label text="Time">
+					<position x="302" y="284"/>
+					<size width="262" height="16"/>
+					<alignment horizontal="left" vertical="centre"/>
+					<font>smalfont</font>
+				</label>
+				<graphic>
+					<image>city/menu-hr.png</image>
+					<imageposition>stretch</imageposition>
+					<position x="302" y="302"/>
+					<size width="262" height="1"/>
+				</graphic>
+				<control id="ROW_SKIP">
+					<position x="302" y="308"/>
+					<size width="262" height="22"/>
+					<label text="Skip ahead">
+						<position x="4" y="0"/>
+						<size width="88" height="22"/>
+						<alignment horizontal="left" vertical="centre"/>
+						<font>smalfont</font>
+					</label>
+					<textbutton text="1 day" id="BUTTON_FAST_FORWARD_DAY">
+						<font>smalfont</font>
+						<position x="98" y="0"/>
+						<size width="76" height="22"/>
+					</textbutton>
+					<textbutton text="1 week" id="BUTTON_FAST_FORWARD_WEEK">
+						<font>smalfont</font>
+						<position x="178" y="0"/>
+						<size width="76" height="22"/>
+					</textbutton>
+				</control>
+				<control id="ROW_END_OF">
+					<position x="302" y="334"/>
+					<size width="262" height="22"/>
+					<label text="Go to end of">
+						<position x="4" y="0"/>
+						<size width="88" height="22"/>
+						<alignment horizontal="left" vertical="centre"/>
+						<font>smalfont</font>
+					</label>
+					<textbutton text="Day" id="BUTTON_SET_TIME_BEFORE_MIDNIGHT">
+						<font>smalfont</font>
+						<position x="98" y="0"/>
+						<size width="50" height="22"/>
+					</textbutton>
+					<textbutton text="Week" id="BUTTON_FAST_FORWARD_END_WEEK">
+						<font>smalfont</font>
+						<position x="152" y="0"/>
+						<size width="50" height="22"/>
+					</textbutton>
+					<textbutton text="Month" id="BUTTON_FAST_FORWARD_END_MONTH">
+						<font>smalfont</font>
+						<position x="206" y="0"/>
+						<size width="50" height="22"/>
+					</textbutton>
+				</control>
+				<!-- What the mouse is over -->
+				<graphic>
+					<image>city/menu-hr.png</image>
+					<imageposition>stretch</imageposition>
+					<position x="24" y="400"/>
+					<size width="540" height="1"/>
+				</graphic>
+				<label id="DESCRIPTION">
+					<position x="28" y="406"/>
+					<size width="416" height="44"/>
+					<alignment horizontal="left" vertical="top"/>
+					<font>smalfont</font>
+				</label>
+				<textbutton text="Reset settings" id="BUTTON_RESET">
+					<font>smalfont</font>
+					<position x="454" y="412"/>
+					<size width="110" height="28"/>
+				</textbutton>
+			</graphic>
+		</style>
+	</form>
 </openapoc>

@@ -203,9 +203,28 @@ All fixed or settled on 2026-12-25:
 
 ## Not covered
 
-Every UI screen (briefing, squad assignment, debriefing, alerts, weekly screens, the end screens
-and videos), manufacturing, purchases, transfers, a second base, recovering a UFO shot down in
-play, difficulty above 0, and real-time pacing. These need a play test on screen.
+The headless sweep did not cover every UI screen (briefing, squad assignment, debriefing,
+alerts, weekly screens, the end screens and videos), manufacturing, purchases, transfers, a
+second base, recovering a UFO shot down in play, difficulty above 0, or real-time pacing.
+
+Since then (2026-12-26), all but the screens and the pacing have tests:
+
+- Each part of the economy already had its own test against the original's rules:
+  test_og_workshop_storage (manufacturing), test_og_purchase_delivery, test_og_transfers,
+  test_og_base_purchase, and test_og_ufo_intercept and test_crashed_vehicle_recovery (a UFO
+  shot down, its wreck and its recovery).
+- **test_og_second_base** runs them together at a second base with the city running. It buys
+  a site and builds stores, living quarters and a workshop, which are paid at once and ready
+  after their build days. An engineer moves there, goods bought for it are delivered there, it
+  makes two units, and they are shipped to the first base. No errors are logged. Without the
+  engineer the test fails: the order never finishes.
+- **test_og_difficulty** starts a new game at each of the five difficulties, loaded as the game
+  loads them (the base state, then the difficulty's city, buildings and funds). It checks the
+  funds and grant (140,000 - 10,000 x d, 92,000 - 3,000 x d), the start date and the first
+  base. It then plays a day of city time with no errors logged and checks that a save loads
+  back with the same time, funds, bases and agents.
+
+The UI screens and real-time pacing still need a play test on screen.
 
 ## Docs out of date
 

@@ -626,6 +626,12 @@ mode, scale, filter) are rows of buttons of which one is pressed in. Nothing is 
 screen closes; **Reset page** sets the page shown back to its defaults. The original's own Options
 screen is unchanged.
 
+The Cheats screen (OpenApoc's own, from the Options screen) is laid out the same way: settings
+on the left (Combat: damage dealt and taken, aliens in battles, infinite ammo; Agents: stat
+growth in training), kept in the settings file; actions on the right (Funds, Research,
+Relations, Time), which change the game at once; a description line; and **Reset settings**,
+which puts the settings back to 100% and infinite ammo off.
+
 Zoom (OpenApoc extra; the original has none): in the city and in battle, `+` and `-` (or `=`
 and the keypad's), or the mouse wheel, draw the map at 0.5x, 0.75x, 1x, 1.5x, 2x or 3x; the
 screens over it keep their size. In battle the wheel changes the level while

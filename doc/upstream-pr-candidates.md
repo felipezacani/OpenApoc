@@ -2314,6 +2314,8 @@ before.
   `Renderer::PresentFilter::Crt`/`Scale2x`, the `Framework.Screen.ScaleFilter` values.
 - **Depends on:** render/scale-filters.
 - **Licence:** both shaders are the fork's own; Scale2x is written from the published rules.
+- **Later change:** the CRT's aperture grille was dropped for a soft beam (horizontal spread,
+  both nearest rows in linear light, darker edges); take the later version.
 - **Status:** candidate, not opened.
 
 ### ui/more-options-pages: OpenApoc's settings in pages
@@ -2321,7 +2323,9 @@ before.
 - **Scope:** `forms/textradiobutton.{h,cpp}` (a radio button drawn as a menu text button,
   `<textradiobutton>` in form files), the rewritten `moreoptions.form`/`moreoptions.cpp` (tabs,
   list pages with headings and short names, a description line, per-page reset, frame
-  interpolation and vsync on the Display page), the `more_options_*` render scenes.
+  interpolation and vsync on the Display page), the `more_options_*` render scenes; the Cheats
+  screen in the same layout (`cheatoptions.form`/`cheatoptions.cpp`: headed sections, a
+  description line, a reset for its settings; scene `cheat_options`).
 - **Depends on:** the display options (render/live-display-size) and the option list as it is in
   the fork; upstream's list differs, so the page tables would need rebasing.
 - **Status:** candidate, not opened.
