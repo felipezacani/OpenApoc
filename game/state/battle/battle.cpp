@@ -2101,7 +2101,11 @@ void Battle::update(GameState &state, unsigned int ticks)
 
 	if (missionEndTimer > 0)
 	{
-		missionEndTimer++;
+		// The delay starts once nothing is in flight or exploding (doc/battle-end-spec.md 7)
+		if (missionEndTimer > 1 || (projectiles.empty() && explosions.empty()))
+		{
+			missionEndTimer++;
+		}
 		ticksWithoutAction = 0;
 		for (auto &p : participants)
 		{
@@ -2398,6 +2402,12 @@ void Battle::updateSightJobs(GameState &state, unsigned int ticks)
 				continue;
 			}
 			const int slot = u.sightSlot();
+			// Every unit looks at the others again once a second, besides on events (`0x64B60`,
+			// doc/battle-vision-spec.md 7)
+			if (slot % 36 == (int)(count % 36))
+			{
+				u.refreshUnitVision(state);
+			}
 			// Bodies and items in sight, once a second (`0x72AE0`, `0x74790`)
 			if (slot % 36 == (int)(count % 36))
 			{
@@ -4086,6 +4096,12 @@ void Battle::exitBattle(GameState &state)
 	// Sending vehicles back to base
 	for (auto &v : playerVehicles)
 	{
+		// Craft near a UFO that took no loot carry on with their orders
+		if (state.current_battle->mission_type == MissionType::UfoRecovery &&
+		    returningVehicles.find(v) == returningVehicles.end())
+		{
+			continue;
+		}
 		if (v->city.id == "CITYMAP_HUMAN")
 		{
 			v->setMission(state, VehicleMission::gotoBuilding(state, *v));

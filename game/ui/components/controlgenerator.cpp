@@ -401,6 +401,7 @@ AgentInfo ControlGenerator::createAgentInfo(GameState &state, sp<Agent> a,
 
 	i.agent = a;
 	i.selected = UnitSelectionState::Unselected;
+	i.rank = Rank::Rookie;
 	i.useRank = false;
 	i.state = CityUnitState::InMotion;
 	i.useState = false;

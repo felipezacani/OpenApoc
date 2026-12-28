@@ -68,6 +68,13 @@ typedef struct FrameworkMouseEvent
 	int DeltaX;
 	int DeltaY;
 	int Button;
+	// Clicks in a row, for button events (2 = double click)
+	int Clicks = 0;
+	// Wheel movement with its fractions, and whether it comes from a smooth scrolling device (a
+	// trackpad swipe) rather than a notched wheel
+	float WheelPreciseVertical = 0.0f;
+	float WheelPreciseHorizontal = 0.0f;
+	bool WheelSmooth = false;
 } FrameworkMouseEvent;
 
 typedef struct FrameworkFingerEvent

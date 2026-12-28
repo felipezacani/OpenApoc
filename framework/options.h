@@ -122,6 +122,7 @@ extern ConfigOptionBool optionSeedRng;
 extern ConfigOptionBool optionAutoReload;
 extern ConfigOptionBool optionLeftClickIcon;
 extern ConfigOptionBool optionBattlescapeVertScroll;
+extern ConfigOptionBool optionTrackpadScroll;
 extern ConfigOptionBool optionSingleSquadSelect;
 extern ConfigOptionBool optionATVUFOMission;
 extern ConfigOptionInt optionMaxTileRepair;

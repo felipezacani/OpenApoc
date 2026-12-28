@@ -251,8 +251,18 @@ void InitialGameStateExtractor::extractVehicles(GameState &state) const
 		auto name = data.getVehicleName(i);
 		vehicle->name = name;
 		vehicle->manufacturer = {&state, data.getOrgId(v.manufacturer)};
-		// We draw objects based on centre, therefore we must adjust here
+		// We draw objects based on centre, therefore we must adjust here: flying craft are half a
+		// level up. Road vehicles and the Overspawn are on the ground, a road being 2 pixels
+		// high (doc/city-view-spec.md 2a)
 		vehicle->image_offset = {v.image_position_1, v.image_position_2 * 3.0f / 4.0f};
+		if (v.movement_type == 0)
+		{
+			vehicle->image_offset.y = v.image_position_2 + 2.0f;
+		}
+		else if (v.movement_type == 2)
+		{
+			vehicle->image_offset.y = v.image_position_2;
+		}
 
 		if (i != OVERSPAWN_VEHICLE_INDEX)
 		{

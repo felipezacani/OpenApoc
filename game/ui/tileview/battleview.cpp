@@ -65,7 +65,9 @@ static const std::vector<UString> HIDDEN_BACKGROUNDS = {
 };
 static const int TICKS_TRY_END_TURN = TICKS_PER_SECOND;
 static const int TICKS_HIDE_DISPLAY = TICKS_PER_SECOND;
-static const int TICKS_END_MISSION = TICKS_PER_TURN;
+// The original's 50 passes of its main loop at 18.2 a second, in updates at 60 a second
+// (doc/battle-end-spec.md 7)
+static const int TICKS_END_MISSION = 165;
 static const std::set<BodyPart> bodyParts{BodyPart::Body, BodyPart::Helmet, BodyPart::LeftArm,
                                           BodyPart::Legs, BodyPart::RightArm};
 
@@ -1806,7 +1808,8 @@ void BattleView::update()
 	// Store screen center for serialisation
 	battle.battleViewScreenCenter = centerPos;
 
-	if (battle.missionEndTimer > TICKS_END_MISSION)
+	if (battle.missionEndTimer > TICKS_END_MISSION && battle.projectiles.empty() &&
+	    battle.explosions.empty())
 	{
 		// The message tells what ended the battle (doc/battle-end-spec.md section 4)
 		UString message;
@@ -3692,7 +3695,11 @@ bool BattleView::wheelChangesLevel() const
 
 void BattleView::handleMouseScroll(Event *e)
 {
-	// With Ctrl held the wheel zooms (TileView)
+	// A trackpad swipe moves the map, and with Ctrl held the wheel zooms (TileView)
+	if (isMapSwipe(e))
+	{
+		return;
+	}
 	if (wheelChangesLevel() && !modifierLCtrl && !modifierRCtrl)
 	{
 		int wheelDelta = e->mouse().WheelVertical;

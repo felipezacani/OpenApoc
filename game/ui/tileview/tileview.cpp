@@ -200,6 +200,13 @@ void TileView::eventOccurred(Event *e)
 		scrollLeftM = false;
 		scrollRightM = false;
 	}
+	else if (e->type() == EVENT_MOUSE_SCROLL && isMapSwipe(e))
+	{
+		// The system's scroll direction setting is already in the values
+		constexpr float PIXELS_PER_WHEEL_STEP = 16.0f;
+		moveViewByScreenDelta({e->mouse().WheelPreciseHorizontal * PIXELS_PER_WHEEL_STEP,
+		                       -e->mouse().WheelPreciseVertical * PIXELS_PER_WHEEL_STEP});
+	}
 	else if (e->type() == EVENT_MOUSE_SCROLL && zoomable && e->mouse().WheelVertical != 0)
 	{
 		// One step at most every 150 ms, so a trackpad swipe zooms a step, not to the end
@@ -242,6 +249,29 @@ void TileView::eventOccurred(Event *e)
 		scrollUpM = autoScroll && e->mouse().Y < MOUSE_SCROLL_MARGIN;
 		scrollDownM = autoScroll && e->mouse().Y >= displaySize.y - MOUSE_SCROLL_MARGIN;
 	}
+}
+
+bool TileView::isMapSwipe(Event *e) const
+{
+	return e->mouse().WheelSmooth && !(SDL_GetModState() & SDL_KMOD_CTRL) &&
+	       config().getBool("OpenApoc.NewFeature.TrackpadScroll");
+}
+
+void TileView::moveViewByScreenDelta(Vec2<float> screenDelta)
+{
+	Vec2<float> delta = screenDelta / zoom;
+	if (this->viewMode == TileViewMode::Isometric)
+	{
+		delta.x /= isoTileSize.x;
+		delta.y /= isoTileSize.y;
+		delta = {delta.x + delta.y, delta.y - delta.x};
+	}
+	else
+	{
+		delta.x /= stratTileSize.x;
+		delta.y /= stratTileSize.y;
+	}
+	this->setScreenCenterTile(this->centerPos + Vec3<float>{delta.x, delta.y, 0.0f});
 }
 
 bool TileView::isTransition() { return false; }

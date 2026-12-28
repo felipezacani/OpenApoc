@@ -71,6 +71,10 @@ class TileView : public Stage, public TileTransform
 	Vec2<float> viewPosition(int x, int y) const;
 	// Whether the mouse wheel changes the level instead, Ctrl then zooming
 	virtual bool wheelChangesLevel() const { return false; }
+	// Whether this scroll event is a trackpad swipe that moves the map (Ctrl held: it zooms)
+	bool isMapSwipe(Event *e) const;
+	// Moves the view by a distance in the display's pixels
+	void moveViewByScreenDelta(Vec2<float> screenDelta);
 
 	Colour strategyViewBoxColour;
 	float strategyViewBoxThickness;

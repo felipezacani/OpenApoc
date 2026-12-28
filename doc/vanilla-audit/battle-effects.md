@@ -396,7 +396,9 @@ burst for launched pods (the Ufopaedia says so) was not checked.
   not traced. *Settled:* the kind is the damage type number 0..6 (2.17), and the power and
   depletion are the item's damage and explosion depletion rate, as OpenApoc passes them.
 - Burning damage amount (`0x7AFB0` arguments) and the hazard spread rule (`0x7A8E0`) not read.
-- Collapse support test (`0x87100`) and falling debris (`0x84400`, `0x84C30`) not compared.
+- Collapse support test (`0x864A0`, `0x86830`, `0x86A50`, `0x86A90`; not `0x87100`, which makes the
+  falling debris) compared for diagonals only (none, doc/upstream-pr-review.md); falling debris
+  (`0x84400`, `0x84C30`) not compared.
 - Scenario flag `0x1ED2C8` (gates promotions and row 4 of the debrief) not identified.
   **Settled**: scenario +0x34, the campaign flag, always 1 in the campaign
   (briefings-and-front-end-spec.md).

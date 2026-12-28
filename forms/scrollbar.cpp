@@ -137,6 +137,12 @@ void ScrollBar::eventOccured(Event *e)
 			capture = false;
 		}
 
+		// Another stage opened during the drag may have taken the mouse up event
+		if (e->forms().EventFlag == FormEventType::MouseMove && e->forms().MouseInfo.Button == 0)
+		{
+			capture = false;
+		}
+
 		if (e->forms().EventFlag == FormEventType::MouseMove && capture)
 		{
 			this->setValue(static_cast<int>(mousePosition / segmentsize) + Minimum);

@@ -184,8 +184,8 @@ Options kept on as help for the player, and options that are not about play, are
 
 ### AdvancedInventoryControls (`OpenApoc.NewFeature.AdvancedInventoryControls`)
 - **What it does:** on: in the agent and vehicle equipment screens Ctrl + click on a loaded weapon
-  takes out only its clip (unloading), and Shift + click sends an item straight to the ground or
-  the base, or into the agent or vehicle (`aequipscreen.cpp:568-603, 1315-1345`,
+  takes out only its clip (unloading), and Shift + click or a double click sends an item straight to
+  the ground or the base, or into the agent or vehicle (`aequipscreen.cpp:568-603, 1315-1345`,
   `vequipscreen.cpp:315-345`).
 - **Original:** in the battle inventory every pick-up takes the whole item with its clip and no path
   takes a clip out; loading a different ammunition pushes the old rounds out as a clip. The base
@@ -323,8 +323,9 @@ Options kept on as help for the player, and options that are not about play, are
 
 ### OpenApocCityControls (`OpenApoc.NewFeature.OpenApocCityControls`)
 - **What it does:** on: OpenApoc's control scheme: Shift / Alt + Shift click gives move and attack
-  orders without the order buttons, Alt opens Ufopaedia pages, a left click on your own base opens
-  the base screen (right click the building screen), clicks on projectiles in manual control; the
+  orders without the order buttons, Alt opens Ufopaedia pages, a right click on your own base
+  opens the base screen (a left click the building screen, as in the original; the other way round
+  before 2026-12-28), clicks on projectiles in manual control; the
   right button no longer centres the view, and M opens the message log instead of manual control
   (`cityview.cpp:209-470, 1835, 1854`, `vanillaControls`). Off: the original's scheme, where a left
   click on any building opens the building screen and orders come from the order modes.
@@ -572,6 +573,7 @@ could become an option, off by default in the fork, if upstream takes it:
 | DisplayUnitPaths | on | not settled (the original has a waypoint order; whether it draws a path was not checked) | shows the planned path; changes no rule |
 | AdditionalUnitIcons | on | no such icons; a "Unit critically wounded" message instead | extra information on the portraits |
 | BattlescapeVertScroll | on | no mouse wheel (a DOS program) | an extra input; the original's controls still work |
+| TrackpadScroll | on | no trackpad | an extra input: a swipe scrolls the city and battle maps; the wheel keeps its use |
 | EnableAgentTemplates | on | no saved loadouts | saves clicks when equipping; changes nothing in play |
 | ShowCurrentDimensionVehicles | on | probably the same (each dimension is shown on its own) | display |
 | ShowNonXCOMVehiclesPrefix | on | no "* " mark on other owners' vehicles | tells the player's craft from others in lists |
@@ -630,6 +632,8 @@ and the keypad's), or the mouse wheel, draw the map at 0.5x, 0.75x, 1x, 1.5x, 2x
 screens over it keep their size. In battle the wheel changes the level while
 `OpenApoc.NewFeature.BattlescapeVertScroll` is on (its default), so there Ctrl and the wheel
 zoom. The wheel zooms round the point under the mouse, a step at most every 0.15 s (a trackpad
-swipe sends many scroll steps), and the keys round the screen's centre. A game starts at 1x, as the
+swipe sends many scroll steps), and the keys round the screen's centre. A trackpad swipe scrolls
+the map instead while `OpenApoc.NewFeature.TrackpadScroll` is on (its default), and zooms with
+Ctrl. A game starts at 1x, as the
 original; later city views and battles of the same game keep the last zoom (not saved). Edge scrolling stops when the mouse leaves the
 window or the window loses focus.

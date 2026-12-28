@@ -348,6 +348,11 @@ void Agent::enterBuilding(GameState &state, StateRef<Building> b)
 		currentVehicle->currentAgents.erase({&state, shared_from_this()});
 		currentVehicle = nullptr;
 	}
+	// Teleporting and the instant arrival at top speed go straight from one building to another
+	if (currentBuilding)
+	{
+		currentBuilding->currentAgents.erase({&state, shared_from_this()});
+	}
 	currentBuilding = b;
 	currentBuilding->currentAgents.insert({&state, shared_from_this()});
 	position = (Vec3<float>)b->crewQuarters + Vec3<float>{0.5f, 0.5f, 0.5f};

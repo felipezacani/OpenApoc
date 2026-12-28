@@ -140,6 +140,7 @@ void dumpOptionsToLog()
 	dumpOption(optionAutoReload);
 	dumpOption(optionLeftClickIcon);
 	dumpOption(optionBattlescapeVertScroll);
+	dumpOption(optionTrackpadScroll);
 	dumpOption(optionSingleSquadSelect);
 	dumpOption(optionATVUFOMission);
 	dumpOption(optionMaxTileRepair);
@@ -480,6 +481,9 @@ ConfigOptionBool optionLeftClickIcon("OpenApoc.NewFeature", "LeftClickIconEquip"
 ConfigOptionBool optionBattlescapeVertScroll("OpenApoc.NewFeature", "BattlescapeVertScroll",
                                              tr("Mousewheel changes vertical level in battlescape"),
                                              true);
+ConfigOptionBool optionTrackpadScroll("OpenApoc.NewFeature", "TrackpadScroll",
+                                      tr("A trackpad swipe scrolls the city and battle maps"),
+                                      true);
 ConfigOptionBool optionSingleSquadSelect("OpenApoc.NewFeature", "SingleSquadSelect",
                                          tr("Select squad with single click"), false);
 ConfigOptionBool

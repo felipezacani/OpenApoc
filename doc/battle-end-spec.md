@@ -254,6 +254,14 @@ piece worn down to nothing is lost during the battle belongs to the damage rules
   result is decided. So a unit cannot wake up during the end delay and undo the result.
   OpenApoc: `BattleUnit::updateRegen` neither lowers stun nor lets a unit rise while
   `missionEndTimer` runs. Upstream pull request #1773 (Nikita Makarov) makes the same change.
+- **The end delay** (`0x11CD0`, checked 2026-12-28, GOG). Once the result is decided, the program
+  waits until no projectile or explosion is left, then counts 50 passes of its main loop whatever
+  the game speed, and checks the result again. The loop runs at most once per BIOS clock tick (18.2
+  a second), so that is 2.75 seconds. OpenApoc: `Battle::update` starts `missionEndTimer` once
+  nothing is in flight or exploding, and `BattleView` ends the battle after 165 updates (60 a
+  second), again with nothing in flight. (Before: 576 updates, 9.6 seconds, with shots in the air
+  or not. Upstream PR #1767 counts game ticks, so its delay follows the speed, unlike the
+  original's.) Not taken over: the original also waits for its queued messages to be shown.
 - **Downed units' items (#739).** A unit knocked out (`0x5FC20` -> `0x57D20`) drops only a primed
   item in a hand (the primed grenade the player was about to throw); everything else, armour
   included, stays on it, so it still has its weapons when it wakes up. A unit that dies (`0x57C70`)

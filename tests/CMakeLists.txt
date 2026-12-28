@@ -14,6 +14,14 @@ foreach(TEST ${TEST_LIST})
 				--Framework.CD=${CD_PATH} --Framework.Data=${CMAKE_SOURCE_DIR}/data)
 endforeach()
 
+# test_scrollbar also needs the forms library
+set(TEST test_scrollbar)
+add_executable(${TEST} ${TEST}.cpp)
+target_link_libraries(${TEST} OpenApoc_Library OpenApoc_Framework OpenApoc_Forms)
+target_compile_definitions(${TEST} PRIVATE -DUNIT_TEST)
+add_test(NAME ${TEST} COMMAND ${TEST}
+		--Framework.CD=${CD_PATH} --Framework.Data=${CMAKE_SOURCE_DIR}/data)
+
 # test_serialize requires args so needs to be slightly separate
 set(TEST test_serialize)
 add_executable(${TEST} ${TEST}.cpp)

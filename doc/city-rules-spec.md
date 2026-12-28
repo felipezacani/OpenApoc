@@ -513,6 +513,13 @@ they run every tick (`0x31FD0`). Each one looks at the other road vehicles out i
   top speed. When held and stopped, with nothing ahead in its tile and not at its track's end, it
   tries 2, and the next tile is checked again.
 
+**No route** (`0x30A10`, checked 2026-12-28 in the GOG build). When the route search finds no way to
+the goal, the vehicle is only marked as having no route (`+0x273`) and keeps its order: it does not
+crash and is not removed. At the top speed it is put into its building all the same (section 14). OpenApoc
+marked a road vehicle that gave up on its route as crashed, with smoke, for instance when the
+road was destroyed on both sides of it. Since 2026-12-28 it stops where it is
+(`VehicleMission::setPathTo`). Unlike in the original, the order ends when it gives up.
+
 **OpenApoc** had none of this, so road vehicles drove through one another. It moves a road
 vehicle from tile centre to tile centre along one line down the middle of the road. Now
 `Vehicle::updateTraffic` applies the same-tile and next-tile rules, the creep and the stop, every

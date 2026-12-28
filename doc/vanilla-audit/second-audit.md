@@ -624,7 +624,7 @@ behaves the same.
   blocks the original gives the staff.
 - A1.2e: which items use explosion kinds 2 and 4 (payload fields +0x14 / +0x16 probably, see I
   below); belongs to the milestone 10 explosion spec.
-- Collapse support (`0x87100`) and the collapse work list (`0x86B50`, at most 255 entries) are still
+- Collapse support (`0x864A0`, `0x86830`, `0x86A50`, `0x86A90`) and the collapse work list (`0x86B50`, at most 255 entries) are still
   not compared (first audit, battle-effects row 29).
 - Shared by I1 and C1: whether the turn change `0xB6E50` (400 ticks) runs once per full round or once
   per side's turn (called twice from the main loop, `0x109E6`, `0x109F5`).

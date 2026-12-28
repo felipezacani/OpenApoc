@@ -59,6 +59,7 @@ workspace.
 | [game-sequence-plan.md](game-sequence-plan.md) | Nine milestones to fix the 29 differences in game-sequence-spec.md, bugs first, each with the upstream PRs it produces, the reverse engineering it needs and its tests; six decisions agreed 2026-12-23 |
 | [vanilla-plan.md](vanilla-plan.md) | Twelve milestones to close the gaps in vanilla-gaps.md, run as parallel lanes on the fork: check the original first, then one commit per rule or bug with its own spec and test; four decisions agreed 2026-12-24 (no copied bugs, extras off, the original's hazard models, upstream PRs held back) |
 | [upstream-pr-candidates.md](upstream-pr-candidates.md) | Every fork change that could go upstream, mapped to its fork commits, cut into isolated PRs with their dependencies, while upstream PRs are held back |
+| [upstream-pr-review.md](upstream-pr-review.md) | Other people's upstream pull requests (#1725 to #1816) checked against the fork on 2026-12-28: the bugs fixed and extras taken over from them, what was left out and why, and what was already covered |
 
 ## Tools
 

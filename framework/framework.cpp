@@ -21,6 +21,7 @@
 #include <algorithm>
 #include <array>
 #include <chrono>
+#include <cmath>
 #include <fstream>
 #include <list>
 #include <map>
@@ -52,6 +53,9 @@ UString Framework::getDataDir() const { return Options::dataPathOption.get(); }
 UString Framework::getCDPath() const { return Options::cdPathOption.get(); }
 
 Framework *Framework::instance = nullptr;
+// Wheel events this soon after a smooth one belong to the same trackpad swipe
+constexpr uint64_t SMOOTH_WHEEL_TIMEOUT_MS = 250;
+
 class FrameworkPrivate
 {
   private:
@@ -88,6 +92,9 @@ class FrameworkPrivate
 	up<ThreadPool> threadPool;
 
 	std::atomic<int> toolTipTimerId = 0;
+
+	// SDL_GetTicks() at the last smooth wheel event (0 = none yet)
+	uint64_t lastSmoothWheel = 0;
 	up<Event> toolTipTimerEvent;
 	sp<Image> toolTipImage;
 	Vec2<int> toolTipPosition;
@@ -707,6 +714,21 @@ void Framework::translateSdlEvents()
 					// Whole scroll "ticks", like SDL2 reported
 					fwE->mouse().WheelVertical = e.wheel.integer_y;
 					fwE->mouse().WheelHorizontal = e.wheel.integer_x;
+					fwE->mouse().WheelPreciseVertical = e.wheel.y;
+					fwE->mouse().WheelPreciseHorizontal = e.wheel.x;
+					// SDL does not say which device scrolled. A notched wheel moves in whole
+					// steps, a trackpad swipe sends a stream of fractions with some whole values
+					// among them, so the stream counts as smooth until it pauses.
+					const bool fractional =
+					    e.wheel.x != std::trunc(e.wheel.x) || e.wheel.y != std::trunc(e.wheel.y);
+					const uint64_t now = SDL_GetTicks();
+					fwE->mouse().WheelSmooth =
+					    fractional || (p->lastSmoothWheel != 0 &&
+					                   now - p->lastSmoothWheel < SMOOTH_WHEEL_TIMEOUT_MS);
+					if (fwE->mouse().WheelSmooth)
+					{
+						p->lastSmoothWheel = now;
+					}
 				}
 				pushEvent(up<Event>(fwE));
 				break;
@@ -719,6 +741,7 @@ void Framework::translateSdlEvents()
 				fwE->mouse().WheelVertical = 0;
 				fwE->mouse().WheelHorizontal = 0;
 				fwE->mouse().Button = SDL_BUTTON_MASK(e.button.button);
+				fwE->mouse().Clicks = e.button.clicks;
 				pushEvent(up<Event>(fwE));
 				break;
 			case SDL_EVENT_MOUSE_BUTTON_UP:
@@ -730,6 +753,7 @@ void Framework::translateSdlEvents()
 				fwE->mouse().WheelVertical = 0;
 				fwE->mouse().WheelHorizontal = 0;
 				fwE->mouse().Button = SDL_BUTTON_MASK(e.button.button);
+				fwE->mouse().Clicks = e.button.clicks;
 				pushEvent(up<Event>(fwE));
 				break;
 			case SDL_EVENT_FINGER_DOWN:

@@ -171,6 +171,64 @@ void GameState::initState()
 		fuelInPoints = true;
 	}
 
+	// Saves from before the picture offsets of ground vehicles were corrected
+	// (doc/city-view-spec.md 2a)
+	for (auto &t : vehicle_types)
+	{
+		auto &offset = t.second->image_offset;
+		if (t.second->type == VehicleType::Type::Road && offset.y == 12.0f)
+		{
+			offset.y = 18.0f;
+		}
+		else if (t.second->type == VehicleType::Type::Walker && offset.y == 78.0f)
+		{
+			offset.y = 104.0f;
+		}
+	}
+
+	// Older saves can have buildings listing agents that have left, or have died since
+	for (auto &b : this->buildings)
+	{
+		auto &listed = b.second->currentAgents;
+		for (auto it = listed.begin(); it != listed.end();)
+		{
+			auto agent = agents.find(it->id);
+			if (agent == agents.end() || agent->second->currentBuilding.id != b.first)
+			{
+				LogWarning("Removing stale agent {0} from building {1}", it->id, b.first);
+				it = listed.erase(it);
+			}
+			else
+			{
+				++it;
+			}
+		}
+	}
+
+	// A shot can outlive the vehicle that fired it, but the save no longer has that vehicle, so the
+	// shot cannot hit anything in its name: drop it. The firer of the others is looked up now, as
+	// it may be gone by the time the shot ends.
+	for (auto &c : this->cities)
+	{
+		auto &projectiles = c.second->projectiles;
+		for (auto it = projectiles.begin(); it != projectiles.end();)
+		{
+			auto &p = *it;
+			if (!p->trackedVehicle.id.empty() && !vehicles.count(p->trackedVehicle.id))
+			{
+				p->trackedVehicle.clear();
+				p->turnRate = 0;
+			}
+			if (!p->firerVehicle.id.empty() && !vehicles.count(p->firerVehicle.id))
+			{
+				it = projectiles.erase(it);
+				continue;
+			}
+			p->firerVehicle.getSp();
+			++it;
+		}
+	}
+
 	for (auto &c : this->cities)
 	{
 		auto &city = c.second;

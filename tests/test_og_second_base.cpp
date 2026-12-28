@@ -113,12 +113,15 @@ int main(int argc, char **argv)
 		    forward(level, prefix, text);
 	    });
 
+	// A fixed seed: with one from the clock, aliens take the new base in some of the runs
+	config().set("OpenApoc.NewFeature.SeedRng", false);
 	auto state = mksp<GameState>();
 	if (!state->loadGame(commonName) || !state->loadGame(gamestateName))
 	{
 		LogError("Failed to load the game state");
 		return EXIT_FAILURE;
 	}
+	state->rng.seed(2001);
 	state->startGame();
 	state->initState();
 	state->fillPlayerStartingProperty();
@@ -174,6 +177,11 @@ int main(int argc, char **argv)
 	check(runUntil(*state, TICKS_PER_DAY * 10,
 	               [&]() { return stores->buildTime == 0 && workshop->buildTime == 0; }),
 	      "the facilities are finished within 10 days");
+	check(!!base->building, "the new base still stands");
+	if (!base->building)
+	{
+		return EXIT_FAILURE;
+	}
 	check(base->getCapacityTotal(FacilityType::Capacity::Stores) > 0, "the stores hold goods");
 	check(!!workshop->lab, "the workshop has its lab");
 

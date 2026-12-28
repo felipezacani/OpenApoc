@@ -456,3 +456,23 @@ the RE workspace (battle-vision-open-questions.md).
   (the higher of ground and feature, 6.2). A standing unit whose resting height changes reaches
   it through the fork's own movement and fall code, not at once, and a step under way is not
   cancelled. This was not checked in a run. Nothing here needs changing for #1705.
+
+## 7. When a unit looks at the other units
+
+`0x64B60`, checked 2026-12-28, GOG; upstream PR #1769. Besides looking again on events, every unit
+runs the check of sections 1 and 2 on its own schedule: at least once every 36 counts (a second),
+and at up to four points of that second at the higher speeds. So an enemy that rises from behind
+cover is seen within a second even when nobody moves.
+
+- **Fork (done 2026-12-28):** `Battle::updateSightJobs` makes every conscious unit look at the
+  others once every 36 counts of the sight clock. Before, units looked only on events, and an enemy
+  that stood up in view of agents standing still, or a stale view in a save, stayed unseen. The
+  extra looks at higher speeds are not copied. PR #1769 looks at once on a change of stance and on
+  loading instead.
+
+**A target exactly above or below** (PR #1754). With no horizontal difference `0x4AE20` gives
+sector 12, west: a unit sees such a target only when it faces west, north-west or south-west. The
+fork's cone does the same. Such a target can still be known through a squadmate, and firing at it
+is not a matter of the cone: `BattleUnit::updateFiring` measures the firing arc from the unit's
+position and always allows a target in its own column. (Before, it measured from the muzzle, which
+the held weapon shifts forward, so the target lay "behind" and no shot was ever fired.)

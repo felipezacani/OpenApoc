@@ -2562,6 +2562,12 @@ which.
   `CrewQuartersCollapseKills`) go. **Depends on:** the fork's taxi fallback (`callTaxi`,
   `taxiRefused`, vanilla-audit city C1-C3). **Status:** candidate, not opened.
 
+### pr/og-vertical-shots, pr/og-sight-every-second, pr/og-end-delay, pr/fix-vehicle-offsets
+
+- **Spec:** [upstream-pr-review.md](upstream-pr-review.md) (#1754, #1769, #1767, #1816). **Test:**
+  test_og_upstream_fixes. **Scope:** the fork's own answers to four open upstream PRs by others,
+  one PR each. The rest of that review is upstream's own code. **Status:** candidates, not opened.
+
 Not candidates: the settings upgrade (`c1c637ce`, fork only: upstream never changed these
 defaults), the UFO intercept test (`275ea9f4`, fork city rules), the seeded tests (`e553efc4`,
 `e722bbb4`, fork tests).

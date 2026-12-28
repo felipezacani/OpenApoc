@@ -49,6 +49,8 @@ sp<GameState> load()
 		LogError("Failed to load the game state");
 		exit(EXIT_FAILURE);
 	}
+	// A fixed seed: with one from the clock, a few new games have no applicants
+	state->rng.seed(3005);
 	state->startGame();
 	state->initState();
 	state->fillPlayerStartingProperty();
@@ -106,8 +108,8 @@ void checkHiring()
 			check(a->currentVehicle->owner.id == "ORG_TRANSTELLAR", "the taxi is Transtellar's");
 		}
 	}
-	check(inTaxi > 0, format("recruits leave in a taxi at once ({0} of {1})", inTaxi,
-	                         (int)list.size()));
+	check(inTaxi > 0,
+	      format("recruits leave in a taxi at once ({0} of {1})", inTaxi, (int)list.size()));
 	// They arrive, and the arrival is announced (the flag is cleared by the announcement)
 	const uint64_t end = state->gameTime.getTicks() + 2 * TICKS_PER_HOUR;
 	while (state->gameTime.getTicks() < end)
@@ -331,6 +333,7 @@ int main(int argc, char **argv)
 
 	Framework fw("OpenApoc", false);
 
+	config().set("OpenApoc.NewFeature.SeedRng", false);
 	checkHiring();
 	checkBuildingDeaths();
 	checkWalkers();

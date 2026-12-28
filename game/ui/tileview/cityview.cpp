@@ -280,31 +280,20 @@ bool CityView::handleClickedBuilding(StateRef<Building> building, bool rightClic
 	{
 		case CitySelectionState::Normal:
 		{
-			if (rightClick)
+			// Left click: the location (building) screen, as in the original, for our own bases
+			// too. Right click on one of our bases: the base screen.
+			if (rightClick && building->base)
 			{
-				// Location (building) screen
-				fw().stageQueueCommand(
-				    {StageCmd::Command::PUSH, mksp<BuildingScreen>(this->state, building)});
+				state->current_base = building->base;
+				this->uiTabs[0]
+				    ->findControlTyped<Label>("TEXT_BASE_NAME")
+				    ->setText(this->state->current_base->name);
+				fw().stageQueueCommand({StageCmd::Command::PUSH, mksp<BaseScreen>(this->state)});
 			}
 			else
 			{
-				// Base / location screen
-				if (building->base)
-				{
-					// Base screen
-					state->current_base = building->base;
-					this->uiTabs[0]
-					    ->findControlTyped<Label>("TEXT_BASE_NAME")
-					    ->setText(this->state->current_base->name);
-					fw().stageQueueCommand(
-					    {StageCmd::Command::PUSH, mksp<BaseScreen>(this->state)});
-				}
-				else
-				{
-					// Location (building) screen
-					fw().stageQueueCommand(
-					    {StageCmd::Command::PUSH, mksp<BuildingScreen>(this->state, building)});
-				}
+				fw().stageQueueCommand(
+				    {StageCmd::Command::PUSH, mksp<BuildingScreen>(this->state, building)});
 			}
 			return true;
 		}

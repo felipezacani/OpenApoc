@@ -125,6 +125,30 @@ Then:
 Selecting a vehicle in the vehicle list makes it the primary selected vehicle, so with the default
 mode the camera follows it as soon as it is moving.
 
+## 2a. Where a vehicle is drawn
+
+Checked 2026-12-28 in the GOG build (`0x30D60` sets each vehicle's screen position, `0x311F0`
+draws it), after upstream PR #1816. A tile's picture and a vehicle's use the same screen origin.
+Relative to the top of the picture of the tile it is in, the top of a vehicle's sprite is
+`16 - image position 2 - height`:
+
+| Vehicle | Image position 2 | Height above the tile's floor | Sprite top against the tile's picture |
+|---|---|---|---|
+| Flying (1 x 1) | 32 | 0 | 16 pixels above |
+| Road | 16 | 2 on a flat road, 2 to 17 along a slope (track table `0xD6A00`) | 2 pixels above |
+| Overspawn | 104 | the ground's height (`0x41CE0`) | 88 pixels above on ground of height 0 |
+
+**OpenApoc** took 3/4 of image position 2 for every type (`extract_vehicles.cpp`). For 1 x 1
+flying craft this is exact, because they are positioned half a level above the floor. Road
+vehicles and the Overspawn are positioned on the ground (height 0 on a flat road), so they were
+drawn too low: road vehicles by 6 pixels (offset 12), the Overspawn by 26 (offset 78).
+
+**Fixed 2026-12-28.** Road vehicles have offset 18: the full 16 (PR #1816 stops there, 2 pixels too
+low) and 2 for the road's own height, which is right on slopes too (within a pixel). The Overspawn
+has 104. The offset is stored with the vehicle types: the extractor writes the new ones and
+`GameState::initState` corrects them in older saves. Worked out from the numbers, not compared with
+the original on screen.
+
 ## 3. OpenApoc
 
 **Fixed 2026-12-03:**

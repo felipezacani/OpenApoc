@@ -60,6 +60,8 @@ const std::vector<OptionPage> LIST_PAGES = {
          {"OpenApoc.NewFeature.NoScrollSounds", "No scrolling sounds"},
          {"OpenApoc.NewFeature.GravliftSounds", "Gravlift sounds"},
          {"OpenApoc.NewFeature.AlternateVehicleShieldSound", "Alternate vehicle shield sound"},
+         {nullptr, "Maps"},
+         {"OpenApoc.NewFeature.TrackpadScroll", "Trackpad swipe scrolls the map"},
          {nullptr, "Cityscape"},
          {"OpenApoc.NewFeature.OpenApocCityControls", "Improved city controls"},
          {"OpenApoc.NewFeature.ShowCurrentDimensionVehicles",
