@@ -110,6 +110,10 @@ class City : public StateObject<City>, public std::enable_shared_from_this<City>
 	int getRoadSegmentID(const Vec3<int> &position) const;
 	const RoadSegment &getRoadSegment(const Vec3<int> &position) const;
 	void notifyRoadChange(const Vec3<int> &position, bool intact);
+	// A city tile was destroyed: everyone standing on it dies, as in the original. People inside
+	// a building stand on its road-terminal tile; walkers on their tube tile or the one they
+	// step into (doc/hiring-and-ufo-recovery-spec.md B4, D10a)
+	void killPeopleAt(GameState &state, const Vec3<int> &tile);
 	void fillRoadSegmentMap(GameState &state);
 
 	// CityView and CityTileView settings, saved here so that we can return to them

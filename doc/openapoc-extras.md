@@ -70,7 +70,6 @@ only in the fork-only `ATVUFOMission` and in options that are not about play).
 | RaidHostileAction (mod) | raid sets owner to -100 | owner to -60 if higher | off (gives -60) | off (no change) |
 | AllowManualCityTeleporters | agents and craft teleport on order | no | off | on |
 | AllowSoldierTaxiUse | soldiers wait for a taxi at once | tubes first, taxi as fallback | off (= original) | on |
-| CrewQuartersCollapseKills | agents die when a building's crew quarters go | nobody killed | off | on (no option) |
 | NightlySceneryRepair | rebuilds the city at the owners' cost | never | off | on (no option) |
 | RescueWreckTowing | wrecks carried home and repaired | wrecks stay | off | on (no option) |
 | VehicleWeaponToggle | switch a craft's weapons off | always on | off | on (no option) |
@@ -379,20 +378,14 @@ Options kept on as help for the player, and options that are not about play, are
   Transtellar taxi at once instead of walking (`alertscreen.cpp:108`, `cityview.cpp:631`). Off:
   soldiers walk like everyone else and take a taxi only when no tube leads there. There is no time
   limit on the wait (OpenApoc's 3-hour `PICKUP_TIMEOUT` is never acted on).
-- **Original:** everyone walks the tubes first; a Transtellar taxi, one per person (an Autotaxi, an
-  Airtaxi for rank 6), only when there is no route, refused when Transtellar is hostile either way
-  ([city-rules-spec.md](city-rules-spec.md) 10, [vanilla-audit/city.md](vanilla-audit/city.md)
-  C1-C3; the fallback is now in the fork for everyone).
+- **Original:** everyone walks the tubes first (except a new recruit, who is put in a taxi at
+  once, [hiring-and-ufo-recovery-spec.md](hiring-and-ufo-recovery-spec.md) A1); a Transtellar
+  taxi, one per person (an Autotaxi, an Airtaxi for rank 6), only when there is no route, refused
+  when Transtellar is hostile either way ([city-rules-spec.md](city-rules-spec.md) 10,
+  [vanilla-audit/city.md](vanilla-audit/city.md) C1-C3; the fallback is now in the fork for
+  everyone).
 - **Fork default:** off (= original). **Upstream default:** on.
 - **Question:** none.
-
-### CrewQuartersCollapseKills (`OpenApoc.NewFeature.CrewQuartersCollapseKills`)
-- **What it does:** on: every agent in a building dies when the building's crew-quarters tile is
-  destroyed (`Building::buildingPartChange`). Off: nobody is killed.
-- **Original:** damage to a building kills nobody; losing a base below 10% intact rehomes its craft
-  and people, who stay where they are ([city-rules-spec.md](city-rules-spec.md) 3).
-- **Fork default:** off. **Upstream default:** always on (no option).
-- **Question:** none (an OpenApoc invention, no trace in UFO2P).
 
 ## Purchases, transfers and loot
 

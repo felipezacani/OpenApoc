@@ -666,7 +666,8 @@ its own. Upstream's hostility bands are `x < -50` (the fork's organisations work
   the people and craft inside or collapses the building; it unassigns the base's research
   (progress kept), removes its labs and workshops, and rehomes X-COM craft and people round robin
   to the remaining bases. Killing everyone when the crew quarters fall becomes the option
-  `OpenApoc.NewFeature.CrewQuartersCollapseKills`, off by default.
+  `OpenApoc.NewFeature.CrewQuartersCollapseKills`, off by default (removed 2026-12-27: the
+  original does kill them, see pr/og-hiring-and-tile-deaths).
 - **Spec file:** doc/base-loss-spec.md, from doc/city-rules-spec.md section 3
 - **Test:** tests/test_og_base_loss.cpp (upstream: add to TEST_LIST or a test_serialize-style
   block until ci/auto-register-tests merges)
@@ -2548,6 +2549,18 @@ which.
 - **Spec:** [end-to-end-gaps.md](end-to-end-gaps.md). **Test:** test_og_unit_bounds. **Scope:**
   the jump stops at its goal's height; a move to a tile outside the map is cancelled. **Depends
   on:** pr/fix-unit-jump-bounds. **Status:** candidate, not opened.
+
+### pr/og-hiring-and-tile-deaths: Recruits take a taxi; a destroyed tile kills the people on it
+
+- **Spec:** [hiring-and-ufo-recovery-spec.md](hiring-and-ufo-recovery-spec.md) A1, B4, D10a.
+  **Test:** test_og_hiring. **Scope:** `Agent::hire` waits for a Transtellar taxi at once and
+  walks only as the fallback; `City::killPeopleAt`, called from `Scenery::die` and
+  `Scenery::collapse`, kills everyone in a building whose road-terminal tile is destroyed and
+  every walker on the destroyed tile or stepping into it; the walker's death for standing on an
+  empty tile (`Agent::updateMovement`, upstream's "Everybody dies!") and the crew-quarters kill in
+  `Building::buildingPartChange` (upstream: always on; fork: the removed option
+  `CrewQuartersCollapseKills`) go. **Depends on:** the fork's taxi fallback (`callTaxi`,
+  `taxiRefused`, vanilla-audit city C1-C3). **Status:** candidate, not opened.
 
 Not candidates: the settings upgrade (`c1c637ce`, fork only: upstream never changed these
 defaults), the UFO intercept test (`275ea9f4`, fork city rules), the seeded tests (`e553efc4`,

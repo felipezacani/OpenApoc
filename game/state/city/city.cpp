@@ -12,6 +12,7 @@
 #include "game/state/rules/city/scenerytiletype.h"
 #include "game/state/rules/city/vequipmenttype.h"
 #include "game/state/rules/doodadtype.h"
+#include "game/state/shared/agent.h"
 #include "game/state/shared/doodad.h"
 #include "game/state/shared/projectile.h"
 #include "game/state/tilemap/collision.h"
@@ -170,6 +171,37 @@ const RoadSegment &City::getRoadSegment(const Vec3<int> &position) const
 {
 	return roadSegments.at(tileToRoadSegmentMap.at(position.z * map->size.x * map->size.y +
 	                                               position.y * map->size.x + position.x));
+}
+
+void City::killPeopleAt(GameState &state, const Vec3<int> &tile)
+{
+	std::list<sp<Agent>> killed;
+	for (auto &[id, a] : state.agents)
+	{
+		if (a->isDead() || a->currentVehicle || a->city.getSp().get() != this)
+		{
+			continue;
+		}
+		bool onTile;
+		if (a->currentBuilding)
+		{
+			// A building with no road terminal keeps its people off the map
+			onTile = a->currentBuilding->carEntranceLocation.x >= 0 &&
+			         a->currentBuilding->crewQuarters == tile;
+		}
+		else
+		{
+			onTile = (Vec3<int>)a->position == tile || (Vec3<int>)a->goalPosition == tile;
+		}
+		if (onTile)
+		{
+			killed.push_back(a);
+		}
+	}
+	for (auto &a : killed)
+	{
+		a->die(state, false);
+	}
 }
 
 void City::notifyRoadChange(const Vec3<int> &position, bool intact)

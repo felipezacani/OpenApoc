@@ -194,7 +194,7 @@ Fields this spec relies on, in addition to those already in the map:
 | +0x214 | i16[45] | Damage per slot (equipment stops working at a per-item limit) |
 | +0x26E | i8 | Cloak state: 1 = cloaked; 0 = no working cloak; negative = decloaked for that many ticks after firing (section 7) |
 | +0x26F | u8 | Stasis: ticks left frozen after a Stasis Bomb hit (section 7) |
-| +0x271 | u8 | Falling / crashing countdown (non-zero while going down) |
+| +0x271 | u8 | Wreck countdown: set to 50 + random(75) when a going-down vehicle lands, 0 while it is still going down (corrected 2026-12-26, hiring-and-ufo-recovery-spec.md) |
 
 Equipment tables used (data addresses, both builds): items `0x1296A4` (0x18 bytes: +0 category
 0 engine / 1 weapon / 2 general, +1 index into the category table); weapons `0x129B3C` (0x22

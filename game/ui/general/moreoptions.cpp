@@ -105,8 +105,6 @@ const std::vector<OptionPage> LIST_PAGES = {
          {"OpenApoc.Mod.RaidHostileAction", "A raid makes the owner fully hostile"},
          {"OpenApoc.NewFeature.ScrambleOnUnintentionalHit",
           "Any hit on a hostile building brings retaliation"},
-         {"OpenApoc.NewFeature.CrewQuartersCollapseKills",
-          "Collapsing crew quarters kill the agents inside"},
          {"OpenApoc.NewFeature.NightlySceneryRepair", "Buildings are repaired every night"},
          {"OpenApoc.Mod.MaxTileRepair", "Tiles a construction vehicle repairs a night"},
          {"OpenApoc.Mod.SceneryRepairCostFactor", "Repair cost, percent of a tile's price"},

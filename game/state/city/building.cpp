@@ -1017,17 +1017,7 @@ void Building::buildingPartChange(GameState &state, Vec3<int> part, bool intact)
 	else
 	{
 		buildingParts.erase(part);
-		// An OpenApoc extra: the original kills nobody when a building is damaged
-		if (config().getBool("OpenApoc.NewFeature.CrewQuartersCollapseKills") &&
-		    buildingParts.find(crewQuarters) == buildingParts.end())
-		{
-			// Copy the list before iterating since die() modifies currentAgents
-			auto agentsCopy = currentAgents;
-			for (auto agent : agentsCopy)
-			{
-				agent->die(state, true);
-			}
-		}
+		// The people inside die when the road-terminal tile is destroyed, in City::killPeopleAt
 		// The base is lost once its building is below 10% intact (doc/city-rules-spec.md 3); the
 		// destroyed test also removes the building's aliens (doc/wave-targets-spec.md 6, S1)
 		const bool destroyed = isDestroyed() && checkDestroyed();

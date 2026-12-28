@@ -405,7 +405,21 @@ void Agent::hire(GameState &state, StateRef<Building> newHome)
 	homeBuilding = newHome;
 	recentlyHired = true;
 	hiredOn = state.gameTime;
-	setMission(state, AgentMission::gotoBuilding(state, *this, newHome));
+	// The original calls a taxi at once when Transtellar serves X-COM; the walk is the fallback
+	// when it does not, or when no taxi can be made (doc/hiring-and-ufo-recovery-spec.md A1).
+	// The walk stays queued behind the wait, so the arrival is announced as for any taxi ride.
+	auto walk = AgentMission::gotoBuilding(state, *this, newHome);
+	if (currentBuilding && currentBuilding != newHome && !AgentMission::taxiRefused(state, *this))
+	{
+		missions.clear();
+		missions.push_back(walk);
+		addMission(state, AgentMission::awaitPickup(state, *this, newHome));
+		if (AgentMission::callTaxi(state, *this))
+		{
+			return;
+		}
+	}
+	setMission(state, walk);
 }
 
 void Agent::transfer(GameState &state, StateRef<Building> newHome)
@@ -1169,13 +1183,8 @@ void Agent::updateMovement(GameState &state, unsigned ticks)
 	auto ticksToMove = ticks;
 	unsigned lastTicksToMove = 0;
 
-	// See that we're not in the air
-	if (!city->map->getTile(position)->presentScenery)
-	{
-		die(state);
-		return;
-	}
-
+	// A walker dies only when its tile is destroyed (City::killPeopleAt), never later for
+	// standing where a tile is missing (doc/hiring-and-ufo-recovery-spec.md D10a)
 	// Move until we become idle or run out of ticks
 	while (ticksToMove != lastTicksToMove)
 	{

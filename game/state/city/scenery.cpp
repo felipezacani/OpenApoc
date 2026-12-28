@@ -1344,6 +1344,7 @@ void Scenery::die(GameState &state, bool forced)
 		this->destroyed = true;
 		return;
 	}
+	city->killPeopleAt(state, initialPosition);
 	if (!forced && type->damagedTile)
 	{
 		if (type->tile_type == SceneryTileType::TileType::Road &&
@@ -1451,6 +1452,7 @@ void Scenery::collapse(GameState &state)
 	}
 	ceaseBeingSupported();
 	ceaseSupportProvision();
+	city->killPeopleAt(state, initialPosition);
 	if (building)
 	{
 		building->buildingPartChange(state, initialPosition, false);

@@ -91,9 +91,12 @@ building loses a part (`Building::buildingPartChange`), which comes to the same.
 Not followed in the original: deliveries and transfers still on their way to the lost base.
 OpenApoc keeps its own handling: purchases are refunded, transfers go to another base.
 
-**OpenApoc extra.** OpenApoc also killed every agent in a building when its crew-quarters tile
-was destroyed; the original has nothing like it. It is now the option
-`OpenApoc.NewFeature.CrewQuartersCollapseKills`, off by default.
+**People inside are still at risk.** Everyone inside a building stands on its road-terminal tile
+and dies when that tile is destroyed, whatever the building's intact share
+([hiring-and-ufo-recovery-spec.md](hiring-and-ufo-recovery-spec.md) B4); OpenApoc does the same
+(`City::killPeopleAt`). Losing the base itself kills nobody. (OpenApoc once had this as the
+option `CrewQuartersCollapseKills`, off by default, on the belief that the original kills nobody;
+the option is gone.)
 
 ## 4. Investigate and Raid refused for a destroyed building
 
@@ -259,7 +262,9 @@ minute off wrecks, about twice the normal rate.
 
 ## 10. People and taxis
 
-**Walking first** (UFO2P `0x32DD0`, `0x30540`). Everyone, X-COM soldiers and staff and
+**Walking first** (UFO2P `0x32DD0`, `0x30540`). **Correction (2026-12-26):** a recruit is the
+exception. The hire calls the taxi at once when Transtellar is not hostile, and walking is only
+the fallback ([hiring-and-ufo-recovery-spec.md](hiring-and-ufo-recovery-spec.md) A1). Everyone, X-COM soldiers and staff and
 organisation people alike, walks through the people tubes. A person in a building looks for a
 route first; only with a route does it leave. With none, or when a tube ahead is gone, it calls a
 taxi from the building it is in (a person stopped in the tubes first goes back into a building).

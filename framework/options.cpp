@@ -149,7 +149,6 @@ void dumpOptionsToLog()
 	dumpOption(optionShowNonXCOMVehiclesPrefix);
 	dumpOption(isoOnlyFollow);
 	dumpOption(formatAsCurrency);
-	dumpOption(optionCrewQuartersCollapseKills);
 	dumpOption(optionNightlySceneryRepair);
 	dumpOption(optionRescueWreckTowing);
 	dumpOption(optionAutosave);
@@ -507,10 +506,6 @@ ConfigOptionBool isoOnlyFollow("OpenApoc.NewFeature", "IsoOnlyFollow",
 ConfigOptionBool formatAsCurrency("OpenApoc.NewFeature", "formatAsCurrency",
                                   tr("Use currency formatting"), true);
 // City extras that the original does not have; off by default (doc/openapoc-extras.md)
-ConfigOptionBool
-    optionCrewQuartersCollapseKills("OpenApoc.NewFeature", "CrewQuartersCollapseKills",
-                                    tr("Agents in a building die when its crew quarters collapse"),
-                                    false);
 ConfigOptionBool
     optionNightlySceneryRepair("OpenApoc.NewFeature", "NightlySceneryRepair",
                                tr("Buildings are repaired every night at their owners' cost"),
